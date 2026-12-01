@@ -37,6 +37,9 @@ class SessionWriter(
 
     private val generation = AtomicLong()
 
+    /** Guards "check the generation, then store" so a sync flush cannot be overtaken. */
+    private val storeLock = Any()
+
     /** Encode and write on the writer thread. */
     fun schedule(session: PlaybackSession?) {
         val gen = generation.incrementAndGet()
@@ -57,8 +60,13 @@ class SessionWriter(
      *   newest generation), false when a later state superseded it.
      */
     internal fun write(generation: Long, session: PlaybackSession?): Boolean {
-        if (generation != this.generation.get()) return false
-        sink.store(session?.encode())
-        return true
+        // Serialisation stays outside the lock: it is the expensive part and a
+        // fresh generation arriving during it simply wins afterwards.
+        val encoded = session?.encode()
+        synchronized(storeLock) {
+            if (generation != this.generation.get()) return false
+            sink.store(encoded)
+            return true
+        }
     }
 }

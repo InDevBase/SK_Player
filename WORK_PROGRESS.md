@@ -20,7 +20,7 @@ request.
 | Check | Result |
 |---|---|
 | `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` | BUILD SUCCESSFUL (2m 9s) |
-| Unit tests | **155 / 155**, 0 failures, 0 errors, 0 skipped (9 classes) |
+| Unit tests | **157 / 157**, 0 failures, 0 errors, 0 skipped (9 classes) |
 | Lint | **0 errors, 0 warnings** (24 informational) |
 | Debug APK | 19,565,703 B — `9c1f0496…2d020` |
 | Release APK (unsigned) | 13,759,142 B — `0fe1154e…79e8a` |

@@ -524,4 +524,28 @@ class PlaybackSessionTest {
         playing: Boolean = true,
         speed: Float = 1.5f,
     ) = PlaybackSession(items, index, positionMs, playing, speed)
+
+    // ---- round 7: the fixes above must themselves be total ----------------
+
+    @Test
+    fun encodingAnEmptySessionDoesNotThrow() {
+        val empty = PlaybackSession(emptyList(), 0, 0L, true, 1f)
+        val raw = empty.encode()
+        assertTrue(raw.startsWith("SKPS2"))
+        // Nothing to restore, but the record must never crash the writer.
+        assertNull(PlaybackSession.decode(raw))
+    }
+
+    @Test
+    fun aRecordThatDiffersOutsideTheWindowIsStillTreatedAsDifferent() {
+        val queue = (1..600).map { index ->
+            SessionItem(index.toLong(), "v$index", "content://media/external/video/media/$index")
+        }
+        val probed = PlaybackSession(queue, 500, 1_000L, true, 1f)
+        // Same serialised window (both are windowed around the same item) but a
+        // different queue tail: value equality still separates them.
+        val longerTail = probed.copy(items = queue + SessionItem(999L, "extra", "content://media/x/999"))
+        assertFalse(SessionRestore.mayClearStored(probed, longerTail))
+        assertTrue(SessionRestore.mayClearStored(probed, probed.copy()))
+    }
 }

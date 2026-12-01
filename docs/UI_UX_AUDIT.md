@@ -164,7 +164,7 @@ change was made.
 | Item | Was | Now |
 |---|---|---|
 | Total findings | 67 | **73** |
-| Unit tests | 134 | **155** |
+| Unit tests | 134 | **157** |
 | Checklist | 196 PASS / 74 BLOCKED | **197 PASS / 73 BLOCKED / 1 N/A** |
 | Debug APK SHA-256 | `c635f066…` | `9c1f0496…` |
 | Release APK SHA-256 | `d75ab707…` | `0fe1154e…` |

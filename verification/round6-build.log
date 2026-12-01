@@ -12,9 +12,9 @@ WARNING: The option setting 'android.aapt2FromMavenOverride=/opt/android-aapt2/a
 > Task :app:checkDebugAarMetadata
 > Task :app:packageDebugResources
 > Task :app:parseDebugLocalResources
+> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
-> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
@@ -79,6 +79,7 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:processReleaseManifest
 > Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseResources
+
 > Task :app:compileDebugKotlin
 w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:74:33 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
 w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:75:33 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
@@ -125,10 +126,10 @@ w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.k
 
 > Task :app:lintAnalyzeDebugAndroidTest
 > Task :app:lintAnalyzeDebugUnitTest
-> Task :app:lintAnalyzeDebug
 > Task :app:dexBuilderDebug
 > Task :app:mergeDebugGlobalSynthetics
 > Task :app:mergeDebugJavaResource
+> Task :app:lintAnalyzeDebug
 > Task :app:mergeProjectDexDebug
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
@@ -170,11 +171,11 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:mergeReleaseShaders
 > Task :app:compileReleaseShaders NO-SOURCE
 > Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseGlobalSynthetics
 > Task :app:mergeReleaseAssets
 > Task :app:compressReleaseAssets
 > Task :app:extractReleaseVersionControlInfo
 > Task :app:processReleaseJavaRes
-> Task :app:mergeReleaseGlobalSynthetics
 > Task :app:compileReleaseArtProfile
 > Task :app:mergeReleaseJavaResource
 > Task :app:collectReleaseDependencies
@@ -186,5 +187,5 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 2m 9s
+BUILD SUCCESSFUL in 1m 50s
 123 actionable tasks: 122 executed, 1 up-to-date

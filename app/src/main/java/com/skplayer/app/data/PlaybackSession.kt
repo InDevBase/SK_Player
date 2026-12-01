@@ -47,6 +47,7 @@ data class PlaybackSession(
      * the index relative to that window.
      */
     private fun windowedQueue(): Pair<List<SessionItem>, Int> {
+        if (items.isEmpty()) return emptyList<SessionItem>() to 0
         if (items.size <= MAX_ITEMS) return items to index.coerceIn(0, items.lastIndex)
         val centre = index.coerceIn(0, items.lastIndex)
         val start = (centre - MAX_ITEMS / 2).coerceIn(0, items.size - MAX_ITEMS)
@@ -307,7 +308,9 @@ object SessionRestore {
      */
     fun mayClearStored(probed: PlaybackSession?, current: PlaybackSession?): Boolean {
         if (probed == null || current == null) return false
-        return probed.encode() == current.encode()
+        // Exact value equality: two sessions that differ in any field — even one
+        // outside the serialised queue window — are different records.
+        return probed == current
     }
 
     fun plan(

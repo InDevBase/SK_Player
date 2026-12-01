@@ -8,8 +8,8 @@ Build under test (release candidate):
 
 | Artefact | Size | SHA-256 |
 |---|---:|---|
-| `artifacts/SK-Player-3.5-debug.apk` | 19,565,703 B | `9c1f0496a83d1703c9b9311eeabd37af4e55630dc6c92fdfefb8c62e2ed2d020` |
-| `artifacts/SK-Player-3.5-release-unsigned.apk` | 13,759,142 B | `0fe1154e1aa47b66c367983ed5bf8675e30f06a9b5e24addc5b0fa1b6c679e8a` |
+| `artifacts/SK-Player-3.5-debug.apk` | 19,565,703 B | `e6a82c06a503c4d5bc71782e64d89e0324df85af2f53bb73bf68cdf57dd1ca8a` |
+| `artifacts/SK-Player-3.5-release-unsigned.apk` | 13,759,142 B | `8ffe212b4cd3babff32602796b82c396fb38a0ac1e956ae653554a56bf547cb3` |
 | `artifacts/SK-Player-3.5-androidTest.apk` | 1,061,289 B | `2c5c127b3ff114b227683c4650f954264071d02ccd866158635f4b628a98cdc1` |
 
 The debug APK is signed with this machine's debug key

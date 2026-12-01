@@ -8,7 +8,7 @@ without re-checking the code or re-running the verification.
 
 **CONDITIONAL — EXTERNAL VERIFICATION REQUIRED.**
 
-Everything this environment can execute has been executed: clean build, 134 unit
+Everything this environment can execute has been executed: clean build, 157 unit
 tests, lint, debug APK, instrumentation APK, unsigned release APK, APK metadata,
 signing identity, archive integrity and checksums. Nothing runtime-dependent has
 been claimed: there is no device and no emulator, so 73 checklist items remain
@@ -50,11 +50,11 @@ BLOCKED. Production readiness is **not** claimed.
 | Check | Result |
 |---|---|
 | Build | **BUILD SUCCESSFUL** (7m 17s, 123 tasks) |
-| Unit tests | **155 / 155 passed, 0 failures, 0 errors, 0 skipped** |
-| Test classes | AspectMode 3, DataPolicy 45, PermissionPolicy 3, PlaybackPolicy 20, PlaybackSession 34, PlayerMath 19, SessionWriter 6, StreamLinks 17, TransportPlan 8 |
+| Unit tests | **157 / 157 passed, 0 failures, 0 errors, 0 skipped** |
+| Test classes | AspectMode 3, DataPolicy 45, PermissionPolicy 3, PlaybackPolicy 20, PlaybackSession 36, PlayerMath 19, SessionWriter 6, StreamLinks 17, TransportPlan 8 |
 | Lint | **0 errors, 0 warnings** (24 informational notes) |
-| Debug APK | 19,565,703 B — `9c1f0496a83d1703c9b9311eeabd37af4e55630dc6c92fdfefb8c62e2ed2d020` |
-| Release APK (unsigned) | 13,759,142 B — `0fe1154e1aa47b66c367983ed5bf8675e30f06a9b5e24addc5b0fa1b6c679e8a` |
+| Debug APK | 19,565,703 B — `e6a82c06a503c4d5bc71782e64d89e0324df85af2f53bb73bf68cdf57dd1ca8a` |
+| Release APK (unsigned) | 13,759,142 B — `8ffe212b4cd3babff32602796b82c396fb38a0ac1e956ae653554a56bf547cb3` |
 | Instrumentation APK | 1,061,289 B — `2c5c127b3ff114b227683c4650f954264071d02ccd866158635f4b628a98cdc1` (2 Compose tests compiled, not executed) |
 | APK identity | `com.skplayer.app`, versionName `3.5`, versionCode `25`, minSdk 26, target 34 |
 | Signing | debug cert `044a7cd3432c093c4fe3a953519e12cbf46397bd3cd000c2a38cce6d3f5690c2`, v2 scheme only |
@@ -76,7 +76,7 @@ BLOCKED. Production readiness is **not** claimed.
 | 9 | Security | PASS (static) | Exported surface reviewed, FileProvider restricted, one URL validator, no secrets, no URI logging, diagnostics keep only scheme/host/path, cleartext limited and justified. CVE scan BLOCKED (P4-087). |
 | 10 | Privacy and storage | PASS | Hashed history keys with migration, hidden state on stable keys, backup/transfer exclusions now cover the session store, history clearing covers the session store, pending MediaStore rows ignored. |
 | 11 | Performance and memory | PASS (design) / BLOCKED (measurement) | 24 MB thumbnail LRU, IO-only scanning, lazy lists, one 500 ms timer, one 5 s checkpoint, no background services. All runtime metrics BLOCKED. |
-| 12 | Automated and device testing | PASS (automated) / BLOCKED (device) | 155 JVM tests green, 2 Compose tests compiled; instrumented execution BLOCKED. |
+| 12 | Automated and device testing | PASS (automated) / BLOCKED (device) | 157 JVM tests green, 2 Compose tests compiled; instrumented execution BLOCKED. |
 | 13 | Build, signing and release readiness | CONDITIONAL | Clean build, lint 0/0, APK metadata, integrity and debug signing verified. No release keystore exists, so the release APK is unsigned. Debug keys are generated per machine, so the release candidate cannot upgrade an earlier debug install (BUG18). |
 
 ## 6. Defect status
