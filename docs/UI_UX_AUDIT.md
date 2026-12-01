@@ -144,11 +144,36 @@ changes themselves. The two defects named by the external review are R10 and R11
 | Debug certificate | `536bd0ae…9e71` | This environment's debug keystore produces `044a7cd3…90c2`. The debug identity is environment-specific and is **not** a release identity — see SECURITY_AUDIT §6. |
 | Phase 4 checklist totals | 39 PASS / 64 BLOCKED (master plan) | 38 PASS / 65 BLOCKED / 1 N/A (matches the item rows) |
 
+## Round 6 — GitHub-issue driven fixes (#1–#6)
+
+Each item was reported as a GitHub issue, fixed on `fix/audit-round-6`, and
+closed by a pull request. All six were reproduced against the source before any
+change was made.
+
+| Issue | Sev | Finding | Fix | Verification |
+|---|---|---|---|---|
+| #1 | High | A queue larger than `MAX_ITEMS` (500) was encoded in full and then **rejected** by `decode`, so a 501-item folder lost the whole session: no position, no queue, no speed | `encode()` serialises a bounded window that always contains the current item (index remapped); `decode()` accepts a larger declared count up to a hostility ceiling instead of discarding the record | `PlaybackSessionTest` ×5 (1,200-item queue, both window ends, small queue unchanged, legacy 600-item record, hostile count rejected) |
+| #2 | High | A restored position of exactly 0 fell through to the stale history position, so "restart and pause at the beginning" resumed at the old timestamp | Pure `startPositionFor()` / `playWhenReadyFor()` in `PlaybackPolicy`; a pending restore is authoritative including 0, and a restored paused state stays paused | `PlaybackPolicyTest` ×6 |
+| #3 | High | If the cold-start probe found nothing while the user was opening a video, `restoreDurably()` cleared the store unconditionally — deleting the session just written for the video on screen | `SessionRestore.mayClearStored()` requires the stored payload to still be byte-identical to the probed one, and the clear is skipped when a route is already open | `PlaybackSessionTest.onlyTheExactProbedRecordMayBeDeleted` |
+| #5 | Medium (security) | Two untrusted surfaces bypassed the sanitiser: `DISPLAY_NAME` from another app and `Format.label` from the stream. A hostile peer could put a URL with tokens, a JWT or a `token=…` assignment into the player header or the track dialogs | `UriSafety.safeLabel(raw, fallback)` — sanitised, blank-safe, bounded to 120 characters, used by both surfaces | `DataPolicyTest` ×3 |
+| #6 | Medium (performance) | Every 5 s checkpoint rebuilt and Base64-encoded the whole queue on the UI thread (~1,000 encodes per checkpoint for a 500-item queue) | `SessionWriter`: serialisation and the preference write run on a writer thread with latest-write-wins coalescing; `onStop`/`onSaveInstanceState` flush synchronously; `clear()` cancels queued writes | new `SessionWriterTest` ×6 |
+| #4 | Medium (docs) | Checklist totals said 196 PASS / 74 BLOCKED after P4-098 moved to PASS, and the verification log was not tied to the artefact hashes | `verification/VERIFICATION_MANIFEST.md` records commit, build, tests, lint counts and every artefact hash; totals and prose reconciled to 197 / 73 / 1 | manifest cross-checked against `artifacts/SHA256SUMS.txt` |
+
+### Round-6 corrections
+
+| Item | Was | Now |
+|---|---|---|
+| Total findings | 67 | **73** |
+| Unit tests | 134 | **157** |
+| Checklist | 196 PASS / 74 BLOCKED | **197 PASS / 73 BLOCKED / 1 N/A** |
+| Debug APK SHA-256 | `c635f066…` | `9c1f0496…` |
+| Release APK SHA-256 | `d75ab707…` | `0fe1154e…` |
+
 ## Verification summary
 
-- 67 findings in total (22 original + 18 round 2 + 9 round 3 + 7 round 4 +
-  11 round 5). 66 fixed; 1 documented and blocked (BUG18 — no 3.4 key material
-  available).
+- 73 findings in total (22 original + 18 round 2 + 9 round 3 + 7 round 4 +
+  11 round 5 + 6 round 6). 72 fixed; 1 documented and blocked (BUG18 — no 3.4
+  key material available).
 - Two final review passes produced no further actionable defect in the code paths
   that this environment can verify; device-only findings stay BLOCKED.
 - Every fixed finding class has at least one automated test or a documented

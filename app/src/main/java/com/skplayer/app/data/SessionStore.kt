@@ -10,16 +10,19 @@ import android.content.Context
  * The URI is stored because it is the only way to reopen the file; it is never
  * displayed, logged or written anywhere else.
  */
-class SessionStore(context: Context) {
+class SessionStore(context: Context) : SessionSink {
 
     private val prefs = context.applicationContext
         .getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    fun save(session: PlaybackSession?) {
-        if (session == null) {
+    fun save(session: PlaybackSession?) = store(session?.encode())
+
+    /** [SessionSink]: an already serialised record, or `null` to remove it. */
+    override fun store(encoded: String?) {
+        if (encoded == null) {
             prefs.edit().remove(KEY).apply()
         } else {
-            prefs.edit().putString(KEY, session.encode()).apply()
+            prefs.edit().putString(KEY, encoded).apply()
         }
     }
 

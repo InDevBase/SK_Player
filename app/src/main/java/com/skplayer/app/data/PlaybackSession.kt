@@ -40,16 +40,31 @@ data class PlaybackSession(
 ) {
     val current: SessionItem? get() = items.getOrNull(index)
 
+    /**
+     * Issue #1: a queue larger than [MAX_ITEMS] used to be encoded in full and
+     * then rejected by [decode], so the entire session was lost. Encoding now
+     * keeps a bounded window that always contains the current item and reports
+     * the index relative to that window.
+     */
+    private fun windowedQueue(): Pair<List<SessionItem>, Int> {
+        if (items.isEmpty()) return emptyList<SessionItem>() to 0
+        if (items.size <= MAX_ITEMS) return items to index.coerceIn(0, items.lastIndex)
+        val centre = index.coerceIn(0, items.lastIndex)
+        val start = (centre - MAX_ITEMS / 2).coerceIn(0, items.size - MAX_ITEMS)
+        return items.subList(start, start + MAX_ITEMS).toList() to (centre - start)
+    }
+
     fun encode(): String = buildString {
+        val (queue, keptIndex) = windowedQueue()
         append(MAGIC).append('\n')
-        append(index).append('\n')
+        append(keptIndex).append('\n')
         append(positionMs.coerceAtLeast(0L)).append('\n')
         append(if (playing) '1' else '0').append('\n')
         append(normaliseSpeed(speed)).append('\n')
         append(encoded(aspectMode)).append('\n')
         append(encoded(subtitleUri)).append('\n')
-        append(items.size).append('\n')
-        items.forEach { item ->
+        append(queue.size).append('\n')
+        queue.forEach { item ->
             append(item.id).append('\t')
                 .append(encoded(item.name)).append('\t')
                 .append(encoded(item.uri)).append('\n')
@@ -59,6 +74,14 @@ data class PlaybackSession(
     companion object {
         const val MAGIC = "SKPS2"
         const val MAX_ITEMS = 500
+
+        /**
+         * Upper bound accepted from a *stored* payload. A record written by an
+         * older build may declare more than [MAX_ITEMS]; that must clamp, not
+         * reject the session. The ceiling only stops a hostile record from
+         * claiming an absurd queue length.
+         */
+        const val MAX_DECLARED_ITEMS = 100_000
         private const val EMPTY = "-"
         private val encoder: Base64.Encoder = Base64.getUrlEncoder().withoutPadding()
         private val decoder: Base64.Decoder = Base64.getUrlDecoder()
@@ -91,7 +114,7 @@ data class PlaybackSession(
             val aspect = decoded(lines[5])
             val subtitle = decoded(lines[6])
             val declared = lines[7].toIntOrNull() ?: return null
-            if (declared <= 0 || declared > MAX_ITEMS) return null
+            if (declared <= 0 || declared > MAX_DECLARED_ITEMS) return null
 
             val items = lines.drop(8)
                 .filter { it.isNotBlank() }
@@ -276,6 +299,19 @@ data class RestorePlan(
  * branch is unit tested.
  */
 object SessionRestore {
+
+    /**
+     * Audit issue #3: a probe that found nothing may only delete the stored
+     * record when that record is still exactly the payload that was probed. A
+     * session written while the probe was running belongs to the video the user
+     * has just opened and must survive.
+     */
+    fun mayClearStored(probed: PlaybackSession?, current: PlaybackSession?): Boolean {
+        if (probed == null || current == null) return false
+        // Exact value equality: two sessions that differ in any field — even one
+        // outside the serialised queue window — are different records.
+        return probed == current
+    }
 
     fun plan(
         session: PlaybackSession?,

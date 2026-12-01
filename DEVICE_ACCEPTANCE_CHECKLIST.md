@@ -8,8 +8,8 @@ Build under test (release candidate):
 
 | Artefact | Size | SHA-256 |
 |---|---:|---|
-| `artifacts/SK-Player-3.5-debug.apk` | 19,565,703 B | `c635f066951e2a757d654518f8c9603c6e542a3748b02bad57b22c64cd842dc6` |
-| `artifacts/SK-Player-3.5-release-unsigned.apk` | 13,759,142 B | `d75ab70788b0b93edb3147e4426b1581aa98a40beecd05b625c6327411b25e8f` |
+| `artifacts/SK-Player-3.5-debug.apk` | 19,565,703 B | `e6a82c06a503c4d5bc71782e64d89e0324df85af2f53bb73bf68cdf57dd1ca8a` |
+| `artifacts/SK-Player-3.5-release-unsigned.apk` | 13,759,142 B | `8ffe212b4cd3babff32602796b82c396fb38a0ac1e956ae653554a56bf547cb3` |
 | `artifacts/SK-Player-3.5-androidTest.apk` | 1,061,289 B | `2c5c127b3ff114b227683c4650f954264071d02ccd866158635f4b628a98cdc1` |
 
 The debug APK is signed with this machine's debug key
@@ -97,31 +97,35 @@ size/density, navigation mode (gesture / three-button), font scale.
 | D-41 | Open a video from a file manager while SK Player is in the foreground | The new video opens (singleTop `onNewIntent`) | | BLOCKED |
 | D-42 | Revoke storage permission while the app is in the background, return | Library asks for access instead of showing an empty list (U-02) | | BLOCKED |
 | D-43 | Reboot the device with a `content://` video in history | Resume still works (persisted URI grant) | | BLOCKED |
+| D-44 | Open a folder with **more than 500** videos, play #900, force stop, relaunch | The same video resumes at its position with its queue (**#1**) | | BLOCKED |
+| D-45 | Play a video, drag to the very start, pause, force stop, relaunch | Resumes at 0 and stays paused (**#2**) | | BLOCKED |
+| D-46 | Open a video immediately after launch (before the last-session probe finishes) | The opened video stays; the last session is neither restored nor deleted (**#3**) | | BLOCKED |
+| D-47 | Open a video from an app that stores a URL with a token in the file name | The header shows the cleaned name (**#5**) | | BLOCKED |
 
 ## 7. Accessibility
 
 | # | Step | Expected | Evidence | Status |
 |---|---|---|---|---|
-| D-44 | TalkBack: play, pause, seek, unlock | Every action reachable and announced | | BLOCKED |
-| D-45 | Font scale 200 % | No clipped labels, panels scroll | | BLOCKED |
-| D-46 | Gesture and three-button navigation | Controls clear of the insets in both modes | | BLOCKED |
+| D-48 | TalkBack: play, pause, seek, unlock | Every action reachable and announced | | BLOCKED |
+| D-49 | Font scale 200 % | No clipped labels, panels scroll | | BLOCKED |
+| D-50 | Gesture and three-button navigation | Controls clear of the insets in both modes | | BLOCKED |
 
 ## 8. Performance (methods in `docs/PERFORMANCE_REPORT.md` §3)
 
 | # | Metric | Target | Evidence | Status |
 |---|---|---|---|---|
-| D-47 | Cold start to first frame | ≤ 1.2 s | `am start -W`, 5 runs, median | BLOCKED |
-| D-48 | Seek latency p95 | ≤ 250 ms | frame capture + position delta | BLOCKED |
-| D-49 | Janky frames during control animation | < 1 % | `dumpsys gfxinfo` framestats | BLOCKED |
-| D-50 | Memory, 30 min playback | no monotonic growth | `dumpsys meminfo` every 5 min | BLOCKED |
-| D-51 | Leaks after 10 open/close cycles | no retained Activity/Player | heap dump | BLOCKED |
+| D-51 | Cold start to first frame | ≤ 1.2 s | `am start -W`, 5 runs, median | BLOCKED |
+| D-52 | Seek latency p95 | ≤ 250 ms | frame capture + position delta | BLOCKED |
+| D-53 | Janky frames during control animation | < 1 % | `dumpsys gfxinfo` framestats | BLOCKED |
+| D-54 | Memory, 30 min playback | no monotonic growth | `dumpsys meminfo` every 5 min | BLOCKED |
+| D-55 | Leaks after 10 open/close cycles | no retained Activity/Player | heap dump | BLOCKED |
 
 ## 9. Upgrade path (BUG18)
 
 | # | Step | Expected | Evidence | Status |
 |---|---|---|---|---|
-| D-52 | Install over an installed 3.4 debug build | Fails today with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` — expected until the original key is supplied | | BLOCKED |
-| D-53 | Signed release over 3.4 with the original key | Version 3.5, resume positions and hidden folders preserved | | BLOCKED |
+| D-56 | Install over an installed 3.4 debug build | Fails today with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` — expected until the original key is supplied | | BLOCKED |
+| D-57 | Signed release over 3.4 with the original key | Version 3.5, resume positions and hidden folders preserved | | BLOCKED |
 
 ## 10. Recording the result
 

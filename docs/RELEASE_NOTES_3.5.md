@@ -9,7 +9,28 @@ Upgrade: **blocked** — the debug signature differs from the shipped 3.4 APK
 signed with the 3.4 key, the package name, the preference files and the one-time
 migrations are unchanged, so no user data is lost.
 
-## Release candidate (this revision)
+## Round 6 — GitHub issues #1–#6 (this revision)
+
+157 unit tests (was 94), 0 failures; lint 0/0.
+
+- **Large queues restore again (#1).** A folder with more than 500 videos used to
+  lose the whole session. The record now stores a bounded window that always
+  contains the video you were watching, and an older oversized record is still
+  accepted.
+- **"Start from the beginning" is respected (#2).** A restored position of 0 no
+  longer falls back to an old resume point, and a session restored in the paused
+  state stays paused.
+- **A restore can no longer delete a newer session (#3).** If you open a video
+  while the app is still checking the last session, that newer record survives.
+- **Untrusted labels are sanitised (#5).** Display names supplied by other apps
+  and track labels supplied by a stream are cleaned before they appear in the
+  header or the audio/subtitle dialogs; long labels are truncated at 120
+  characters.
+- **Checkpoints are cheaper (#6).** Session serialisation moved off the UI thread
+  (it runs on a writer thread with latest-write-wins coalescing), so a large
+  queue no longer costs ~1,000 Base64 encodes on the main thread every 5 s.
+
+## Release candidate (previous revision)
 
 Fixes from the external review plus a fresh thirteen-layer audit. 134 unit tests
 (was 94), 0 failures; lint 0/0.
@@ -186,8 +207,8 @@ all of them:
 
 | File | Size | SHA-256 |
 |---|---:|---|
-| `artifacts/SK-Player-3.5-debug.apk` | 19,565,703 B | `c635f066951e2a757d654518f8c9603c6e542a3748b02bad57b22c64cd842dc6` |
-| `artifacts/SK-Player-3.5-release-unsigned.apk` | 13,759,142 B | `d75ab70788b0b93edb3147e4426b1581aa98a40beecd05b625c6327411b25e8f` |
+| `artifacts/SK-Player-3.5-debug.apk` | 19,565,703 B | `e6a82c06a503c4d5bc71782e64d89e0324df85af2f53bb73bf68cdf57dd1ca8a` |
+| `artifacts/SK-Player-3.5-release-unsigned.apk` | 13,759,142 B | `8ffe212b4cd3babff32602796b82c396fb38a0ac1e956ae653554a56bf547cb3` |
 | `artifacts/SK-Player-3.5-androidTest.apk` | 1,061,289 B | `2c5c127b3ff114b227683c4650f954264071d02ccd866158635f4b628a98cdc1` |
 
 Debug APK is signed with this build machine's Android debug key

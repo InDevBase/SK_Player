@@ -479,4 +479,43 @@ class DataPolicyTest {
         // The retained part still identifies the request for the user.
         assertTrue(safe.contains("movie.mp4"))
     }
+
+    // ---- issue #5: untrusted UI labels -----------------------------------
+
+    @Test
+    fun anUntrustedLabelLosesEverySecretShape() {
+        assertEquals(
+            "Holiday video",
+            UriSafety.safeLabel("Holiday video", "Video"),
+        )
+        // A display name that is really a signed URL.
+        val urlLabel = UriSafety.safeLabel(
+            "https://cdn.example.com/a.mp4?token=abc123&sig=deadbeef",
+            "Video",
+        )
+        assertFalse(urlLabel.contains("abc123"))
+        assertFalse(urlLabel.contains("deadbeef"))
+        assertTrue(urlLabel.contains("cdn.example.com/a.mp4"))
+
+        // A header-looking label, a JWT and a secret assignment.
+        assertFalse(UriSafety.safeLabel("Authorization: Bearer abcdef123456", "Video").contains("abcdef123456"))
+        assertFalse(UriSafety.safeLabel("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abcdefgh", "Video").contains("eyJhbGciOiJIUzI1NiJ9"))
+        assertFalse(UriSafety.safeLabel("clip access_token=zzz999", "Video").contains("zzz999"))
+    }
+
+    @Test
+    fun aBlankOrOverlongLabelFallsBackOrTruncates() {
+        assertEquals("Video", UriSafety.safeLabel(null, "Video"))
+        assertEquals("Video", UriSafety.safeLabel("   ", "Video"))
+        val long = "x".repeat(400)
+        val safe = UriSafety.safeLabel(long, "Video")
+        assertEquals(121, safe.length)
+        assertTrue(safe.endsWith("…"))
+    }
+
+    @Test
+    fun safeLabelIsIdempotentForTheUi() {
+        val once = UriSafety.safeLabel("https://h/a.mp4?token=abc", "Video")
+        assertEquals(once, UriSafety.safeLabel(once, "Video"))
+    }
 }

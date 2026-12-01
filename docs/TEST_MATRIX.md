@@ -22,20 +22,25 @@ All Gradle invocations need the aapt2 override on this arm64 host:
 | Suite | File | Tests | Covers |
 |---|---|---:|---|
 | Aspect mode | `test/.../AspectModeTest.kt` | 3 | Fit→Crop→Fill→Original cycle |
-| Playback policy | `test/.../PlaybackPolicyTest.kt` | 14 | Status chip, auto-PiP gate, repeat queue, PiP ratio, sleep label, sort cycle, **auto-hide gating (BUG06)**, **single Play/Pause (BUG01)** |
+| Playback policy | `test/.../PlaybackPolicyTest.kt` | 20 | Status chip, auto-PiP gate, repeat queue, PiP ratio, sleep label, sort cycle, **auto-hide gating (BUG06)**, **single Play/Pause (BUG01)** |
 | Stream links | `test/.../StreamLinksTest.kt` | 17 | Scheme/host/port/space validation, external intents, insecure HTTP |
 | Gesture & seek math | `test/.../PlayerMathTest.kt` | 19 | Seek window, clamps, brightness/volume, zoom/pan, sleep maths, orientation, gesture classification, **long-press vs tap (BUG03)**, **double-tap zone + position validation (BUG04)** |
-| Data policy | `test/.../DataPolicyTest.kt` | 42 | Folder keys incl. **negative bucket ids (BUG15)**, **migration gating (BUG14)**, hidden filtering, hashed history keys, **resume-completion policy (BUG11)**, **URL/query/bearer sanitising (BUG12)** |
+| Data policy | `test/.../DataPolicyTest.kt` | 45 | Folder keys incl. **negative bucket ids (BUG15)**, **migration gating (BUG14)**, hidden filtering, hashed history keys, **resume-completion policy (BUG11)**, **URL/query/bearer sanitising (BUG12)** |
 | Permission policy | `test/.../PermissionPolicyTest.kt` | 3 | SDK 26/32/33/34/35 permission matrix |
 | Transport layout | `test/.../TransportPlanTest.kt` | 8 | **Deck fits 320dp (BUG02)**, single play slot, **48dp targets (BUG08)**, 320–1200dp sweep |
-| Playback session | `test/.../PlaybackSessionTest.kt` | 28 | **Session serialisation for process death (R07)**, **compact Bundle summary + merge (R11)** |
+| Playback session | `test/.../PlaybackSessionTest.kt` | 34 | **Session serialisation for process death (R07)**, **compact Bundle summary + merge (R11)** |
+| Session writer | `test/.../SessionWriterTest.kt` | 6 | **Off-thread persistence, latest-write-wins coalescing, sync flush wins, clear cancels (issue #6)** |
 | Compose UI (instrumented) | `androidTest/.../NetworkStreamScreenTest.kt` | 2 | Invalid scheme error, valid link starts playback |
 
-Result: **134 JVM tests, 0 failures, 0 skipped**; **2 Compose UI tests compiled**
+Result: **157 JVM tests, 0 failures, 0 skipped**; **2 Compose UI tests compiled**
 (not executed — no device).
 
-Baseline comparison: 3 classes / 20 tests → 8 JVM classes / 134 tests + 1 UI class / 2 tests.
+Baseline comparison: 3 classes / 20 tests → 8 JVM classes / 157 tests + 1 UI class / 2 tests.
 Nothing removed or disabled.
+
+Round 6 additions (GitHub issues #1–#6): 5 queue-window cases, 6 restore-policy
+cases, the compare-and-clear rule, 3 untrusted-label cases and 6 session-writer
+ordering cases.
 
 Round 5 additions (release candidate): 11 diagnostic-sanitising cases
 (encoded introducers, matrix parameters, path assignments, scheme-less links,
@@ -84,6 +89,11 @@ deleted file), 2 non-finite gesture cases.
 | R10 sanitising | `encodedQueryIntroducerCannotHideParameters`, `encodedFragmentIntroducerCannotHideTokens`, `matrixSessionParametersAreRemoved`, `unknownVendorParameterNamesAreRemovedWithTheWholeQuery`, `schemeLessLinkInProseLosesItsQuery`, `unknownVendorHeaderNamesAreRedactedByShape`, `opaqueValueWithAnUnknownNameIsStillRedacted`, `jwtIsRedactedEvenWithoutTheBearerPrefix`, `credentialsInTheMiddleOfTextAreRemoved`, `sanitisingIsIdempotentForEverySecretShape`, `sanitizingNeverThrowsAndNeverKeepsTheSecretOnMalformedInput`, `secretAssignmentInsideThePathIsRedactedNotCutAway` |
 | R11 session summary | `bundleSummaryIsSmallEvenForAFullQueue`, `bundleSummaryRoundTripsEveryVolatileField`, `hostileBundleSummaryIsRejectedWithoutThrowing`, `mergeKeepsTheDurableQueueAndTakesTheFresherState`, `mergeClampsAnIndexPastTheSurvivingQueue`, `summaryAloneRestoresNothingBecauseTheQueueIsDurable`, `durableRecordAloneIsEnoughWhenTheBundleWasLost`, `restoredSubtitleAndAspectSurviveTheWholeProductionPath`, `deletedFileOnColdStartStillDropsTheQueueAndReportsIt` |
 | S-14 backup policy | `durableSessionStoreIsExcludedFromBackupAndTransfer` |
+| #1 queue window | `queueLargerThanTheWindowStillRestoresTheCurrentItem`, `windowKeepsTheCurrentItemWhenItSitsAtEitherEnd`, `aSmallQueueIsNotWindowed`, `aRecordDeclaringMoreItemsThanTheWindowStillDecodes`, `aHostileDeclaredCountIsStillRejected` |
+| #2 restore precedence | `aRestoredZeroPositionIsNeverReplacedByStaleHistory`, `aRestoredPositionBeatsHistory`, `withoutARestoreTheHistoryPositionIsStillUsed`, `startFromBeginningBeatsHistoryAndRestore`, `theSameVideoKeepsItsLivePosition`, `aRestoredPausedStateStaysPaused` |
+| #3 safe clear | `onlyTheExactProbedRecordMayBeDeleted` |
+| #5 untrusted labels | `anUntrustedLabelLosesEverySecretShape`, `aBlankOrOverlongLabelFallsBackOrTruncates`, `safeLabelIsIdempotentForTheUi` |
+| #6 writer thread | `SessionWriterTest` (6) |
 | L-02 non-finite input | `nonFiniteGestureFractionsNeverReachTheSystem`, `zeroSizedSurfaceProducesNoPanAndNoBrightnessJump` |
 
 ## 3. Test → checklist mapping
@@ -157,7 +167,7 @@ headphone unplug, process death, upgrade from 3.4.
 | Check | Command | Result |
 |---|---|---|
 | Clean build | `clean assembleDebug` | BUILD SUCCESSFUL |
-| Unit tests | `testDebugUnitTest` | 134/134 passed |
+| Unit tests | `testDebugUnitTest` | 157/157 passed |
 | Lint | `lintDebug` | 0 errors, 0 warnings |
 | Debug APK | `assembleDebug` | 19,565,703 bytes |
 | Release APK | `assembleRelease` | 13,759,142 bytes, **unsigned** (no keystore in repo) |

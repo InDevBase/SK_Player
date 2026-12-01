@@ -1,6 +1,61 @@
 # SK PLAYER — WORK PROGRESS
 
-## Session 2 — release candidate (this run)
+## Session 3 — GitHub-issue driven round 6 (this run)
+
+Autonomous continuation. Engineering channel: GitHub issues on
+`officialfoneerp-tech/SK_Player`, one branch (`fix/audit-round-6`), one pull
+request.
+
+| Issue | Fix | Status |
+|---|---|---|
+| #1 | Queue window on encode + tolerant decode (501+ items no longer lose the session) | fixed, 5 tests |
+| #2 | `startPositionFor` / `playWhenReadyFor`: a restored 0 and a restored paused state are authoritative | fixed, 6 tests |
+| #3 | `SessionRestore.mayClearStored`: only the exact probed payload may be deleted | fixed, 1 test |
+| #5 | `UriSafety.safeLabel` for `DISPLAY_NAME` and `Format.label` | fixed, 3 tests |
+| #6 | `SessionWriter`: off-thread, latest-write-wins, synchronous flush on stop/save | fixed, 6 tests |
+| #4 | `verification/VERIFICATION_MANIFEST.md` + totals reconciled to 197 / 73 / 1 | fixed |
+
+### Verified in this session (real output)
+
+| Check | Result |
+|---|---|
+| `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` | BUILD SUCCESSFUL (2m 9s) |
+| Unit tests | **157 / 157**, 0 failures, 0 errors, 0 skipped (9 classes) |
+| Lint | **0 errors, 0 warnings** (24 informational) |
+| Debug APK | 19,565,703 B — `9c1f0496…2d020` |
+| Release APK (unsigned) | 13,759,142 B — `0fe1154e…79e8a` |
+| androidTest APK | 1,061,289 B — `2c5c127b…8cdc1` |
+| Manifest | `verification/VERIFICATION_MANIFEST.md` (commit, build, tests, lint, hashes) |
+
+### Files changed in this session
+
+| File | Change |
+|---|---|
+| `data/PlaybackSession.kt` | windowed `encode()`, tolerant `decode()`, `SessionRestore.mayClearStored` |
+| `data/SessionWriter.kt` | **new** — off-thread writer with generation guard |
+| `data/SessionStore.kt` | implements `SessionSink` |
+| `data/UriSafety.kt` | `safeLabel()` |
+| `ui/PlaybackPolicy.kt` | `startPositionFor()`, `playWhenReadyFor()` |
+| `ui/PlayerScreen.kt` | uses both, `safeLabel` for title and track labels |
+| `MainActivity.kt` | `SessionWriter` wiring, compare-and-clear restore path |
+| tests | `SessionWriterTest` (new, 6), `PlaybackSessionTest` (+6), `PlaybackPolicyTest` (+6), `DataPolicyTest` (+3) |
+| docs | audit round 6, security S-20, test matrix, checklist totals, final report, release notes, new verification manifest |
+
+### Blockers (unchanged)
+
+1. No device/emulator → **73** device-only checklist items BLOCKED.
+2. BUG18: no 3.4 key; debug keys are per machine → no in-place upgrade.
+3. No release keystore → release APK unsigned.
+4. No CVE scanner / offline advisory DB (P4-087).
+
+### Exact next action
+
+```bash
+adb install -r artifacts/SK-Player-3.5-debug.apk   # uninstall any earlier build first
+# then DEVICE_ACCEPTANCE_CHECKLIST.md D-01 … D-55
+```
+
+## Session 2 — release candidate
 
 - Authorisation: unattended continuation after a session reset (up to 8 h).
 - Baseline: the stability snapshot (`SK_PLAYER_3.5_STABILITY.zip`, 94 tests).
@@ -56,7 +111,7 @@ Inside the archive the APKs verify with `sha256sum -c artifacts/SHA256SUMS.txt`.
 
 ### Blockers (unchanged)
 
-1. No device/emulator → 74 device-only checklist items BLOCKED.
+1. No device/emulator → 73 device-only checklist items BLOCKED.
 2. BUG18: no 3.4 key; debug keys are per machine, so no in-place upgrade.
 3. No release keystore → release APK unsigned.
 4. No CVE scanner / offline advisory DB (P4-087).

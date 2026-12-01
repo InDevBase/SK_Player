@@ -18,7 +18,7 @@ emulation (which is why build times are not comparable to a developer machine).
 | Debug APK size | 19,743,685 bytes | 19,565,703 bytes (release candidate) | −177,982 bytes (−0.9 %) |
 | Release APK size (unsigned) | not stored in repo | 13,759,142 bytes | — |
 | DEX/resource tasks | 35 actionable tasks | 123 (clean full verification) | — |
-| Unit tests | 20 | 134 | +114 |
+| Unit tests | 20 | 157 | +137 |
 | Lint findings | 20 warnings / 0 errors | 0 warnings / 0 errors | resolved |
 
 The APK did not grow: no new runtime dependency was added. The release

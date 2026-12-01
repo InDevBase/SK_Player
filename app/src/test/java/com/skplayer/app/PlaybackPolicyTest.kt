@@ -8,6 +8,8 @@ import com.skplayer.app.ui.shouldAutoHide
 import com.skplayer.app.ui.showsCentrePlay
 import com.skplayer.app.ui.nextRepeatIndex
 import com.skplayer.app.ui.pipRatio
+import com.skplayer.app.ui.playWhenReadyFor
+import com.skplayer.app.ui.startPositionFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -143,5 +145,60 @@ class PlaybackPolicyTest {
         assertFalse(showsCentrePlay(false, false, false, false, false, false, false))
         assertFalse(showsCentrePlay(false, false, false, false, true, true, false))
         assertFalse(showsCentrePlay(false, false, false, false, true, false, true))
+    }
+
+    // ---- issue #2: an explicit restore is authoritative -------------------
+
+    @Test
+    fun aRestoredZeroPositionIsNeverReplacedByStaleHistory() {
+        val start = startPositionFor(
+            sameVideo = false,
+            currentPositionMs = 0L,
+            startFromBeginning = false,
+            restorePending = true,
+            restorePositionMs = 0L,
+            savedPositionMs = 91_000L,
+        )
+        assertEquals("history must not win over an explicit 0", 0L, start)
+    }
+
+    @Test
+    fun aRestoredPositionBeatsHistory() {
+        assertEquals(
+            12_345L,
+            startPositionFor(false, 0L, false, true, 12_345L, 91_000L),
+        )
+        // A missing restore value inside a pending restore still means "start".
+        assertEquals(0L, startPositionFor(false, 0L, false, true, null, 91_000L))
+    }
+
+    @Test
+    fun withoutARestoreTheHistoryPositionIsStillUsed() {
+        assertEquals(91_000L, startPositionFor(false, 0L, false, false, null, 91_000L))
+    }
+
+    @Test
+    fun startFromBeginningBeatsHistoryAndRestore() {
+        // sameVideo wins first: a re-composition of the video on screen never
+        // jumps back to 0.
+        assertEquals(45_000L, startPositionFor(true, 45_000L, true, true, 12_345L, 91_000L))
+        // A newly opened video with the "play from start" flag always starts at 0.
+        assertEquals(0L, startPositionFor(false, 0L, true, false, null, 91_000L))
+        assertEquals(0L, startPositionFor(false, 0L, true, true, 12_345L, 91_000L))
+    }
+
+    @Test
+    fun theSameVideoKeepsItsLivePosition() {
+        assertEquals(45_000L, startPositionFor(true, 45_000L, false, true, 12_345L, 91_000L))
+    }
+
+    @Test
+    fun aRestoredPausedStateStaysPaused() {
+        assertFalse(playWhenReadyFor(false, wasPlaying = true, restorePending = true, restorePlaying = false))
+        assertTrue(playWhenReadyFor(false, wasPlaying = false, restorePending = true, restorePlaying = true))
+        // No restore pending: the queue default applies.
+        assertTrue(playWhenReadyFor(false, wasPlaying = true, restorePending = false, restorePlaying = null))
+        // Same video: never overridden by a restore value.
+        assertTrue(playWhenReadyFor(true, wasPlaying = true, restorePending = true, restorePlaying = false))
     }
 }
