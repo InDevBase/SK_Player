@@ -61,6 +61,7 @@ import com.skplayer.app.data.SessionItem
 import com.skplayer.app.data.SessionRestore
 import com.skplayer.app.data.SessionStore
 import com.skplayer.app.data.SessionSummary
+import com.skplayer.app.data.SessionWriter
 import com.skplayer.app.data.UriSafety
 import com.skplayer.app.data.VideoItem
 import com.skplayer.app.ui.LibraryScreen
@@ -105,6 +106,8 @@ class MainActivity : ComponentActivity() {
     // Final release gate (Task 2): everything below is part of the durable
     // playback session and is snapshotted from the player.
     private val sessionStore by lazy { SessionStore(this) }
+    // Issue #6: serialisation and the preference write happen on a writer thread.
+    private val sessionWriter by lazy { SessionWriter(sessionStore) }
     private var sessionPositionMs = 0L
     private var sessionPlaying = false
     private var sessionSpeed = 1f
@@ -287,7 +290,7 @@ class MainActivity : ComponentActivity() {
                                     restorePositionMs = null
                                     restorePlaying = null
                                     restoreSubtitle = null
-                                    sessionStore.clear()
+                                    sessionWriter.clear()
                                 },
                                 startFromBeginning = startOverNext,
                                 restorePositionMs = if (restorePending) restorePositionMs else null,
@@ -372,7 +375,7 @@ class MainActivity : ComponentActivity() {
         // Write the durable record first, then store a few hundred bytes of
         // volatile state. Never the whole queue: a 500-item session in a
         // Bundle risks TransactionTooLargeException.
-        persistSession()
+        persistSessionNow()
         currentSession()?.let { session ->
             outState.putString(STATE_SESSION, SessionSummary.from(session).encode())
         }
@@ -382,7 +385,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // A checkpoint may have arrived since the last write; make the durable
         // record match what the user saw when the app left the screen.
-        persistSession()
+        persistSessionNow()
     }
 
     private fun currentSession(): PlaybackSession? {
@@ -409,8 +412,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun persistSession() {
-        val session = currentSession()
-        if (session == null) sessionStore.clear() else sessionStore.save(session)
+        sessionWriter.schedule(currentSession())
+    }
+
+    /** Used where the process may die before a queued write runs. */
+    private fun persistSessionNow() {
+        sessionWriter.scheduleNow(currentSession())
     }
 
     private fun applySession(session: PlaybackSession) {
@@ -451,15 +458,22 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
             }
             val restored = plan.session
-            if (restored == null) {
-                sessionStore.clear()
-                return@launch
-            }
-            // S-17: the probe runs off the main thread. If the user already
-            // opened something while it was running, their choice wins — a late
-            // restore must never replace what is on screen.
+            // S-17 / issue #3: the probe runs off the main thread. If the user
+            // already opened something, their choice wins and a late restore
+            // must never replace what is on screen — nor delete the record that
+            // was written for it.
             val userAlreadyActed = selectedVideo != null || externalUri != null ||
                 pickedUri != null || streamUrl != null
+            if (restored == null) {
+                if (!userAlreadyActed) {
+                    val current = withContext(Dispatchers.IO) {
+                        runCatching { sessionStore.load() }.getOrNull()
+                    }
+                    // Only remove the exact payload that was probed.
+                    if (SessionRestore.mayClearStored(stored, current)) sessionWriter.clear()
+                }
+                return@launch
+            }
             if (userAlreadyActed) return@launch
             applySession(restored)
         }

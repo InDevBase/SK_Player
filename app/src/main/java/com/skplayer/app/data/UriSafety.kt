@@ -216,6 +216,25 @@ object UriSafety {
             lower.endsWith("-sig") || lower.endsWith("-hash"))
     }
 
+    /**
+     * A label supplied by someone else — another app's `DISPLAY_NAME`, a
+     * stream's `Format.label` — shown in the UI.
+     *
+     * Audit issue #5: those strings used to bypass the sanitiser entirely, so a
+     * hostile peer could put a URL with tokens, a JWT or a `token=…` assignment
+     * into the player header or the audio/subtitle dialogs. The label keeps its
+     * readable part, loses every secret shape, and is bounded so a huge string
+     * cannot break a layout.
+     */
+    fun safeLabel(raw: String?, fallback: String): String {
+        if (raw.isNullOrBlank()) return fallback
+        val cleaned = sanitize(raw).trim()
+        if (cleaned.isBlank()) return fallback
+        return if (cleaned.length <= MAX_LABEL) cleaned else cleaned.take(MAX_LABEL).trimEnd() + "…"
+    }
+
+    private const val MAX_LABEL = 120
+
     /** True when a link carries inline credentials and needs a warning. */
     fun hasCredentials(raw: String): Boolean = runCatching {
         val parsed = Uri.parse(raw)

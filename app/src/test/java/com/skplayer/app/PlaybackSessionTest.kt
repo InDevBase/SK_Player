@@ -421,4 +421,107 @@ class PlaybackSessionTest {
         assertEquals(0L, plan.session?.positionMs)
         assertEquals("a", plan.session?.current?.name)
     }
+
+    // ---- issue #1: queues larger than the serialised window --------------
+
+    @Test
+    fun queueLargerThanTheWindowStillRestoresTheCurrentItem() {
+        val queue = (1..1_200).map { index ->
+            SessionItem(
+                id = index.toLong(),
+                name = "film-$index.mkv",
+                uri = "content://media/external/video/media/$index",
+            )
+        }
+        val session = PlaybackSession(
+            items = queue,
+            index = 900,
+            positionMs = 61_500L,
+            playing = false,
+            speed = 1.25f,
+            aspectMode = "CROP",
+        )
+        val decoded = PlaybackSession.decode(session.encode())
+        assertNotNull("a 1,200-item queue must not lose the whole session", decoded)
+        assertEquals(PlaybackSession.MAX_ITEMS, decoded!!.items.size)
+        assertEquals("the current item must survive the window", "film-901.mkv", decoded.current?.name)
+        assertEquals(61_500L, decoded.positionMs)
+        assertFalse(decoded.playing)
+        assertEquals(1.25f, decoded.speed, 0f)
+        assertEquals("CROP", decoded.aspectMode)
+    }
+
+    @Test
+    fun windowKeepsTheCurrentItemWhenItSitsAtEitherEnd() {
+        val queue = (1..800).map { index ->
+            SessionItem(index.toLong(), "v$index", "content://media/external/video/media/$index")
+        }
+        val first = PlaybackSession.decode(PlaybackSession(queue, 0, 0L, true, 1f).encode())!!
+        assertEquals("v1", first.current?.name)
+        assertEquals(0, first.index)
+
+        val last = PlaybackSession.decode(PlaybackSession(queue, 799, 0L, true, 1f).encode())!!
+        assertEquals("v800", last.current?.name)
+        assertEquals(PlaybackSession.MAX_ITEMS - 1, last.index)
+    }
+
+    @Test
+    fun aSmallQueueIsNotWindowed() {
+        val session = PlaybackSession(items("a", "b", "c"), index = 2, 5L, true, 1f)
+        val decoded = PlaybackSession.decode(session.encode())!!
+        assertEquals(3, decoded.items.size)
+        assertEquals(2, decoded.index)
+        assertEquals(session, decoded)
+    }
+
+    @Test
+    fun aRecordDeclaringMoreItemsThanTheWindowStillDecodes() {
+        // Written by an older build (or hostile): 600 declared, 600 lines.
+        val encoder = java.util.Base64.getUrlEncoder().withoutPadding()
+        fun enc(value: String) = encoder.encodeToString(value.toByteArray())
+        val raw = buildString {
+            append("SKPS2\n0\n7000\n1\n1\n-\n-\n600\n")
+            (1..600).forEach { index ->
+                append(index).append('\t').append(enc("v$index")).append('\t')
+                    .append(enc("content://media/external/video/media/$index")).append('\n')
+            }
+        }
+        val decoded = PlaybackSession.decode(raw)
+        assertNotNull(decoded)
+        assertEquals(PlaybackSession.MAX_ITEMS, decoded!!.items.size)
+        assertEquals(7_000L, decoded.positionMs)
+    }
+
+    @Test
+    fun aHostileDeclaredCountIsStillRejected() {
+        assertNull(PlaybackSession.decode("SKPS2\n0\n0\n1\n1\n-\n-\n100001\n1\tQQ\tYQ"))
+        assertNull(PlaybackSession.decode("SKPS2\n0\n0\n1\n1\n-\n-\n0\n1\tQQ\tYQ"))
+    }
+
+    // ---- issue #3: only the probed payload may be deleted -----------------
+
+    @Test
+    fun onlyTheExactProbedRecordMayBeDeleted() {
+        val probed = sessionOf(items("a", "b"), index = 1, positionMs = 30_000L)
+        val identical = PlaybackSession.decode(probed.encode())!!
+        assertTrue(SessionRestore.mayClearStored(probed, identical))
+
+        // A newer session was written while the probe was running.
+        val newer = probed.copy(positionMs = 31_000L)
+        assertFalse(SessionRestore.mayClearStored(probed, newer))
+        val differentQueue = probed.copy(items = items("a"), index = 0)
+        assertFalse(SessionRestore.mayClearStored(probed, differentQueue))
+
+        // Nothing to delete, or nothing was probed.
+        assertFalse(SessionRestore.mayClearStored(probed, null))
+        assertFalse(SessionRestore.mayClearStored(null, probed))
+    }
+
+    private fun sessionOf(
+        items: List<SessionItem>,
+        index: Int = 1,
+        positionMs: Long = 42_000L,
+        playing: Boolean = true,
+        speed: Float = 1.5f,
+    ) = PlaybackSession(items, index, positionMs, playing, speed)
 }

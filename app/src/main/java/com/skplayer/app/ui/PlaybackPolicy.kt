@@ -1,5 +1,41 @@
 package com.skplayer.app.ui
 
+/**
+ * Which position a newly opened video starts from (audit issue #2).
+ *
+ * A pending restore is authoritative even when it says 0: an explicit "the user
+ * was at the start" must never be replaced by a stale history position.
+ */
+fun startPositionFor(
+    sameVideo: Boolean,
+    currentPositionMs: Long,
+    startFromBeginning: Boolean,
+    restorePending: Boolean,
+    restorePositionMs: Long?,
+    savedPositionMs: Long,
+): Long = when {
+    sameVideo -> currentPositionMs.coerceAtLeast(0L)
+    startFromBeginning -> 0L
+    restorePending -> (restorePositionMs ?: 0L).coerceAtLeast(0L)
+    else -> savedPositionMs.coerceAtLeast(0L)
+}
+
+/**
+ * Whether a newly opened video starts playing (audit issue #2). A restored
+ * paused state stays paused; the history/queue default only applies when no
+ * restore is pending.
+ */
+fun playWhenReadyFor(
+    sameVideo: Boolean,
+    wasPlaying: Boolean,
+    restorePending: Boolean,
+    restorePlaying: Boolean?,
+): Boolean = if (!sameVideo && restorePending && restorePlaying != null) {
+    restorePlaying
+} else {
+    wasPlaying
+}
+
 internal fun nextRepeatIndex(index: Int, size: Int): Int? =
     if (size > 1 && index in 0 until size) (index + 1) % size else null
 

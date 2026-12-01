@@ -686,15 +686,16 @@ fun PlayerScreen(
         val savedPosition = if (sameVideo) 0L else {
             PlaybackHistory.resumePoint(context, key)?.positionMs ?: 0L
         }
-        val start = when {
-            sameVideo -> player.currentPosition
-            startFromBeginning -> {
-                PlaybackHistory.clear(context, uri)
-                0L
-            }
-            restorePending && (restorePositionMs ?: 0L) > 0L -> restorePositionMs!!
-            else -> savedPosition
-        }
+        // Issue #2: the decision lives in the pure policy so it is unit tested.
+        val start = startPositionFor(
+            sameVideo = sameVideo,
+            currentPositionMs = if (sameVideo) player.currentPosition else 0L,
+            startFromBeginning = startFromBeginning,
+            restorePending = restorePending,
+            restorePositionMs = restorePositionMs,
+            savedPositionMs = savedPosition,
+        )
+        if (!sameVideo && startFromBeginning) PlaybackHistory.clear(context, uri)
         lastLoadedUri = key
         // A new video always starts with its controls visible.
         if (!sameVideo) controlsVisible = true
@@ -737,11 +738,12 @@ fun PlayerScreen(
         resumedFromHistory = !sameVideo && !startFromBeginning && start > 0L
         player.setMediaItem(buildItem(uri, subtitleUri), start.coerceAtLeast(0L))
         player.prepare()
-        player.playWhenReady = if (!sameVideo && restorePending && restorePlaying != null) {
-            restorePlaying
-        } else {
-            wasPlaying
-        }
+        player.playWhenReady = playWhenReadyFor(
+            sameVideo = sameVideo,
+            wasPlaying = wasPlaying,
+            restorePending = restorePending,
+            restorePlaying = restorePlaying,
+        )
         if (restorePending) {
             restorePending = false
             onRestoreConsumed()
@@ -752,8 +754,9 @@ fun PlayerScreen(
     // real display name is resolved for the header.
     LaunchedEffect(uri, title) {
         displayTitle = if (uri.scheme == "content" || uri.scheme == "file") {
+            // Issue #5: DISPLAY_NAME comes from another app and is untrusted.
             withContext(Dispatchers.IO) { queryDisplayName(context, uri) }
-                ?.takeIf { it.isNotBlank() }
+                ?.let { UriSafety.safeLabel(it, title) }
                 ?: title
         } else {
             title
@@ -2413,10 +2416,11 @@ private fun trackLabel(format: Format, fallback: String): String {
     val language = format.language
         ?.takeIf { it.isNotBlank() && it != "und" }
         ?.let { runCatching { Locale(it).displayLanguage }.getOrNull() }
+    // Issue #5: a provider-supplied track label is untrusted text.
     val label = listOfNotNull(
-        format.label?.takeIf { it.isNotBlank() },
+        format.label?.takeIf { it.isNotBlank() }?.let { UriSafety.safeLabel(it, "") },
         language,
-    ).distinct().joinToString(" · ")
+    ).filter { it.isNotBlank() }.distinct().joinToString(" · ")
     return label.ifBlank { fallback }
 }
 
