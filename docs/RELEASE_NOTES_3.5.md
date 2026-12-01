@@ -1,0 +1,204 @@
+# SK PLAYER 3.5 — RELEASE NOTES
+
+## SK Player 3.5 (versionCode 25)
+
+Release date: 2026-12-01 (build date of the verified APK).
+Package: `com.skplayer.app` (unchanged). minSdk 26, targetSdk 34.
+Upgrade: **blocked** — the debug signature differs from the shipped 3.4 APK
+(BUG18), so a clean install is required until the original key is supplied. Once
+signed with the 3.4 key, the package name, the preference files and the one-time
+migrations are unchanged, so no user data is lost.
+
+## Release candidate (this revision)
+
+Fixes from the external review plus a fresh thirteen-layer audit. 134 unit tests
+(was 94), 0 failures; lint 0/0.
+
+**Credential protection (R10)**
+
+- Diagnostic URLs now keep only scheme, host, port and path. The whole query
+  string and fragment are removed, so no parameter name can be bypassed:
+  percent-encoded introducers (`%3F`, `%23`), matrix parameters
+  (`;jsessionid=…`), unknown vendor names (`hdnts`, `_sg`) and secret assignments
+  inside the path (`/dl/token=…`) are all covered.
+- Header values are redacted by shape, so an unknown vendor header
+  (`X-Subsonic-Token: …`) is redacted too; bare JWTs and `Basic`/`Bearer`/`Digest`
+  values are redacted anywhere in the text.
+- Playback URLs are untouched — only diagnostics are sanitised.
+
+**Playback session restoration (R11)**
+
+- The chosen external subtitle, aspect mode, speed, paused/playing state, queue,
+  queue index and position all come back after process death.
+- The saved instance state now carries a compact 7-field summary instead of the
+  whole queue (a 500-item queue no longer risks `TransactionTooLargeException`);
+  the queue itself stays in the durable record and the two are merged on restore.
+- Deleted files, revoked permission, unavailable storage and corrupted saved
+  state produce a clear message and never a broken player.
+- A restore that completes late can no longer replace a video you already opened.
+
+**Other fixes found by the same audit**
+
+- Going to the background while already in Picture-in-Picture no longer pauses
+  playback.
+- Pinch zoom, brightness and volume can no longer receive NaN/Infinite values
+  from a zero-sized surface.
+- The durable session record is excluded from cloud backup and device transfer,
+  and "Clear playback history" now clears it too.
+- A failed screenshot publish leaves no orphan MediaStore row; two screenshots in
+  the same second no longer collide.
+- A failed media-library query is reported as an error with Retry instead of an
+  empty library.
+- The permission screen is fully English again.
+
+**Signing**
+
+- The debug APK is signed with this build machine's debug key
+  (`044a7cd3…90c2`). Debug keys are per machine: install with `adb install -r`
+  after uninstalling any earlier build. The release APK remains **unsigned**
+  (BUG18).
+
+## Overnight stability build (previous revision)
+
+Additional fixes after a fresh autonomous audit:
+
+- Hidden-folder migration keeps unresolved names and merges stored keys; a
+  partial scan can no longer erase hidden state (R01).
+- Credential/secret redaction now covers `Authorization`/`Cookie` headers,
+  `password=`/`api_key=` text, fragment tokens and scheme-less `user:pass@`;
+  links with credentials show a warning (R02).
+- Completed videos keep a durable watched record; they never resume into the
+  credits (R03).
+- The player listener reads the current media identity at event time (R04).
+- The transport overflow suspends auto-hide and cannot vanish underneath the
+  menu (R05).
+- Double-tap validation is two-dimensional (R06).
+- The exact local video and position are restored after process death (R07).
+- A failed background library refresh shows a Retry snackbar (R08).
+- The transport deck is sized from the width actually available (R09).
+- Additionally: external-intent Back returns to the library, insecure-banner
+  dismissal is per link, folder naming is O(n), history is bounded to 500
+  records, pending MediaStore rows are ignored, and content-URI titles resolve
+  to the real display name.
+
+## Re-audit build (previous revision)
+
+An independent review of the first 3.5 package found 18 defects. This build fixes
+all of them:
+
+- **Transport deck** — one Play/Pause at a time (BUG01); the deck is computed
+  from the screen width so it fits 320dp with 48dp targets and an overflow for
+  previous/next/PiP/aspect (BUG02, BUG08).
+- **Gestures** — releasing a 2x long press no longer toggles the controls
+  (BUG03); a double tap needs both taps close together and in the same third of
+  the screen before it seeks (BUG04); all-active-gesture auto-hide suspension
+  (BUG06).
+- **Playback** — locking keeps zoom/pan (BUG05); 5 s resume checkpoints plus
+  ON_PAUSE/ON_STOP/dispose saves (BUG09); finished videos restart instead of
+  resuming into the credits (BUG11); ±10 s disabled for non-seekable media
+  (BUG17).
+- **Library** — hidden folders removed from Continue watching and its queue
+  (BUG10); hidden-folder migration waits for a successful scan (BUG14); negative
+  MediaStore bucket ids no longer merge folders (BUG15); cached-refresh failures
+  are reported (BUG16).
+- **Privacy** — URL credentials, query tokens, cloud signatures and bearer
+  values are redacted everywhere (BUG12); insecure HTTP is flagged for external
+  intents too (BUG13).
+- **Accessibility** — the seek bar supports `setProgress` and 10 s step actions
+  (BUG07).
+- **Signing** — the 3.4 and 3.5 debug APKs use different keys; see "Known
+  limitations" (BUG18).
+
+## Highlights
+
+### Player
+
+- Horizontal swipe-to-seek now moves a predictable, bounded window (90 s)
+  instead of a duration-dependent slice.
+- The centre of the screen no longer changes playback speed by accident.
+- Brightness gestures start from the real device brightness, even with
+  auto-brightness on.
+- Subtitles stay readable above the transport deck.
+- Screenshots are clean (no controls or overlays) and are saved to
+  `Pictures/SK Player Captures`.
+- Locked screens no longer exit on Back; the unlock overlay hides itself.
+- Explicit orientation control (Auto / Landscape / Portrait); portrait clips
+  are no longer forced landscape.
+- Sleep timer shows a live countdown and can be cancelled.
+- Live streams show `LIVE` and disable seeking.
+- Headphones unplugged pauses playback; backgrounding pauses playback unless in
+  Picture-in-Picture.
+- PiP failures are reported instead of silently ignored.
+
+### Library
+
+- Folders are identified by their stable MediaStore bucket id, so two folders
+  with the same name stay separate.
+- Hidden folders no longer appear in search; each one can be restored
+  individually, or all at once.
+- New "Continue watching" row, five sort orders, per-folder actions menu and a
+  proper empty-folder state.
+- The library follows MediaStore changes automatically and refreshes after
+  returning from system settings.
+- "Clear playback history" added to settings.
+
+### Network
+
+- One URL validator for pasted links and external intents; unsupported schemes
+  are rejected with a specific message.
+- Unencrypted HTTP links show a warning before playback.
+- Connecting state can be cancelled; live streams are labelled.
+
+### Privacy and security
+
+- Playback history keys are SHA-256 hashes instead of raw URIs; legacy entries
+  migrate automatically.
+- Player errors no longer expose embedded credentials.
+- Resume data and library preferences are excluded from cloud backup and
+  device transfer.
+- Cleartext traffic is limited to user-supplied links via a documented network
+  security configuration.
+
+### Accessibility and UI
+
+- Primary touch targets raised to 48 dp (44 dp minimum), smallest control label
+  raised to 9 sp.
+- Contrast of selected controls raised from 2.3:1 to 7.6:1; seek bar and
+  play/pause publish accessibility progress and state.
+- Design tokens for spacing, radii, sizing and elevation.
+
+## Known limitations
+
+- Runtime verification on Android 8–15, media-format playback, PiP, TalkBack
+  and performance profiling are **not** covered in this build environment (no
+  device or emulator). See docs/FINAL_AUDIT_REPORT.md.
+- The release APK in `artifacts/` is **unsigned**: no release keystore exists in
+  this project. It cannot be installed as-is.
+- **Signing mismatch (BUG18):** the shipped 3.4 debug APK is signed with
+  `9f93d779…d3ed`, this 3.5 debug APK with `536bd0ae…9e71`. Installing 3.5 over
+  an installed 3.4 build fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Use the
+  original 3.4 key (or a user-authorized release key) for an in-place upgrade;
+  no key was generated, replaced or overwritten.
+- `targetSdk` stays at 34 because compileSdk 34 is the installed platform.
+- R8/resource shrinking remains disabled (unchanged from 3.4).
+
+## Artefacts
+
+| File | Size | SHA-256 |
+|---|---:|---|
+| `artifacts/SK-Player-3.5-debug.apk` | 19,565,703 B | `c635f066951e2a757d654518f8c9603c6e542a3748b02bad57b22c64cd842dc6` |
+| `artifacts/SK-Player-3.5-release-unsigned.apk` | 13,759,142 B | `d75ab70788b0b93edb3147e4426b1581aa98a40beecd05b625c6327411b25e8f` |
+| `artifacts/SK-Player-3.5-androidTest.apk` | 1,061,289 B | `2c5c127b3ff114b227683c4650f954264071d02ccd866158635f4b628a98cdc1` |
+
+Debug APK is signed with this build machine's Android debug key
+(`CN=Android Debug`, SHA-256 `044a7cd3432c093c4fe3a953519e12cbf46397bd3cd000c2a38cce6d3f5690c2`)
+for physical-device testing only. Debug keys are generated per machine, so this
+APK does not upgrade any earlier debug install.
+
+## Verification summary
+
+- 134 JVM unit tests, 0 failures; 2 Compose UI tests compiled.
+- Lint: 0 errors, 0 warnings.
+- `assembleDebug`, `assembleRelease`, `assembleDebugAndroidTest`: successful.
+- 271 checklist items: 196 PASS, 74 BLOCKED (device-only or signing), 1 N/A.
+- 66 of 67 audit findings fixed; 1 documented limitation (BUG18).

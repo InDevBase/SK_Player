@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    P3-049: playback history and library state are device-local.
+    Resume positions can contain stream titles (and were the only place a raw
+    URI was ever stored in 3.4), so they are excluded from cloud backup and
+    from device-to-device transfer. The durable playback session (sk_session)
+    holds a raw video URI as well and is excluded for the same reason.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="sk_positions.xml" />
+    <exclude domain="sharedpref" path="skplayer_library.xml" />
+    <!-- S-14: the durable playback session stores the video URI, which is as
+         private as the resume history it belongs to. -->
+    <exclude domain="sharedpref" path="sk_session.xml" />
+</full-backup-content>

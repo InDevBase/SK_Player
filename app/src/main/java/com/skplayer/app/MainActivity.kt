@@ -1,0 +1,730 @@
+package com.skplayer.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Rect
+import android.net.Uri
+import android.app.PictureInPictureParams
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.util.Rational
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.skplayer.app.data.ItemAvailability
+import com.skplayer.app.data.PlaybackSession
+import com.skplayer.app.data.SessionItem
+import com.skplayer.app.data.SessionRestore
+import com.skplayer.app.data.SessionStore
+import com.skplayer.app.data.SessionSummary
+import com.skplayer.app.data.UriSafety
+import com.skplayer.app.data.VideoItem
+import com.skplayer.app.ui.LibraryScreen
+import com.skplayer.app.ui.NetworkStreamScreen
+import com.skplayer.app.ui.PlayerScreen
+import com.skplayer.app.ui.nextRepeatIndex
+import com.skplayer.app.ui.pipRatio
+import com.skplayer.app.ui.SKLogo
+import com.skplayer.app.ui.theme.SKPlayerTheme
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+
+    private var externalUri by mutableStateOf<Uri?>(null)
+    private var pickedUri by mutableStateOf<Uri?>(null)
+    private var permissionGranted by mutableStateOf(false)
+    private var networkOpen by mutableStateOf(false)
+    private var networkInitialUrl by mutableStateOf<String?>(null)
+    private var streamUrl by mutableStateOf<String?>(null)
+    private var resumeTick by mutableStateOf(0)
+    private var playbackActive = false
+    private var pipVideoWidth = 0
+    private var pipVideoHeight = 0
+    private var pipActive by mutableStateOf(false)
+    private var hasResumedOnce = false
+    private var permissionDenied by mutableStateOf(false)
+    // True when the activity was started by another app's VIEW intent, so Back
+    // should leave the app instead of returning to the library.
+    private var launchedExternally = false
+    // R07: the local playback session is activity state so it can be written to
+    // the saved instance state and restored after process death.
+    private var selectedVideo by mutableStateOf<VideoItem?>(null)
+    private var playQueue by mutableStateOf<List<VideoItem>>(emptyList())
+    private var queueIndex by mutableStateOf(-1)
+    private var startOverNext by mutableStateOf(false)
+
+    // Final release gate (Task 2): everything below is part of the durable
+    // playback session and is snapshotted from the player.
+    private val sessionStore by lazy { SessionStore(this) }
+    private var sessionPositionMs = 0L
+    private var sessionPlaying = false
+    private var sessionSpeed = 1f
+    private var sessionSubtitle: String? = null
+    private var sessionAspect: String? = null
+    private var restorePositionMs: Long? = null
+    private var restorePlaying: Boolean? = null
+    private var restoreSpeed: Float? = null
+    private var restoreAspect: String? = null
+    private var restoreSubtitle: String? = null
+    private var restorePending = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        launchedExternally = intent?.action == Intent.ACTION_VIEW
+        // P2-014/P2-015: survive process death and Activity recreation.
+        savedInstanceState?.let { state ->
+            state.getString(STATE_EXTERNAL)?.let { externalUri = Uri.parse(it) }
+            state.getString(STATE_PICKED)?.let { pickedUri = Uri.parse(it) }
+            state.getString(STATE_STREAM)?.let { streamUrl = it }
+            networkInitialUrl = state.getString(STATE_NETWORK_INITIAL)
+            networkOpen = state.getBoolean(STATE_NETWORK_OPEN, false)
+            // Task 2: the saved instance state carries only the compact
+            // summary (index/position/state/speed/settings). The queue comes
+            // from the durable record, which keeps the Bundle small.
+            val summary = SessionSummary.decode(state.getString(STATE_SESSION))
+            val durable = runCatching { sessionStore.load() }.getOrNull()
+            SessionSummary.merge(summary, durable)?.let { session ->
+                applySession(session)
+            }
+        }
+        externalUri = externalUri ?: extractVideoUri(intent)
+        permissionGranted = hasVideoPermission(this)
+        // A durable restore only happens on a genuine cold start; a rotation or
+        // an external VIEW intent must not overwrite what the user is doing.
+        if (savedInstanceState == null && externalUri == null && streamUrl == null && pickedUri == null) {
+            restoreDurably()
+        }
+        setContent {
+            SKPlayerTheme {
+                val context = this@MainActivity
+
+                val permissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions()
+                ) {
+                    permissionGranted = hasVideoPermission(context)
+                    permissionDenied = !permissionGranted
+                }
+
+                val videoPicker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument()
+                ) { picked ->
+                    if (picked != null) {
+                        runCatching {
+                            context.contentResolver.takePersistableUriPermission(
+                                picked,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                        pickedUri = picked
+                    }
+                }
+
+                val external = externalUri
+                val picked = pickedUri
+                val stream = streamUrl
+                val libraryState = rememberSaveableStateHolder()
+
+                when {
+                    external != null -> PlayerScreen(
+                        uri = external,
+                        title = playerTitle(external),
+                        onBack = {
+                            externalUri = null
+                            // A video handed to us by another app returns to
+                            // that app; a video opened while we were already
+                            // running returns to the library instead of closing.
+                            if (launchedExternally) finish()
+                        },
+                        pipActive = pipActive,
+                        // BUG13: external intents get the same insecure warning.
+                        insecureLink = StreamLinks.isInsecure(external.toString()),
+                        onPlaybackActiveChanged = { playbackActive = it },
+                        onVideoDimensionsChanged = { width, height ->
+                            pipVideoWidth = width
+                            pipVideoHeight = height
+                        },
+                    )
+
+                    picked != null -> PlayerScreen(
+                        uri = picked,
+                        title = picked.lastPathSegment?.substringAfterLast('/') ?: "Video",
+                        onBack = { pickedUri = null },
+                        pipActive = pipActive,
+                        onPlaybackActiveChanged = { playbackActive = it },
+                        onVideoDimensionsChanged = { width, height ->
+                            pipVideoWidth = width
+                            pipVideoHeight = height
+                        },
+                    )
+
+                    stream != null -> PlayerScreen(
+                        uri = Uri.parse(stream),
+                        title = streamTitle(stream),
+                        onBack = {
+                            streamUrl = null
+                            networkInitialUrl = stream
+                            networkOpen = true
+                        },
+                        pipActive = pipActive,
+                        insecureLink = StreamLinks.isInsecure(stream),
+                        onPlaybackActiveChanged = { playbackActive = it },
+                        onVideoDimensionsChanged = { width, height ->
+                            pipVideoWidth = width
+                            pipVideoHeight = height
+                        },
+                    )
+
+                    networkOpen -> NetworkStreamScreen(
+                        initialUrl = networkInitialUrl,
+                        onPlay = { url ->
+                            streamUrl = url
+                            networkInitialUrl = url
+                            networkOpen = false
+                        },
+                        onBack = {
+                            networkOpen = false
+                            networkInitialUrl = null
+                        }
+                    )
+
+                    !permissionGranted -> PermissionScreen(
+                        denied = permissionDenied,
+                        onGrant = {
+                            permissionDenied = false
+                            permissionLauncher.launch(requiredPermissions())
+                        },
+                        onChooseFile = { videoPicker.launch(arrayOf("video/*")) },
+                        onSettings = { openAppSettings() },
+                        onPlayLink = {
+                            networkInitialUrl = null
+                            networkOpen = true
+                        }
+                    )
+
+                    else -> {
+                        val current = selectedVideo
+                        if (current == null) {
+                            libraryState.SaveableStateProvider("library") {
+                                LibraryScreen(
+                                    onOpen = { item, list, fromStart ->
+                                        playQueue = list
+                                        queueIndex = list.indexOfFirst { it.id == item.id }
+                                        startOverNext = fromStart
+                                        selectedVideo = item
+                                        sessionPositionMs = 0L
+                                        sessionPlaying = true
+                                        sessionSubtitle = null
+                                        restorePending = false
+                                        persistSession()
+                                    },
+                                    onPickFile = { videoPicker.launch(arrayOf("video/*")) },
+                                    onOpenNetwork = { url ->
+                                        networkInitialUrl = url
+                                        networkOpen = true
+                                    },
+                                    clipboardTick = resumeTick,
+                                )
+                            }
+                        } else {
+                            PlayerScreen(
+                                uri = current.uri,
+                                title = current.name,
+                                onBack = {
+                                    selectedVideo = null
+                                    playQueue = emptyList()
+                                    queueIndex = -1
+                                    startOverNext = false
+                                    restorePending = false
+                                    restorePositionMs = null
+                                    restorePlaying = null
+                                    restoreSubtitle = null
+                                    sessionStore.clear()
+                                },
+                                startFromBeginning = startOverNext,
+                                restorePositionMs = if (restorePending) restorePositionMs else null,
+                                restorePlaying = if (restorePending) restorePlaying else null,
+                                restoreSpeed = if (restorePending) restoreSpeed else null,
+                                restoreAspectMode = if (restorePending) restoreAspect else null,
+                                restoreSubtitleUri = if (restorePending) restoreSubtitle else null,
+                                onSessionSnapshot = { position, playing, speed, subtitle, aspect ->
+                                    sessionPositionMs = position
+                                    sessionPlaying = playing
+                                    sessionSpeed = speed
+                                    sessionSubtitle = subtitle
+                                    sessionAspect = aspect
+                                    persistSession()
+                                },
+                                onRestoreConsumed = {
+                                    restorePending = false
+                                    restorePositionMs = null
+                                    restorePlaying = null
+                                    restoreSpeed = null
+                                    restoreAspect = null
+                                    restoreSubtitle = null
+                                },
+                                hasNext = playQueue.getOrNull(queueIndex + 1) != null,
+                                onPlayNext = {
+                                    val next = playQueue.getOrNull(queueIndex + 1)
+                                    if (next != null) {
+                                        queueIndex += 1
+                                        startOverNext = false
+                                        sessionPositionMs = 0L
+                                        sessionPlaying = true
+                                        sessionSubtitle = null
+                                        selectedVideo = next
+                                        persistSession()
+                                    }
+                                },
+                                hasPrev = queueIndex > 0,
+                                onRepeatAdvance = nextRepeatIndex(queueIndex, playQueue.size)?.let { index ->
+                                    {
+                                        queueIndex = index
+                                        startOverNext = true
+                                        sessionPositionMs = 0L
+                                        sessionPlaying = true
+                                        sessionSubtitle = null
+                                        selectedVideo = playQueue[index]
+                                        persistSession()
+                                    }
+                                },
+                                onPlayPrev = {
+                                    val prev = playQueue.getOrNull(queueIndex - 1)
+                                    if (prev != null) {
+                                        queueIndex -= 1
+                                        startOverNext = false
+                                        sessionPositionMs = 0L
+                                        sessionPlaying = true
+                                        sessionSubtitle = null
+                                        selectedVideo = prev
+                                        persistSession()
+                                    }
+                                },
+                                pipActive = pipActive,
+                                onPlaybackActiveChanged = { playbackActive = it },
+                                onVideoDimensionsChanged = { width, height ->
+                                    pipVideoWidth = width
+                                    pipVideoHeight = height
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        externalUri?.let { outState.putString(STATE_EXTERNAL, it.toString()) }
+        pickedUri?.let { outState.putString(STATE_PICKED, it.toString()) }
+        streamUrl?.let { outState.putString(STATE_STREAM, it) }
+        networkInitialUrl?.let { outState.putString(STATE_NETWORK_INITIAL, it) }
+        outState.putBoolean(STATE_NETWORK_OPEN, networkOpen)
+        // Write the durable record first, then store a few hundred bytes of
+        // volatile state. Never the whole queue: a 500-item session in a
+        // Bundle risks TransactionTooLargeException.
+        persistSession()
+        currentSession()?.let { session ->
+            outState.putString(STATE_SESSION, SessionSummary.from(session).encode())
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // A checkpoint may have arrived since the last write; make the durable
+        // record match what the user saw when the app left the screen.
+        persistSession()
+    }
+
+    private fun currentSession(): PlaybackSession? {
+        val video = selectedVideo ?: return null
+        val items = if (playQueue.isEmpty()) {
+            listOf(SessionItem.from(video))
+        } else {
+            playQueue.map(SessionItem::from)
+        }
+        if (items.isEmpty()) return null
+        val index = when {
+            queueIndex in items.indices -> queueIndex
+            else -> items.indexOfFirst { it.id == video.id }.coerceAtLeast(0)
+        }
+        return PlaybackSession(
+            items = items,
+            index = index,
+            positionMs = sessionPositionMs,
+            playing = sessionPlaying,
+            speed = sessionSpeed,
+            subtitleUri = sessionSubtitle,
+            aspectMode = sessionAspect,
+        )
+    }
+
+    private fun persistSession() {
+        val session = currentSession()
+        if (session == null) sessionStore.clear() else sessionStore.save(session)
+    }
+
+    private fun applySession(session: PlaybackSession) {
+        val items = session.items.mapNotNull { item ->
+            runCatching { item.toVideoItem() }.getOrNull()
+        }
+        if (items.isEmpty()) return
+        playQueue = items
+        queueIndex = session.index.coerceIn(0, items.lastIndex)
+        selectedVideo = items[queueIndex]
+        sessionPositionMs = session.positionMs
+        sessionPlaying = session.playing
+        sessionSpeed = session.speed
+        sessionSubtitle = session.subtitleUri
+        sessionAspect = session.aspectMode
+        restorePositionMs = session.positionMs
+        restorePlaying = session.playing
+        restoreSpeed = session.speed
+        restoreAspect = session.aspectMode
+        restoreSubtitle = session.subtitleUri
+        restorePending = true
+    }
+
+    /**
+     * Cold-start restoration. Every candidate is probed on the IO dispatcher so
+     * a deleted file, a revoked permission or unavailable storage never blocks
+     * the UI thread and never reopens a broken entry.
+     */
+    private fun restoreDurably() {
+        lifecycleScope.launch {
+            val stored = withContext(Dispatchers.IO) {
+                runCatching { sessionStore.load() }.getOrNull()
+            } ?: return@launch
+            val plan = withContext(Dispatchers.IO) {
+                SessionRestore.plan(stored) { probeAvailability(it) }
+            }
+            plan.message()?.let { message ->
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+            }
+            val restored = plan.session
+            if (restored == null) {
+                sessionStore.clear()
+                return@launch
+            }
+            // S-17: the probe runs off the main thread. If the user already
+            // opened something while it was running, their choice wins — a late
+            // restore must never replace what is on screen.
+            val userAlreadyActed = selectedVideo != null || externalUri != null ||
+                pickedUri != null || streamUrl != null
+            if (userAlreadyActed) return@launch
+            applySession(restored)
+        }
+    }
+
+    private fun probeAvailability(uriString: String): ItemAvailability {
+        val uri = runCatching { Uri.parse(uriString) }.getOrNull()
+            ?: return ItemAvailability.MISSING
+        return when (uri.scheme?.lowercase()) {
+            "http", "https", "rtsp", "rtmp", "udp" -> ItemAvailability.AVAILABLE
+            "content" -> runCatching {
+                contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
+            }.fold(
+                onSuccess = { open ->
+                    if (open) ItemAvailability.AVAILABLE else ItemAvailability.MISSING
+                },
+                onFailure = { error ->
+                    when (error) {
+                        is SecurityException -> ItemAvailability.PERMISSION_DENIED
+                        is FileNotFoundException -> ItemAvailability.MISSING
+                        is IOException -> ItemAvailability.STORAGE_UNAVAILABLE
+                        else -> ItemAvailability.STORAGE_UNAVAILABLE
+                    }
+                },
+            )
+            "file", null -> {
+                val path = uri.path ?: return ItemAvailability.MISSING
+                val file = File(path)
+                when {
+                    !file.exists() -> ItemAvailability.MISSING
+                    !file.canRead() -> ItemAvailability.PERMISSION_DENIED
+                    else -> ItemAvailability.AVAILABLE
+                }
+            }
+            else -> ItemAvailability.AVAILABLE
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        permissionGranted = hasVideoPermission(this)
+        if (hasResumedOnce) resumeTick++
+        hasResumedOnce = true
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pipActive = isInPictureInPictureMode
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!playbackActive || isInPictureInPictureMode) return
+        // Android 12+ uses setAutoEnterEnabled; older releases enter PiP here.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
+        enterPipFromActivity()
+    }
+
+    private fun enterPipFromActivity() {
+        val builder = PictureInPictureParams.Builder()
+        pipRatio(pipVideoWidth, pipVideoHeight)?.let { (w, h) ->
+            builder.setAspectRatio(Rational(w, h))
+        }
+        val rect = Rect()
+        if (window.decorView.getGlobalVisibleRect(rect)) {
+            runCatching { builder.setSourceRectHint(rect) }
+        }
+        runCatching { enterPictureInPictureMode(builder.build()) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractVideoUri(intent)?.let { externalUri = it }
+    }
+
+    private fun openAppSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null)
+        )
+        startActivity(intent)
+    }
+
+    /** P3-033/P3-034/P3-035: one validator for every external entry point. */
+    private fun extractVideoUri(intent: Intent?): Uri? {
+        if (intent?.action != Intent.ACTION_VIEW) return null
+        val data = intent.data ?: return null
+        val raw = data.toString()
+        if (!StreamLinks.acceptsExternal(data.scheme, intent.type, raw)) return null
+        return data
+    }
+
+    private companion object {
+        const val STATE_EXTERNAL = "state_external_uri"
+        const val STATE_PICKED = "state_picked_uri"
+        const val STATE_STREAM = "state_stream_url"
+        const val STATE_NETWORK_INITIAL = "state_network_initial"
+        const val STATE_NETWORK_OPEN = "state_network_open"
+        const val STATE_SESSION = "state_playback_session_summary_v1"
+    }
+}
+
+private fun playerTitle(uri: Uri): String {
+    val scheme = uri.scheme?.lowercase()
+    if (scheme == "http" || scheme == "https" || scheme == "rtsp") {
+        return streamTitle(uri.toString())
+    }
+    return uri.lastPathSegment?.substringAfterLast('/') ?: "Video"
+}
+
+private fun streamTitle(url: String): String {
+    val parsed = Uri.parse(url)
+    val last = parsed.lastPathSegment
+        ?.substringBefore('?')
+        ?.takeIf { it.isNotBlank() && it != "/" }
+    // Titles come from the path, which can also carry opaque tokens.
+    return UriSafety.sanitize(last ?: parsed.host ?: "Network stream")
+}
+
+/**
+ * P3-030/P4-074: the permission set for each storage model, in one place so it
+ * can be unit tested without a device.
+ *
+ * InlinedApi is safe here: the constants are only permission name strings and
+ * the caller always branches on [Build.VERSION.SDK_INT] before using them.
+ */
+object PermissionPolicy {
+    @SuppressLint("InlinedApi")
+    fun required(sdkInt: Int): Array<String> = when {
+        sdkInt >= 34 -> arrayOf(
+            Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+        )
+        sdkInt >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_VIDEO)
+        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+}
+
+private fun requiredPermissions(): Array<String> =
+    PermissionPolicy.required(Build.VERSION.SDK_INT)
+
+private fun hasVideoPermission(context: Context): Boolean {
+    fun granted(permission: String) =
+        ContextCompat.checkSelfPermission(context, permission) ==
+            PackageManager.PERMISSION_GRANTED
+
+    return when {
+        Build.VERSION.SDK_INT >= 34 -> granted(Manifest.permission.READ_MEDIA_VIDEO) ||
+            granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        Build.VERSION.SDK_INT >= 33 -> granted(Manifest.permission.READ_MEDIA_VIDEO)
+        else -> granted(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+}
+
+@Composable
+private fun PermissionScreen(
+    denied: Boolean,
+    onGrant: () -> Unit,
+    onChooseFile: () -> Unit,
+    onSettings: () -> Unit,
+    onPlayLink: () -> Unit
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF060D18), Color(0xFF0B1B2E))
+                )
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            SKLogo(size = 92.dp)
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "SK Player",
+                color = Color(0xFFF7FBFF),
+                fontSize = 30.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                "PREMIUM OFFLINE PLAYBACK",
+                color = Color(0xFF43B5FF),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Spacer(Modifier.height(28.dp))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color(0xFF0D1A2B))
+                    .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(24.dp))
+                    .padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    "Storage access",
+                    color = Color(0xFFF7FBFF),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Storage access is needed to list the videos on this phone. You can also open a single video below with 'Choose video'.",
+                    color = Color(0xB3C9D8EC),
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = onGrant,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Grant access") }
+                if (denied) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "If the permission prompt no longer appears, allow video access from the app settings below.",
+                        color = Color(0xB3C9D8EC),
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onChooseFile,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Choose video") }
+                Spacer(Modifier.height(2.dp))
+                TextButton(onClick = onPlayLink) { Text("Play a network link") }
+                Spacer(Modifier.height(2.dp))
+                TextButton(onClick = onSettings) { Text("Open app settings") }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Local video · Subtitles · Picture-in-picture",
+                color = Color(0x66C9D8EC),
+                fontSize = 10.sp,
+            )
+        }
+    }
+}
+
+/** Rebuilds a library item from a durable session record. */
+private fun SessionItem.toVideoItem(): VideoItem = VideoItem(
+    id = id,
+    uri = Uri.parse(uri),
+    name = name,
+    durationMs = 0L,
+    sizeBytes = 0L,
+)

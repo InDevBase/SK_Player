@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    P3-056: the app plays direct http(s), HLS, DASH and RTSP links that users
+    paste themselves. Cleartext HTTP therefore has to stay possible, but it is
+    opt-in per URL, surfaced with an in-app warning (P3-044) and never used for
+    the app's own traffic - the app has no backend and makes no other requests.
+    Certificate validation stays at the platform default: no custom trust
+    anchors and no user-added CAs are trusted.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <!-- Cleartext is required only for user-supplied stream URLs; the app itself
+         makes no other requests. See P3-056 in docs/SECURITY_AUDIT.md. -->
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

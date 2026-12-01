@@ -1,0 +1,85 @@
+package com.skplayer.app.ui
+
+internal fun nextRepeatIndex(index: Int, size: Int): Int? =
+    if (size > 1 && index in 0 until size) (index + 1) % size else null
+
+internal fun pipRatio(width: Int, height: Int): Pair<Int, Int>? = when {
+    width <= 0 || height <= 0 -> null
+    width * 100L > height * 239L -> 239 to 100
+    height * 100L > width * 239L -> 100 to 239
+    else -> width to height
+}
+
+/**
+ * Single source of truth for the small playback status chip.
+ * Returning null means "show nothing"; the chip is never driven by a hide timer.
+ */
+fun playbackStatusText(
+    isNetwork: Boolean,
+    playbackStarted: Boolean,
+    showInitHint: Boolean,
+    buffering: Boolean,
+    hasError: Boolean,
+): String? {
+    if (hasError) return null
+    if (isNetwork && !playbackStarted) return "Connecting…"
+    if (!isNetwork && !playbackStarted && showInitHint) return "Preparing video…"
+    if (isNetwork && playbackStarted && buffering) return "Buffering…"
+    return null
+}
+
+/**
+ * Automatic PiP is only allowed for active playback: never paused, ended,
+ * errored or while already in PiP.
+ */
+fun shouldAutoEnterPip(
+    isPlaying: Boolean,
+    isPrepared: Boolean,
+    hasError: Boolean,
+    inPip: Boolean,
+): Boolean = isPlaying && isPrepared && !hasError && !inPip
+
+/**
+ * BUG06: the auto-hide timer may only run when nothing is being touched.
+ * Any active gesture (seek, brightness, volume, pinch), a long press, a panel
+ * or the lock screen suspends it.
+ */
+fun shouldAutoHide(
+    playing: Boolean,
+    controlsVisible: Boolean,
+    gestureActive: Boolean,
+    longPress: Boolean,
+    panelOpen: Boolean,
+    locked: Boolean,
+    inPip: Boolean,
+): Boolean = playing && controlsVisible && !gestureActive && !longPress &&
+    !panelOpen && !locked && !inPip
+
+/**
+ * BUG01: the large centre play affordance is only usable while the bottom deck
+ * is hidden, so the two Play/Pause controls are never on screen together.
+ */
+fun showsCentrePlay(
+    controlsVisible: Boolean,
+    playing: Boolean,
+    locked: Boolean,
+    inPip: Boolean,
+    prepared: Boolean,
+    gestureActive: Boolean,
+    hasError: Boolean,
+): Boolean = !controlsVisible && !playing && !locked && !inPip && prepared &&
+    !gestureActive && !hasError
+
+/**
+ * P1-067: the sleep control states both the chosen duration and the live
+ * remaining time, so it is never a stale label.
+ */
+fun sleepMenuLabel(minutes: Int, remainingSec: Long): String = when {
+    minutes <= 0 -> "Sleep timer"
+    remainingSec <= 0L -> "Sleep · ${minutes} min"
+    else -> {
+        val mins = remainingSec / 60L
+        val secs = remainingSec % 60L
+        "Sleep · $mins:${secs.toString().padStart(2, '0')} left"
+    }
+}

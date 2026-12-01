@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    P3-049 (Android 12+): keep playback history out of cloud backup and out of
+    device-to-device transfer. Library preferences are rebuilt from MediaStore.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="sk_positions.xml" />
+        <exclude domain="sharedpref" path="skplayer_library.xml" />
+        <exclude domain="sharedpref" path="sk_session.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="sk_positions.xml" />
+        <exclude domain="sharedpref" path="skplayer_library.xml" />
+        <exclude domain="sharedpref" path="sk_session.xml" />
+    </device-transfer>
+</data-extraction-rules>

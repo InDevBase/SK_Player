@@ -1,0 +1,203 @@
+# SK PLAYER — WORK PROGRESS
+
+## Session 2 — release candidate (this run)
+
+- Authorisation: unattended continuation after a session reset (up to 8 h).
+- Baseline: the stability snapshot (`SK_PLAYER_3.5_STABILITY.zip`, 94 tests).
+- Current stage: **release candidate delivered**; production gate still BLOCKED
+  on device verification, a release keystore and a dependency scan.
+
+### What this run did
+
+| Step | Result |
+|---|---|
+| Context recovery | All markdown, `verification/`, sources, tests, artefacts inspected; prior PASS claims re-checked against code |
+| Task A — credential protection (R10) | `UriSafety` rewritten; 12 new adversarial tests |
+| Task B — session restoration (R11) | `SessionSummary` + merge + subtitle restore; 9 new tests |
+| Adversarial audit round 5 | 9 further defects found and fixed (S-14…S-18, U-01, U-02, L-01, L-02) |
+| Second review pass | No new actionable defect in the verifiable code paths |
+| Full verification | Clean build, 134/134 tests, lint 0/0, debug + androidTest + unsigned release APKs, integrity, checksums |
+| Deliverables | `SK_PLAYER_3.5_RELEASE_CANDIDATE.zip` (120 files), `artifacts/*` + `SHA256SUMS.txt`, `DELIVERY_SHA256.txt`, `DEVICE_ACCEPTANCE_CHECKLIST.md`, updated audit docs |
+
+The archive's own SHA-256 is published beside it as
+`SK_PLAYER_3.5_RELEASE_CANDIDATE.zip.sha256` (a file cannot contain its own hash).
+Inside the archive the APKs verify with `sha256sum -c artifacts/SHA256SUMS.txt`.
+
+### Verified in this run (real output)
+
+| Check | Result |
+|---|---|
+| `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` | BUILD SUCCESSFUL (7m 17s, 123 tasks) |
+| Unit tests | **134 / 134 passed**, 0 failures, 0 errors, 0 skipped |
+| Lint | **0 errors, 0 warnings** (24 informational) |
+| Debug APK | 19,565,703 B — `d2645f96…48f1` |
+| Release APK (unsigned) | 13,759,142 B — `482f7888…e563` |
+| androidTest APK | 1,061,289 B — `2c5c127b…cdc1` |
+| APK metadata | `com.skplayer.app` 3.5 (25), minSdk 26, target 34 |
+| Signing | debug cert `044a7cd3…90c2`, v2 scheme (per-machine debug key) |
+| Integrity | `unzip -t` clean for all three APKs |
+
+### Files changed in this run
+
+| File | Change |
+|---|---|
+| `data/UriSafety.kt` | **new file**; scheme/host/port/path-only diagnostics, shape-based redaction |
+| `data/HistoryKeys.kt` | `UriSafety` moved out; hashing unchanged |
+| `data/PlaybackSession.kt` | `SessionSummary` (compact Bundle payload) + `merge` |
+| `MainActivity.kt` | summary in the instance state, durable merge, subtitle restore, late-restore guard, English permission copy |
+| `ui/PlayerScreen.kt` | `restoreSubtitleUri`, `rememberUpdatedState(inPip)`, gesture maths through `PlayerMath`, per-video banner/tap reset |
+| `ui/PlayerMath.kt` | non-finite guards on brightness/volume/zoom/pan/seek |
+| `ui/LibraryScreen.kt` | clearing history clears the durable session |
+| `data/VideoRepository.kt` | a failed provider query raises instead of reporting an empty library |
+| `ScreenshotStore.kt` | millisecond names, no orphan `IS_PENDING` row |
+| `res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml` | `sk_session` excluded |
+| tests | `DataPolicyTest` (+14), `PlaybackSessionTest` (+9), `PlayerMathTest` (+2) |
+| docs | audit, security, test matrix, checklist, performance, release notes, final report, new device checklist |
+
+### Blockers (unchanged)
+
+1. No device/emulator → 74 device-only checklist items BLOCKED.
+2. BUG18: no 3.4 key; debug keys are per machine, so no in-place upgrade.
+3. No release keystore → release APK unsigned.
+4. No CVE scanner / offline advisory DB (P4-087).
+5. Not a Git repository.
+
+### Exact next action
+
+```bash
+adb install -r artifacts/SK-Player-3.5-debug.apk   # uninstall any earlier build first
+# then work through DEVICE_ACCEPTANCE_CHECKLIST.md D-01 … D-53
+```
+
+
+## Session
+
+- Authorisation: unattended overnight engineering run (up to 8h)
+- Start: 2026-12-01 (UTC)
+- Current stage: **ALL STAGES CLOSED** (1–6 done, 7 gated by design)
+- Baseline: SK Player 3.5, 80 tests, lint 0/0, 196 PASS / 74 BLOCKED / 1 N/A
+
+## Stage status
+
+| Stage | Scope | Status |
+|---|---|---|
+| 1 | R01–R09 remediation + regression tests | **DONE** |
+| 2 | Fresh 13-layer/271-item audit rounds | **DONE** — 4 rounds, 16 new findings, 2 clean passes |
+| 3 | Full verification + SK_PLAYER_3.5_STABILITY.zip | **DONE** |
+| 4 | Professional 4.0 research + master plan | **DONE** (docs) |
+| 5 | Open-source reuse audit | **DONE** (live repo data) |
+| 6 | 4.0 architecture, ADR, UI/UX spec | **DONE** (docs) |
+| 7 | Professional implementation gate | **BLOCKED by design** — stability gate not satisfied (no device, no signing key) |
+| 8 | Continuous QA | **DONE** — see audit rounds |
+
+## Stage 1 — R01–R09 (all DONE)
+
+| ID | Fix | Test |
+|---|---|---|
+| R01 | migration merges stored keys, keeps unresolved names, clears only when resolved | `DataPolicyTest` ×3 |
+| R02 | header/cookie/bearer/assignment/fragment/scheme-less redaction + credential warning | `DataPolicyTest` ×4 (8 total sanitising cases) |
+| R03 | durable completed marker, no resume into credits | resume policy tests |
+| R04 | listener reads current media id (`rememberUpdatedState`) | code evidence |
+| R05 | transport menu state hoisted into the auto-hide policy | `shouldAutoHide` tests |
+| R06 | 2D double-tap distance validation | `doubleTapRejectsAVerticalJumpInsideTheSameZone` |
+| R07 | `PlaybackSession` + activity-level selection saved/restored | `PlaybackSessionTest` ×4 |
+| R08 | refresh failure snackbar with working Retry | code evidence |
+| R09 | deck sized from actual available width (`BoxWithConstraints`) | `TransportPlanTest` ×8 |
+
+## Stage 2 — audit rounds
+
+| Round | Perspective | Findings | Fixed |
+|---|---|---|---|
+| 1 | independent reviewer (R-series) | 9 | 9 |
+| 2 | QA automation / edge cases | 4 (menu auto-hide, banner state, external Back, O(n²) folder names) | 4 |
+| 3 | data/privacy engineer | 3 (unbounded history, pending MediaStore rows, hash formatting) | 3 |
+| 4 | UX/accessibility | 1 (content-URI numeric title) | 1 |
+| Final pass A | release engineer | 0 new actionable | — |
+| Final pass B | independent reviewer | 0 new actionable | — |
+
+Total findings across the whole 3.5 program: **56** (22 + 18 + 9 + 7 + 0 + 0).
+55 fixed, 1 documented/blocked (BUG18).
+
+## Stage 3 — verification (final)
+
+| Check | Command | Result |
+|---|---|---|
+| Clean build + all tasks | `./gradlew -Pandroid.aapt2FromMavenOverride=/opt/android-aapt2/aapt2 clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` | BUILD SUCCESSFUL (1m 28s) |
+| Unit tests | `testDebugUnitTest` | **94 tests, 0 failures, 0 skipped** (8 classes) |
+| Lint | `lintDebug` | **0 errors, 0 warnings** |
+| Debug APK | `assembleDebug` | 19,532,883 B |
+| Release APK | `assembleRelease` | 13,726,322 B, unsigned |
+| Instrumentation APK | `assembleDebugAndroidTest` | 1,061,289 B, 2 Compose tests compiled |
+| APK metadata | `aapt2 dump badging` | com.skplayer.app 3.5 (25), minSdk 26, target 34 |
+| Archive integrity | `unzip -t` | no errors |
+| Signing | `apksigner verify` | debug cert `536bd0ae…9e71` (BUG18 mismatch documented) |
+| Checksums | `sha256sum` | `artifacts/SHA256SUMS.txt` |
+
+Checklist: **196 PASS / 74 BLOCKED / 1 N/A** (271 items) — statuses unchanged;
+12 evidence entries corrected, R-findings folded into their items.
+
+## Files changed in this run
+
+| File | Change |
+|---|---|
+| `ui/TransportPlan.kt` | available-width tiers, 48dp targets |
+| `ui/PlayerMath.kt` | 2D `doubleTapZone`, `isTapCandidate` (kept) |
+| `ui/PlaybackPolicy.kt` | `shouldAutoHide`, `showsCentrePlay` (kept) |
+| `ui/PlayerScreen.kt` | transport menu state, per-URI banner, completion marker, current-media identity, available-width deck, session title, checkpoint, 48dp controls |
+| `ui/LibraryScreen.kt` | O(n) folder naming, refresh Retry snackbar (from previous round, retained) |
+| `data/HistoryKeys.kt` | header/assignment/fragment redaction, fast hex |
+| `data/PlaybackHistory.kt` | completed markers, retention, prune |
+| `data/PlaybackSession.kt` | **new** session serialisation |
+| `data/FolderIdentity.kt` | migration plan with unresolved tracking |
+| `data/VideoRepository.kt` | IS_PENDING filter, history pruning |
+| `MainActivity.kt` | session save/restore, external Back behaviour, sanitised stream title |
+| `ui/NetworkStreamScreen.kt` | credential warning card |
+| tests | `TransportPlanTest` (8), `PlaybackSessionTest` (4), +11 cases in existing suites |
+| docs | audit/checklist/test matrix/perf/security/final/notes + 4.0 set |
+
+## Blockers (unchanged, honestly preserved)
+
+1. No emulator or physical device → all 74 BLOCKED items (gesture feel, PiP,
+   TalkBack, media formats, performance, install/upgrade) stay BLOCKED.
+2. BUG18 signing mismatch (3.4 key unavailable) → no in-place upgrade; no key
+   created or replaced.
+3. No release keystore → release APK unsigned (not installable).
+4. No dependency CVE scanner / advisory DB offline.
+5. Not a Git repository → no diff/commit reference.
+6. compileSdk 34 only → targetSdk 34.
+
+## Exact next command (after hardware is available)
+
+```bash
+adb install -r artifacts/SK-Player-3.5-debug.apk   # clean install until BUG18 is resolved
+# then run docs/TEST_MATRIX.md §5–§6 and record docs/DEVICE_CODEC_RESULTS.md
+```
+
+## Stage 4–6 deliverables
+
+`docs/OPEN_SOURCE_REUSE_AUDIT.md`, `docs/LICENSE_COMPATIBILITY.md`,
+`docs/PLAYBACK_ENGINE_COMPARISON.md`, `docs/CODEC_COMPATIBILITY_MATRIX.md`,
+`docs/SK_PLAYER_4.0_MASTER_PLAN.md`, `docs/SK_PLAYER_4.0_ARCHITECTURE.md`,
+`docs/SK_PLAYER_4.0_CHECKLIST.md`, `docs/ADR_PLAYBACK_ENGINE.md`,
+`docs/PROFESSIONAL_UI_UX_SPEC.md`, root `SK_PLAYER_4.0_MASTER_PLAN.md`.
+
+## Stage 8 — final packaging
+
+| Artefact | Size | SHA-256 |
+|---|---|---|
+| `SK_PLAYER_3.5_STABILITY.zip` | 170 entries | recorded in `DELIVERY_SHA256.txt` (the archive contains this file's siblings, so its own hash cannot live inside it) |
+| `SK-Player-3.5-debug.apk` | 19,532,883 B | `11d2a7818bfef5e204a0020da2966f3b9bd01e3344a2d0c6e43cc027b66ee04d` |
+| `SK-Player-3.5-release-unsigned.apk` | 13,726,322 B | `96b1ccf314a0a90161d5f5954144a97fa518419e41a9bd4ed4e9a1329e11858b` |
+
+Archive checks: `unzip -t` clean, internal `sha256sum -c` OK, no build outputs,
+no keystores, no `local.properties`; only the documented `password=` regex/test
+fixture matches the secret scan.
+
+Final report: `OVERNIGHT_FINAL_REPORT.md`.
+
+## Stage 7 decision
+
+The stability gate is **not** satisfied (device verification and signing are
+blocked). Per the authorisation rules: no experimental code is added to 3.5 and
+the professional implementation does not start. The 3.5 stability snapshot is
+kept isolated in `SK_PLAYER_3.5_STABILITY.zip`.

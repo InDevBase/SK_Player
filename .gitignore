@@ -1,0 +1,26 @@
+# Android / Gradle build output
+build/
+app/build/
+.gradle/
+.kotlin/
+*.iml
+.idea/
+local.properties
+
+# Signing material must never be committed (BUG18 depends on this)
+*.jks
+*.keystore
+keystore.properties
+
+# Large regenerable archives; the release assets are published separately
+SK_PLAYER_3.5_RELEASE_CANDIDATE.zip
+SK_PLAYER_3.5_RELEASE_CANDIDATE.zip.sha256
+SK_PLAYER_3.5_STABILITY.zip
+SK-Player-3.4-debug.apk
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Built APKs are published as release assets, not committed
+artifacts/*.apk
