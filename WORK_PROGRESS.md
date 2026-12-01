@@ -15,6 +15,15 @@ request.
 | #6 | `SessionWriter`: off-thread, latest-write-wins, synchronous flush on stop/save | fixed, 6 tests |
 | #4 | `verification/VERIFICATION_MANIFEST.md` + totals reconciled to 197 / 73 / 1 | fixed |
 
+### Outcome
+
+| Item | Value |
+|---|---|
+| Issues | #1–#6 opened, all closed with evidence |
+| Pull request | #7 (`fix/audit-round-6`) → merged into `main` as `e8c7476` |
+| Round-7 self-review | 3 further defects found and fixed before merge (empty-session encode, window-only equality in the clear rule, check-and-store race in the writer) |
+| Reviewer feedback | none posted before merge (polled 3× over 60 s; 0 reviews, 0 comments) |
+
 ### Verified in this session (real output)
 
 | Check | Result |
