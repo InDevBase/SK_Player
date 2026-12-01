@@ -1,3 +1,3 @@
-c635f066951e2a757d654518f8c9603c6e542a3748b02bad57b22c64cd842dc6  SK-Player-3.5-debug.apk
-d75ab70788b0b93edb3147e4426b1581aa98a40beecd05b625c6327411b25e8f  SK-Player-3.5-release-unsigned.apk
+9c1f0496a83d1703c9b9311eeabd37af4e55630dc6c92fdfefb8c62e2ed2d020  SK-Player-3.5-debug.apk
+0fe1154e1aa47b66c367983ed5bf8675e30f06a9b5e24addc5b0fa1b6c679e8a  SK-Player-3.5-release-unsigned.apk
 2c5c127b3ff114b227683c4650f954264071d02ccd866158635f4b628a98cdc1  SK-Player-3.5-androidTest.apk

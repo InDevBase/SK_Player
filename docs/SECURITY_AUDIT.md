@@ -26,6 +26,7 @@ dependencies. All findings re-checked against the final sources.
 | S-16 | Medium | A screenshot banner and a pending double-tap survived a video switch | Cleared in the media-change reset | FIXED |
 | S-17 | High | A cold-start restore completing late could replace a video the user had already opened | The restore is dropped when a route is already open | FIXED |
 | S-18 | Medium | "Clear playback history" left the durable session record (position + raw URI) behind | The action clears `SessionStore` too | FIXED |
+| S-20 | Medium | Two untrusted UI labels bypassed the sanitiser: another app's `DISPLAY_NAME` (content/file URIs) and a stream's `Format.label` | `UriSafety.safeLabel()` sanitises, bounds and falls back for both surfaces | FIXED |
 | S-19 | Critical | Diagnostic sanitising could be bypassed with encoded query introducers, matrix parameters, path assignments, scheme-less links, unknown vendor headers and bare JWTs (R10) | `UriSafety` keeps only scheme/host/port/path for diagnostics and redacts by shape, not by name list | FIXED |
 
 ## 2. Manifest and component exposure (P3-051 … P3-054)

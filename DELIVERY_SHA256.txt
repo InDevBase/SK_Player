@@ -2,14 +2,15 @@
 # Verify with:  sha256sum -c artifacts/SHA256SUMS.txt   (from the project root)
 # Recommended install order: uninstall any earlier SK Player build first (BUG18).
 
-c635f066951e2a757d654518f8c9603c6e542a3748b02bad57b22c64cd842dc6  artifacts/SK-Player-3.5-debug.apk
-d75ab70788b0b93edb3147e4426b1581aa98a40beecd05b625c6327411b25e8f  artifacts/SK-Player-3.5-release-unsigned.apk
+9c1f0496a83d1703c9b9311eeabd37af4e55630dc6c92fdfefb8c62e2ed2d020  artifacts/SK-Player-3.5-debug.apk
+0fe1154e1aa47b66c367983ed5bf8675e30f06a9b5e24addc5b0fa1b6c679e8a  artifacts/SK-Player-3.5-release-unsigned.apk
 2c5c127b3ff114b227683c4650f954264071d02ccd866158635f4b628a98cdc1  artifacts/SK-Player-3.5-androidTest.apk
 
+# Provenance and test evidence: verification/VERIFICATION_MANIFEST.md
 # The archive hash cannot live inside the archive itself; it is published beside it
 # as SK_PLAYER_3.5_RELEASE_CANDIDATE.zip.sha256.
 #
-# Verified in this environment: 134/134 unit tests, lint 0/0, clean build,
-# unzip -t clean, debug cert 044a7cd3...90c2 (v2 scheme).
-# Not verified: anything requiring a device or emulator (74 checklist items),
-# the release signature (no keystore), and dependency CVEs (no scanner).
+# Verified: 155/155 unit tests, lint 0/0, clean build, unzip -t clean,
+# debug cert 044a7cd3...90c2 (v2 scheme).
+# Not verified: anything needing a device or emulator (73 checklist items),
+# the release signature (no keystore), dependency CVEs (no scanner).

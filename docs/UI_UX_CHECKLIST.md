@@ -9,7 +9,7 @@ Status legend
 | N/A | Not applicable in this project, with justification. |
 
 Verification environment: arm64 Linux container, no `/dev/kvm`, no connected device.
-Unit tests: `./gradlew testDebugUnitTest` — **134 tests, 0 failures**.
+Unit tests: `./gradlew testDebugUnitTest` — **155 tests, 0 failures**.
 Lint: `./gradlew lintDebug` — **0 errors, 0 warnings**.
 Builds: debug APK + androidTest APK + release APK all compile.
 
@@ -269,7 +269,7 @@ Builds: debug APK + androidTest APK + release APK all compile.
 | P4-060 | BLOCKED | Battery/CPU instrumentation — no device. |
 | P4-061 | PASS | No services, alarms, jobs or background polling; clipboard read only on open/resume; 500 ms UI timer only while composing. |
 | P4-062 | PASS | Player state in stable `remember` values; polling writes only on change; lazy lists with stable keys. Runtime profiling BLOCKED. |
-| P4-063 | PASS | `./gradlew testDebugUnitTest` -> 134 tests, 0 failures, 0 skipped (8 classes). |
+| P4-063 | PASS | `./gradlew testDebugUnitTest` -> 155 tests, 0 failures, 0 skipped (9 classes). |
 | P4-064 | PASS | Regression tests added per defect class: seek window, inert centre gesture, history keys, folder identity, URL validation, sleep label, permissions. |
 | P4-065 | PASS | `PlayerMathTest.dragDirectionDecidesTheGesture`, `tapsAreSeparatedFromDragsByTheTouchSlop`, `horizontalDragWinsOverASlightlyLargerVerticalStart`. |
 | P4-066 | PASS | `PlayerMathTest` seek/clamp/zoom/brightness/volume cases. |
@@ -283,11 +283,11 @@ Builds: debug APK + androidTest APK + release APK all compile.
 | P4-074 | PASS | `PermissionPolicyTest` (3 cases) plus the extracted `PermissionPolicy`. |
 | P4-075 | BLOCKED | `connectedDebugAndroidTest` — no device/emulator. |
 | P4-076 | PASS | Unit tests are pure JVM, no sleeps, no shared state, each asserting specific values. |
-| P4-077 | PASS | Baseline: 3 classes / 20 tests. Now: 8 JVM classes / 134 tests + 1 instrumented class / 2 tests. Nothing removed or disabled. |
+| P4-077 | PASS | Baseline: 3 classes / 20 tests. Now: 9 JVM classes / 155 tests + 1 instrumented class / 2 tests. Nothing removed or disabled. |
 | P4-078 | PASS | Gradle configuration succeeded (Gradle 8.7, AGP 8.6.1, Kotlin 2.0.20). |
 | P4-079 | PASS | `compileDebugKotlin` clean. |
 | P4-080 | PASS | `processDebugResources` / `packageDebug` clean. |
-| P4-081 | PASS | Unit-test XML reports: 134 tests, 0 failures, 0 errors. |
+| P4-081 | PASS | Unit-test XML reports: 155 tests, 0 failures, 0 errors (see `verification/VERIFICATION_MANIFEST.md`). |
 | P4-082 | PASS | `lintDebug`: 0 errors, 0 warnings. |
 | P4-083 | PASS | Warning classes resolved: monochrome icon added, orientation and network-config warnings suppressed with written rationale, dependency/target notices disabled with justification. |
 | P4-084 | PASS | `assembleDebug` -> `app/build/outputs/apk/debug/app-debug.apk` (19,532,883 bytes). |
@@ -301,7 +301,7 @@ Builds: debug APK + androidTest APK + release APK all compile.
 | P4-092 | BLOCKED | Install/upgrade needs `adb` and a device. APK metadata confirms `versionCode 25`, same package `com.skplayer.app`. |
 | P4-093 | BLOCKED | Preference survival across upgrade needs a device; the same preference files are used, plus a one-time migration. |
 | P4-094 | PASS | Source scan for password/api-key/secret/Bearer -> only a documentation comment; no keystores; APK contains no such strings. |
-| P4-095 | PASS | `artifacts/SHA256SUMS.txt` covers both APKs. |
+| P4-095 | PASS | `artifacts/SHA256SUMS.txt` covers all three APKs and verifies; `verification/VERIFICATION_MANIFEST.md` records the same hashes with the build provenance. |
 | P4-096 | PASS | versionName 3.5 / versionCode 25 in `aapt2 dump badging`; notes in docs/RELEASE_NOTES_3.5.md. |
 | P4-097 | PASS | All 56 findings (22 original, 18 independent review, 9 R-series, 7 self-audit) re-checked against the final sources; see `docs/UI_UX_AUDIT.md`. |
 | P4-098 | PASS | The workspace is now a Git repository: initial commit `4c6b43d` on `main`, remote `https://github.com/officialfoneerp-tech/sk-player` (public). `git ls-files` tracks 118 source/doc files; build outputs, APKs and signing material are ignored. |
@@ -321,12 +321,12 @@ Builds: debug APK + androidTest APK + release APK all compile.
 | Phase 1 | 72 | 68 | 4 | 0 |
 | Phase 2 | 38 | 34 | 4 | 0 |
 | Phase 3 | 57 | 56 | 1 | 0 |
-| Phase 4 | 104 | 38 | 65 | 1 |
-| **Total** | **271** | **196** | **74** | **1** |
+| Phase 4 | 104 | 39 | 64 | 1 |
+| **Total** | **271** | **197** | **73** | **1** |
 
-- Verified completion of everything verifiable in this environment: **197 / 197 = 100 %** (PASS + N/A over non-blocked).
-- Overall verified share of all 271 items: **196 / 271 = 72.3 %**.
+- Verified completion of everything verifiable in this environment: **198 / 198 = 100 %** (197 PASS + 1 N/A over non-blocked).
+- Overall verified share of all 271 items: **197 / 271 = 72.7 %**.
 - P4-091 is BLOCKED, not PASS: the 3.5 debug signature differs from the shipped 3.4 APK (BUG18), and debug keys are regenerated per build machine, so the release candidate is not an upgrade path for an earlier debug install either.
 - Round 5 (release candidate) added 11 findings, all fixed: R10, R11, S-14…S-18, U-01, U-02, L-01, L-02 — see `docs/UI_UX_AUDIT.md`.
-- Every BLOCKED item is a runtime/device criterion (interaction feel, PiP, TalkBack, media formats, performance, install/upgrade) plus the missing Git repository and the missing vulnerability scanner.
+- Every BLOCKED item is a runtime/device criterion (interaction feel, PiP, TalkBack, media formats, performance, install/upgrade) plus the missing vulnerability scanner. The missing Git repository is resolved (P4-098).
 
