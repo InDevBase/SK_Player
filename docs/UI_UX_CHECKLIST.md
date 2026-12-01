@@ -304,7 +304,7 @@ Builds: debug APK + androidTest APK + release APK all compile.
 | P4-095 | PASS | `artifacts/SHA256SUMS.txt` covers both APKs. |
 | P4-096 | PASS | versionName 3.5 / versionCode 25 in `aapt2 dump badging`; notes in docs/RELEASE_NOTES_3.5.md. |
 | P4-097 | PASS | All 56 findings (22 original, 18 independent review, 9 R-series, 7 self-audit) re-checked against the final sources; see `docs/UI_UX_AUDIT.md`. |
-| P4-098 | BLOCKED | The workspace is not a Git repository (no `.git`), so no diff can be produced; changes are enumerated in WORK_PROGRESS.md and UI_UX_AUDIT.md. |
+| P4-098 | PASS | The workspace is now a Git repository: initial commit `4c6b43d` on `main`, remote `https://github.com/officialfoneerp-tech/sk-player` (public). `git ls-files` tracks 118 source/doc files; build outputs, APKs and signing material are ignored. |
 | P4-099 | PASS | Feature inventory compared with 3.4: library, folders, search, resume, player, subtitles, aspect, PiP, screenshots, network, settings all present. |
 | P4-100 | PASS | No known critical/high defect remains; all high findings fixed and covered by tests. |
 | P4-101 | PASS | This document: all 271 items have a status plus evidence or an explicit limitation. |

@@ -60,7 +60,7 @@ Inside the archive the APKs verify with `sha256sum -c artifacts/SHA256SUMS.txt`.
 2. BUG18: no 3.4 key; debug keys are per machine, so no in-place upgrade.
 3. No release keystore → release APK unsigned.
 4. No CVE scanner / offline advisory DB (P4-087).
-5. Not a Git repository.
+5. ~~Not a Git repository~~ — **resolved**: `main` @ `4c6b43d`, public remote `github.com/officialfoneerp-tech/sk-player`.
 
 ### Exact next action
 

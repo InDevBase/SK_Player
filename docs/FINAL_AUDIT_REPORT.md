@@ -38,7 +38,7 @@ BLOCKED. Production readiness is **not** claimed.
 | Android SDK | platform 34, build-tools 34.0.0 |
 | Device | none (no emulator, no `adb` target) |
 | Build quirk | aapt2 from `/opt/android-aapt2/aapt2` via `-Pandroid.aapt2FromMavenOverride` (AGP's binary is x86-64 only) |
-| VCS | workspace is not a Git repository |
+| VCS | Git `main`, commit `4c6b43d`, public remote `github.com/officialfoneerp-tech/sk-player` |
 
 ## 4. Verification actually executed
 
@@ -95,8 +95,10 @@ BLOCKED. Production readiness is **not** claimed.
 | No release keystore | Release APK is unsigned and cannot be installed |
 | Debug key is per machine | BUG18: no in-place upgrade over 3.4 or over an earlier 3.5 debug build |
 | No vulnerability scanner / advisory DB | P4-087 BLOCKED |
-| Not a Git repository | No diff/commit provenance; changes enumerated here and in `docs/UI_UX_AUDIT.md` |
 | No rendered screenshots | Design verified by code and measured contrast, not by pixels |
+
+Closed since the stability snapshot: the workspace is now a Git repository with a
+public remote, so every change in this cycle has commit provenance.
 
 ## 8. Required steps before production release
 
