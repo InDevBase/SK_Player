@@ -146,6 +146,8 @@ fun LibraryScreen(
     onPickFile: () -> Unit = {},
     onOpenNetwork: (String?) -> Unit = {},
     clipboardTick: Int = 0,
+    /** Reopens the player for the item that is playing in the background. */
+    onResumePlayback: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -160,6 +162,7 @@ fun LibraryScreen(
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showLegal by remember { mutableStateOf(false) }
     var showClearHistory by remember { mutableStateOf(false) }
     var refreshError by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableStateOf(0) }
@@ -379,6 +382,9 @@ fun LibraryScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        // P3: shows and controls background audio through the playback session;
+        // renders nothing when background audio is off.
+        bottomBar = { NowPlayingBar(onOpenPlayer = onResumePlayback) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -595,6 +601,8 @@ fun LibraryScreen(
         }
     }
 
+    AboutLegalDialog(show = showLegal, onClose = { showLegal = false })
+
     if (showSettings) {
         LibrarySettingsSheet(
             hiddenCount = hiddenEntries.size,
@@ -621,6 +629,7 @@ fun LibraryScreen(
             onClearHistory = { showClearHistory = true },
             onOpenFile = onPickFile,
             onOpenNetwork = { onOpenNetwork(null) },
+            onOpenLegal = { showLegal = true },
             onClose = { showSettings = false },
         )
     }
@@ -1541,6 +1550,7 @@ private fun LibrarySettingsSheet(
     onClearHistory: () -> Unit,
     onOpenFile: () -> Unit,
     onOpenNetwork: () -> Unit,
+    onOpenLegal: () -> Unit,
     onClose: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1763,11 +1773,37 @@ private fun LibrarySettingsSheet(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            "Version 3.5 · Offline local player",
+                            "Version ${Legal.VERSION} · Offline local player",
                             color = TextSecondary,
                             fontSize = 11.sp,
                         )
                     }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(PanelSoft)
+                        .border(1.dp, GlassBorder, RoundedCornerShape(18.dp))
+                        .clickable { onClose(); onOpenLegal() }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Privacy, terms & licences",
+                            color = TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            "${Legal.DEVELOPER} · ${Legal.SUPPORT_EMAIL}",
+                            color = TextSecondary,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    Text("›", color = TextSecondary, fontSize = 20.sp)
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(

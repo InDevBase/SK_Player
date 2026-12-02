@@ -12,4 +12,7 @@
     <!-- S-14: the durable playback session stores the video URI, which is as
          private as the resume history it belongs to. -->
     <exclude domain="sharedpref" path="sk_session.xml" />
+    <exclude domain="sharedpref" path="sk_player_queue.xml" />
+    <exclude domain="sharedpref" path="sk_player_sync.xml" />
+    <exclude domain="sharedpref" path="sk_player_ab_repeat.xml" />
 </full-backup-content>

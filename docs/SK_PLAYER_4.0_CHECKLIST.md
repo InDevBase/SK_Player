@@ -43,7 +43,7 @@ Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 | B-09 | State preserved across a re-prepare | position/playing/subtitle restored, near-end restarts | `PlaybackEngineTest` | DONE (policy) — device feel BLOCKED |
 | B-10 | No retry loop | at most one automatic re-prepare per video | `PlaybackEngineTest` | DONE |
 | B-11 | Every player call behind `PlaybackBackend` | UI compiles without an `ExoPlayer` reference | code review | PARTIAL — construction, release, failure classification and decoder reporting go through the backend; PlayerView binding, track selection and position/duration reads still use the handle |
-| B-12 | Software-preferred decoder retry | a retry applies a `MediaCodecSelector` order instead of relying on engine fallback | instrumented + device | PENDING — `DecoderPolicy.selectionOrder()` is implemented and tested as the order; wiring it into `DefaultRenderersFactory.setMediaCodecSelector` is not done and is **not** claimed |
+| B-12 | Software-preferred decoder retry | a retry applies a `MediaCodecSelector` order instead of relying on engine fallback | instrumented + device | PARTIAL — a real `MediaCodecSelector` (`DecoderSelectorFactory`) built on `DecoderPolicy.selectionOrder` is installed at construction; applying it to a running engine (the actual retry) still needs the player rebuild + device proof |
 | B-13 | Active decoder reported from the engine | the details sheet shows the decoder Media3 actually initialised, or "not reported yet" | `PlaybackEngineTest` + device | DONE (policy/classification) — device confirmation BLOCKED |
 | B-14 | No raw exception text reaches the user | every failure path uses a predefined sentence | `PlaybackEngineTest` | DONE |
 | B-15 | Retry cannot leak across media items | a stale failure never re-prepares the next queue item | `PlaybackEngineTest` | DONE |
@@ -67,7 +67,7 @@ Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 | D-01 | Audio sync offset | ±5 s, persisted per file | device | PARTIAL — real `DelayAudioProcessor` (silence prefix) in the sink chain, 5 JVM tests on the production PCM path; audible result BLOCKED. Negative offsets reported unsupported |
 | D-02 | Equalizer | 5–10 bands, presets, off by default | device |
 | D-03 | Background audio | continues with screen off after opt-in | device |
-| D-04 | MediaSession | notification/lockscreen controls work | device |
+| D-04 | MediaSession | notification/lockscreen controls work | device | PARTIAL — `PlaybackService` (MediaSessionService) wraps the single engine, notification via `DefaultMediaNotificationProvider`, controller access restricted; **device verification BLOCKED** |
 | D-05 | Audio focus / becoming noisy | pauses on call/unplug | device |
 | D-06 | Track selection labels | language + codec, check on active | Compose |
 
@@ -76,7 +76,7 @@ Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 | ID | Target | Accept | How | State |
 |---|---|---|---|---|
 | E-01 | Seek-bar thumbnails | p95 ≤ 150 ms, memory ≤ 24 MB | macrobenchmark | PARTIAL — `ThumbnailExtractor` (MediaMetadataRetriever, IO dispatcher, cancellation, 16 MB LruCache) wired to the scrub preview; latency/memory BLOCKED |
-| E-02 | Playlist queue | order, next/prev, repeat, survives rotation | JVM + device |
+| E-02 | Playlist queue | order, next/prev, repeat, survives rotation | JVM + device | PARTIAL — `PlaylistQueue` policy (10 tests) + `PlaybackQueueManager` on the single engine + persistence + library population + Queue sheet (reorder/shuffle/repeat/remove); device run BLOCKED |
 | E-03 | A-B repeat | loop exactly A–B, markers visible, clear | JVM + device | PARTIAL — `AbRepeatState`/`AbRepeatKeys` implemented and unit-tested (11 cases): <1 s segments refused, overshoot tolerance, per-media storage key, malformed storage decodes to none. Markers in the UI and the loop wiring are NOT done (UI frozen until device verification). |
 | E-04 | Resume history | bounded, hashed, completed markers | JVM |
 | E-05 | Session restore | process death reopens the video at its position | device |

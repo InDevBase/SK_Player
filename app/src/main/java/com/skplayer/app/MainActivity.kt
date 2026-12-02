@@ -59,6 +59,9 @@ import com.skplayer.app.data.ItemAvailability
 import com.skplayer.app.data.PlaybackSession
 import com.skplayer.app.data.SessionItem
 import com.skplayer.app.data.SessionRestore
+import androidx.media3.common.util.UnstableApi
+import com.skplayer.app.playback.PlaybackEngineHolder
+import com.skplayer.app.playback.PlaybackOwnershipPolicy
 import com.skplayer.app.data.SessionStore
 import com.skplayer.app.data.SessionSummary
 import com.skplayer.app.data.SessionWriter
@@ -78,6 +81,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class MainActivity : ComponentActivity() {
 
     private var externalUri by mutableStateOf<Uri?>(null)
@@ -261,6 +265,19 @@ class MainActivity : ComponentActivity() {
                                     onOpen = { item, list, fromStart ->
                                         playQueue = list
                                         queueIndex = list.indexOfFirst { it.id == item.id }
+                                        // The persistent queue is the single source of
+                                        // order for the player, the library and the
+                                        // service; opening a folder replaces it.
+                                        com.skplayer.app.playback.PlaylistQueues.replace(
+                                            context = this@MainActivity,
+                                            items = list.map { video ->
+                                                com.skplayer.app.playback.QueueItem(
+                                                    uri = video.uri.toString(),
+                                                    title = video.name,
+                                                )
+                                            },
+                                            index = queueIndex.coerceAtLeast(0),
+                                        )
                                         startOverNext = fromStart
                                         selectedVideo = item
                                         sessionPositionMs = 0L
@@ -275,6 +292,23 @@ class MainActivity : ComponentActivity() {
                                         networkOpen = true
                                     },
                                     clipboardTick = resumeTick,
+                                    // Tapping the now-playing bar reopens the player for
+                                    // the item that is already loaded: PlayerScreen
+                                    // attaches instead of re-preparing, so playback is
+                                    // not restarted (audit round 4).
+                                    onResumePlayback = {
+                                        val playing = com.skplayer.app.playback
+                                            .PlaylistQueues.current(this@MainActivity)
+                                        val match = playing?.let { item ->
+                                            playQueue.firstOrNull { it.uri.toString() == item.uri }
+                                        }
+                                        if (match != null) {
+                                            queueIndex = playQueue.indexOf(match)
+                                            selectedVideo = match
+                                            restorePending = false
+                                            persistSession()
+                                        }
+                                    },
                                 )
                             }
                         } else {
@@ -381,8 +415,52 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Identity used to claim ownership of the process engine (audit R8-01). The activity
+     * records the **instance** it attached rather than re-resolving `peek()` later: the
+     * engine may be created after `onStart`, or replaced while the activity lives, and a
+     * detach must never hit a holder it never attached to.
+     */
+    private val engineOwnerKey = Any()
+
+    /** The exact engine instance this activity attached, or null when it owns nothing. */
+    private var attachedHolder: PlaybackEngineHolder? = null
+
+    /** Claims ownership of [holder] and records it; idempotent and instance-exact. */
+    private fun claimEngine(holder: PlaybackEngineHolder?) {
+        if (holder == null) return
+        holder.attach(engineOwnerKey)
+        attachedHolder = holder
+    }
+
+    private fun releaseEngineClaim() {
+        val holder = attachedHolder ?: return
+        attachedHolder = null
+        if (!holder.isClosed()) holder.detach(engineOwnerKey)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Audit round 7/8: the activity is an explicit owner of the process engine, so the
+        // service can no longer destroy a paused or buffering player that is still on screen.
+        claimEngine(PlaybackEngineHolder.peek())
+    }
+
     override fun onStop() {
         super.onStop()
+        // Release only if this was the last owner. Deliberately no pause here: leaving the
+        // screen must keep the historical playback behaviour. The detach is resolved through
+        // the recorded instance, so an engine created after onStart is handled too.
+        val holder = attachedHolder
+        releaseEngineClaim()
+        if (holder != null && !holder.isClosed()) {
+            val decision = PlaybackOwnershipPolicy.decide(
+                serviceActive = holder.serviceActive,
+                activitiesAttached = holder.ownerCount(),
+                isPlaying = holder.isPlaying(),
+            )
+            if (decision == PlaybackOwnershipPolicy.Release.RELEASE) holder.release()
+        }
         // A checkpoint may have arrived since the last write; make the durable
         // record match what the user saw when the app left the screen.
         persistSessionNow()

@@ -6,18 +6,25 @@ plugins {
 
 android {
     namespace = "com.skplayer.app"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.skplayer.app"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 25
-        versionName = "3.5"
+        versionCode = 27
+        versionName = "4.0.0"
     }
 
     buildTypes {
+        // The development build must be installable next to the published app, so it uses
+        // its own application id. 3.5.1 (com.skplayer.app) stays untouched on the device.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-dev"
+        }
+
         release {
             isMinifyEnabled = false
         }
@@ -61,6 +68,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-rtsp:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
     implementation("androidx.media3:media3-common:1.4.1")
+    // P3 background playback: MediaSessionService + MediaController.
+    implementation("androidx.media3:media3-session:1.4.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 

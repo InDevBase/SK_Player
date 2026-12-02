@@ -13,6 +13,7 @@ application without an explicit, recorded decision.
 | androidx.lifecycle:lifecycle-runtime-compose | 2.8.6 | Apache-2.0 | attribution |
 | androidx.compose (BOM 2024.09.03: ui, material3, material-icons-extended, ui-tooling-preview) | 1.7.3 / 1.3.0 | Apache-2.0 | attribution |
 | androidx.media3 (exoplayer, hls, dash, rtsp, ui, common) | 1.4.1 | Apache-2.0 | attribution |
+| androidx.media3:media3-session (P3 background playback) | 1.4.1 | Apache-2.0 | attribution; no native code, no new obligation |
 | kotlin-stdlib | 2.0.20 | Apache-2.0 | attribution |
 | kotlinx-coroutines-android | 1.8.1 | Apache-2.0 | attribution |
 | junit:junit (test only) | 4.13.2 | EPL-1.0 | test scope only, not shipped |

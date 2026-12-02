@@ -168,7 +168,12 @@ class SyncAwareRenderersFactory(
     context: Context,
     subtitleOffsetUs: () -> Long,
     private val audioOffsetMs: () -> Long,
-) : SkRenderersFactory(context, subtitleOffsetUs) {
+    preferSoftwareDecoder: Boolean = false,
+) : SkRenderersFactory(
+    context,
+    subtitleOffsetUs,
+    DecoderSelectorFactory.create(preferSoftware = preferSoftwareDecoder),
+) {
 
     private val delayProcessor = DelayAudioProcessor(audioOffsetMs)
 

@@ -1,0 +1,48 @@
+name: dependency-and-secret-scan
+
+# Real, repeatable supply-chain checks. The development container has neither an OSV
+# database nor a scanner image, so the scan runs here against the live advisory API and
+# fails the build on any advisory or leaked credential.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, develop/4.0, 'feat/**']
+  schedule:
+    - cron: '0 6 * * 1'
+
+jobs:
+  osv:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      # The project does not generate a gradle.lockfile, so the authoritative check is
+      # the explicit query set below (every direct dependency, exact version).
+      - name: Query the OSV API for every direct dependency
+        run: |
+          curl -sS -X POST -d @verification/osv-queries.json \
+            https://api.osv.dev/v1/querybatch -o verification/osv-scan-raw.json
+          python3 - <<'PY'
+          import json, sys
+          data = json.load(open('verification/osv-scan-raw.json'))
+          hits = [(i, v['id']) for i, r in enumerate(data.get('results', []))
+                  for v in r.get('vulns', [])]
+          print(f"packages={len(data.get('results', []))} advisories={len(hits)}")
+          for index, vuln_id in hits:
+              print(f"  query #{index}: {vuln_id}")
+          sys.exit(1 if hits else 0)
+          PY
+
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

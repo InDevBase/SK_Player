@@ -1,5 +1,171 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 24 — rounds 10-13: exact service claim, instance-keyed service state
+
+Resumed from `6547055`. Four further audit rounds; each produced at least one real defect, so
+the clean-audit counter never reached 1 until round 14 (see below).
+
+### Findings and fixes
+
+| ID | Round | Severity | Root cause | Fix |
+|---|---|---|---|---|
+| **R10-01** | 10 | Critical | `onDestroy` still had a `peek()` fallback, so a service that never claimed an engine - or whose session build failed - could act on "whatever engine exists now" and destroy the activity's player | the service claims the exact instance inside `buildSession()`; destruction has **no** fallback and only touches `ownedHolder` |
+| **R10-02** | 10 | High | nothing enforced "libass stays experimental" | `tools/check_no_experimental_native.py` fails any artifact that packages a native library outside the allow-list; wired into `android-verify` |
+| **R11-01** | 11 | High | service destruction duplicated the detach-and-decide sequence that `dropOwnership()` implements, so two copies could drift | `onDestroy` delegates to the single helper |
+| **R12-01** | 12 | High | `POST_NOTIFICATIONS` was declared in the manifest but never requested, so on Android 13+ the media notification could be withheld while the service ran | requested only when the user opts in to background audio, never at launch |
+| **R13-01** | 13 | Critical | service ownership was one boolean: a **delayed** destroy of an old service instance cleared the flag of the instance that had already replaced it, and the policy then treated a live service as gone | service ownership is a second `OwnerRegistry` keyed by service instance; `serviceActive` is derived, and an old instance can only remove its own key |
+
+### Ownership transitions verified by tests
+`OwnershipRoundTenTest` (6 cases) walks the real order: activity claims at `onStart` → player
+screen claims when it creates the engine → service claims at session construction; then screen
+leaves, activity leaves, service dies late, and failed construction. `OwnershipRoundThirteenTest`
+(4 cases) proves an old service instance cannot silence a replacement and that activity/screen
+claims survive every service transition.
+
+### Verification (round 14 evidence)
+- `testDebugUnitTest` **298 / 298 PASS**.
+- `lintDebug` **0 errors**, 35 deprecation warnings.
+- `assembleDebug` clean (`verification/4.0-r13-build.log`).
+- `tools/check_16kb.py` PASS on all four ABIs; `zipalign -c -P 16` → *Verification successful*.
+- `tools/check_no_experimental_native.py` → only `libandroidx.graphics.path.so` packaged; libass
+  **not** in the APK.
+- Merged debug manifest re-read from the built APK: 9 permissions, `READ_EXTERNAL_STORAGE`
+  capped at API 32, no `MANAGE_EXTERNAL_STORAGE`.
+- Secret-pattern sweep over `app/`, `tools/`, `native/`, `website/`, `.github/`: clean.
+
+### Audit counter
+Rounds 10, 11, 12 and 13 each found an actionable defect, so each **reset** the counter.
+Round 14 was the first pass with no new finding in the verifiable scope (**1 of 2**).
+
+### Round 15 — CI verdict
+The first `android-verify` run for `af07ae4` failed in the **instrumentation** job with
+`Could not find com.google.errorprone:error_prone_annotations:2.3.1` while resolving the
+androidTest classpath (both `google()` and `mavenCentral()` were searched). Nothing in the
+diff touches dependencies, so this was investigated as infrastructure rather than patched
+blindly: the job was re-run (`gh run rerun --failed`) and then **passed**, including the
+emulator instrumentation tests. Recorded as a **transient registry/resolution failure**, not
+a code defect — a change to `settings.gradle.kts` would have been an unverified guess.
+
+Final state for `af07ae4`: `native-libass` PASS (`46883613626`), `android-verify` PASS
+(`46883587869`, both jobs after rerun), `dependency-and-secret-scan` PASS.
+
+**Two consecutive clean audits: reached (rounds 14 and 15), with the caveat that both are
+static/build/CI audits with no physical device.**
+
+**libass stays experimental**: built and ELF-verified in CI, deliberately not packaged.
+
+## Session 23 — round 9: service ownership, libass artifacts verified
+
+Resumed from `f391ba5`. Round 9 audited the service path and the native pipeline.
+
+### Round 9 findings (fixed)
+
+| ID | Severity | Where | Root cause | Fix |
+|---|---|---|---|---|
+| **R9-01** | Critical | `PlaybackService.onCreate` | The service called `setServiceActive(true)` on whatever `peek()` returned **before** `buildSession()` created the engine. In the normal start order the engine did not exist yet, so the flag was set on nothing; afterwards the policy saw an unowned engine while the service was actively serving it and could pause or release it. | The service records the exact instance it claims (`ownedHolder`) and attaches it in the `OwnerRegistry` with its own key, exactly like the activity. |
+| **R9-02** | High | `PlaybackService.onDestroy` | The `PAUSE` branch paused audio and stopped there, leaving the engine, its equalizer and its audio session alive with **no owner** — a leak, not a safe state. | `PAUSE` now means "silence it, then destroy it": pause followed by `release()`. Documented on `Release.PAUSE`. |
+| **R9-03** | High | `PlaybackService` | The service was invisible to the owner registry, so `ownerCount()` described activities only and the "service is active" bit was a second, staleable channel. | The service is a first-class owner key; the destroy path detaches that key **first** and then decides from the remaining owners. |
+| **R9-04** | Medium | `PlaybackService.onCreate` failure path | A failed session build called `stopSelf()` but left the holder flagged as service-owned. | `dropOwnership()` clears the flag and the registry claim before stopping. |
+
+### Native libass: CI complete, artifacts verified independently
+
+`native-libass` is **green on all three ABIs**. The workflow also runs the real ELF verifier
+as a job step, and the downloaded artifacts were re-verified here against their own recorded
+checksums:
+
+| ABI | SHA-256 of the built `libass.so` | 16 KB ELF check |
+|---|---|---|
+| arm64-v8a | `5bb374b0fcd10a0c9edc4f6b03f9f60a05c311d7fdc6ebfcdcaa904936d0ac96` | PASS (all PT_LOAD `p_align >= 0x4000`) |
+| armeabi-v7a | `10a8c55f17fc0a0fba4387b8cedbf7004a7f3cc5671819ed3c68ee0ce43ac7e2` | PASS |
+| x86_64 | `2c57e8517e13111c11ba3d7d90547b1eba5b087414231384320cdf3acf1c9d88` | PASS |
+
+The four fixes that got it there: `autogen.sh` fallback to `autoreconf`, Android-specific
+`--disable-fontconfig --disable-require-system-font-provider`, `configure`/`make` run inside
+the source tree, and `bash -x` plus bounded `JOBS` so the next failure names itself.
+**The library is still not packaged into the APK**: it needs a device test of ASS/SSA
+rendering and a licence review of what gets bundled, so ASS support remains PARTIAL.
+
+### Verified
+- `testDebugUnitTest` **288 / 288 PASS** (`OwnershipRoundNineTest`, 4 cases, added).
+- `lintDebug` **0 errors**, 35 warnings.
+- `assembleDebug` clean (`verification/4.0-r9-build.log`).
+- Development APK `SK-Player-4.0.0-dev-r9-debug.apk` — SHA-256
+  `949ab3a6454899876372cd4a749f3bbff841c58711f9fd4b156d461b3983dbb4`,
+  package `com.skplayer.app.debug`, versionCode 27, versionName `4.0.0-dev`.
+- `artifacts/4.0/SHA256SUMS.txt` lists the APKs and the three verified `libass.so` files.
+
+### Audit counter
+**0/2.** Rounds 7, 8 and 9 each produced actionable defects, so the counter resets every
+time. Round 10 is the next attempt at a clean pass; it has not been run.
+
+## Session 22 — round 8: exact-instance engine ownership, 16 KB verifier in CI
+
+Resumed from commit `476ea74`. An independent audit of that commit found the ownership defect
+fixed here; the audit also showed that the Session 18-21 documentation scripts had silently
+no-op'd (their anchors never matched, so `WORK_PROGRESS.md` was never written). Those sessions
+are reconstructed below and the doc script now asserts before it writes.
+
+### Round 8 findings (fixed)
+
+| ID | Severity | File | Root cause | Fix |
+|---|---|---|---|---|
+| **R8-01** | Critical | `MainActivity`, `PlaybackEngineHolder`, `PlayerScreen` | Ownership was a counter attached only in `Activity.onStart`. That runs **before** the player screen creates the engine, so a holder created later was never attached; the service then saw `activitiesAttached == 0` and could pause or release a player the activity was still showing. A second attach for the same activity also inflated the count, so last-owner cleanup never fired. | Identity-keyed `OwnerRegistry` (pure Kotlin, JVM-tested): `attach(key)`/`detach(key)` are idempotent. The activity stores the **exact holder instance** it attached (`attachedHolder`) and detaches that instance; the player screen claims its own key in a `DisposableEffect`, so an engine created after `onStart` is always owned. |
+| **R8-02** | High | `tools/check_16kb.py` | The verifier was never wired into native CI, and a bare `.so` path could not be checked at all. | `read_library()` accepts an APK, AAB or a raw `.so`; the native job now runs the real ELF verification on the library it just built, and `android-verify` runs it on the APK plus `zipalign -c -P 16` for packaging alignment. |
+| **R8-03** | High | `native-libass.yml` | The build died with exit `127` and the log named no command. | The native job runs the build under `bash -x`, so the next failure names the exact missing binary instead of a bare status code. |
+| **R8-04** | Medium | `WORK_PROGRESS.md` | Four sessions of documentation were never written because the update scripts replaced non-matching anchors without asserting. | Sessions 18-22 written directly; the update helper now asserts the anchor exists. |
+
+### Verified in this session
+- `testDebugUnitTest` **284 / 284 PASS** — `OwnershipRoundSevenTest` (5) and the new
+  `OwnershipRoundEightTest` (6) cover the release decision matrix, idempotent attach, detach of
+  the exact instance, the engine-created-after-onStart case and the last-owner rule.
+- `lintDebug` **0 errors**, 35 deprecation warnings.
+- `assembleDebug` clean (`verification/4.0-r8-build.log`).
+- **16 KB**: real ELF verifier passes on all four ABIs of the packaged APK
+  (`libandroidx.graphics.path.so`, PT_LOAD `p_align >= 0x4000` and offset/vaddr congruence);
+  `zipalign -c -P 16 -v 4` on the debug APK reports **Verification successful**.
+
+### Still open
+- **libass**: CI now prints the failing command; the build has not yet produced an artifact, so
+  ASS/SSA stays PARTIAL/BLOCKED.
+- **Audit gate 0/2**: rounds 7 and 8 each produced actionable defects.
+- Instrumentation jobs: executed in CI, results must be read from the run, never assumed.
+
+## Session 21 — 4.0 resumed: SDK 36 migration, round-7 ownership, legal screen
+
+- Integrated the verified 3.5.1 toolchain (AGP 8.9.2, Gradle 8.11.1, compileSdk/targetSdk 36)
+  and the offline `AboutLegal.kt` screen; development version set to **4.0.0 / 27** (3.5.1 = 26
+  is live on Play and was not touched).
+- R7-01: `PlaybackOwnershipPolicy.decide(serviceActive, activitiesAttached, isPlaying)` so a
+  paused or buffering player is never released while an activity owns it.
+- R7-02: `check_16kb.py` read Elf64 `p_flags` as `p_offset`; fixed to parse the real Phdr layout.
+- R7-03: Media3 `UnstableApi` opt-in on `MainActivity`; lint 10 errors → 0.
+- R7-04: libass CI given a 100-minute budget, `max-parallel: 2`, cached sources/NDK, `JOBS=4`.
+
+## Session 20 — signing, in-app legal, official website
+
+- Upload key created on the owner's instruction (4096-bit RSA, PKCS12), stored outside the
+  repository with a 0600 password file; signing enabled only through `SK_UPLOAD_*` env vars.
+- First signed AAB verified (`jarsigner -verify`, base module, `BundleConfig.pb`,
+  `META-INF/SK-UPLOA.RSA`); certificate SHA-256 recorded.
+- Offline in-app About & Legal; `website/` (home, privacy, terms, support, 404, robots, sitemap,
+  comment-only `app-ads.txt`, security headers) prepared for Cloudflare Pages.
+
+## Session 19 — monetization-aware listing and honest claims
+
+- Removed A-B repeat and subtitle styling from the 3.5.1 listing: both are 4.0-only features.
+- No permanent "ad-free" promise anywhere: listing, privacy policy, Data Safety worksheet and
+  in-app text describe the planned AdMob + one-time Remove Ads update.
+- Upload-key plumbing, key-creation helper and release verification script added.
+- OSV scan: 14 direct coordinates, HTTP 200, 0 advisories.
+
+## Session 18 — Play Store production preparation (3.5.1)
+
+- Toolchain migration AGP 8.9.2 / Gradle 8.11.1 / API 36, versionName 3.5.1, versionCode 26.
+- 170 unit tests, lint 0 errors, debug APK + release APK + release AAB.
+- Permission declaration from the merged manifest, Data Safety worksheet, privacy policy,
+  listing package, signing/rollback plan, Android 15/16 compatibility report.
+- Store graphics and device acceptance left open: nothing was fabricated.
+
 ## Session 6 — SK Player 4.0, milestone P1e: playback engine layer
 
 Branch `develop/4.0`, created from `main` @ `2d60862`; the accepted 3.5 build is
@@ -62,6 +228,310 @@ gap rather than a false claim.
 - `Media3Backend` and `CodecProbe` are framework adapters: compiled and reviewed,
   not JVM-tested, and they are listed as such.
 - Production readiness is unchanged: NOT ready.
+
+## Session 17 — round 6, CI green (incl. emulator), final packaging
+
+### Round 6 finding (fixed)
+
+| ID | Severity | File / function | Root cause | Fix |
+|---|---|---|---|---|
+| R6-01 | High | `service/PlaybackService.kt` `onDestroy` | destroying the service while audio was running left the engine decoding with no notification — background audio without any control surface; releasing instead would have left the activity on a released player | pause the engine and keep it (the activity may still show it); release only when idle |
+
+**Clean-audit counter: 0/2** — round 6 still found a defect; rounds 7+ pending.
+
+### CI: executed and green
+
+| Workflow | Result |
+|---|---|
+| `dependency-and-secret-scan` | **PASS** (OSV + gitleaks) |
+| `android-verify` / `unit-and-lint` | **PASS** — unit tests, lint and the debug APK on a clean GitHub runner (no local aapt2 override) |
+| `android-verify` / `instrumentation` | **PASS** — API 34 x86_64 emulator, 4 instrumented tests: real `SharedPreferences` queue round-trip, corrupt-queue handling, sanitised notification `MediaItem`, explicit title |
+| `native-libass` | **FAIL** — builds fribidi + freetype, reaches the harfbuzz compile, then the matrix job is terminated by the job time budget |
+
+Runtime rows that are now **PASS (emulator scope only)**: queue persistence across a real
+process-level store, corrupt persisted queue handling, notification metadata sanitisation.
+Everything requiring real playback, a real notification or real audio stays BLOCKED.
+
+### Final local verification
+
+- **273 unit tests, 0 failures**; **4 instrumented tests PASS on the emulator (CI)**.
+- lint **0 errors, 0 warnings**.
+- build: `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` → **BUILD SUCCESSFUL** (`verification/4.0-final-build.log`).
+- Debug APK 20,584,835 B `347a0ff3…`; release unsigned 14,566,512 B `b7a68307…`; androidTest 1,064,255 B `b73466bd…`.
+
+## Session 16 — audit rounds 4-5, CI executed for real, instrumentation added
+
+Branch `feat/p3-background-playback`. `main` (`2d60862`) and the 3.5 baseline untouched.
+
+### Round 4 findings (fixed)
+
+| ID | Severity | File / function | Root cause | Fix |
+|---|---|---|---|---|
+| R4-01 | Critical | `service/PlaybackService.kt` `onDestroy` | the service released the process engine even while it was **still playing** and the activity was still bound to it, leaving the player screen on a released player | release only when the engine is idle (`PlaybackEngineHolder.isPlaying()`), otherwise the engine stays with the activity |
+| R4-02 | High | `ui/NowPlayingBar.kt`, `ui/LibraryScreen.kt`, `MainActivity` | the now-playing bar had **no tap action** (`onOpenPlayer = null`), so "reopen the mini-player" did nothing | `PlaylistQueues.current()` + `onResumePlayback`; tapping opens the item already loaded and `PlayerScreen` attaches instead of re-preparing, so playback is not restarted |
+| R4-03 | Medium | `ui/PlayerScreen.kt` `replaceMedia` | the engine never received the library title, so the notification fell back to a URI-derived label | the display name is passed through `MediaRequest.title` |
+
+### Round 5 findings (fixed) — CI defects found by actually running the workflows
+
+| ID | Severity | Where | Root cause | Fix |
+|---|---|---|---|---|
+| R5-01 | High | `.github/workflows/native-libass.yml` | `meson`/`ninja` were never installed → `exit 127` | install them before configuring |
+| R5-02 | High | `native/libass/build.sh` `fetch()` | `sha256sum -c` wrote "OK" to stdout and the helper returns its path by command substitution, so the extracted directory path was polluted | `sha256sum -c - >&2` |
+| R5-03 | High | `native/libass/build.sh` | the meson cross file named compilers without a PATH | the script generates a per-ABI cross file with absolute NDK paths |
+| R5-04 | Medium | `.github/workflows/dependency-scan.yml` | referenced a `gradle.lockfile` the project does not generate | the authoritative OSV API query set is used directly |
+| R5-05 | Medium | `androidTest/` | the instrumentation job had **no tests to run** | `QueuePersistenceInstrumentedTest` (4 tests) exercises real `SharedPreferences`, the queue store and the notification `MediaItem` on device |
+
+### CI executed for real (not just written)
+
+| Workflow | Result | Evidence |
+|---|---|---|
+| `dependency-and-secret-scan` | **PASS** — osv + gitleaks | run `46830643706`, jobs `osv: success`, `secrets: success` |
+| `android-verify` / `unit-and-lint` | **PASS on a clean GitHub runner** (unit tests, lint, debug APK — without the local aapt2 override) | run `46832208298` |
+| `android-verify` / `instrumentation` | **FAIL** — `Could not find org.jetbrains.kotlin:kotlin-reflect:1.9.22` while resolving the plugin classpath on the cold emulator runner | run `46832208298`; the job now has a Gradle cache and SDK setup, re-run pending |
+| `native-libass` | **FAIL** — now builds fribidi and freetype and reaches the harfbuzz compile, then the job is terminated (matrix job time budget) | runs `46831092907`, `46831703444`, `46832208298` |
+
+**Clean-audit counter: 0/2.** Rounds 4 and 5 both produced actionable defects, so the
+counter resets again. The gate in §15 of the mission is genuinely not met.
+
+### Verification (local, full)
+
+- **273 unit tests, 0 failures**; 4 instrumented tests added (not yet executed here).
+- lint **0 errors, 0 warnings**.
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease`:
+  **BUILD SUCCESSFUL** (`verification/4.0-final-build.log`).
+- Debug APK 20,584,835 B `347a0ff3…`; release unsigned 14,566,512 B `b7a68307…`;
+  androidTest 1,064,255 B `b73466bd…` (now contains the instrumentation tests).
+
+### Blockers with evidence
+
+- **ASS/SSA native rendering** — CI reaches the harfbuzz compile then the matrix job is
+  terminated; needs a longer `timeout-minutes` and a cached dependency layer. No artifact
+  has been produced, so ASS rendering stays **PARTIAL/BLOCKED**.
+- **Instrumentation execution** — needs the classpath fix above to be re-run; until then
+  no runtime row is PASS.
+- **Signing (BUG18)**, **measured performance**, **all device acceptance** — unchanged.
+
+## Session 15 — audit rounds 2 and 3: lifecycle/concurrency, decoder selection, CI, CVE scan
+
+Branch `feat/p3-background-playback`. `main` (`2d60862`) and the 3.5 baseline untouched.
+
+### Round 2 findings (fixed)
+
+| ID | Severity | File / function | Root cause | Fix | Test |
+|---|---|---|---|---|---|
+| R2-08 | Critical | `playback/MediaItems.kt` `PlaybackOwnership` | the engine was released **before** the service stopped, leaving the `MediaSession` bound to a released player | ordering encoded as data (`PlaybackOwnershipPolicy.steps`) and executed in that order: stop → release → start | 3 tests |
+| R2-09 | High | `ui/PlayerScreen.kt` ownership block | ownership side effects (service stop, engine release) ran inside `remember {}`, i.e. during composition | moved to `LaunchedEffect`; `remember` only decides the owner and looks up the holder | build + review |
+
+### Round 3 finding (fixed)
+
+| ID | Severity | File / function | Root cause | Fix |
+|---|---|---|---|---|
+| R3-01 | High | `ui/PlayerScreen.kt` sync sheets | with the process-owned engine the subtitle/audio offsets are volatile caches refreshed only on media transition, so a timing change **did not apply until the next video** | both commit paths call `engineHolder?.refreshOffsets()` after persisting |
+
+**Clean-pass counter:** round 1 found 7 defects, round 2 found 2, round 3 found 1 — the
+counter therefore resets to 0. Two consecutive clean passes have **not** been reached.
+
+### Delivered in this session
+
+| Item | State |
+|---|---|
+| Genuine decoder selection (B-12) | `playback/DecoderSelectorFactory` — a real `MediaCodecSelector` that orders Media3's own candidate list by the tested `DecoderPolicy.selectionOrder` (hardware-first, or software-first), installed at player construction through `SkRenderersFactory.setMediaCodecSelector`. Every candidate is kept so Media3's fallback still has somewhere to go. Deliberately not exposed as a UI switch: applying it to a live engine would need a player rebuild, and a control that only took effect on the next launch would be fake. |
+| libass CI build | `.github/workflows/native-libass.yml` + `native/libass/build.sh` + pinned `versions.env` + meson cross file: builds fribidi/freetype/harfbuzz/libass per ABI with 16 KB page alignment and fails closed on checksum mismatch. Nothing is packaged into the APK until a device test passes. |
+| Emulator/instrumentation CI | `.github/workflows/android-verify.yml`: unit tests + lint + debug APK, then `connectedDebugAndroidTest` on an API 34 x86_64 emulator with KVM. |
+| Dependency + secret scanning in CI | `.github/workflows/dependency-scan.yml`: `osv-scanner` on the Gradle lockfile, a fallback OSV API query that fails the build on any advisory, and gitleaks. |
+| **Real vulnerability scan** | OSV API queried for all 13 direct dependencies: HTTP 200, **0 advisories**. Evidence and limits in `docs/DEPENDENCY_SCAN.md`, raw response in `verification/osv-scan-raw.json`. |
+
+### Verification
+
+- **273 tests, 0 failures** (270 preserved + 3 ordering tests).
+- lint **0 errors, 0 warnings**.
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease`:
+  **BUILD SUCCESSFUL** (`verification/4.0-audit-round2b.log`).
+- Debug APK 20,584,835 B `1454b3c3…`; release unsigned 14,566,512 B `2a377c16…`;
+  androidTest unchanged.
+
+### Still blocked (evidence recorded, not hidden)
+
+- **libass runtime** — the build is CI-only; no artifact has been produced in this
+  container (no NDK), and no device test has run. ASS/SSA stays "basic text until the
+  native renderer is verified".
+- **Instrumentation/emulator** — the workflow exists but has never run in this
+  environment (no `/dev/kvm`, no emulator image). Every runtime row stays BLOCKED.
+- **Signing (BUG18)** — the 3.4 private key is unavailable; the release APK remains
+  unsigned on purpose. Nothing was replaced or invented.
+- **Performance measurements** — no execution device, so no numbers are claimed.
+
+## Session 14 — full-program audit round 1 (integration remediation)
+
+Branch `feat/p3-background-playback`. `main` (`2d60862`) and the 3.5 baseline are
+untouched; PR #10 and PR #11 remain open and unmerged.
+
+### Remaining-task inventory used for this round
+
+Ordered by risk, from a code read (not from previous reports):
+1. service destruction creating a player, 2. private preferences in cloud backup,
+3. competing next/previous, 4. queue vs engine timeline divergence, 5. repeat-mode
+numbering, 6. stale-event handling, 7. sanitised notification metadata, 8. decoder
+selection evidence, 9. ASS/SSA rendering, 10. audio delay clock, 11. thumbnails,
+12. performance measurement, 13. dependency CVE scan, 14. signing identity.
+
+Items 1–5 and 7 were actionable **now** and are fixed in this round; 6 was already
+covered by the generation/media-id checks from session 13. Items 8–14 stay listed
+below with their blockers.
+
+### Defects found and fixed (audit round 1)
+
+| ID | Severity | File / function | Root cause | Fix | Verification |
+|---|---|---|---|---|---|
+| R2-01 | Critical | `service/PlaybackService.kt` `onDestroy` | called `PlaybackEngineHolder.get(this)`, which **creates a new player while the service is being destroyed** | use `peek()?.release()`; a missing engine is a no-op | build + review |
+| R2-02 | High (privacy) | `res/xml/backup_rules.xml`, `data_extraction_rules.xml` | `sk_player_queue` (raw media URIs), `sk_player_sync` and `sk_player_ab_repeat` (per-media keys) were **not excluded from cloud backup / device transfer** | all three excluded in both rule sets | review + manifest check |
+| R2-03 | High | `ui/PlayerScreen.kt` More menu | two independent next/previous paths (library callback and queue manager) could both act | single rule `PlaybackNavigation.decide(queueSize, engineSize, hasCallback)`; queue wins whenever the engine timeline holds the queue | 2 tests |
+| R2-04 | High | `playback/PlaybackQueueManager.kt` + `replaceMedia` | loading one item directly left a **one-item engine timeline behind a multi-item queue**, so next/previous acted on the wrong list | new `playAt(index)`; every load of a queued video goes through the queue, keeping timeline and queue identical | review + tests |
+| R2-05 | High | `playback/PlaylistQueue.kt` | the queue used `1 = repeat all, 2 = repeat one` while Media3 uses `1 = ONE, 2 = ALL`, so **"repeat all" behaved as "repeat one"** | policy now uses Media3's numbering (`REPEAT_OFF/ONE/ALL`), removing the translation layer entirely | 3 tests (one of which failed first, exposing the bug) |
+| R2-06 | Medium | `ui/PlayerScreen.kt` settings sheet | repeat labels/order were a third hard-coded copy | labels and order come from `PlaybackNavigation.repeatModes`/`repeatLabel` | tests |
+| R2-07 | Medium | `playback/MediaItems.kt` | display titles are the notification metadata; the earlier fallback could surface a content id | pure string derivation (query/fragment/user-info stripped, never the media id) | 1 test |
+
+Two tests had to be corrected because they encoded the wrong repeat numbering
+(R2-05). Both were demonstrably incorrect against `Player.REPEAT_MODE_*`, and the
+correction is recorded here as required.
+
+### Verification (real output)
+
+- **270 tests, 0 failures** (262 preserved + 8 new `P3AuditRoundTwoTest`).
+- lint **0 errors, 0 warnings**.
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease`:
+  **BUILD SUCCESSFUL** (`verification/4.0-audit-round2.log`).
+- Debug APK 20,568,451 B `5d31b8e5…`; release unsigned 14,566,512 B `44248481…`;
+  androidTest unchanged 1,061,289 B.
+- Secret scan clean; no new dependency, no new permission in this round.
+
+### Still open (with the reason, not hidden)
+
+- **ASS/SSA full rendering** — needs libass (native, NDK/ARM64). Not buildable in this
+  container; a GitHub Actions NDK job is the documented path, and the licence (ISC) is
+  approved in `docs/LICENSE_COMPATIBILITY.md`.
+- **Genuine software decoder selection** — `DecoderPolicy.selectionOrder` exists and is
+  tested; wiring it into `MediaCodecSelector.PREFER_SOFTWARE` needs a device to prove the
+  two-decoder path (checklist B-12).
+- **Dependency CVE scan** — no offline advisory database and no scanner in the image; CI
+  workflow is the path (`docs/SECURITY_AUDIT.md` §dependencies).
+- **Signing identity (BUG18)** — the 3.4 key does not exist; unchanged.
+- **Measured performance** — no device/emulator, so no numbers are claimed.
+- **All runtime acceptance** — notification, lock screen, screen-off, lip-sync, EQ,
+  thumbnails, queue behaviour on device: BLOCKED.
+
+## Session 13 — P3 lifecycle hardening + persistent queue
+
+Branch `feat/p3-background-playback`. `main` (`2d60862`) untouched, PR #10 not merged,
+PR #11 open.
+
+### Audit findings P3-01…P3-05
+
+| ID | Finding | Fix | Evidence |
+|---|---|---|---|
+| P3-01 | `release()` did not clear the singleton | Idempotent `release()` under one lock: marks the holder closed, releases queue/equalizer/backend, clears the static instance. `get()` never returns a closed holder (`peek()`/`isClosed()`), and creation is lock-guarded so two threads cannot build two engines. A later `get()` builds a fresh engine. | review + build |
+| P3-02 | Local and background players could coexist | `PlaybackOwnership` + `EngineOwner` state machine: entering a screen performs an explicit transition (release previous engine **first**, start/stop the service), leaving ends a local owner and keeps a background one. `PlaybackOwnershipPolicy` is pure and tested (4 tests). | `P3LifecycleTest` |
+| P3-03 | Foreground-service startup, delayed preparation, failed playback, permissions, task removal, destruction | The service is started only from `STATE_READY`/first playing, never on a bare screen open, so the platform start deadline cannot be missed with nothing to play. `startForegroundService` failures are **surfaced** to the player (`Background audio could not start`) instead of swallowed. Without the notification permission (Android 13+) background audio is not started and the user is told. `PlaybackService.onCreate` builds the session in `runCatching`, logs and `stopSelf()`s on failure; `onTaskRemoved` stops when nothing plays; `onDestroy` releases the engine. | review + build |
+| P3-04 | Engine getters touched from renderer threads | The media id and both sync offsets are now **volatile caches** updated on the app thread (`onMediaItemTransition`, `refreshOffsets`). The subtitle decoder and audio processor read only those primitives — no ExoPlayer call happens on a renderer thread. | review |
+| P3-05 | NowPlayingBar restarting playback, leaking URIs, unsafe connection | A safe **display title** is stored in `MediaMetadata` (`MediaItems.displayTitle`: query/fragment and user-info stripped, never the media id); the bar falls back to nothing rather than to a URI. Re-entering the player for the media already loaded now **attaches** instead of re-preparing, so the video resumes where it was. The controller connection guards a late completion (`released` flag) and releases the controller instead of leaking it. | `P3LifecycleTest` (title) |
+
+### Persistent playlist queue
+
+`playback/PlaylistQueue.kt` (pure, 10 tests) + `PlaybackQueueManager` (applies the queue
+to the single engine) + `QueueStore` (persistence) + `PlaylistQueues` (library-side
+writes). The library replaces the queue when a folder is opened, the manager mirrors the
+engine's own `shuffleModeEnabled`/`repeatMode`/`currentMediaItemIndex`, and the player's
+More menu gained a **Queue** sheet with per-item move up/down/remove plus shuffle and
+repeat controls. Media3's own queue is the authority (`setMediaItems`, `moveMediaItem`),
+so there is no parallel item list.
+
+Correctness rules covered by tests: index shifting on remove, removing the current item,
+reorder that keeps the same track current, repeat off/all/one for next and previous,
+duplicate rejection, `playNext` insertion, Unicode/`|`/US-separator round-trip, and
+malformed stored data decoding to an empty queue.
+
+### Verification
+
+- **262 tests, 0 failures** (247 preserved + 15 new `P3LifecycleTest`).
+- lint **0 errors, 0 warnings**.
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease`:
+  **BUILD SUCCESSFUL** (`verification/4.0-p3b-build.log`).
+- Debug APK 20,568,283 B `42a71099…`; release unsigned 14,566,344 B `c780a8b8…`;
+  androidTest unchanged.
+- Security review: no new dependency (the `media3-session` addition was recorded in
+  session 12), no new permission, display titles sanitised so notifications cannot leak
+  a path, query string or credentials; secret scan clean.
+
+### Device acceptance (BLOCKED until run)
+
+The consolidated debug APK is `artifacts/4.0/SK-Player-3.5-4.0engine-debug.apk`
+(verified against `artifacts/4.0/SHA256SUMS.txt`). Checklist for a device run:
+background audio on/off transitions, notification and lock-screen controls, screen-off
+playback, notification permission denial, unplugging headphones, task removal, reopen
+from the notification (must not restart), queue reorder/shuffle/repeat, and a process
+death followed by reopening with the queue intact.
+
+## Session 12 — P3 background playback + MediaSession (feature branch)
+
+Branch `feat/p3-background-playback`, cut from `develop/4.0`. `main` (`2d60862`) and
+the 3.5 baseline are untouched; PR #10 is not merged.
+
+### Architecture: one engine owner
+
+`playback/PlaybackEngineHolder.kt` is now the single owner of the playback engine:
+one `Media3Backend` (one `ExoPlayer`), one `PlatformEqualizer`, and sync offsets read
+from the persisted preferences on every cue/buffer. The activity and the service run
+in the same process and therefore share the *same* player instance — there is no
+handover step, no second engine and no state to reconcile.
+
+`service/PlaybackService.kt` is a `MediaSessionService` that wraps that engine in a
+`MediaSession` and keeps the process in the foreground, which is what makes playback
+survive the screen turning off or the activity being destroyed.
+
+### What is implemented
+
+| Requirement | Implementation |
+|---|---|
+| MediaSessionService with a single engine owner | `PlaybackService` + `PlaybackEngineHolder` (shared engine) |
+| MediaController integration | `playback/NowPlayingController.kt` binds to the session and drives `ui/NowPlayingBar.kt` in the library — real play/pause over the session, not a UI-only stub |
+| Opt-in background audio | `playback/BackgroundPlayback.kt`, default **off**, switch in the player settings sheet; with it off, behaviour is exactly 3.5 (leaving the screen stops playback) |
+| Screen-off playback | foreground service of type `mediaPlayback` + `setWakeMode(C.WAKE_MODE_LOCAL)` on the engine |
+| Notification + lock-screen controls | Media3's `DefaultMediaNotificationProvider` through `MediaSessionService`, with a `PendingIntent` that reopens the player |
+| Safe foreground-service lifecycle | started only when opted in and when a video opens; `onTaskRemoved` stops the service when nothing is playing so no stale notification remains; `onDestroy` releases the engine |
+| Audio focus + headphone disconnect | `setAudioAttributes(..., handleAudioFocus = true)` (already present), `setHandleAudioBecomingNoisy(true)`, `setWakeMode` |
+| Controller security | the service is exported because Media3 requires it for system controllers; `onConnect` **rejects** every controller that is neither trusted nor our own package |
+| PiP / activity lifecycle | unchanged: the player screen keeps its own lifecycle, and with background audio on the engine simply outlives it; PiP behaviour is untouched |
+
+### Not implemented (stated plainly)
+
+- **Persistent playlist queue, shuffle and reorder.** The queue today lives in the
+  library's next/previous callbacks, so a persisted queue needs a model shared by
+  library, player and service. It is scoped as the next increment; no placeholder
+  control was added.
+
+### Verification
+
+- `testDebugUnitTest`: **247 tests, 0 failures** — every pre-existing test preserved.
+- `lintDebug`: **0 errors, 0 warnings**. Two findings were fixed properly rather
+  than suppressed blindly: `UnsafeOptInUsageError` on the holder is now
+  `@UnstableApi`, and `ExportedService` is documented plus backed by the
+  `onConnect` allow-list (the export itself is a Media3 requirement).
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+  assembleRelease`: **BUILD SUCCESSFUL** (`verification/4.0-p3-build.log`).
+- APKs: debug 20,551,899 B `bb347d88…` (+855 KB, the `media3-session` dependency),
+  release unsigned 14,549,960 B `7a255d1a…`, androidTest unchanged.
+- Security review: one new dependency (`androidx.media3:media3-session:1.4.1`,
+  Apache-2.0, same licence family as the existing Media3 modules — recorded in
+  `docs/LICENSE_COMPATIBILITY.md` and `THIRD_PARTY_NOTICES.md`); three new
+  permissions, all required by the platform for media playback
+  (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`);
+  controller access restricted in code. Secret scan clean.
+
+### Still BLOCKED (device-only)
+
+Notification appearance, lock-screen controls, Bluetooth/system controller
+interaction, screen-off behaviour, foreground-service timing under Doze, and PiP
+interaction with background audio all need hardware.
 
 ## Session 11 — third audit: clock, subtitle path, threading, effect status
 

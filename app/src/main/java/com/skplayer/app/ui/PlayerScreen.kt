@@ -3,6 +3,7 @@ package com.skplayer.app.ui
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
@@ -75,6 +76,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Autorenew
@@ -201,7 +207,13 @@ import com.skplayer.app.playback.DecoderRequest
 import com.skplayer.app.playback.Media3Backend
 import com.skplayer.app.playback.MediaRequest
 import com.skplayer.app.playback.EqualizerModel
+import com.skplayer.app.playback.BackgroundPlayback
 import com.skplayer.app.playback.PlatformEqualizer
+import com.skplayer.app.playback.PlaybackNavigation
+import com.skplayer.app.playback.PlaybackOwnership
+import com.skplayer.app.playback.PlaybackOwnershipPolicy
+import com.skplayer.app.playback.PlaybackQueueManager
+import com.skplayer.app.playback.PlaybackEngineHolder
 import com.skplayer.app.playback.ThumbnailExtractor
 import com.skplayer.app.playback.SyncOffset
 import com.skplayer.app.playback.SyncOffsetPolicy
@@ -214,6 +226,8 @@ import com.skplayer.app.playback.PlaybackRetry
 import com.skplayer.app.playback.PlaybackSnapshot
 import com.skplayer.app.playback.PlaybackTransition
 import com.skplayer.app.playback.RetryCoordinator
+import com.skplayer.app.service.PlaybackService
+import com.skplayer.app.service.Notifications
 import com.skplayer.app.formatDuration
 import com.skplayer.app.formatSize
 import kotlinx.coroutines.CancellationException
@@ -308,12 +322,74 @@ fun PlayerScreen(
         )
     }
     var audioSyncSheetOpen by remember { mutableStateOf(false) }
-    val backend = remember { Media3Backend(
+    // P3: with background audio enabled the engine belongs to the process (the
+    // service owns it) so it survives the screen; otherwise this screen owns it and
+    // leaving the player stops playback, exactly as in 3.5. Read once per screen on
+    // purpose: switching owners mid-playback would need a handover for no benefit,
+    // so the toggle applies the next time a video is opened.
+    val useBackgroundEngine = remember { BackgroundPlayback.isEnabled(context) }
+    // P3-02: ownership is explicit. Entering with background audio enabled releases any
+    // previous engine first; entering without it stops the service and releases the
+    // process-owned engine, so a local engine and a background engine never coexist.
+    val desiredOwner = remember {
+        PlaybackOwnershipPolicy.desiredOwner(useBackgroundEngine)
+    }
+    // Creating the holder is a plain object lookup; the *transition* (stopping the
+    // service, releasing a previous engine) is a side effect and therefore runs in a
+    // LaunchedEffect, never during composition.
+    val engineHolder = remember {
+        if (useBackgroundEngine) PlaybackEngineHolder.get(context) else null
+    }
+    // Audit R8-01: the engine may be created here, after Activity.onStart already ran, so the
+    // screen claims ownership itself. The key is stable for the screen's lifetime and the claim
+    // is dropped on dispose, which is exactly when the screen stops owning the player.
+    val screenOwnerKey = remember { Any() }
+    DisposableEffect(engineHolder) {
+        engineHolder?.attach(screenOwnerKey)
+        onDispose { engineHolder?.detach(screenOwnerKey) }
+    }
+    LaunchedEffect(Unit) {
+        PlaybackOwnership.reconcile(
+            context = context,
+            to = desiredOwner,
+            startService = { /* started on READY, see ensureBackgroundService() */ },
+            stopService = { ctx ->
+                runCatching { ctx.stopService(Intent(ctx, PlaybackService::class.java)) }
+            },
+        )
+    }
+    val backend = remember {
+        engineHolder?.backend ?: Media3Backend(
             context,
             subtitleOffsetMs = { subtitleOffsetMs },
             audioOffsetMs = { audioOffsetMs },
-        ) }
+        )
+    }
     val player = remember(backend) { backend.exoPlayer }
+    // The media service promotes the same engine to a foreground playback session,
+    // which is what keeps decoding alive with the screen off. It is started when the
+    // player is actually ready (or playing), never on a bare screen open: a foreground
+    // service that has nothing to play violates the platform's start deadline.
+    var serviceStartError by remember { mutableStateOf<String?>(null) }
+    fun ensureBackgroundService() {
+        if (!useBackgroundEngine) return
+        if (!Notifications.canPost(context)) {
+            // Android 13+ without the notification permission: a foreground media
+            // service cannot show its controls, so stay in the foreground instead of
+            // starting something the user cannot control.
+            serviceStartError = "Allow notifications to keep audio playing in the background"
+            return
+        }
+        runCatching {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, PlaybackService::class.java),
+            )
+        }.onFailure {
+            // Never swallowed: the user is told background audio did not start.
+            serviceStartError = "Background audio could not start"
+        }
+    }
 
     val audioManager = remember {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -347,7 +423,16 @@ fun PlayerScreen(
     val abRepeat = remember { AbRepeatController() }
     // Platform equalizer: one instance per player screen, attached to the live
     // audio session and released with the player.
-    val equalizer = remember { PlatformEqualizer(context) }
+    val equalizer = remember {
+        engineHolder?.equalizer ?: PlatformEqualizer(context)
+    }
+    // The queue is shared with the library and the service when the process owns the
+    // engine; a screen-local manager keeps the same persisted order otherwise.
+    val queueManager = remember {
+        engineHolder?.queue ?: PlaybackQueueManager(context, player)
+    }
+    var queueRevision by remember { mutableStateOf(0) }
+    var queueSheetOpen by remember { mutableStateOf(false) }
     // Seek preview thumbnails: extraction runs off the main thread, keyed by the
     // frame index, so dragging cancels the frames it no longer needs.
     val thumbnailExtractor = remember { ThumbnailExtractor(context) }
@@ -746,11 +831,22 @@ fun PlayerScreen(
     fun replaceMedia(playUri: Uri, subtitle: Uri?, startMs: Long) {
         pendingRestore = null
         pendingRestoreMediaId = null
+        // The queue is the authority: when this video is queued, load the whole queue
+        // at that index so the engine timeline and the queue can never diverge.
+        val queueIndex = queueManager.indexOf(playUri.toString())
+        if (queueIndex >= 0 && queueManager.state.items.size > 1) {
+            queueManager.playAt(queueIndex, startMs)
+            engineHolder?.refreshOffsets(playUri.toString())
+            return
+        }
         backend.setMedia(
             MediaRequest(
                 uri = playUri.toString(),
                 startPositionMs = startMs.coerceAtLeast(0L),
                 subtitleUri = subtitle?.toString(),
+                // Audit round 4: the notification and the now-playing bar get the
+                // library's display name, never the URI.
+                title = title,
             ),
         )
     }
@@ -974,7 +1070,15 @@ fun PlayerScreen(
         playbackError = null
         ended = false
         resumedFromHistory = !sameVideo && !startFromBeginning && start > 0L
-        replaceMedia(uri, subtitleUri, start)
+        // P3-05: with the process-owned engine the media may already be loaded (the
+        // user is reopening the player from the notification or the now-playing bar).
+        // Replacing it would restart playback from the saved position; attach instead.
+        val alreadyLoaded = useBackgroundEngine &&
+            player.currentMediaItem?.mediaId == key &&
+            player.playbackState != Player.STATE_IDLE
+        if (!alreadyLoaded) {
+            replaceMedia(uri, subtitleUri, start)
+        }
         player.playWhenReady = playWhenReadyFor(
             sameVideo = sameVideo,
             wasPlaying = wasPlaying,
@@ -1163,15 +1267,20 @@ fun PlayerScreen(
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                // Media3 reports the real session; the effect is (re)created here,
-                // never guessed, and released when the session goes away.
-                equalizer.attachAudioSession(audioSessionId)
+                // With the process-owned engine the holder attaches the effect (it
+                // outlives this screen); otherwise this screen owns it.
+                if (!useBackgroundEngine) {
+                    equalizer.attachAudioSession(audioSessionId)
+                }
                 equalizerRevision++
             }
 
             override fun onIsPlayingChanged(value: Boolean) {
                 isPlaying = value
-                if (value) prepared = true
+                if (value) {
+                    prepared = true
+                    ensureBackgroundService()
+                }
             }
 
             override fun onPlayWhenReadyChanged(playWhenReadyValue: Boolean, reason: Int) {
@@ -1224,6 +1333,7 @@ fun PlayerScreen(
                 buffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY) {
                     prepared = true
+                    ensureBackgroundService()
                     retryCoordinator.onPlaybackReady(player.currentPosition)
                     abRepeat.onMediaReady(
                         durationMs = player.duration.coerceAtLeast(0L),
@@ -1343,9 +1453,12 @@ fun PlayerScreen(
         onDispose {
             savePosition()
             player.setPlaybackSpeed(1f)
-            equalizer.release()
+            PlaybackOwnership.onScreenExit()
             thumbnailExtractor.release()
-            backend.release()
+            if (!useBackgroundEngine) {
+                equalizer.release()
+                backend.release()
+            }
             val window = activity?.window
             if (window != null) {
                 val attrs = window.attributes
@@ -2380,15 +2493,37 @@ fun PlayerScreen(
                                 onPrev = {
                                     savePosition()
                                     interactionTick++
-                                    onPlayPrev?.invoke()
+                                    when (
+                                        PlaybackNavigation.decide(
+                                            queueSize = queueManager.state.items.size,
+                                            engineSize = player.mediaItemCount,
+                                            hasCallback = onPlayPrev != null,
+                                        )
+                                    ) {
+                                        PlaybackNavigation.Target.QUEUE -> queueManager.previous()
+                                        PlaybackNavigation.Target.LIBRARY -> onPlayPrev?.invoke()
+                                        PlaybackNavigation.Target.NONE -> Unit
+                                    }
                                 },
                                 onNext = {
                                     savePosition()
                                     interactionTick++
-                                    onPlayNext?.invoke()
+                                    when (
+                                        PlaybackNavigation.decide(
+                                            queueSize = queueManager.state.items.size,
+                                            engineSize = player.mediaItemCount,
+                                            hasCallback = onPlayNext != null,
+                                        )
+                                    ) {
+                                        PlaybackNavigation.Target.QUEUE -> queueManager.next()
+                                        PlaybackNavigation.Target.LIBRARY -> onPlayNext?.invoke()
+                                        PlaybackNavigation.Target.NONE -> Unit
+                                    }
                                 },
                                 onPip = { enterPip() },
                                 onAspect = { cycleAspect() },
+                                queueLabel = "${queueManager.state.items.size}",
+                                onQueue = { queueSheetOpen = true },
                                 subtitleStyleLabel = "${subtitleStyle.textSizeSp.toInt()} sp",
                                 onSubtitleStyle = { subtitleStyleSheetOpen = true },
                                 audioSyncLabel = SyncOffset.of(SyncTarget.AUDIO, audioOffsetMs).label(),
@@ -2764,7 +2899,86 @@ fun PlayerScreen(
             }
         }
 
-        if (subtitleStyleSheetOpen) {
+        if (queueSheetOpen) {
+        val queueState = queueManager.state
+        SubtleSheet(title = "Queue", onClose = { queueSheetOpen = false }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionPill(if (queueState.shuffle) "Shuffle · on" else "Shuffle · off") {
+                    queueManager.setShuffle(!queueState.shuffle)
+                    queueRevision++
+                }
+                ActionPill(
+                    when (queueState.repeat) {
+                        1 -> "Repeat · all"
+                        2 -> "Repeat · one"
+                        else -> "Repeat · off"
+                    },
+                ) {
+                    queueManager.setRepeat((queueState.repeat + 1) % 3)
+                    queueRevision++
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            if (queueState.items.isEmpty()) {
+                Text(
+                    "Nothing queued yet. Opening a folder fills the queue.",
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                )
+            } else {
+                queueState.items.take(40).forEachIndexed { index, item ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${if (index == queueState.index) "▶ " else ""}${item.title}",
+                            color = if (index == queueState.index) Accent else TextPrimary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(
+                            onClick = {
+                                if (index > 0) {
+                                    queueManager.move(index, index - 1)
+                                    queueRevision++
+                                }
+                            },
+                            enabled = index > 0,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move up", tint = TextSecondary)
+                        }
+                        IconButton(
+                            onClick = {
+                                if (index < queueState.items.lastIndex) {
+                                    queueManager.move(index, index + 1)
+                                    queueRevision++
+                                }
+                            },
+                            enabled = index < queueState.items.lastIndex,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down", tint = TextSecondary)
+                        }
+                        IconButton(
+                            onClick = {
+                                queueManager.removeAt(index)
+                                queueRevision++
+                            },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Remove from queue", tint = TextSecondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (subtitleStyleSheetOpen) {
         SubtleSheet(title = "Subtitle style", onClose = { subtitleStyleSheetOpen = false }) {
             Text(
                 "Size · ${subtitleStyle.textSizeSp.toInt()} sp",
@@ -2826,6 +3040,10 @@ fun PlayerScreen(
             context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit()
                 .putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.AUDIO), offset.offsetMs)
                 .apply()
+            // R3-01: with the process-owned engine the processor reads a cached offset,
+            // so it must be refreshed here or the change would only apply to the next
+            // video.
+            engineHolder?.refreshOffsets()
         }
         SubtleSheet(title = "Audio timing", onClose = { audioSyncSheetOpen = false }) {
             Text(
@@ -2863,6 +3081,8 @@ fun PlayerScreen(
             context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit()
                 .putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.SUBTITLE), offset.offsetMs)
                 .apply()
+            // R3-01: the subtitle decoder reads the cached value on the renderer thread.
+            engineHolder?.refreshOffsets()
         }
         SubtleSheet(title = "Subtitle timing", onClose = { subtitleSyncSheetOpen = false }) {
             Text(
@@ -2902,6 +3122,14 @@ fun PlayerScreen(
 
     if (settingsOpen) {
             PlayerSettingsSheet(
+                backgroundAudio = BackgroundPlayback.isEnabled(context),
+                onBackgroundAudio = { enabled ->
+                    BackgroundPlayback.setEnabled(context, enabled)
+                    // R12-01: the manifest declares POST_NOTIFICATIONS but nothing ever asked
+                    // for it, so on Android 13+ the media notification could be withheld while
+                    // the service ran. Ask at the moment the user opts in, never at launch.
+                    if (enabled) requestNotificationPermissionOnce(context)
+                },
                 speed = speed,
                 onSpeed = { speed = it },
                 subtitleEnabled = subtitleEnabled,
@@ -3122,6 +3350,8 @@ private fun TransportMoreMenu(
     onNext: () -> Unit,
     onPip: () -> Unit,
     onAspect: () -> Unit,
+    queueLabel: String,
+    onQueue: () -> Unit,
     subtitleStyleLabel: String,
     onSubtitleStyle: () -> Unit,
     audioSyncLabel: String,
@@ -3178,6 +3408,14 @@ private fun TransportMoreMenu(
                 onClick = {
                     onExpandedChange(false)
                     onAspect()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Queue · $queueLabel items") },
+                leadingIcon = { Icon(Icons.Filled.List, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onQueue()
                 },
             )
             DropdownMenuItem(
@@ -3593,6 +3831,8 @@ private fun PlayerMoreMenu(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerSettingsSheet(
+    backgroundAudio: Boolean,
+    onBackgroundAudio: (Boolean) -> Unit,
     speed: Float,
     onSpeed: (Float) -> Unit,
     subtitleEnabled: Boolean,
@@ -3756,13 +3996,12 @@ private fun PlayerSettingsSheet(
 
                 SettingsSectionLabel("Repeat", top = 20.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        Player.REPEAT_MODE_OFF to "Off",
-                        Player.REPEAT_MODE_ONE to "One",
-                        Player.REPEAT_MODE_ALL to "All",
-                    ).forEach { (mode, label) ->
+                    // Labels and order come from one source (PlaybackNavigation), so
+                    // the sheet, the menu and the engine cannot disagree about what
+                    // REPEAT_MODE_* means.
+                    PlaybackNavigation.repeatModes.forEach { mode ->
                         ChoicePill(
-                            label = label,
+                            label = PlaybackNavigation.repeatLabel(mode),
                             selected = repeatMode == mode,
                             onClick = { onRepeat(mode) },
                         )
@@ -3871,6 +4110,32 @@ private fun PlayerSettingsSheet(
                             }
                         }
                     }
+                }
+                Spacer(Modifier.height(10.dp))
+                // P3 opt-in: background audio. Applies the next time a video opens;
+                // switching engine ownership mid-playback is deliberately not done.
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Background audio",
+                            color = TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            "Keep playing with the screen off, with notification controls. " +
+                                "Takes effect the next time you open a video.",
+                            color = TextSecondary,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    Switch(
+                        checked = backgroundAudio,
+                        onCheckedChange = onBackgroundAudio,
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -4303,4 +4568,35 @@ private fun ActionPill(label: String, onClick: () -> Unit) {
     ) {
         Text(label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
+}
+
+/**
+ * Asks for the runtime notification permission the first time background audio is enabled
+ * (R12-01). Only ever triggered by the user's own opt-in, never at launch.
+ */
+private fun requestNotificationPermissionOnce(context: android.content.Context) {
+    if (android.os.Build.VERSION.SDK_INT < 33) return
+    val activity = context.findActivity() ?: return
+    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+        activity,
+        android.Manifest.permission.POST_NOTIFICATIONS,
+    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    if (granted) return
+    androidx.core.app.ActivityCompat.requestPermissions(
+        activity,
+        arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+        NOTIFICATION_PERMISSION_REQUEST,
+    )
+}
+
+private const val NOTIFICATION_PERMISSION_REQUEST = 4711
+
+/** The activity behind a Compose [android.content.Context] wrapper, if there is one. */
+private fun android.content.Context.findActivity(): android.app.Activity? {
+    var current: android.content.Context? = this
+    while (current is android.content.ContextWrapper) {
+        if (current is android.app.Activity) return current
+        current = current.baseContext
+    }
+    return current as? android.app.Activity
 }

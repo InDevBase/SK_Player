@@ -14,6 +14,7 @@ boundaries, rejected candidates) is `docs/LICENSE_COMPATIBILITY.md`.
 | androidx.lifecycle:lifecycle-runtime-compose | 2.8.6 | Apache-2.0 | include notice |
 | androidx.compose BOM (ui, material3, material-icons-extended, ui-tooling-preview) | 2024.09.03 | Apache-2.0 | include notice |
 | androidx.media3 (exoplayer, exoplayer-hls, exoplayer-dash, exoplayer-rtsp, ui, common) | 1.4.1 | Apache-2.0 | include notice |
+| androidx.media3:media3-session | 1.4.1 | Apache-2.0 | include notice |
 | Kotlin standard library | 2.0.20 | Apache-2.0 | include notice |
 | kotlinx-coroutines-android | 1.8.1 | Apache-2.0 | include notice |
 

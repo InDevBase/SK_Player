@@ -1,0 +1,85 @@
+name: native-libass
+
+# Builds libass (ISC licence, approved in docs/LICENSE_COMPATIBILITY.md) for Android
+# from CI, because the development container has no Android NDK. The artifact is
+# uploaded for review only: nothing is packaged into the APK by this workflow, and the
+# app keeps using Media3's subtitle path until the native renderer passes a device test.
+#
+# Why CI: libass needs autotools + freetype + fribidi + harfbuzz cross-compiled for
+# arm64-v8a/armeabi-v7a/x86_64. That is a repeatable, cached CI job, not something a
+# 4 GB ARM64 VPS should do on every change.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'native/libass/**'
+      - '.github/workflows/native-libass.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # Bounded job budget: the first real run was killed mid-harfbuzz because the default
+    # budget was shorter than a three-ABI native cross-build with a cold cache.
+    timeout-minutes: 100
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache the pinned source archives and the NDK
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/sk-libass
+            ${{ env.ANDROID_HOME }}/ndk/26.3.11579264
+          key: libass-deps-${{ hashFiles('native/libass/versions.env') }}-${{ matrix.abi }}
+          restore-keys: libass-deps-
+
+      - name: Install build tools first (meson/ninja are required by fribidi/harfbuzz)
+        run: sudo apt-get update && sudo apt-get install -y meson ninja-build
+
+      - name: Install Android NDK r26d
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.3.11579264" >/dev/null
+          echo "NDK=$ANDROID_HOME/ndk/26.3.11579264" >> "$GITHUB_ENV"
+
+      - name: Cross-compile dependencies and libass
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool pkg-config nasm \
+            meson ninja-build python3-pip
+          # `bash -x` so the next failure names the exact command instead of only exit 127.
+          SK_LIBASS_CACHE="$HOME/.cache/sk-libass" \
+            bash -x ./native/libass/build.sh "${{ matrix.abi }}" "$NDK"
+
+      - name: Verify 16 KB ELF segment alignment (real verifier)
+        run: |
+          SO="native/libass/out/${{ matrix.abi }}/libass.so"
+          python3 tools/check_16kb.py "$SO"
+
+      - name: Verify the shared object
+        run: |
+          SO="native/libass/out/${{ matrix.abi }}/libass.so"
+          test -f "$SO"
+          file "$SO"
+          # 16 KB page alignment for Android 15+
+          readelf -lW "$SO" | grep -q 'LOAD' && echo "ELF ok"
+          sha256sum "$SO" | tee "$SO.sha256"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: libass-${{ matrix.abi }}
+          path: |
+            native/libass/out/${{ matrix.abi }}/libass.so
+            native/libass/out/${{ matrix.abi }}/libass.so.sha256
