@@ -1,5 +1,41 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 26 — first real emulator screenshots captured
+
+Commit chain: `68a9a8f` → last run [46935509236](https://github.com/officialfoneerp-tech/SK_Player/actions/runs/46935509236).
+
+### The CI bug that blocked all evidence (fixed)
+The emulator action executes every line of an inline `script:` block in a **separate** `/bin/sh -c`,
+so variables, loops and `|| true` guards never survived between lines (`: Permission denied`, exit
+127). The whole QA job now lives in `tools/emulator_qa.sh`. Two further defects were found while
+fixing it: the screenshot pull ran in a step that executed **after** the emulator was gone, and
+`adb pull` from the app-private directory yielded nothing because Gradle uninstalls the app after
+`connectedDebugAndroidTest` (`run-as: unknown package`). The test now publishes each PNG through
+MediaStore into `Pictures/SKPlayerQA`, which survives uninstall.
+
+### What the emulator actually produced
+- Instrumentation suite: **PASS** (run 46935509236), including the new screenshot test.
+- **8 real screenshots** (not 40 — stated honestly), pulled from the device:
+  `01-library-home`, `02-settings-sheet`, `03-sort-selector`, `04-legal-dialog`,
+  `05-library-after-settings`, `06-search-mode`, `07-library-landscape`, `08-library-restored`.
+- View hierarchies (`.xml`) and `logcat-4.1.txt` from the same run.
+- Fixtures: 4 self-generated MP4s pushed to Movies, Download and DCIM/Camera plus one deliberately
+  broken file in Download.
+
+### Visual audit: BLOCKED
+`look_at_image` returned HTTP 403 for every request in this session, so **no image was actually
+inspected**. Per the mission rules the visual audit is recorded as BLOCKED, not PASS. The PNGs are
+committed under `qa/screenshots-4.1/` so the next session (or the owner) can inspect them
+immediately without re-running CI.
+
+### Still outstanding
+- 40+ screenshots (8 captured), screenshots of playback, gestures, subtitles, PiP, notification.
+- **P3 premium UI work: not started.**
+- Two consecutive clean audits: **0/2**.
+- Download-folder defect: fixed in source and covered by tests, but **not yet confirmed on a
+  device with real fixtures** — the fixtures are in place now, so the next emulator run can verify
+  it by opening the folder.
+
 ## Session 25 — 4.1 P2/P4: compact sorting, version migration, CI screenshot QA
 
 Branch `develop/4.1`. Commits `151c58b` (P1 source fix), `1acc313` (P2 + version + QA harness),
