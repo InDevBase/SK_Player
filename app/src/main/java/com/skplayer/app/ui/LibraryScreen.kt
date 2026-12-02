@@ -1639,7 +1639,11 @@ private fun LibrarySettingsSheet(
                 }
                 Spacer(Modifier.height(14.dp))
 
-                SettingsSectionLabel("Sort videos")
+                // P2 (4.1): the five permanent sorting rows are gone. One row shows the
+                // current order and opens a compact selector only on request, so Settings no
+                // longer dedicates half a screen to a rarely changed control.
+                SettingsSectionLabel("Library")
+                var sortPickerOpen by remember { mutableStateOf(false) }
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -1647,35 +1651,78 @@ private fun LibrarySettingsSheet(
                         .background(PanelSoft)
                         .border(1.dp, GlassBorder, RoundedCornerShape(16.dp)),
                 ) {
-                    LibrarySort.entries.forEach { option ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clickable(onClickLabel = option.label) { onSort(option) }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                option.label,
-                                color = if (option == sortMode) Accent else TextPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = if (option == sortMode) {
-                                    FontWeight.SemiBold
-                                } else {
-                                    FontWeight.Normal
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (option == sortMode) {
-                                Icon(
-                                    Icons.Filled.Check,
-                                    contentDescription = "Selected",
-                                    tint = Accent,
-                                    modifier = Modifier.size(16.dp),
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clickable(onClickLabel = "Choose sort order") { sortPickerOpen = true }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Sort videos",
+                            color = TextPrimary,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            sortMode.label,
+                            color = Accent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("\u203A", color = TextSecondary, fontSize = 18.sp)
+                    }
+                }
+                if (sortPickerOpen) {
+                    ModalBottomSheet(
+                        onDismissRequest = { sortPickerOpen = false },
+                        containerColor = Panel,
+                        contentColor = TextPrimary,
+                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    ) {
+                        Text(
+                            "Sort videos",
+                            color = TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 20.dp, bottom = 8.dp),
+                        )
+                        LibrarySort.entries.forEach { option ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clickable(onClickLabel = option.label) {
+                                        sortPickerOpen = false
+                                        onSort(option)
+                                    }
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    option.label,
+                                    color = if (option == sortMode) Accent else TextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (option == sortMode) {
+                                        FontWeight.SemiBold
+                                    } else {
+                                        FontWeight.Normal
+                                    },
+                                    modifier = Modifier.weight(1f),
                                 )
+                                if (option == sortMode) {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = "Selected",
+                                        tint = Accent,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             }
                         }
+                        Spacer(Modifier.height(16.dp))
                     }
                 }
 

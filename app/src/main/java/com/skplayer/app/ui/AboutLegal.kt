@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
 object Legal {
 
     const val APP_NAME = "SK Player"
-    const val VERSION = "4.0.0"
+    const val VERSION = "4.1.0"
     const val DEVELOPER = "KARISHAN SIVAKUMAR"
     const val SUPPORT_EMAIL = "sk@vizhi.me"
     const val WEBSITE = "https://sk.vizhi.me"
