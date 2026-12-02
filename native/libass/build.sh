@@ -33,6 +33,22 @@ export CFLAGS="-O2 -fPIC -DANDROID -D__ANDROID_API__=${API}"
 export LDFLAGS="-Wl,-z,max-page-size=16384"
 
 WORK="$(mktemp -d)"
+# The cross file must carry absolute compiler paths: the NDK toolchain is not on PATH.
+CROSS_FILE="$WORK/meson-$ABI.ini"
+cat > "$CROSS_FILE" <<INI
+[binaries]
+c = '$CC'
+cpp = '$CXX'
+ar = '$AR'
+strip = '$STRIP'
+pkgconfig = 'pkg-config'
+
+[host_machine]
+system = 'android'
+cpu_family = '$( [ "$ABI" = "arm64-v8a" ] && echo aarch64 || ([ "$ABI" = "x86_64" ] && echo x86_64 || echo arm) )'
+cpu = '$( [ "$ABI" = "arm64-v8a" ] && echo aarch64 || ([ "$ABI" = "x86_64" ] && echo x86_64 || echo armv7a) )'
+endian = 'little'
+INI
 OUT="$(dirname "$0")/out/$ABI"
 mkdir -p "$OUT"
 PREFIX="$WORK/prefix"
@@ -50,7 +66,7 @@ fetch() {
 # --- fribidi (LGPL-2.1+) ---
 FRIBIDI_DIR=$(fetch "fribidi" "$FRIBIDI_URL" "$FRIBIDI_SHA256" "fribidi-$FRIBIDI_VERSION")
 meson setup "$FRIBIDI_DIR/build-$ABI" "$FRIBIDI_DIR" \
-  --cross-file "$(dirname "$0")/meson-android.ini" \
+  --cross-file "$CROSS_FILE" \
   --prefix "$PREFIX" -Ddefault_library=shared -Ddocs=false -Dtests=false
 ninja -C "$FRIBIDI_DIR/build-$ABI" install
 
@@ -66,7 +82,7 @@ cmake --build "$FREETYPE_DIR/build-$ABI" --target install -j"$(nproc)"
 # --- harfbuzz (MIT), freetype shaper disabled to avoid a cycle ---
 HARFBUZZ_DIR=$(fetch "harfbuzz" "$HARFBUZZ_URL" "$HARFBUZZ_SHA256" "harfbuzz-$HARFBUZZ_VERSION")
 meson setup "$HARFBUZZ_DIR/build-$ABI" "$HARFBUZZ_DIR" \
-  --cross-file "$(dirname "$0")/meson-android.ini" \
+  --cross-file "$CROSS_FILE" \
   --prefix "$PREFIX" -Ddefault_library=shared \
   -Dfreetype=disabled -Dglib=disabled -Dgobject=disabled \
   -Dicu=disabled -Dgraphite=disabled -Dtests=disabled -Ddocs=disabled
