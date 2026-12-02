@@ -14,65 +14,68 @@ Every claim below maps to a feature that exists in `release/3.5.1-playstore`.
 | Content rating | Everyone / PEGI 3 (see questionnaire guidance) |
 
 ## Short description (≤ 80 characters)
-`Free, ad-free video player for your device. Fast, private, no account.`  — 70 chars
+`Free video player for your own files. No account, no sign-in, no tracking.` — 72 chars
 
-Alternative: `Play your videos offline with gesture controls. No ads, no tracking.` — 73 chars
+Alternative: `Play videos on your device with one-hand gesture controls. Free.` — 69 chars
+
+> Do **not** use "ad-free" / "no ads ever" as a permanent store promise: a future release
+> will add advertising plus a one-time "Remove Ads" purchase. Version 3.5.1 genuinely
+> ships without ads, so the *release notes* may say "no ads in this version" — the store
+> description must not promise it forever.
 
 ## Full description (≤ 4000 characters)
 ```
-SK Player is a free, ad-free video player. It opens the videos already on your phone or
-tablet and plays them full screen with the controls where your thumb expects them.
+SK Player plays the videos you already have on your phone or tablet, full screen, with the
+controls where your thumb expects them. No account, no sign-in, nothing to configure.
 
-NO ADS. NO ACCOUNT. NO TRACKING.
-There is no sign-in, no advertising and no analytics. The app has no server: your videos
-and your viewing habits never leave your device.
-
-BUILT FOR ONE-HANDED USE
-• Double-tap left or right to skip back or forward 10 seconds
+ONE-HANDED CONTROLS
+• Double-tap left or right to skip back or forward
 • Swipe up or down on either side to change brightness or volume
-• Pinch to zoom, drag to pan
+• Pinch to zoom and drag to pan
 • Tap the time to switch between elapsed and remaining
-• Play/pause in the centre, skip buttons at the edges
+• Play and pause in the centre, skip buttons at the edges
+• Lock the controls so a stray tap cannot interrupt playback
 
 YOUR LIBRARY, ORGANISED
-• Automatic scan of the videos on your device
+• Automatic scan of the videos already on your device
 • Browse by folder, search by name, sort by date, size, name or duration
-• Continue watching picks up exactly where you stopped
+• Continue watching picks up where you stopped
 • History you can clear at any time
 
-PLAYBACK THAT ACTUALLY WORKS
+PLAYBACK
 • Hardware decoding with automatic fallback when a codec is not supported
-• Container and codec support depends on your device's decoders — the app tells you
-  clearly when a file cannot be played instead of failing silently
-• Subtitle files you already have (SRT, VTT, ASS/SSA as text) with size, colour and
-  position you can adjust
-• Audio track selection, playback speed from 0.25× to 2×, A-B repeat, screen lock
-• Resume from the last position, orientation lock, picture-in-picture
+• Playback speed control, resume from the last position, picture-in-picture
+• External subtitle files you already have, plus an audio-track picker
+• Screen orientation lock, aspect-ratio modes and zoom
+• Plays local files and the stream links you paste yourself (HTTP/HTTPS/HLS/DASH/RTSP,
+  as far as your device's decoders allow)
 
-PRIVACY BY DESIGN
-• Asks for video access only when it needs it, and supports Android's "selected videos"
-  partial access
-• No advertising ID, no crash reporting, no third-party SDKs that phone home
+HONEST ABOUT LIMITS
+• Codec and container support depends on your device's hardware and software decoders.
+  When a file cannot be played, the app tells you why instead of failing silently.
+• No DRM-protected content you have not licensed.
+• No file management, no cloud, no casting, no recommendations.
+
+PRIVACY
+• No account and no sign-in
+• No analytics and no crash reporting in this version
+• No advertising in this version
 • Your history and settings stay in the app's private storage and are excluded from
   cloud backup
 
-WHAT SK PLAYER DOES NOT DO
-• No streaming subscriptions, no recommendations, no social features
-• No file management beyond playing video files
-• No support for DRM-protected content you have not licensed
-
-SK Player is free and open source. If a video does not play, the reason is almost always
-the device's codec support rather than the app; the error screen names the actual cause.
+NEXT VERSIONS
+A later update will add optional advertising with a single one-time purchase to remove
+it. When that ships, this listing and the in-app privacy policy will say exactly what
+changes. This version does not contain advertising or purchases.
 ```
-
 ## Release notes — "What's new" (≤ 500 characters)
 ```
 3.5.1 — first public release.
-• Built for Android 16 (target SDK 36) with verified Android 15 and 16 compatibility.
-• Edge-to-edge layout, system bar and inset handling.
-• Permission handling for Android 14+ "selected videos" partial access.
+• Built for Android 16 (target SDK 36).
+• Edge-to-edge layout and system-bar inset handling.
+• Android 14+ "selected videos" partial access.
 • Stability fixes to playback lifecycle, resume and library scanning.
-• No ads, no account, no tracking.
+• No account, no analytics, no advertising in this version.
 ```
 
 ## Graphic assets
@@ -88,7 +91,7 @@ the device's codec support rather than the app; the error screen names the actua
 > library, player, gesture overlay and settings screens from the 3.5.1 build.
 
 ## Store settings answers
-- **Ads:** No ads of any kind.
+- **Ads:** No ads in version 3.5.1 (declaration must be updated to "contains ads" in the release that adds them, together with the AdMob/consent declarations).
 - **App access:** All functionality is available without credentials; no login is required, so "All functionality is available without special access" applies.
 - **Target audience:** 13+ / general. Not designed for children; no child-directed content, no ads, no data collection.
 - **Content rating questionnaire:** category "Utility / Media player"; answer "No" to violence, sexuality, language, controlled substances, gambling, user interaction, location sharing, purchases and user-generated content. Expect Everyone / PEGI 3.

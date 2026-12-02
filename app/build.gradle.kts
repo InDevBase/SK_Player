@@ -4,6 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// --- Release signing -------------------------------------------------------------
+// Credentials are read from the environment only. Nothing secret is in this file and a
+// missing environment must never silently produce an unsigned "release".
+//   SK_UPLOAD_KEYSTORE, SK_UPLOAD_KEYSTORE_PASSWORD, SK_UPLOAD_KEY_ALIAS, SK_UPLOAD_KEY_PASSWORD
+val uploadStore: String? = System.getenv("SK_UPLOAD_KEYSTORE")
+val uploadStorePassword: String? = System.getenv("SK_UPLOAD_KEYSTORE_PASSWORD")
+val uploadAlias: String? = System.getenv("SK_UPLOAD_KEY_ALIAS")
+val uploadKeyPassword: String? = System.getenv("SK_UPLOAD_KEY_PASSWORD")
+val hasUploadKey = listOf(uploadStore, uploadStorePassword, uploadAlias, uploadKeyPassword)
+    .all { !it.isNullOrBlank() } && file(uploadStore!!).exists()
+
 android {
     namespace = "com.skplayer.app"
     compileSdk = 36
@@ -17,9 +28,26 @@ android {
         versionName = "3.5.1"
     }
 
+    signingConfigs {
+        if (hasUploadKey) {
+            create("release") {
+                storeFile = file(uploadStore!!)
+                storePassword = uploadStorePassword
+                keyAlias = uploadAlias
+                keyPassword = uploadKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // A release build without the upload key stays unsigned on purpose: an unsigned
+            // artefact cannot be mistaken for a publishable one.
             isMinifyEnabled = false
+            if (hasUploadKey) signingConfig = signingConfigs.getByName("release")
         }
     }
 
