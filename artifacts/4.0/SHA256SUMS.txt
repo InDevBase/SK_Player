@@ -1,2 +1,6 @@
+10a8c55f17fc0a0fba4387b8cedbf7004a7f3cc5671819ed3c68ee0ce43ac7e2  native/libass-armeabi-v7a.so
 2c234f407d4f60114af43ea9afb782d46ade250417bcf8f93969ee6d6c96d0d1  SK-Player-4.0.0-dev-debug.apk
+2c57e8517e13111c11ba3d7d90547b1eba5b087414231384320cdf3acf1c9d88  native/libass-x86_64.so
+5bb374b0fcd10a0c9edc4f6b03f9f60a05c311d7fdc6ebfcdcaa904936d0ac96  native/libass-arm64-v8a.so
 7a32856b37871b66fe4715c925375534504a7d47d15f740fa0fa4912ba6a4257  SK-Player-4.0.0-dev-r8-debug.apk
+949ab3a6454899876372cd4a749f3bbff841c58711f9fd4b156d461b3983dbb4  SK-Player-4.0.0-dev-r9-debug.apk

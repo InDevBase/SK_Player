@@ -42,8 +42,21 @@ class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
 
+    /**
+     * Ownership identity of this service (audit R9-01/R9-03).
+     *
+     * The service used to flag and later release whatever `peek()` returned. In the normal
+     * start order the engine does not exist yet at `onCreate`, so the "service is active" flag
+     * was never set on the holder that was created a moment later — after which the policy saw
+     * an unowned engine and could pause or release a player the service was actively serving.
+     * The service now records the exact instance it claimed, like the activity does.
+     */
+    private val serviceOwnerKey = Any()
+
+    /** The exact engine instance this service claimed, or null when it owns nothing. */
+    private var ownedHolder: PlaybackEngineHolder? = null
+
     override fun onCreate() {
-        PlaybackEngineHolder.peek()?.setServiceActive(true)
         super.onCreate()
         // A failure to build the session must not leave a foreground service running
         // with nothing to show (audit P3-03): log it, stop, and let the player report
@@ -51,7 +64,26 @@ class PlaybackService : MediaSessionService() {
         val built = runCatching { buildSession() }
         if (built.isFailure) {
             android.util.Log.e(TAG, "playback session could not start", built.exceptionOrNull())
+            // R9-05: a failed start must not leave the engine flagged as service-owned.
+            dropOwnership()
             stopSelf()
+        } else {
+            // buildSession() has just created (or found) the engine; claim that instance.
+            PlaybackEngineHolder.peek()?.let { holder ->
+                ownedHolder = holder
+                holder.attach(serviceOwnerKey)
+                holder.setServiceActive(true)
+            }
+        }
+    }
+
+    /** Releases this service's ownership of the engine without touching other owners. */
+    private fun dropOwnership() {
+        val holder = ownedHolder ?: return
+        ownedHolder = null
+        if (!holder.isClosed()) {
+            holder.detach(serviceOwnerKey)
+            holder.setServiceActive(false)
         }
     }
 
@@ -100,19 +132,28 @@ class PlaybackService : MediaSessionService() {
         // still playing, because the activity may still be showing it. Releasing here
         // would leave the player screen bound to a released player. When playback is
         // idle the service is the last user, so it releases the engine and any effects.
-        val holder = PlaybackEngineHolder.peek()
+        val holder = ownedHolder ?: PlaybackEngineHolder.peek()
         if (holder != null) {
-            holder.setServiceActive(false)
-            // Audit round 7: ownership is explicit. A paused or buffering player must never be
-            // released while an activity is attached; only the last owner releases.
+            // Drop this service's claim first, so the decision below counts the owners that
+            // remain rather than this dying service.
+            ownedHolder = null
+            if (!holder.isClosed()) {
+                holder.detach(serviceOwnerKey)
+                holder.setServiceActive(false)
+            }
             when (PlaybackOwnershipPolicy.decide(
-                serviceActive = false,
+                serviceActive = holder.isOwner(serviceOwnerKey),
                 activitiesAttached = holder.ownerCount(),
                 isPlaying = holder.isPlaying(),
             )) {
                 PlaybackOwnershipPolicy.Release.KEEP -> Unit
-                PlaybackOwnershipPolicy.Release.PAUSE -> runCatching { holder.backend.exoPlayer.pause() }
-                PlaybackOwnershipPolicy.Release.RELEASE -> holder.release()
+                // R9-02: pausing alone left an engine, an equalizer and its audio session alive
+                // with nobody owning them. Pause first (never leave orphan sound), then release.
+                PlaybackOwnershipPolicy.Release.PAUSE -> {
+                    runCatching { holder.backend.exoPlayer.pause() }
+                    if (!holder.isClosed()) holder.release()
+                }
+                PlaybackOwnershipPolicy.Release.RELEASE -> if (!holder.isClosed()) holder.release()
             }
         }
         super.onDestroy()

@@ -77,6 +77,10 @@ object PlaybackOwnershipPolicy {
      * buffering player was released while an activity still displayed it. Ownership is now
      * explicit - an attached activity always wins, then a live service, and only the last
      * owner may destroy the engine.
+     *
+     * Round 9: [Release.PAUSE] means "silence it and then destroy it". Pausing without the
+     * release left an engine, its equalizer and its audio session alive with no owner, which
+     * is a leak, not a safe state.
      */
     fun decide(serviceActive: Boolean, activitiesAttached: Int, isPlaying: Boolean): Release = when {
         activitiesAttached > 0 -> Release.KEEP
