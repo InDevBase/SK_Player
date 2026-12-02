@@ -164,7 +164,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -176,8 +175,6 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.ui.PlayerView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -186,6 +183,15 @@ import com.skplayer.app.ScreenshotStore
 import com.skplayer.app.data.PlaybackHistory
 import com.skplayer.app.data.PlaybackSession
 import com.skplayer.app.data.UriSafety
+import com.skplayer.app.playback.CodecProbe
+import com.skplayer.app.playback.DecoderDecision
+import com.skplayer.app.playback.DecoderPolicy
+import com.skplayer.app.playback.DecoderRequest
+import com.skplayer.app.playback.FailureKind
+import com.skplayer.app.playback.Media3Backend
+import com.skplayer.app.playback.PlaybackFailureClassifier
+import com.skplayer.app.playback.PlaybackRetry
+import com.skplayer.app.playback.PlaybackTransition
 import com.skplayer.app.formatDuration
 import com.skplayer.app.formatSize
 import kotlinx.coroutines.CancellationException
@@ -260,17 +266,11 @@ fun PlayerScreen(
         activity?.window?.attributes?.screenBrightness ?: -1f
     }
 
-    val player = remember {
-        ExoPlayer.Builder(context.applicationContext).build().apply {
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                    .setUsage(C.USAGE_MEDIA)
-                    .build(),
-                true
-            )
-        }.apply { setSeekParameters(SeekParameters.EXACT) }
-    }
+    // 4.0: the engine is created through the PlaybackBackend seam (see
+    // playback/Media3Backend.kt), which enables Media3's documented decoder
+    // fallback and pins the extension renderer mode to OFF (none is packaged).
+    val backend = remember { Media3Backend(context) }
+    val player = remember(backend) { backend.exoPlayer }
 
     val audioManager = remember {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -338,6 +338,25 @@ fun PlayerScreen(
     var videoWidth by remember { mutableStateOf(0) }
     var videoHeight by remember { mutableStateOf(0) }
     var videoFormat by remember { mutableStateOf<Format?>(null) }
+    // 4.0: what this device can actually do with the current stream. Probed off
+    // the main thread once per format; purely informational, so the app never
+    // offers a decoder mode it cannot honour.
+    var decoderLabel by remember(uri) { mutableStateOf<String?>(null) }
+    LaunchedEffect(videoFormat, videoWidth, videoHeight) {
+        val format = videoFormat ?: return@LaunchedEffect
+        val transfer = format.colorInfo?.colorTransfer
+        val request = DecoderRequest(
+            mimeType = format.sampleMimeType,
+            width = videoWidth,
+            height = videoHeight,
+            tenBit = transfer == C.COLOR_TRANSFER_ST2084 || transfer == C.COLOR_TRANSFER_HLG,
+        )
+        decoderLabel = withContext(Dispatchers.IO) {
+            runCatching {
+                DecoderPolicy.describe(DecoderPolicy.decide(request, CodecProbe.cached()))
+            }.getOrNull()
+        }
+    }
     var audioFormat by remember { mutableStateOf<Format?>(null) }
     var fileSizeBytes by remember { mutableStateOf(0L) }
     var volumeMuted by remember { mutableStateOf(false) }
@@ -953,6 +972,21 @@ fun PlayerScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // 4.0 engine layer: at most one automatic re-prepare per video, decided by
+    // the pure PlaybackRetry policy, and never a silent loop.
+    var autoRetryCount by remember(uri) { mutableStateOf(0) }
+    val reprepareCurrent by rememberUpdatedState<() -> Unit> {
+        val snapshot = PlaybackTransition.capture(
+            positionMs = player.currentPosition,
+            playing = true,
+            speed = 1f,
+            subtitleUri = subtitleUri?.toString(),
+        )
+        player.setMediaItem(buildItem(uri, subtitleUri), snapshot.startPosition(player.duration))
+        player.prepare()
+        player.playWhenReady = true
+    }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(value: Boolean) {
@@ -966,11 +1000,44 @@ fun PlayerScreen(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                // P3-045: never surface URLs, tokens or credentials in errors.
-                playbackError = UriSafety.sanitize(
-                    error.message ?: "This video cannot be played"
-                )
                 buffering = false
+                // 4.0 engine layer: a Media3 error becomes a structured failure,
+                // so a decoder problem, a dead network and a damaged file no
+                // longer all read as one opaque string.
+                val failure = PlaybackFailureClassifier.classify(error.errorCode)
+                val fallback = if (failure.fallbackCandidate) {
+                    val transfer = videoFormat?.colorInfo?.colorTransfer
+                    runCatching {
+                        DecoderPolicy.softwareFallback(
+                            DecoderRequest(
+                                mimeType = videoFormat?.sampleMimeType,
+                                width = videoWidth,
+                                height = videoHeight,
+                                tenBit = transfer == C.COLOR_TRANSFER_ST2084 ||
+                                    transfer == C.COLOR_TRANSFER_HLG,
+                            ),
+                            CodecProbe.cached(),
+                        )
+                    }.getOrNull()
+                } else {
+                    null
+                }
+                val action = PlaybackRetry.next(failure, autoRetryCount, fallback)
+                if (action != PlaybackRetry.Action.GiveUp) {
+                    // One automatic re-prepare per video, at the position the
+                    // failure happened, so the user does not lose their place.
+                    autoRetryCount += 1
+                    reprepareCurrent()
+                } else {
+                    playbackError = if (failure.kind == FailureKind.OTHER) {
+                        // P3-045: never surface URLs, tokens or credentials.
+                        UriSafety.sanitize(error.message ?: "This video cannot be played")
+                    } else {
+                        UriSafety.sanitize(
+                            failure.message(isNetwork = uri.scheme?.startsWith("http") == true)
+                        )
+                    }
+                }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -1078,7 +1145,7 @@ fun PlayerScreen(
         onDispose {
             savePosition()
             player.setPlaybackSpeed(1f)
-            player.release()
+            backend.release()
             val window = activity?.window
             if (window != null) {
                 val attrs = window.attributes
@@ -2487,6 +2554,7 @@ fun PlayerScreen(
                 durationMs = durationMs,
                 videoFormat = videoFormat,
                 audioFormat = audioFormat,
+                decoderLabel = decoderLabel,
                 zoomed = zoom > 1.01f || panX != 0f || panY != 0f,
                 onResetZoom = {
                     zoom = 1f
@@ -3112,6 +3180,7 @@ private fun PlayerSettingsSheet(
     durationMs: Long,
     videoFormat: Format?,
     audioFormat: Format?,
+    decoderLabel: String?,
     zoomed: Boolean,
     onResetZoom: () -> Unit,
     onClose: () -> Unit,
@@ -3325,6 +3394,7 @@ private fun PlayerSettingsSheet(
                         if (fileSizeBytes > 0) add("File size" to formatSize(fileSizeBytes))
                         codecLabel(videoFormat)?.let { add("Video codec" to it) }
                         codecLabel(audioFormat)?.let { add("Audio codec" to it) }
+                        decoderLabel?.let { add("Decoder" to it) }
                         videoFormat?.frameRate?.takeIf { it > 0f }?.let {
                             add("Frame rate" to String.format(Locale.US, "%.0f fps", it))
                         }

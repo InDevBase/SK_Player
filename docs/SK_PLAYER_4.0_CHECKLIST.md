@@ -1,8 +1,13 @@
 # SK PLAYER 4.0 — CHECKLIST
 
-Status: **PENDING** for every item. Nothing here is implemented or verified in
-this cycle; the 4.0 gate is open only after the 3.5 device verification pass
-(`docs/SK_PLAYER_4.0_MASTER_PLAN.md` §4).
+Status: the **P1e engine layer is implemented** on `develop/4.0` (see
+`WORK_PROGRESS.md` Session 6). Everything else is **PENDING**, and every item that
+needs hardware stays **BLOCKED** until a real device runs it. The production
+release gate (`docs/SK_PLAYER_4.0_MASTER_PLAN.md` §4) is unchanged and NOT met.
+
+State legend: DONE = implemented and JVM-verified · PARTIAL = shipped but not
+complete or not device-verified · PENDING = not started · BLOCKED = needs a device
+or a decision the project cannot make alone.
 
 Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 
@@ -25,14 +30,19 @@ Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 
 ## B. Decoding
 
-| ID | Target | Accept | How |
-|---|---|---|---|
-| B-01 | Hardware decode preferred | MediaCodec chosen when supported | `dumpsys media.metrics` |
-| B-02 | Software fallback | plays when hardware unavailable | device with forced setting |
-| B-03 | Automatic decoder fallback | failure retried once with fallback, remember per file | instrumented + device |
-| B-04 | Codec gap report | every codec row of the matrix has a device result | `DEVICE_CODEC_RESULTS.md` |
-| B-05 | 10-bit HEVC | plays on supported hardware | device clip set |
-| B-06 | Exotic audio (AC-3/DTS) | plays or documented per device | device clip set |
+| ID | Target | Accept | How | State |
+|---|---|---|---|---|
+| B-01 | Hardware decode preferred | MediaCodec chosen when supported | `dumpsys media.metrics` | PARTIAL — `DecoderPolicy` prefers hardware and explains it in the settings sheet; device confirmation BLOCKED |
+| B-02 | Software fallback | plays when hardware unavailable | device with forced setting | PARTIAL — platform software selection is policy-tested; runtime path BLOCKED |
+| B-03 | Automatic decoder fallback | failure retried once with fallback, remember per file | instrumented + device | PARTIAL — `setEnableDecoderFallback(true)` + `PlaybackRetry` (max 1 attempt) unit-tested; on-device proof BLOCKED |
+| B-04 | Codec gap report | every codec row of the matrix has a device result | `DEVICE_CODEC_RESULTS.md` | BLOCKED — no device |
+| B-05 | 10-bit HEVC | plays on supported hardware | device clip set | PARTIAL — 10-bit handling in `DecoderPolicy` tested; playback BLOCKED |
+| B-06 | Exotic audio (AC-3/DTS) | plays or documented per device | device clip set | BLOCKED — no Media3 audio extension is shipped |
+| B-07 | Structured failure classification | each Media3 error maps to a specific, sanitised message | `PlaybackEngineTest` | DONE — 8 kinds, JVM-tested |
+| B-08 | No fake decoder modes | the UI never offers a mode the engine cannot honour | code review + `DecoderPolicy.describe` test | DONE |
+| B-09 | State preserved across a re-prepare | position/playing/subtitle restored, near-end restarts | `PlaybackEngineTest` | DONE (policy) — device feel BLOCKED |
+| B-10 | No retry loop | at most one automatic re-prepare per video | `PlaybackEngineTest` | DONE |
+| B-11 | Every player call behind `PlaybackBackend` | UI compiles without an `ExoPlayer` reference | code review | PARTIAL — construction, release and the error path go through the backend; track/PlayerView calls still use the handle |
 
 ## C. Subtitles
 

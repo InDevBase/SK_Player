@@ -83,3 +83,24 @@ Required device runs (per `docs/TEST_MATRIX.md` §5):
 
 Results are recorded in a new `docs/DEVICE_CODEC_RESULTS.md` once hardware is
 available; until then every codec row above remains **expected/unverified**.
+
+## 7. 4.0 engine layer — what the app now knows and does
+
+Implemented on `develop/4.0` (`app/src/main/java/com/skplayer/app/playback/`):
+
+| Question | Answer in code | Status |
+|---|---|---|
+| Which decoders does this device have? | `CodecProbe` walks `MediaCodecList.ALL_CODECS` once and builds `CodecCapability` rows (MIME set, hardware/software flags, max width/height, Main10/VP9P2 profile support). Hardware flags come from the platform on API 29+ and from the `c2.android.*`/`OMX.google.*` naming convention below that. | implemented, device result BLOCKED |
+| Does this mime + resolution + bit depth fit hardware? | `DecoderPolicy.decide(request, capabilities)` → `Hardware | Software | Blocked` | JVM tested (8 cases) |
+| What happens when the chosen decoder fails to initialise? | `DefaultRenderersFactory.setEnableDecoderFallback(true)` — Media3 retries the next lower-priority decoder. The app adds **one** state-preserving re-prepare at most (`PlaybackRetry`). | settings from documented Media3 behaviour; device proof BLOCKED |
+| Is any software **video** decoder packaged? | No. `setExtensionRendererMode(EXTENSION_RENDERER_MODE_OFF)` is explicit; no `media3-decoder-ffmpeg`/`media3-decoder-av1` dependency exists. | implemented |
+| Is any software **audio** decoder packaged? | No. Exotic audio (AC-3, E-AC-3, DTS, TrueHD) therefore depends on the device's platform decoders and stays a documented gap (B-06). Software **audio** decoding is **not** the same problem as software video decoding, and is not solved by adding a video engine. | documented, not solved |
+| What does the user see? | One informational line in the existing details sheet: `Decoder · Hardware · c2.qti.hevc.decoder` (or `Software · …`, or `No decoder for this format`). No mode switch, no unverifiable claim. | implemented |
+
+Evaluated and **not** adopted in this milestone (evidence in
+`docs/PLAYBACK_ENGINE_COMPARISON.md` and `docs/ADR_PLAYBACK_ENGINE.md`): Media3
+FFmpeg extension (APK size + ARM64 NDK build + LGPL boundary), libmpv (LGPL/GPL
+build split, 15–25 MB per ABI), libVLC (libvlc + deps ~40 MB, LGPL, large surface
+area). None is justified until P0 produces a measured codec gap on real hardware,
+because adding an engine without that evidence is size, battery and maintenance
+cost for no proven benefit.

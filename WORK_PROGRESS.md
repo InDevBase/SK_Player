@@ -1,5 +1,68 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 6 — SK Player 4.0, milestone P1e: playback engine layer
+
+Branch `develop/4.0`, created from `main` @ `2d60862`; the accepted 3.5 build is
+frozen and tagged `3.5-rc3-baseline`. Nothing here touches `main` and nothing is
+released as production.
+
+### Recorded decisions and authorisation
+
+- **The user accepted the 3.5 UI** (`v3.5-mx-polish-rc3`) and **postponed further
+  UI/UX polish**. The player layout, library, branding and the brightness/volume
+  gestures are frozen for this cycle.
+- The user authorised **isolated next-generation development** on `develop/4.0`.
+  This does **not** satisfy the production release gate
+  (`SK_PLAYER_4.0_MASTER_PLAN.md` §4): the 73 BLOCKED verification items, BUG18
+  signing and the missing dependency CVE scan stay open and are not claimed closed.
+- MX Player 2025 remains the only UI reference for any future visual work.
+
+### What was added (P1e)
+
+| File | Role | Verified by |
+|---|---|---|
+| `playback/PlaybackBackend.kt` | engine contract + `MediaRequest` + `PlaybackRetry` + `PlaybackSnapshot`/`PlaybackTransition` | JVM tests |
+| `playback/PlaybackFailure.kt` | 9 failure kinds + `PlaybackFailureClassifier` mapped from Media3 error codes, sanitised messages | JVM tests |
+| `playback/DecoderPolicy.kt` | hardware → software → blocked decision, 10-bit and resolution fitting, `softwareFallback`, `describe()` | JVM tests (8 cases) |
+| `playback/CodecProbe.kt` | `MediaCodecList` → `CodecCapability`, cached, API-29 flags with pre-29 naming fallback | compilation |
+| `playback/Media3Backend.kt` | Media3 1.4.1 implementation; decoder fallback **on**, extension renderer mode **off** | compilation + review |
+
+UI wiring kept deliberately small (UI is frozen): the engine is created and
+released through `Media3Backend`; the error path now classifies the failure and
+performs **at most one** automatic, position-preserving re-prepare; the existing
+details sheet gains one informational `Decoder` line from real capability
+detection. No new control, no mode switch, no redesign.
+
+### Why no second engine was added
+
+`docs/CODEC_COMPATIBILITY_MATRIX.md` §7 records the evaluation: Media3 FFmpeg
+extension, libmpv and libVLC all cost 15–40 MB per ABI plus an NDK/ARM64 build and
+a licence boundary change, and the codec gap that would justify them is **not
+measured** (P0 is BLOCKED for lack of a device). `setEnableDecoderFallback(true)`
+plus the platform software decoder is the honest capability available today.
+No software **audio** decoder is packaged either, so AC-3/DTS remains a documented
+gap rather than a false claim.
+
+### Verified in this session (real output)
+
+- `testDebugUnitTest`: **189 tests, 0 failures** (170 preserved + 19 new
+  `PlaybackEngineTest`).
+- `lintDebug`: **0 errors, 0 warnings** (25 informational).
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+  assembleRelease`: **BUILD SUCCESSFUL** (`verification/4.0-engine-build.log`).
+- APKs: debug 19,614,913 B (`a9012a4f…`) — +32,826 B (+0.17 %) over the frozen 3.5
+  build, which is the engine layer itself; androidTest 1,061,289 B (`2c5c127b…`,
+  unchanged); release unsigned 13,775,526 B (`9aea234d…`). Checksums in
+  `artifacts/4.0/SHA256SUMS.txt`.
+
+### Explicitly NOT claimed
+
+- No device or emulator exists here, so decoder fallback, hardware selection,
+  HDR/10-bit playback and gesture feel remain **BLOCKED**.
+- `Media3Backend` and `CodecProbe` are framework adapters: compiled and reviewed,
+  not JVM-tested, and they are listed as such.
+- Production readiness is unchanged: NOT ready.
+
 ## Session 5 — MX Player 2025 polish (this run)
 
 Reference: the published MX Player 1.99.1 feature list and support docs
