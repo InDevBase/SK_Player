@@ -3,27 +3,32 @@ package com.skplayer.app.playback
 import android.content.Context
 import android.net.Uri
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 
 /**
  * The Media3 (ExoPlayer 1.4.1) implementation of [PlaybackBackend].
  *
- * Two deliberate engine settings, both from documented Media3 behaviour:
+ * Engine settings, both taken from documented Media3 behaviour:
  *
- * - `setEnableDecoderFallback(true)` — Media3 tries the next lower-priority
- *   decoder (normally the platform software decoder) when the primary decoder
- *   fails to initialise. This is the *only* decoder fallback the app performs,
- *   and it is a real platform behaviour, not a fake "SW mode" switch.
- * - `setExtensionRendererMode(EXTENSION_RENDERER_MODE_OFF)` — no Media3 extension
- *   decoder is packaged (no FFmpeg/AV1 extension dependency), so the mode is set
- *   explicitly rather than relying on the default. `docs/OPEN_SOURCE_REUSE_AUDIT.md`
- *   records why an extension was not added: APK size, ARM64 build cost and a codec
- *   gap that is not yet measured on real devices.
+ * - `setEnableDecoderFallback(true)` — Media3 tries its next priority decoder
+ *   (normally the platform software decoder) when the primary decoder fails to
+ *   initialise. This is a **real** engine behaviour; the app does not select the
+ *   codec itself on the retry path (see [PlaybackRetry]).
+ * - `setExtensionRendererMode(OFF)` — no Media3 extension decoder is packaged, so
+ *   the mode is explicit rather than defaulted.
+ *
+ * Audit E05: the decoder that is *actually* initialised is captured from
+ * `AnalyticsListener.onVideoDecoderInitialized`, never inferred from the file.
  */
 @UnstableApi
 class Media3Backend(
@@ -48,8 +53,31 @@ class Media3Backend(
         )
         setSeekParameters(SeekParameters.EXACT)
         addListener(object : Player.Listener {
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            override fun onPlayerError(error: PlaybackException) {
                 onFailure(PlaybackFailureClassifier.classify(error.errorCode))
+            }
+        })
+        addAnalyticsListener(object : AnalyticsListener {
+            override fun onVideoDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long,
+            ) {
+                decoder = DecoderStatusClassifier.active(
+                    codecName = decoderName,
+                    mimeType = currentVideoMime(),
+                    capabilities = CodecProbe.cachedOrNull().orEmpty(),
+                )
+            }
+
+            override fun onAudioDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long,
+            ) {
+                audioDecoderName = decoderName
             }
         })
     }
@@ -59,14 +87,32 @@ class Media3Backend(
     /** The underlying player, for the existing PlayerView binding. */
     val exoPlayer: ExoPlayer get() = player
 
-    private var decoder: DecoderDecision? = null
+    @Volatile
+    private var decoder: DecoderStatus = DecoderStatusClassifier.unknown()
+
+    @Volatile
+    private var audioDecoderName: String? = null
+
+    /** The video decoder Media3 reported as initialised, else unknown. */
+    override fun activeDecoder(): DecoderStatus = decoder
+
+    /** Audio decoder name, for diagnostics only. */
+    fun activeAudioDecoder(): String? = audioDecoderName
+
+    private fun currentVideoMime(): String? = runCatching {
+        val tracks = player.currentTracks
+        tracks.groups.asSequence()
+            .firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }
+            ?.getTrackFormat(0)
+            ?.sampleMimeType
+    }.getOrNull()
 
     override fun setMedia(request: MediaRequest) {
-        val itemBuilder = MediaItem.Builder()
+        val builder = MediaItem.Builder()
             .setUri(request.uri)
             .setMediaId(request.uri)
         request.subtitleUri?.let { subtitle ->
-            itemBuilder.setSubtitleConfigurations(
+            builder.setSubtitleConfigurations(
                 listOf(
                     MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle))
                         .setMimeType(if (subtitle.endsWith(".vtt", true)) "text/vtt" else "application/x-subrip")
@@ -74,66 +120,74 @@ class Media3Backend(
                 ),
             )
         }
-        player.setMediaItem(itemBuilder.build(), request.startPositionMs.coerceAtLeast(0L))
+        decoder = DecoderStatusClassifier.unknown()
+        audioDecoderName = null
+        player.setMediaItem(builder.build(), request.startPositionMs.coerceAtLeast(0L))
         player.prepare()
     }
 
-    override fun play() {
-        player.play()
-    }
+    override fun play() = player.play()
 
-    override fun pause() {
-        player.pause()
-    }
+    override fun pause() = player.pause()
 
-    override fun seekTo(positionMs: Long) {
-        player.seekTo(positionMs.coerceAtLeast(0L))
-    }
+    override fun seekTo(positionMs: Long) = player.seekTo(positionMs.coerceAtLeast(0L))
 
     override fun setSpeed(speed: Float) {
         player.setPlaybackSpeed(if (speed.isFinite()) speed.coerceIn(0.25f, 2f) else 1f)
     }
 
+    /**
+     * Audit E03: the previous version built an override, never applied it, and
+     * always used index 0 of the wrong group. This version resolves the actual
+     * `Tracks.Group` and the actual track index inside it.
+     */
     override fun selectAudio(trackId: String?) {
-        selectTrack(C.TRACK_TYPE_AUDIO, trackId)
-    }
-
-    override fun selectText(trackId: String?) {
-        selectTrack(C.TRACK_TYPE_TEXT, trackId)
-    }
-
-    private fun selectTrack(type: Int, trackId: String?) {
-        val parameters = player.trackSelectionParameters
-        val builder = parameters.buildUpon()
-        val override = if (trackId == null) {
-            null
+        val parameters = player.trackSelectionParameters.buildUpon()
+        if (trackId == null) {
+            // Default audio: clear our override, never disable audio.
+            parameters.clearOverridesOfType(C.TRACK_TYPE_AUDIO)
         } else {
-            player.currentTracks.groups
-                .asSequence()
-                .filter { it.type == type }
-                .flatMap { group -> (0 until group.length).asSequence().map { group.getTrackFormat(it) } }
-                .firstOrNull { it.id == trackId }
-                ?.let { format ->
-                    androidx.media3.common.TrackSelectionOverride(
-                        player.currentTracks.groups.first { group ->
-                            group.type == type &&
-                                (0 until group.length).any { group.getTrackFormat(it).id == format.id }
-                        }.mediaTrackGroup,
-                        0,
-                    )
-                }
+            val match = findTrack(C.TRACK_TYPE_AUDIO, trackId) ?: return
+            parameters
+                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .setOverrideForType(TrackSelectionOverride(match.group.mediaTrackGroup, match.index))
         }
-        builder.setTrackTypeDisabled(type, trackId == null && type == C.TRACK_TYPE_TEXT)
-        player.trackSelectionParameters = builder.build()
+        player.trackSelectionParameters = parameters.build()
+    }
+
+    /** `null` means subtitles off, which is a different state from "default track". */
+    override fun selectText(trackId: String?) {
+        val parameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        if (trackId == null) {
+            parameters.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        } else {
+            val match = findTrack(C.TRACK_TYPE_TEXT, trackId) ?: return
+            parameters
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(TrackSelectionOverride(match.group.mediaTrackGroup, match.index))
+        }
+        player.trackSelectionParameters = parameters.build()
+    }
+
+    private data class TrackMatch(val group: Tracks.Group, val index: Int)
+
+    /**
+     * Finds a track by the id the UI shows. `Format.id` is per track, so the index
+     * inside the group is resolved instead of assumed to be 0.
+     */
+    private fun findTrack(type: Int, trackId: String): TrackMatch? {
+        player.currentTracks.groups.forEach { group ->
+            if (group.type != type) return@forEach
+            for (index in 0 until group.length) {
+                val format: Format = group.getTrackFormat(index)
+                if (format.id == trackId) return TrackMatch(group, index)
+            }
+        }
+        return null
     }
 
     override fun release() {
         runCatching { player.release() }
-    }
-
-    override fun activeDecoder(): DecoderDecision? = decoder
-
-    internal fun recordDecoder(decision: DecoderDecision) {
-        decoder = decision
     }
 }

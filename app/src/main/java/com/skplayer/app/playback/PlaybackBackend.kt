@@ -1,12 +1,14 @@
 package com.skplayer.app.playback
 
 /**
- * The single seam between the UI and a playback engine (4.0 architecture §3).
+ * The seam between the UI and a playback engine (4.0 architecture §3).
  *
- * The UI never talks to ExoPlayer directly: it prepares media, reads state and
- * receives structured failures through this interface. Today the only
- * implementation is [Media3Backend]; a second engine may only be added after the
- * codec-gap evidence described in `docs/ADR_PLAYBACK_ENGINE.md`.
+ * **Honest status (audit follow-up):** this contract exists and is used for
+ * construction, release and the failure path, but `ui/PlayerScreen.kt` still calls
+ * the `ExoPlayer` handle directly for PlayerView binding, track selection and
+ * position/duration reads. The architecture is therefore **not** engine
+ * independent yet, and `docs/SK_PLAYER_4.0_CHECKLIST.md` B-11 tracks the remaining
+ * work. Nothing in this file claims otherwise.
  *
  * Deliberately free of Android types so the contracts and the policies around
  * them are unit testable, and so a future engine stays a drop-in.
@@ -28,16 +30,20 @@ interface PlaybackBackend {
     /** Playback speed, clamped by the engine to the supported range. */
     fun setSpeed(speed: Float)
 
-    /** Selects an audio or text track by its stable id, `null` for the default. */
+    /** Selects an audio track by its stable id; `null` returns to the default. */
     fun selectAudio(trackId: String?)
 
+    /** Selects a text track by its stable id; `null` turns subtitles **off**. */
     fun selectText(trackId: String?)
 
     /** Releases every native resource. Safe to call twice. */
     fun release()
 
-    /** Decoder decision the engine is currently using, or null before prepare. */
-    fun activeDecoder(): DecoderDecision?
+    /**
+     * The decoder this device reported as **initialised**, or a prediction, or
+     * unknown — never a guess dressed up as fact (audit E05).
+     */
+    fun activeDecoder(): DecoderStatus
 }
 
 /** Everything needed to open one video, engine-independent. */
@@ -52,18 +58,19 @@ data class MediaRequest(
 )
 
 /**
- * A decoder attempt, remembered per media id for the lifetime of the screen so an
- * automatic fallback happens at most once per file and never loops.
- */
-data class DecoderAttempt(
-    val mediaId: String,
-    val decision: DecoderDecision,
-    val failed: Boolean = false,
-)
-
-/**
- * The retry/fallback policy for one media item. Pure: the screen feeds it a
- * failure and an attempt count and it says what to do next.
+ * The retry policy for one media item.
+ *
+ * **What a retry actually does:** it re-prepares the same media item on the same
+ * engine, at the same position, with the same tracks. Media3 re-runs decoder
+ * selection from scratch and, because
+ * `DefaultRenderersFactory.setEnableDecoderFallback(true)` is set, tries its next
+ * priority decoder if the first fails to initialise.
+ *
+ * **What it does not do:** it does not apply a codec chosen by this app. There is
+ * no `MediaCodecSelector` override on the retry path, so calling this "software
+ * fallback" would be a lie (audit E01). `DecoderPolicy.selectionOrder()` exists so
+ * that a real override can be wired later against a tested order rather than a
+ * guess; `docs/SK_PLAYER_4.0_CHECKLIST.md` B-12 tracks it.
  */
 object PlaybackRetry {
 
@@ -71,32 +78,25 @@ object PlaybackRetry {
     const val MAX_AUTOMATIC_ATTEMPTS = 1
 
     sealed interface Action {
-        /** Re-prepare the same media at the same position. */
+        /** Re-prepare the same media at the same position and restore its state. */
         data object Retry : Action
-
-        /** Re-prepare with the software decoder chosen by [DecoderPolicy]. */
-        data class RetryWithSoftware(val codecName: String) : Action
 
         /** Stop and show the structured message. */
         data object GiveUp : Action
     }
 
-    fun next(
-        failure: PlaybackFailure,
-        attemptsSoFar: Int,
-        fallback: DecoderDecision?,
-    ): Action = when {
+    fun next(failure: PlaybackFailure, attemptsSoFar: Int): Action = when {
         attemptsSoFar >= MAX_AUTOMATIC_ATTEMPTS -> Action.GiveUp
-        failure.fallbackCandidate && fallback is DecoderDecision.Software ->
-            Action.RetryWithSoftware(fallback.codecName)
         failure.retryable -> Action.Retry
         else -> Action.GiveUp
     }
 }
 
 /**
- * Playback state that must survive an engine transition (a re-prepare after a
- * decoder failure, or a future engine switch).
+ * Playback state that must survive a re-prepare (a retry, or a future engine
+ * switch). Audit E02: the retry used to capture `playing = true, speed = 1f`
+ * regardless of what the user had chosen, so resuming a paused 1.5× video
+ * restarted it playing at 1×.
  */
 data class PlaybackSnapshot(
     val positionMs: Long,
@@ -107,10 +107,10 @@ data class PlaybackSnapshot(
     val subtitleUri: String? = null,
 ) {
     /**
-     * Where a transition should start playing.
+     * Where a re-prepare should start.
      *
-     * A position inside the last few seconds would immediately fire `ENDED`, so
-     * it clamps to the start instead of pretending to resume.
+     * A position inside the last few seconds would immediately fire `ENDED`, so it
+     * restarts from the beginning instead of pretending to resume.
      */
     fun startPosition(durationMs: Long, tailMs: Long = 3_000L): Long {
         val position = positionMs.coerceAtLeast(0L)
@@ -137,4 +137,47 @@ object PlaybackTransition {
         textTrackId = textTrackId,
         subtitleUri = subtitleUri,
     )
+}
+
+/**
+ * Binds retry decisions to the media they belong to, so a failure that arrives
+ * after the user moved to the next video can never re-prepare the wrong item
+ * (audit E02, playlist navigation).
+ *
+ * This is production code — `PlayerScreen` delegates to it — so the regression
+ * tests exercise the real path, not a copy of it.
+ */
+class RetryCoordinator(private val maxAttempts: Int = PlaybackRetry.MAX_AUTOMATIC_ATTEMPTS) {
+
+    private var mediaId: String? = null
+    private var attempts = 0
+
+    /** Call for every media load; a new id resets the attempt budget. */
+    fun onMediaStart(id: String) {
+        if (mediaId != id) {
+            mediaId = id
+            attempts = 0
+        }
+    }
+
+    /** Call when playback reaches READY so a later, unrelated failure gets its own retry. */
+    fun onPlaybackReady() {
+        attempts = 0
+    }
+
+    /** 0 for the first failure of the current media, 1 after one automatic retry. */
+    fun attemptsFor(): Int = attempts
+
+    /**
+     * Decides what to do with [failure] that happened for [id].
+     *
+     * A failure whose id no longer matches the current media is discarded: the
+     * queue already moved on, and re-preparing would hijack the new video.
+     */
+    fun onFailure(id: String, failure: PlaybackFailure): PlaybackRetry.Action {
+        if (id != mediaId) return PlaybackRetry.Action.GiveUp
+        val action = PlaybackRetry.next(failure, attempts)
+        if (action == PlaybackRetry.Action.Retry) attempts++
+        return action
+    }
 }

@@ -184,14 +184,15 @@ import com.skplayer.app.data.PlaybackHistory
 import com.skplayer.app.data.PlaybackSession
 import com.skplayer.app.data.UriSafety
 import com.skplayer.app.playback.CodecProbe
-import com.skplayer.app.playback.DecoderDecision
 import com.skplayer.app.playback.DecoderPolicy
+import com.skplayer.app.playback.DecoderStateKind
+import com.skplayer.app.playback.DecoderStatusClassifier
 import com.skplayer.app.playback.DecoderRequest
-import com.skplayer.app.playback.FailureKind
 import com.skplayer.app.playback.Media3Backend
 import com.skplayer.app.playback.PlaybackFailureClassifier
 import com.skplayer.app.playback.PlaybackRetry
 import com.skplayer.app.playback.PlaybackTransition
+import com.skplayer.app.playback.RetryCoordinator
 import com.skplayer.app.formatDuration
 import com.skplayer.app.formatSize
 import kotlinx.coroutines.CancellationException
@@ -287,6 +288,10 @@ fun PlayerScreen(
     var buffering by remember { mutableStateOf(false) }
     var prepared by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
+    // Audit E02: the retry budget is bound to the media it belongs to, so a late
+    // failure from the previous video can never re-prepare the next one.
+    val retryCoordinator = remember { RetryCoordinator() }
+    val currentMediaId = uri.toString()
     var durationMs by remember { mutableStateOf(0L) }
     var positionMs by remember { mutableStateOf(0L) }
     var bufferedMs by remember { mutableStateOf(0L) }
@@ -341,8 +346,19 @@ fun PlayerScreen(
     // 4.0: what this device can actually do with the current stream. Probed off
     // the main thread once per format; purely informational, so the app never
     // offers a decoder mode it cannot honour.
+    // Audit E05: separate what the engine *reported* from what the app *predicts*.
+    // E04: the MediaCodecList walk runs off the main thread, once; the UI only ever
+    // reads the cached snapshot.
     var decoderLabel by remember(uri) { mutableStateOf<String?>(null) }
-    LaunchedEffect(videoFormat, videoWidth, videoHeight) {
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { runCatching { CodecProbe.prefetch() } }
+    }
+    LaunchedEffect(videoFormat, videoWidth, videoHeight, prepared) {
+        val active = backend.activeDecoder()
+        if (active.kind == DecoderStateKind.ACTIVE) {
+            decoderLabel = active.label()
+            return@LaunchedEffect
+        }
         val format = videoFormat ?: return@LaunchedEffect
         val transfer = format.colorInfo?.colorTransfer
         val request = DecoderRequest(
@@ -353,7 +369,9 @@ fun PlayerScreen(
         )
         decoderLabel = withContext(Dispatchers.IO) {
             runCatching {
-                DecoderPolicy.describe(DecoderPolicy.decide(request, CodecProbe.cached()))
+                val capabilities = CodecProbe.cachedOrNull().orEmpty()
+                val decision = DecoderPolicy.decide(request, capabilities)
+                DecoderStatusClassifier.available(decision, format.sampleMimeType)?.label()
             }.getOrNull()
         }
     }
@@ -581,6 +599,47 @@ fun PlayerScreen(
         selectedAudioLabel = label
     }
 
+    /**
+     * The stable id of the currently selected track of [type], or null.
+     * Audit E02: the retry restores by id, so it must read the real selection.
+     */
+    fun selectedTrackId(type: Int): String? = runCatching {
+        player.currentTracks.groups.firstOrNull { group ->
+            group.type == type && group.isSelected && group.length > 0
+        }?.getTrackFormat(0)?.id
+    }.getOrNull()
+
+    /** Re-applies a track selection by id after a re-prepare. Unknown ids are ignored. */
+    fun restoreTrack(type: Int, trackId: String?) {
+        if (trackId == null) {
+            if (type == C.TRACK_TYPE_TEXT) {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+            }
+            return
+        }
+        runCatching {
+            player.currentTracks.groups.forEach { group ->
+                if (group.type != type) return@forEach
+                for (index in 0 until group.length) {
+                    if (group.getTrackFormat(index).id == trackId) {
+                        player.trackSelectionParameters =
+                            player.trackSelectionParameters.buildUpon()
+                                .clearOverridesOfType(type)
+                                .setTrackTypeDisabled(type, false)
+                                .setOverrideForType(
+                                    TrackSelectionOverride(group.mediaTrackGroup, index),
+                                )
+                                .build()
+                        return
+                    }
+                }
+            }
+        }
+    }
+
     fun buildItem(playUri: Uri, subtitle: Uri?): MediaItem {
         val builder = MediaItem.Builder().setUri(playUri).setMediaId(playUri.toString())
         if (subtitle != null) {
@@ -774,6 +833,8 @@ fun PlayerScreen(
         )
         if (!sameVideo && startFromBeginning) PlaybackHistory.clear(context, uri)
         lastLoadedUri = key
+        // E02: a new media item resets the retry budget for that item only.
+        retryCoordinator.onMediaStart(key)
         // A new video always starts with its controls visible.
         if (!sameVideo) controlsVisible = true
         if (!sameVideo) {
@@ -972,19 +1033,30 @@ fun PlayerScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // 4.0 engine layer: at most one automatic re-prepare per video, decided by
-    // the pure PlaybackRetry policy, and never a silent loop.
-    var autoRetryCount by remember(uri) { mutableStateOf(0) }
+    // Audit E02: capture the *real* state — playWhenReady, speed, position, audio
+    // track, subtitle track and the external subtitle file — instead of
+    // `playing = true, speed = 1f`.
     val reprepareCurrent by rememberUpdatedState<() -> Unit> {
         val snapshot = PlaybackTransition.capture(
             positionMs = player.currentPosition,
-            playing = true,
-            speed = 1f,
+            playing = player.playWhenReady,
+            speed = speed,
+            audioTrackId = selectedTrackId(C.TRACK_TYPE_AUDIO),
+            textTrackId = selectedTrackId(C.TRACK_TYPE_TEXT),
             subtitleUri = subtitleUri?.toString(),
         )
-        player.setMediaItem(buildItem(uri, subtitleUri), snapshot.startPosition(player.duration))
+        val externalSubtitle = snapshot.subtitleUri?.let { Uri.parse(it) }
+        player.setMediaItem(
+            buildItem(uri, externalSubtitle),
+            snapshot.startPosition(player.duration),
+        )
         player.prepare()
-        player.playWhenReady = true
+        player.setPlaybackSpeed(snapshot.speed)
+        player.playWhenReady = snapshot.playing
+        // Track ids are only valid on the new timeline, so they are re-applied
+        // after the media item is set, not before.
+        restoreTrack(C.TRACK_TYPE_AUDIO, snapshot.audioTrackId)
+        restoreTrack(C.TRACK_TYPE_TEXT, snapshot.textTrackId)
     }
 
     DisposableEffect(player) {
@@ -1001,42 +1073,21 @@ fun PlayerScreen(
 
             override fun onPlayerError(error: PlaybackException) {
                 buffering = false
-                // 4.0 engine layer: a Media3 error becomes a structured failure,
-                // so a decoder problem, a dead network and a damaged file no
-                // longer all read as one opaque string.
+                // 4.0 engine layer: a Media3 error becomes a structured failure, so
+                // a decoder problem, a dead network and a damaged file no longer all
+                // read as one opaque string (audit E06).
                 val failure = PlaybackFailureClassifier.classify(error.errorCode)
-                val fallback = if (failure.fallbackCandidate) {
-                    val transfer = videoFormat?.colorInfo?.colorTransfer
-                    runCatching {
-                        DecoderPolicy.softwareFallback(
-                            DecoderRequest(
-                                mimeType = videoFormat?.sampleMimeType,
-                                width = videoWidth,
-                                height = videoHeight,
-                                tenBit = transfer == C.COLOR_TRANSFER_ST2084 ||
-                                    transfer == C.COLOR_TRANSFER_HLG,
-                            ),
-                            CodecProbe.cached(),
-                        )
-                    }.getOrNull()
-                } else {
-                    null
-                }
-                val action = PlaybackRetry.next(failure, autoRetryCount, fallback)
-                if (action != PlaybackRetry.Action.GiveUp) {
-                    // One automatic re-prepare per video, at the position the
-                    // failure happened, so the user does not lose their place.
-                    autoRetryCount += 1
+                // E02: the decision is bound to the media it belongs to.
+                val action = retryCoordinator.onFailure(currentMediaId, failure)
+                if (action == PlaybackRetry.Action.Retry) {
+                    // One automatic re-prepare per video, restoring the real state.
                     reprepareCurrent()
                 } else {
-                    playbackError = if (failure.kind == FailureKind.OTHER) {
-                        // P3-045: never surface URLs, tokens or credentials.
-                        UriSafety.sanitize(error.message ?: "This video cannot be played")
-                    } else {
-                        UriSafety.sanitize(
-                            failure.message(isNetwork = uri.scheme?.startsWith("http") == true)
-                        )
-                    }
+                    // E06: predefined sentence only — never the raw Media3 message,
+                    // which can contain a URL, a file path or a provider name.
+                    playbackError = failure.message(
+                        isNetwork = uri.scheme?.startsWith("http") == true,
+                    )
                 }
             }
 
@@ -1060,6 +1111,7 @@ fun PlayerScreen(
                 buffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY) {
                     prepared = true
+                    retryCoordinator.onPlaybackReady()
                     durationMs = player.duration.coerceAtLeast(0L)
                     seekable = durationMs > 0L && player.isCurrentMediaItemSeekable &&
                         !player.isCurrentMediaItemLive

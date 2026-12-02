@@ -70,15 +70,37 @@ Rules actually enforced:
 
 ### 3.1 Current binding in the UI (honest status)
 
-`ui/PlayerScreen.kt` now creates the engine through `Media3Backend` and releases it
-through `backend.release()`, and its error path goes through
-`PlaybackFailureClassifier` + `PlaybackRetry` (one automatic state-preserving
-re-prepare per video). The composable still drives the `ExoPlayer` handle for the
-PlayerView binding and the track/UI specifics; moving *those* calls onto the
-interface is the remaining part of P1e and is tracked in
-`docs/SK_PLAYER_4.0_CHECKLIST.md` (B-11). Until then the seam exists and is used,
-but it does not yet mediate every call — stated plainly rather than claimed as
-finished.
+`ui/PlayerScreen.kt` creates the engine through `Media3Backend`, releases it through
+`backend.release()`, classifies failures with `PlaybackFailureClassifier`, and
+delegates retry decisions to `RetryCoordinator` (media-bound budget, one automatic
+re-prepare per video, real state restored by `PlaybackTransition`).
+
+**It is still not an engine-independent architecture.** The composable drives the
+`ExoPlayer` handle directly for the PlayerView binding, track selection, and
+position/duration reads. Moving those calls onto the interface is tracked as
+`docs/SK_PLAYER_4.0_CHECKLIST.md` B-11 and is the remaining part of P1e. Until that
+lands, the seam exists and is used for the lifecycle and failure paths only — stated
+plainly rather than claimed as finished.
+
+### 3.2 What a retry is, and is not
+
+- **Is:** a re-prepare of the same `MediaItem`, at the same position, restoring
+  playWhenReady, speed, audio/subtitle track ids and the external subtitle file.
+  Media3 re-runs decoder selection and, with `setEnableDecoderFallback(true)`,
+  tries its next priority decoder when the first fails.
+- **Is not:** an app-chosen software decoder. There is no `MediaCodecSelector`
+  override on that path, so the code never says "software fallback".
+  `DecoderPolicy.selectionOrder()` provides the tested order that such an override
+  would need (B-12).
+
+### 3.3 Decoder reporting
+
+`DecoderStatus` has three states: **ACTIVE** (from
+`AnalyticsListener.onVideoDecoderInitialized`, i.e. a decoder Media3 really
+initialised), **AVAILABLE** (a prediction from `CodecCapability`), **UNKNOWN**.
+The details sheet shows the active decoder when known and otherwise labels the
+prediction as available, because describing a prediction as the decoder in use is
+exactly the kind of false claim this project avoids.
 
 ## 4. Decoder strategy (as implemented)
 

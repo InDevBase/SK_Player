@@ -63,6 +63,39 @@ gap rather than a false claim.
   not JVM-tested, and they are listed as such.
 - Production readiness is unchanged: NOT ready.
 
+## Session 7 — P1e independent audit: E01–E06 fixed
+
+Independent source review of the P1e engine layer found six defects. All six are
+fixed on `develop/4.0`; the 3.5 UI stays frozen and `main` is untouched.
+
+| ID | Finding | Fix | Regression test |
+|---|---|---|---|
+| E01 | `RetryWithSoftware` implied a codec choice that never happened | The action set is now `Retry`/`GiveUp` only. A retry re-prepares the same item and lets Media3 re-run decoder selection (with its own fallback enabled). `DecoderPolicy.selectionOrder()` exists as the **mechanism** for a real `MediaCodecSelector` override, and is documented as not yet wired (B-12). Nothing calls it a software fallback. | `aRetryIsAnOrdinaryMedia3Reprepare…`, `theSoftwareFallbackIsOnlyADescription…` |
+| E02 | Retry captured `playing = true, speed = 1f` | Captures the real `playWhenReady`, `speed`, position, audio track id, subtitle track id and the external subtitle file, then re-applies them after the re-prepare. `RetryCoordinator` binds the budget to the media id, so a stale failure cannot hijack the next queue item. | `aRetryRestoresTheRealPlaybackState…`, `theRetryBudgetIsPerVideo…`, `reachingReadyRefunds…` |
+| E03 | `selectTrack` built an unused override and hardcoded index 0 | Resolves the actual `Tracks.Group` + track index, applies `setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))`; `null` means "default audio" for audio and `setTrackTypeDisabled(TEXT, true)` for subtitles. Verified against the Media3 track-selection docs. | compile + review (framework adapter) |
+| E04 | `CodecProbe` included encoders and applied one MIME's caps to all | Encoders excluded (`info.isEncoder`), one `CodecCapability` **per MIME** with that MIME's own limits and 10-bit profiles, hardware/software flags reconciled so both can never be true. Enumeration now runs off the main thread (`prefetch` on IO, `cachedOrNull()` on the UI). | `perMimeCapabilitiesAreNotConfused` |
+| E05 | The label described a prediction as the active decoder | `DecoderStatus`/`DecoderStatusClassifier`: **ACTIVE** only from `AnalyticsListener.onVideoDecoderInitialized`, **AVAILABLE** for a capability prediction, **UNKNOWN** otherwise. An unknown vendor codec is not called "Hardware" on a hunch. | `theActiveDecoderIsReportedOnlyWhenTheEngineSaysSo`, `aPredictionIsNeverLabelledAsTheActiveDecoder` |
+| E06 | Several failures were misclassified and some were retried pointlessly | `IO_NO_PERMISSION` → PERMISSION (not SERVER); container-unsupported → its own kind (not MALFORMED); malformed, missing file, HTTP status, read-out-of-range → **not retryable**; audio errors → AUDIO_OUTPUT (no video-decoder blame); `TIMEOUT` → retryable OTHER. The UI now shows only the predefined sentence and never raw exception text. | `permanentFailuresAreNeverRetried`, `permissionIsNotClassifiedAsAServerProblem`, `anUnsupportedContainerIsNotReportedAsADamagedFile`, `audioOutputFailuresAreTheirOwnClass…`, `everyKindHasAPredefinedSentence…` |
+
+### Scope honesty (unchanged by these fixes)
+
+`ui/PlayerScreen.kt` still calls the `ExoPlayer` handle directly for PlayerView
+binding, track selection and position/duration reads. The engine-independent
+architecture is therefore **not complete**; `Media3Backend` is used for
+construction, release, failure classification and decoder reporting. Tracked as
+B-11 and stated in `ARCHITECTURE.md` §3.1 — no claim of full independence.
+
+### Verified in this session (real output)
+
+- `testDebugUnitTest`: **193 tests, 0 failures** (P1e 189 → 193).
+- `lintDebug`: **0 errors, 0 warnings** (24 informational). Four `InlinedApi`
+  warnings introduced by the 10-bit profile constants were fixed with an
+  `SDK >= Q` guard rather than suppressed.
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+  assembleRelease`: **BUILD SUCCESSFUL** (`verification/4.0-engine-audit-build.log`).
+- APKs: debug 19,614,913 B `ea08dc8c…`; release unsigned 13,791,910 B `46bf268f…`;
+  androidTest 1,061,289 B (unchanged). `artifacts/4.0/SHA256SUMS.txt`.
+
 ## Session 5 — MX Player 2025 polish (this run)
 
 Reference: the published MX Player 1.99.1 feature list and support docs
