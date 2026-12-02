@@ -63,6 +63,10 @@ class Media3Backend(
             true,
         )
         setSeekParameters(SeekParameters.EXACT)
+        // Real device-behaviour handling (Media3 built-ins, no custom code):
+        // pause when headphones are unplugged, and keep the CPU awake while playing.
+        setHandleAudioBecomingNoisy(true)
+        setWakeMode(C.WAKE_MODE_LOCAL)
         addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 onFailure(PlaybackFailureClassifier.classify(error.errorCode))

@@ -86,6 +86,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -205,6 +206,9 @@ import com.skplayer.app.playback.ThumbnailExtractor
 import com.skplayer.app.playback.SyncOffset
 import com.skplayer.app.playback.SyncOffsetPolicy
 import com.skplayer.app.playback.SyncTarget
+import com.skplayer.app.playback.SubtitleStyle
+import com.skplayer.app.playback.SubtitleStyleStore
+import com.skplayer.app.playback.SubtitleStyling
 import com.skplayer.app.playback.PlaybackFailureClassifier
 import com.skplayer.app.playback.PlaybackRetry
 import com.skplayer.app.playback.PlaybackSnapshot
@@ -347,6 +351,14 @@ fun PlayerScreen(
     // Seek preview thumbnails: extraction runs off the main thread, keyed by the
     // frame index, so dragging cancels the frames it no longer needs.
     val thumbnailExtractor = remember { ThumbnailExtractor(context) }
+    // Advanced subtitle styling, applied to Media3's own SubtitleView.
+    val subtitleStyleStore = remember { SubtitleStyleStore(context) }
+    var subtitleStyle by remember { mutableStateOf(subtitleStyleStore.load()) }
+    var subtitleStyleSheetOpen by remember { mutableStateOf(false) }
+    fun commitSubtitleStyle(next: SubtitleStyle) {
+        subtitleStyle = next.clamped()
+        subtitleStyleStore.save(subtitleStyle)
+    }
     var previewFrame by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var equalizerSheetOpen by remember { mutableStateOf(false) }
     var equalizerRevision by remember { mutableStateOf(0) }
@@ -623,6 +635,12 @@ fun PlayerScreen(
     }
 
     val playerViewHolder = remember { arrayOfNulls<PlayerView>(1) }
+    LaunchedEffect(subtitleStyle) {
+        playerViewHolder[0]?.subtitleView?.let { view ->
+            SubtitleStyling.apply(view, subtitleStyle)
+        }
+    }
+
 
     fun buildPipParams(autoEnter: Boolean?): PictureInPictureParams {
         val builder = PictureInPictureParams.Builder()
@@ -1528,7 +1546,9 @@ fun PlayerScreen(
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         // P1-011: subtitles sit above the transport deck instead
                         // of behind it while the controls are visible.
-                        subtitleView?.setBottomPaddingFraction(0.16f)
+                        subtitleView?.let { subtitles ->
+                            SubtitleStyling.apply(subtitles, subtitleStyleStore.load())
+                        }
                     }
                     playerViewHolder[0] = view
                     view
@@ -2369,6 +2389,8 @@ fun PlayerScreen(
                                 },
                                 onPip = { enterPip() },
                                 onAspect = { cycleAspect() },
+                                subtitleStyleLabel = "${subtitleStyle.textSizeSp.toInt()} sp",
+                                onSubtitleStyle = { subtitleStyleSheetOpen = true },
                                 audioSyncLabel = SyncOffset.of(SyncTarget.AUDIO, audioOffsetMs).label(),
                                 onAudioSync = { audioSyncSheetOpen = true },
                                 subtitleSyncLabel = SyncOffset.of(SyncTarget.SUBTITLE, subtitleOffsetMs).label(),
@@ -2742,7 +2764,62 @@ fun PlayerScreen(
             }
         }
 
-        if (audioSyncSheetOpen) {
+        if (subtitleStyleSheetOpen) {
+        SubtleSheet(title = "Subtitle style", onClose = { subtitleStyleSheetOpen = false }) {
+            Text(
+                "Size · ${subtitleStyle.textSizeSp.toInt()} sp",
+                color = TextSecondary,
+                fontSize = 12.sp,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                ActionPill("Smaller") { commitSubtitleStyle(SubtitleStyling.nextSize(subtitleStyle, false)) }
+                ActionPill("Larger") { commitSubtitleStyle(SubtitleStyling.nextSize(subtitleStyle, true)) }
+                ActionPill("Colour") { commitSubtitleStyle(SubtitleStyling.cyclingColor(subtitleStyle)) }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                ActionPill(if (subtitleStyle.bold) "Bold · on" else "Bold · off") {
+                    commitSubtitleStyle(subtitleStyle.copy(bold = !subtitleStyle.bold))
+                }
+                ActionPill(if (subtitleStyle.backgroundEnabled) "Box · on" else "Box · off") {
+                    commitSubtitleStyle(
+                        subtitleStyle.copy(backgroundEnabled = !subtitleStyle.backgroundEnabled),
+                    )
+                }
+                ActionPill(if (subtitleStyle.useEmbeddedStyle) "File style · on" else "File style · off") {
+                    commitSubtitleStyle(
+                        subtitleStyle.copy(useEmbeddedStyle = !subtitleStyle.useEmbeddedStyle),
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                ActionPill("Lower") {
+                    commitSubtitleStyle(subtitleStyle.copy(bottomFraction = subtitleStyle.bottomFraction - 0.04f))
+                }
+                ActionPill("Higher") {
+                    commitSubtitleStyle(subtitleStyle.copy(bottomFraction = subtitleStyle.bottomFraction + 0.04f))
+                }
+                ActionPill("Reset") { commitSubtitleStyle(SubtitleStyle()) }
+            }
+            Text(
+                "File style uses the styling authored in ASS/SSA subtitles; turning it off " +
+                    "applies your choices to every file.",
+                color = TextSecondary.copy(alpha = 0.75f),
+                fontSize = 10.sp,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+    }
+
+    if (audioSyncSheetOpen) {
         val current = SyncOffset.of(SyncTarget.AUDIO, audioOffsetMs)
         fun commit(offset: SyncOffset) {
             audioOffsetMs = offset.offsetMs
@@ -3045,6 +3122,8 @@ private fun TransportMoreMenu(
     onNext: () -> Unit,
     onPip: () -> Unit,
     onAspect: () -> Unit,
+    subtitleStyleLabel: String,
+    onSubtitleStyle: () -> Unit,
     audioSyncLabel: String,
     onAudioSync: () -> Unit,
     subtitleSyncLabel: String,
@@ -3099,6 +3178,14 @@ private fun TransportMoreMenu(
                 onClick = {
                     onExpandedChange(false)
                     onAspect()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Subtitle style · $subtitleStyleLabel") },
+                leadingIcon = { Icon(Icons.Filled.FormatSize, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onSubtitleStyle()
                 },
             )
             DropdownMenuItem(

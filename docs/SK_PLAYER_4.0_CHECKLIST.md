@@ -56,7 +56,7 @@ Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 | C-01 | SRT/VTT rendering | matches reference timing | device screenshots |
 | C-02 | ASS/SSA via libass (ISC) | full styling, embedded fonts | reference sample set |
 | C-03 | Subtitle sync ±5 s | offset applied live, reset | device | PARTIAL — implemented through a `SubtitleDecoderFactory` wrapper (`ShiftingSubtitleDecoder`); offset bounded/quantised and unit tested; lip-sync BLOCKED |
-| C-04 | Styling (size/colour/outline/position) | persisted, applies immediately | Compose + device |
+| C-04 | Styling (size/colour/outline/position) | persisted, applies immediately | Compose + device | PARTIAL — implemented against Media3 `SubtitleView` (`SubtitleStyling`): size, colour, bold, box, height, embedded-style toggle; visual result BLOCKED |
 | C-05 | Subtitle OFF does not leak across files | override cleared on load | JVM policy + device |
 | C-06 | Bitmap subtitles (PGS/VOBSUB) | supported or explicitly documented | device |
 

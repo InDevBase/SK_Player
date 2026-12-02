@@ -3,6 +3,8 @@ package com.skplayer.app
 import com.skplayer.app.playback.EqualizerFailure
 import com.skplayer.app.playback.EqualizerModel
 import com.skplayer.app.playback.EqualizerState
+import com.skplayer.app.playback.SubtitleStyle
+import com.skplayer.app.playback.SubtitleStyling
 import com.skplayer.app.playback.SyncOffset
 import com.skplayer.app.playback.SyncOffsetPolicy
 import com.skplayer.app.playback.SyncTarget
@@ -219,5 +221,42 @@ class FeaturePolicyTest {
         val distinct = codes.map { EqualizerFailure.describe(it) }.toSet()
         assertTrue("expected several distinct reasons, got $distinct", distinct.size >= 4)
         distinct.forEach { assertTrue(it.isNotBlank()) }
+    }
+
+    // ---- advanced subtitle styling ---------------------------------------
+
+    @Test
+    fun subtitleStyleIsClampedToReadableValues() {
+        val tiny = SubtitleStyle(textSizeSp = 2f, bottomFraction = -1f).clamped()
+        assertEquals(SubtitleStyle.MIN_SIZE_SP, tiny.textSizeSp, 0f)
+        assertEquals(0f, tiny.bottomFraction, 0f)
+        val huge = SubtitleStyle(textSizeSp = 200f, bottomFraction = 9f).clamped()
+        assertEquals(SubtitleStyle.MAX_SIZE_SP, huge.textSizeSp, 0f)
+        assertEquals(0.45f, huge.bottomFraction, 0f)
+    }
+
+    @Test
+    fun sizeStepsMoveByOneIncrementAndStopAtTheBounds() {
+        val base = SubtitleStyle(textSizeSp = 18f)
+        assertEquals(20f, SubtitleStyling.nextSize(base, larger = true).textSizeSp, 0f)
+        assertEquals(16f, SubtitleStyling.nextSize(base, larger = false).textSizeSp, 0f)
+        val max = SubtitleStyle(textSizeSp = SubtitleStyle.MAX_SIZE_SP)
+        assertEquals(SubtitleStyle.MAX_SIZE_SP, SubtitleStyling.nextSize(max, larger = true).textSizeSp, 0f)
+        val min = SubtitleStyle(textSizeSp = SubtitleStyle.MIN_SIZE_SP)
+        assertEquals(SubtitleStyle.MIN_SIZE_SP, SubtitleStyling.nextSize(min, larger = false).textSizeSp, 0f)
+    }
+
+    @Test
+    fun theColourCycleVisitsEveryColourAndReturnsHome() {
+        var style = SubtitleStyle()
+        val start = style.textColor
+        repeat(4) { style = SubtitleStyling.cyclingColor(style) }
+        assertEquals("four colours, so four taps come back", start, style.textColor)
+        val seen = mutableSetOf<Int>()
+        repeat(4) {
+            seen += style.textColor
+            style = SubtitleStyling.cyclingColor(style)
+        }
+        assertEquals(4, seen.size)
     }
 }
