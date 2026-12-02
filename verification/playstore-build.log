@@ -1,0 +1,133 @@
+
+> Configure project :app
+WARNING: The option setting 'android.aapt2FromMavenOverride=/opt/android-aapt2/aapt2' is experimental.
+
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:processDebugJavaRes UP-TO-DATE
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:generateDebugAndroidTestResValues
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+> Task :app:extractProguardFiles
+> Task :app:generateDebugLintReportModel
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebug
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeReleaseNativeLibs
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so.
+
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:buildKotlinToolingMetadata
+> Task :app:checkReleaseAarMetadata
+> Task :app:generateReleaseResValues
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:mergeReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:parseReleaseLocalResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
+> Task :app:processReleaseResources
+> Task :app:compileReleaseKotlin
+
+> Task :app:lintReportDebug
+Wrote HTML report to file:///home/ubuntu/SK/app/build/reports/lint-results-debug.html
+
+> Task :app:lintDebug
+> Task :app:javaPreCompileRelease
+> Task :app:desugarReleaseFileDependencies
+> Task :app:mergeReleaseStartupProfile
+
+> Task :app:compileReleaseKotlin
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:74:33 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:75:33 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:110:44 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:112:43 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:116:33 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:117:33 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:130:33 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:131:33 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/LibraryScreen.kt:444:50 'val Icons.Filled.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Sort.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/PlayerScreen.kt:941:26 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/PlayerScreen.kt:2542:31 'constructor(p0: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:47:26 'class Thumbnails : Any, BaseColumns' is deprecated. Deprecated in Java.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:47:37 'static fun getThumbnail(p0: ContentResolver!, p1: Long, p2: Int, p3: BitmapFactory.Options!): Bitmap!' is deprecated. Deprecated in Java.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:50:30 'class Thumbnails : Any, BaseColumns' is deprecated. Deprecated in Java.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:50:41 'static field MINI_KIND: Int' is deprecated. Deprecated in Java.
+
+> Task :app:mergeExtDexRelease
+> Task :app:compileReleaseJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseArtProfile
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:mergeDexRelease
+> Task :app:compileReleaseArtProfile
+> Task :app:processReleaseJavaRes
+> Task :app:mergeReleaseJavaResource
+> Task :app:optimizeReleaseResources
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:processApplicationManifestReleaseForBundle
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:bundleReleaseResources
+> Task :app:buildReleasePreBundle
+> Task :app:configureReleaseDependencies
+> Task :app:parseReleaseIntegrityConfig
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:packageReleaseBundle
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+> Task :app:signReleaseBundle
+> Task :app:produceReleaseBundleIdeListingFile
+> Task :app:createReleaseBundleListingFileRedirect
+> Task :app:bundleRelease
+
+BUILD SUCCESSFUL in 7m 50s
+87 actionable tasks: 71 executed, 16 up-to-date
+exit=0

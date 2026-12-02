@@ -6,15 +6,15 @@ plugins {
 
 android {
     namespace = "com.skplayer.app"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.skplayer.app"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 25
-        versionName = "3.5"
+        versionCode = 26
+        versionName = "3.5.1"
     }
 
     buildTypes {
