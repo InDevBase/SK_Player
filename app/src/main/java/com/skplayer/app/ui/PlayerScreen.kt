@@ -53,6 +53,8 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -71,6 +73,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Check
@@ -106,6 +111,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -385,6 +391,8 @@ fun PlayerScreen(
     var lastTapY by remember { mutableStateOf(0f) }
     var lastGestureSeekAt by remember { mutableStateOf(0L) }
     var indicator by remember { mutableStateOf<String?>(null) }
+    // MX-documented behaviour: tap the elapsed time to switch to remaining.
+    var timeLabelMode by rememberSaveable { mutableStateOf(TimeLabelMode.ELAPSED) }
     // Device feedback (P1): the level HUD owns its state, and the values that
     // decide whether a system call is needed live in plain holders so writing
     // them never schedules a recomposition.
@@ -1629,7 +1637,7 @@ fun PlayerScreen(
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xE60A1424), Color(0x990A1424), Color.Transparent)
+                            listOf(Color(0xCC0A1424), Color(0x660A1424), Color.Transparent)
                         )
                     )
                     .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -1905,7 +1913,7 @@ fun PlayerScreen(
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Color(0xB3091321), Color(0xF2091321))
+                            listOf(Color.Transparent, Color(0x99091321), Color(0xE6091321))
                         )
                     )
                     .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -1925,14 +1933,26 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        formatDuration(shownMs),
+                        formatTimeLabel(timeLabelMode, shownMs, durationMs),
                         color = TextPrimary,
                         style = TextStyle(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum",
                         ),
-                        modifier = Modifier.width(60.dp),
+                        // A 48dp-tall hit area around a small label.
+                        modifier = Modifier
+                            .width(64.dp)
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button) {
+                                timeLabelMode =
+                                    if (timeLabelMode == TimeLabelMode.ELAPSED) {
+                                        TimeLabelMode.REMAINING
+                                    } else {
+                                        TimeLabelMode.ELAPSED
+                                    }
+                            }
+                            .wrapContentHeight(Alignment.CenterVertically),
                     )
                     PlayerSeekBar(
                         progress = if (durationMs > 0) {
@@ -1994,7 +2014,7 @@ fun PlayerScreen(
                             fontFeatureSettings = "tnum",
                         ),
                         textAlign = TextAlign.End,
-                        modifier = Modifier.width(60.dp),
+                        modifier = Modifier.width(64.dp),
                     )
                 }
                 Spacer(Modifier.height(4.dp))
@@ -2200,90 +2220,68 @@ fun PlayerScreen(
             }
         }
 
+        // Modern track pickers: bottom sheets with 48dp rows, a leading icon and
+        // a check on the active track (P2: "modern audio and subtitle menus").
         if (showSubtitleDialog && !inPip) {
-            AlertDialog(
-                onDismissRequest = { showSubtitleDialog = false },
-                containerColor = Panel,
-                titleContentColor = TextPrimary,
-                textContentColor = TextSecondary,
-                shape = RoundedCornerShape(24.dp),
-                title = { Text("Subtitles") },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        DialogChoiceRow(
-                            label = "Off",
-                            selected = !subtitleEnabled,
-                            onClick = {
-                                selectText(null, null)
-                                showSubtitleDialog = false
-                            },
-                        )
-                        textTracks.forEach { choice ->
-                            DialogChoiceRow(
-                                label = choice.label,
-                                selected = subtitleEnabled && selectedSubtitleLabel == choice.label,
-                                onClick = {
-                                    selectText(choice.group, choice.label)
-                                    showSubtitleDialog = false
-                                },
+            TrackPickerSheet(
+                title = "Subtitles",
+                subtitle = selectedSubtitleLabel ?: if (subtitleEnabled) "On" else "Off",
+                options = buildList {
+                    add(TrackOption("Off", !subtitleEnabled, Icons.Filled.Block))
+                    textTracks.forEach { choice ->
+                        add(
+                            TrackOption(
+                                choice.label,
+                                subtitleEnabled && selectedSubtitleLabel == choice.label,
+                                Icons.Filled.Subtitles,
                             )
-                        }
-                        HorizontalDivider(color = GlassBorder)
-                        DialogChoiceRow(
-                            label = "Load subtitle file…",
-                            selected = false,
-                            onClick = {
-                                showSubtitleDialog = false
-                                subtitlePicker.launch(
-                                    arrayOf("text/*", "application/x-subrip", "*/*")
-                                )
-                            },
                         )
                     }
                 },
-                confirmButton = {
-                    TextButton(onClick = { showSubtitleDialog = false }) {
-                        Text("Done", color = Accent)
+                onPick = { index ->
+                    if (index == 0) {
+                        selectText(null, null)
+                    } else {
+                        val choice = textTracks[index - 1]
+                        selectText(choice.group, choice.label)
                     }
+                    showSubtitleDialog = false
                 },
+                footerLabel = "Load subtitle file…",
+                onFooter = {
+                    showSubtitleDialog = false
+                    subtitlePicker.launch(arrayOf("text/*", "application/x-subrip", "*/*"))
+                },
+                onDismiss = { showSubtitleDialog = false },
             )
         }
 
         if (showAudioDialog && !inPip) {
-            AlertDialog(
-                onDismissRequest = { showAudioDialog = false },
-                containerColor = Panel,
-                titleContentColor = TextPrimary,
-                textContentColor = TextSecondary,
-                shape = RoundedCornerShape(24.dp),
-                title = { Text("Audio track") },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        DialogChoiceRow(
-                            label = "Auto",
-                            selected = selectedAudioLabel == null,
-                            onClick = {
-                                selectAudio(null, null)
-                                showAudioDialog = false
-                            },
-                        )
-                        audioTracks.forEach { choice ->
-                            DialogChoiceRow(
-                                label = choice.label,
-                                selected = selectedAudioLabel == choice.label,
-                                onClick = {
-                                    selectAudio(choice.group, choice.label)
-                                    showAudioDialog = false
-                                },
+            TrackPickerSheet(
+                title = "Audio track",
+                subtitle = selectedAudioLabel ?: "Auto",
+                options = buildList {
+                    add(TrackOption("Auto", selectedAudioLabel == null, Icons.Filled.Autorenew))
+                    audioTracks.forEach { choice ->
+                        add(
+                            TrackOption(
+                                choice.label,
+                                selectedAudioLabel == choice.label,
+                                Icons.Filled.GraphicEq,
                             )
-                        }
+                        )
                     }
                 },
-                confirmButton = {
-                    TextButton(onClick = { showAudioDialog = false }) {
-                        Text("Done", color = Accent)
+                onPick = { index ->
+                    if (index == 0) {
+                        selectAudio(null, null)
+                    } else {
+                        val choice = audioTracks[index - 1]
+                        selectAudio(choice.group, choice.label)
                     }
+                    showAudioDialog = false
                 },
+                onDismiss = { showAudioDialog = false },
             )
         }
 
@@ -2602,13 +2600,9 @@ private fun PlayerIconButton(
             .size(size)
             .graphicsLayer(alpha = if (enabled) 1f else 0.4f)
             .clip(CircleShape)
-            .background(
-                if (active) {
-                    Brush.linearGradient(listOf(AccentDeep, Color(0xFF0B49C4)))
-                } else {
-                    Brush.linearGradient(listOf(Color(0x520B1626), Color(0x330B1626)))
-                }
-            )
+            // Flat translucent fill: lighter on the video and cheaper to draw
+            // than a per-button gradient.
+            .background(if (active) AccentDeep else Color(0x400B1626))
             .semantics {
                 // P2-030: expose active/disabled state, never colour alone.
                 if (active) stateDescription = "On"
@@ -2737,7 +2731,7 @@ private fun TransportPlayButton(
         Modifier
             .size(size)
             .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(AccentDeep, Color(0xFF0B49C4))))
+            .background(AccentDeep)
             .semantics { stateDescription = if (playing) "Playing" else "Paused" }
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -3479,6 +3473,143 @@ private fun SettingsActionRow(
             tint = TextSecondary,
             modifier = Modifier.size(18.dp),
         )
+    }
+}
+
+/** One selectable row of a track picker. */
+private data class TrackOption(
+    val label: String,
+    val selected: Boolean,
+    val icon: ImageVector,
+)
+
+/**
+ * P2: a modern track picker — bottom sheet, 48dp rows, leading icon, trailing
+ * check on the active track. Replaces the two AlertDialogs.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrackPickerSheet(
+    title: String,
+    subtitle: String,
+    options: List<TrackOption>,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    footerLabel: String? = null,
+    onFooter: (() -> Unit)? = null,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Panel,
+        contentColor = TextPrimary,
+        scrimColor = Color(0x99040A14),
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(start = 12.dp, end = 12.dp, bottom = 16.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 8.dp, end = 4.dp, bottom = 6.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        color = TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        subtitle,
+                        color = TextSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = TextSecondary)
+                }
+            }
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEachIndexed { index, option ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .semantics {
+                                stateDescription =
+                                    if (option.selected) "Selected" else "Not selected"
+                            }
+                            .clickable(role = Role.Button) { onPick(index) }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            option.icon,
+                            contentDescription = null,
+                            tint = if (option.selected) Accent else TextSecondary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            option.label,
+                            color = if (option.selected) Accent else TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = if (option.selected) {
+                                FontWeight.SemiBold
+                            } else {
+                                FontWeight.Normal
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (option.selected) {
+                            Icon(
+                                Icons.Filled.Check,
+                                contentDescription = "Selected",
+                                tint = Accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+                if (footerLabel != null && onFooter != null) {
+                    HorizontalDivider(color = GlassBorder)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button) { onFooter() }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = null,
+                            tint = Accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            footerLabel,
+                            color = Accent,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

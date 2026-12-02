@@ -1,5 +1,23 @@
 package com.skplayer.app.ui
 
+import com.skplayer.app.formatDuration
+
+/**
+ * Which clock the left time label shows. MX Player documents "touch elapsed time
+ * text to toggle elapsed/remaining", so the label is a control, not decoration.
+ */
+enum class TimeLabelMode { ELAPSED, REMAINING }
+
+/** The text for the left time label. Unknown duration always shows elapsed. */
+fun formatTimeLabel(mode: TimeLabelMode, positionMs: Long, durationMs: Long): String {
+    if (mode == TimeLabelMode.ELAPSED || durationMs <= 0L) {
+        return formatDuration(positionMs.coerceAtLeast(0L))
+    }
+    val remaining = (durationMs - positionMs.coerceAtLeast(0L)).coerceAtLeast(0L)
+    return "-" + formatDuration(remaining)
+}
+
+
 /**
  * Short, human codec name for the header chip (P2: "decoder indicator where
  * supported"). Returns null when there is nothing useful to show, so the chip

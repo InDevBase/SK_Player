@@ -6,7 +6,9 @@ import com.skplayer.app.ui.sleepMenuLabel
 import com.skplayer.app.ui.LibrarySort
 import com.skplayer.app.ui.shouldAutoHide
 import com.skplayer.app.ui.showsCentrePlay
+import com.skplayer.app.ui.TimeLabelMode
 import com.skplayer.app.ui.codecShortName
+import com.skplayer.app.ui.formatTimeLabel
 import com.skplayer.app.ui.nextRepeatIndex
 import com.skplayer.app.ui.pipRatio
 import com.skplayer.app.ui.playWhenReadyFor
@@ -225,5 +227,25 @@ class PlaybackPolicyTest {
         assertNull(codecShortName("   "))
         assertNull(codecShortName("audio/mp4a-latm"))
         assertNull(codecShortName("application/octet-stream"))
+    }
+
+    // ---- P2: MX-documented elapsed/remaining toggle ----------------------
+
+    @Test
+    fun theTimeLabelTogglesBetweenElapsedAndRemaining() {
+        assertEquals("05:00", formatTimeLabel(TimeLabelMode.ELAPSED, 300_000L, 600_000L))
+        assertEquals("-05:00", formatTimeLabel(TimeLabelMode.REMAINING, 300_000L, 600_000L))
+        assertEquals("-10:00", formatTimeLabel(TimeLabelMode.REMAINING, 0L, 600_000L))
+        assertEquals("-00:00", formatTimeLabel(TimeLabelMode.REMAINING, 600_000L, 600_000L))
+    }
+
+    @Test
+    fun theTimeLabelNeverShowsNegativeOrBrokenValues() {
+        // Past the end (a stale poll) clamps to zero remaining.
+        assertEquals("-00:00", formatTimeLabel(TimeLabelMode.REMAINING, 900_000L, 600_000L))
+        // Unknown duration (live) always falls back to elapsed.
+        assertEquals("00:42", formatTimeLabel(TimeLabelMode.REMAINING, 42_000L, 0L))
+        // Negative or garbage positions are clamped.
+        assertEquals("00:00", formatTimeLabel(TimeLabelMode.ELAPSED, -5_000L, 600_000L))
     }
 }
