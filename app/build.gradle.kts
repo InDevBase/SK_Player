@@ -18,6 +18,13 @@ android {
     }
 
     buildTypes {
+        // The development build must be installable next to the published app, so it uses
+        // its own application id. 3.5.1 (com.skplayer.app) stays untouched on the device.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-dev"
+        }
+
         release {
             isMinifyEnabled = false
         }
