@@ -111,12 +111,14 @@ else
   elif [ ! -f "$LIBASS_DIR/configure" ]; then
     ( cd "$LIBASS_DIR" && autoreconf -fiv )
   fi
-  PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
-    "$LIBASS_DIR/configure" --host="$TRIPLE" --prefix="$PREFIX" \
-    --enable-shared --disable-static --disable-asm \
-    --disable-fontconfig --disable-require-system-font-provider
-  make -C "$LIBASS_DIR" -j"$JOBS"
-  make -C "$LIBASS_DIR" install
+  # configure must run inside the source tree: launched from the repo root it makes the
+  # build out-of-tree and writes the Makefile elsewhere, so `make -C <src>` then finds no
+  # makefile at all (that was the CI failure immediately after the font-provider fix).
+  ( cd "$LIBASS_DIR" && PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
+    ./configure --host="$TRIPLE" --prefix="$PREFIX" \
+      --enable-shared --disable-static --disable-asm \
+      --disable-fontconfig --disable-require-system-font-provider && \
+    make -j"$JOBS" && make install )
 fi
 
 cp "$PREFIX/lib/libass.so" "$OUT/libass.so"
