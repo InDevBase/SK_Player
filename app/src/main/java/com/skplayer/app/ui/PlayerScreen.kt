@@ -192,6 +192,7 @@ import com.skplayer.app.playback.DecoderStateKind
 import com.skplayer.app.playback.DecoderStatusClassifier
 import com.skplayer.app.playback.DecoderRequest
 import com.skplayer.app.playback.Media3Backend
+import com.skplayer.app.playback.MediaRequest
 import com.skplayer.app.playback.PlaybackFailureClassifier
 import com.skplayer.app.playback.PlaybackRetry
 import com.skplayer.app.playback.PlaybackSnapshot
@@ -300,6 +301,7 @@ fun PlayerScreen(
     // Audit item 2: track ids are only valid once the new timeline exists, so a
     // re-prepare parks its snapshot here and it is applied in onTracksChanged.
     var pendingRestore by remember { mutableStateOf<PlaybackSnapshot?>(null) }
+    var pendingRestoreMediaId by remember { mutableStateOf<String?>(null) }
     // Audit E02: the retry budget is bound to the media it belongs to.
     val retryCoordinator = remember { RetryCoordinator() }
     // A-B repeat (P4, audit item 5): the controller owns the loop policy, bounds and
@@ -307,6 +309,7 @@ fun PlayerScreen(
     // segment per media under a hashed key.
     val abRepeat = remember { AbRepeatController() }
     var abLabel by remember(uri) { mutableStateOf("Set A") }
+    var abEnabled by remember(uri) { mutableStateOf(true) }
     fun abPrefs() = context.getSharedPreferences("sk_player_ab_repeat", Context.MODE_PRIVATE)
     fun loadAbRepeat(mediaId: String) {
         abRepeat.restore(
@@ -673,23 +676,23 @@ fun PlayerScreen(
         }
     }
 
-    fun buildItem(playUri: Uri, subtitle: Uri?): MediaItem {
-        val builder = MediaItem.Builder().setUri(playUri).setMediaId(playUri.toString())
-        if (subtitle != null) {
-            val extension = subtitle.lastPathSegment?.substringAfterLast('.')?.lowercase()
-            val mime = when (extension) {
-                "vtt" -> MimeTypes.TEXT_VTT
-                "ass", "ssa" -> MimeTypes.TEXT_SSA
-                else -> MimeTypes.APPLICATION_SUBRIP
-            }
-            val config = MediaItem.SubtitleConfiguration.Builder(subtitle)
-                .setMimeType(mime)
-                .setLanguage("und")
-                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                .build()
-            builder.setSubtitleConfigurations(listOf(config))
-        }
-        return builder.build()
+    /**
+     * The single media-replacement path (integration review).
+     *
+     * Every replacement - first load, retry, restart, playlist advance - goes
+     * through the backend, so decoder status, the analytics generation and the
+     * pending track restore are reset by exactly one code path.
+     */
+    fun replaceMedia(playUri: Uri, subtitle: Uri?, startMs: Long) {
+        pendingRestore = null
+        pendingRestoreMediaId = null
+        backend.setMedia(
+            MediaRequest(
+                uri = playUri.toString(),
+                startPositionMs = startMs.coerceAtLeast(0L),
+                subtitleUri = subtitle?.toString(),
+            ),
+        )
     }
 
     fun seekBy(deltaMs: Long) {
@@ -911,8 +914,7 @@ fun PlayerScreen(
         playbackError = null
         ended = false
         resumedFromHistory = !sameVideo && !startFromBeginning && start > 0L
-        player.setMediaItem(buildItem(uri, subtitleUri), start.coerceAtLeast(0L))
-        player.prepare()
+        replaceMedia(uri, subtitleUri, start)
         player.playWhenReady = playWhenReadyFor(
             sameVideo = sameVideo,
             wasPlaying = wasPlaying,
@@ -1092,8 +1094,8 @@ fun PlayerScreen(
         // Audit item 2: the ids are re-applied when the new timeline reports its
         // tracks, not immediately after the asynchronous prepare().
         pendingRestore = snapshot
-        player.setMediaItem(buildItem(uri, externalSubtitle), startAt)
-        player.prepare()
+        pendingRestoreMediaId = uri.toString()
+        replaceMedia(uri, externalSubtitle, startAt)
         player.setPlaybackSpeed(snapshot.speed)
         player.playWhenReady = snapshot.playing
     }
@@ -1156,6 +1158,13 @@ fun PlayerScreen(
                 if (state == Player.STATE_READY) {
                     prepared = true
                     retryCoordinator.onPlaybackReady(player.currentPosition)
+                    abRepeat.onMediaReady(
+                        durationMs = player.duration.coerceAtLeast(0L),
+                        isLive = player.isCurrentMediaItemLive,
+                        isSeekable = player.isCurrentMediaItemSeekable,
+                    )
+                    abEnabled = abRepeat.canLoop()
+                    abLabel = abRepeat.state().label()
                     durationMs = player.duration.coerceAtLeast(0L)
                     seekable = durationMs > 0L && player.isCurrentMediaItemSeekable &&
                         !player.isCurrentMediaItemLive
@@ -1236,7 +1245,16 @@ fun PlayerScreen(
                 // ids are applied only now, when the new timeline has tracks.
                 // Applying them right after prepare() silently did nothing.
                 pendingRestore?.let { restore ->
+                    // Only the media that parked it may consume it: a late
+                    // onTracksChanged from an older timeline must not rewrite the
+                    // selection of the video we are watching now.
+                    if (player.currentMediaItem?.mediaId != pendingRestoreMediaId) {
+                        pendingRestore = null
+                        pendingRestoreMediaId = null
+                        return@let
+                    }
                     pendingRestore = null
+                    pendingRestoreMediaId = null
                     restoreTrack(C.TRACK_TYPE_AUDIO, restore.audioTrackId)
                     when {
                         // A real track id wins: it is evidence subtitles were on.
@@ -2301,6 +2319,7 @@ fun PlayerScreen(
                                 onPip = { enterPip() },
                                 onAspect = { cycleAspect() },
                                 abLabel = abLabel,
+                                abEnabled = abEnabled,
                                 onAbRepeat = { cycleAbRepeat() },
                             )
                         }
@@ -2371,11 +2390,7 @@ fun PlayerScreen(
                                 val retryPosition = runCatching {
                                     player.currentPosition
                                 }.getOrDefault(0L)
-                                player.setMediaItem(
-                                    buildItem(uri, subtitleUri),
-                                    retryPosition,
-                                )
-                                player.prepare()
+                                replaceMedia(uri, subtitleUri, retryPosition)
                             }
                         ) { Text("Retry", color = Accent) }
                         TextButton(onClick = onBack) {
@@ -2861,6 +2876,7 @@ private fun TransportMoreMenu(
     onPip: () -> Unit,
     onAspect: () -> Unit,
     abLabel: String,
+    abEnabled: Boolean,
     onAbRepeat: () -> Unit,
 ) {
     Box {
@@ -2911,8 +2927,11 @@ private fun TransportMoreMenu(
             )
             // A-B repeat lives in the existing menu: no new control on the deck.
             DropdownMenuItem(
-                text = { Text("A-B repeat · $abLabel") },
+                text = {
+                    Text(if (abEnabled) "A-B repeat · $abLabel" else "A-B repeat · not available")
+                },
                 leadingIcon = { Icon(Icons.Filled.Repeat, contentDescription = null) },
+                enabled = abEnabled,
                 onClick = {
                     onExpandedChange(false)
                     onAbRepeat()

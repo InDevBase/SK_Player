@@ -5,7 +5,9 @@ import com.skplayer.app.playback.EqualizerState
 import com.skplayer.app.playback.SyncOffset
 import com.skplayer.app.playback.SyncOffsetPolicy
 import com.skplayer.app.playback.SyncTarget
+import com.skplayer.app.playback.SubtitleMime
 import com.skplayer.app.playback.ThumbnailPolicy
+import androidx.media3.common.MimeTypes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -164,5 +166,18 @@ class FeaturePolicyTest {
         assertTrue(key.startsWith("thumb_"))
         assertTrue(key.endsWith("_7"))
         assertEquals(key, ThumbnailPolicy.cacheKey("content://media/video/42", 7))
+    }
+
+    // ---- subtitle MIME mapping (one path for every media replacement) -----
+
+    @Test
+    fun subtitleMimeIsDerivedFromTheFileExtensionConsistently() {
+        assertEquals(MimeTypes.TEXT_VTT, SubtitleMime.of("content://x/movie.en.vtt"))
+        assertEquals(MimeTypes.TEXT_SSA, SubtitleMime.of("/storage/emulated/0/movie.ass"))
+        assertEquals(MimeTypes.TEXT_SSA, SubtitleMime.of("/storage/emulated/0/movie.SSA"))
+        assertEquals(MimeTypes.APPLICATION_TTML, SubtitleMime.of("https://x/sub.ttml"))
+        assertEquals(MimeTypes.APPLICATION_SUBRIP, SubtitleMime.of("/storage/x/movie.srt"))
+        assertEquals(MimeTypes.APPLICATION_SUBRIP, SubtitleMime.of(null))
+        assertEquals(MimeTypes.APPLICATION_SUBRIP, SubtitleMime.of("no-extension"))
     }
 }

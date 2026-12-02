@@ -2,6 +2,7 @@ package com.skplayer.app
 
 import com.skplayer.app.playback.AbRepeatController
 import com.skplayer.app.playback.AbRepeatKeys
+import com.skplayer.app.playback.AbRepeatPolicy
 import com.skplayer.app.playback.AbRepeatState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -172,6 +173,55 @@ class AbRepeatTest {
         controller.cycle(10_000L, 600_000L)
         controller.cycle(40_000L, 600_000L)
         controller.restore(AbRepeatKeys.decode(null))
+        assertFalse(controller.isActive)
+        assertNull(controller.onPosition(40_000L))
+    }
+
+    // ---- integration-review bounds: short, live, non-seekable ------------
+
+    @Test
+    fun loopingIsRefusedForLiveNonSeekableAndVeryShortMedia() {
+        assertFalse(AbRepeatPolicy.canLoop(durationMs = 600_000L, isLive = true, isSeekable = true))
+        assertFalse(AbRepeatPolicy.canLoop(durationMs = 600_000L, isLive = false, isSeekable = false))
+        assertFalse(AbRepeatPolicy.canLoop(durationMs = 0L, isLive = false, isSeekable = true))
+        // A 1.1 s clip cannot hold a valid A->B pair plus the end tolerance.
+        assertFalse(AbRepeatPolicy.canLoop(durationMs = 1_100L, isLive = false, isSeekable = true))
+        assertTrue(AbRepeatPolicy.canLoop(durationMs = 1_200L, isLive = false, isSeekable = true))
+        assertTrue(AbRepeatPolicy.canLoop(durationMs = 600_000L, isLive = false, isSeekable = true))
+    }
+
+    @Test
+    fun anExtremelyShortClipNeverProducesASegment() {
+        val state = AbRepeatState().markA(200L, durationMs = 900L)
+        assertNull(state.aMs)
+        assertFalse(state.isActive)
+    }
+
+    @Test
+    fun theControllerRefusesToArmOnLiveOrNonSeekableMedia() {
+        val controller = AbRepeatController()
+        controller.onMediaReady(durationMs = 600_000L, isLive = true, isSeekable = true)
+        assertFalse(controller.canLoop())
+        controller.cycle(10_000L, 600_000L)
+        assertFalse(controller.isActive)
+        assertNull(controller.onPosition(10_000L))
+
+        val seekable = AbRepeatController()
+        seekable.onMediaReady(durationMs = 600_000L, isLive = false, isSeekable = false)
+        assertFalse(seekable.canLoop())
+        seekable.cycle(10_000L, 600_000L)
+        assertFalse(seekable.isActive)
+    }
+
+    @Test
+    fun aSegmentIsDroppedWhenTheNextMediaCannotLoop() {
+        val controller = AbRepeatController()
+        controller.onMediaReady(600_000L, isLive = false, isSeekable = true)
+        controller.cycle(10_000L, 600_000L)
+        controller.cycle(40_000L, 600_000L)
+        assertTrue(controller.isActive)
+        // Switching to a live stream must clear the loop, not carry it over.
+        controller.onMediaReady(0L, isLive = true, isSeekable = false)
         assertFalse(controller.isActive)
         assertNull(controller.onPosition(40_000L))
     }

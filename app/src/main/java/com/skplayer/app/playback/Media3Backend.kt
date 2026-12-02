@@ -8,6 +8,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -100,9 +101,11 @@ class Media3Backend(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long,
             ) {
-                // Audit item 3: an event that belongs to a media item we already
-                // replaced must not label the current video.
-                if (player.currentMediaItem?.mediaId != generationMediaId) return
+                // The check uses the event's OWN timeline identity, not the player's
+                // current item: `currentMediaItem` may already point at the next
+                // video while this callback still describes the previous decoder,
+                // which would label the new media with the old codec.
+                if (eventMediaId(eventTime) != generationMediaId) return
                 decoderStatus.value = DecoderStatusClassifier.active(
                     codecName = decoderName,
                     mimeType = currentVideoMime(),
@@ -116,11 +119,24 @@ class Media3Backend(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long,
             ) {
-                if (player.currentMediaItem?.mediaId != generationMediaId) return
+                if (eventMediaId(eventTime) != generationMediaId) return
                 audioDecoderName = decoderName
             }
         })
     }
+
+    /**
+     * The media id carried by the analytics event itself.
+     *
+     * Returns null when the event has no usable timeline, which the callers treat
+     * as "not mine": reporting a decoder under an unknown media is worse than
+     * reporting none.
+     */
+    private fun eventMediaId(eventTime: AnalyticsListener.EventTime): String? = runCatching {
+        val window = Timeline.Window()
+        eventTime.timeline.getWindow(eventTime.windowIndex, window)
+        window.mediaItem.mediaId
+    }.getOrNull()
 
     private fun currentVideoMime(): String? = runCatching {
         val tracks = player.currentTracks
@@ -138,7 +154,9 @@ class Media3Backend(
             builder.setSubtitleConfigurations(
                 listOf(
                     MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle))
-                        .setMimeType(if (subtitle.endsWith(".vtt", true)) "text/vtt" else "application/x-subrip")
+                        .setMimeType(SubtitleMime.of(subtitle))
+                        .setLanguage("und")
+                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                         .build(),
                 ),
             )

@@ -25,8 +25,17 @@ data class AbRepeatState(
         get() = aMs != null && bMs != null && (bMs!! - aMs!!) >= MIN_SEGMENT_MS
 
     /** Sets A and clears B: a new segment always starts from a clean pair. */
-    fun markA(positionMs: Long, durationMs: Long = 0L): AbRepeatState =
-        AbRepeatState(aMs = positionMs.coerceIn(0L, maxPosition(durationMs)), bMs = null)
+    fun markA(positionMs: Long, durationMs: Long = 0L): AbRepeatState {
+        // A known duration that is too short cannot hold a valid segment. An
+        // unknown duration (0) must still allow marking: the marks are clamped and
+        // validated again once the timeline is known.
+        if (durationMs > 0L &&
+            !AbRepeatPolicy.canLoop(durationMs = durationMs, isLive = false, isSeekable = true)
+        ) {
+            return AbRepeatState()
+        }
+        return AbRepeatState(aMs = positionMs.coerceIn(0L, maxPosition(durationMs)), bMs = null)
+    }
 
     /**
      * Sets B. Refused (state unchanged) when it would create a segment shorter
@@ -79,6 +88,25 @@ data class AbRepeatState(
 }
 
 /**
+ * Whether looping makes sense at all for this media (audit item: A-B bounds).
+ *
+ * Three cases are refused instead of producing a segment that can never loop
+ * correctly:
+ * - **Live streams** have no stable timeline: seeking back to A is either ignored
+ *   or jumps the live edge, so the loop would stutter.
+ * - **Non-seekable** sources cannot return to A at all.
+ * - **Extremely short media** cannot contain a valid A-to-B pair.
+ */
+object AbRepeatPolicy {
+
+    fun canLoop(durationMs: Long, isLive: Boolean, isSeekable: Boolean): Boolean {
+        if (isLive || !isSeekable) return false
+        if (durationMs <= 0L) return false
+        return durationMs >= AbRepeatState.MIN_SEGMENT_MS + AbRepeatState.END_TOLERANCE_MS
+    }
+}
+
+/**
  * Persistence for the loop, per media.
  *
  * The key is a SHA-256 of the media id — the same rule the playback history uses
@@ -124,6 +152,22 @@ class AbRepeatController {
 
     private var current = AbRepeatState()
     private var seekPending = false
+    private var loopAllowed = true
+
+    /**
+     * Called for every media load. Live, non-seekable and very short media are
+     * excluded up front, so the loop can never be armed where it cannot work.
+     */
+    fun onMediaReady(durationMs: Long, isLive: Boolean, isSeekable: Boolean) {
+        loopAllowed = AbRepeatPolicy.canLoop(durationMs, isLive, isSeekable)
+        if (!loopAllowed) {
+            current = AbRepeatState()
+            seekPending = false
+        }
+    }
+
+    /** True when this media can hold a segment at all. */
+    fun canLoop(): Boolean = loopAllowed
 
     fun state(): AbRepeatState = current
 
@@ -136,12 +180,14 @@ class AbRepeatController {
     }
 
     fun setA(positionMs: Long, durationMs: Long): AbRepeatState {
+        if (!loopAllowed) return current
         current = current.markA(positionMs, durationMs)
         seekPending = false
         return current
     }
 
     fun setB(positionMs: Long, durationMs: Long): AbRepeatState {
+        if (!loopAllowed) return current
         current = current.markB(positionMs, durationMs)
         seekPending = false
         return current
@@ -155,6 +201,7 @@ class AbRepeatController {
 
     /** One tap of the menu entry: A → B → clear. Returns the new state. */
     fun cycle(positionMs: Long, durationMs: Long): AbRepeatState = when {
+        !loopAllowed -> current
         !current.isActive && current.aMs == null -> setA(positionMs, durationMs)
         !current.isActive -> setB(positionMs, durationMs)
         else -> clear()
@@ -165,6 +212,7 @@ class AbRepeatController {
      * loop boundary: the latch is released when the seek lands inside the segment.
      */
     fun onPosition(positionMs: Long): Long? {
+        if (!loopAllowed) return null
         if (seekPending) {
             val b = current.bMs
             if (b == null || positionMs < b - AbRepeatState.END_TOLERANCE_MS) {
