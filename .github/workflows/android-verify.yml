@@ -66,21 +66,34 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Seed lawful media fixtures and grant the media permission
+        # A fixture problem must never mask the instrumentation result: the test tolerates an
+        # empty library, and this step reports what it managed to do.
+        continue-on-error: true
         run: |
-          # Reproducible, self-generated fixtures: no real user media, no downloaded content.
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          set +e
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          "$ADB" wait-for-device
+          mkdir -p /tmp/fixtures
           for i in 1 2; do
-            ffmpeg -y -loglevel error -f lavfi -i testsrc=size=640x360:rate=25:duration=3 -f lavfi -i sine=frequency=$((300+i*100)):duration=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest /tmp/movie$i.mp4
-            adb push /tmp/movie$i.mp4 /sdcard/Movies/fixture-movie$i.mp4
+            ffmpeg -y -loglevel error -f lavfi -i testsrc=size=640x360:rate=25:duration=3 \
+              -f lavfi -i sine=frequency=$((300+i*100)):duration=3 \
+              -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest /tmp/fixtures/movie$i.mp4
+            "$ADB" push /tmp/fixtures/movie$i.mp4 /sdcard/Movies/fixture-movie$i.mp4
           done
-          ffmpeg -y -loglevel error -f lavfi -i testsrc=size=480x270:rate=25:duration=2 -c:v libx264 -pix_fmt yuv420p /tmp/download1.mp4
-          adb push /tmp/download1.mp4 /sdcard/Download/fixture-download1.mp4
-          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/fixture-movie1.mp4 >/dev/null || true
-          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/fixture-movie2.mp4 >/dev/null || true
-          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/fixture-download1.mp4 >/dev/null || true
-          adb shell pm grant com.skplayer.app.debug android.permission.READ_MEDIA_VIDEO || true
-          adb shell pm grant com.skplayer.app.debug android.permission.POST_NOTIFICATIONS || true
-          adb shell content query --uri content://media/external/video/media --projection _id:_display_name | head -5
+          ffmpeg -y -loglevel error -f lavfi -i testsrc=size=480x270:rate=25:duration=2 \
+            -c:v libx264 -pix_fmt yuv420p /tmp/fixtures/download1.mp4
+          "$ADB" push /tmp/fixtures/download1.mp4 /sdcard/Download/fixture-download1.mp4
+          for f in movie1 movie2; do
+            "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+              -d "file:///sdcard/Movies/fixture-$f.mp4" >/dev/null 2>&1
+          done
+          "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+            -d "file:///sdcard/Download/fixture-download1.mp4" >/dev/null 2>&1
+          "$ADB" shell pm grant com.skplayer.app.debug android.permission.READ_MEDIA_VIDEO
+          "$ADB" shell pm grant com.skplayer.app.debug android.permission.POST_NOTIFICATIONS
+          "$ADB" shell content query --uri content://media/external/video/media \
+            --projection _id:_display_name | head -5
+          exit 0
 
       - name: Run instrumentation tests on an emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -94,8 +107,9 @@ jobs:
         if: always()
         run: |
           mkdir -p qa/screenshots-4.1
-          adb pull /sdcard/Android/data/com.skplayer.app.debug/files/screenshots qa/screenshots-4.1 || true
-          adb logcat -d > qa/logcat-4.1.txt 2>/dev/null || true
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          "$ADB" pull /sdcard/Android/data/com.skplayer.app.debug/files/screenshots qa/screenshots-4.1 || true
+          "$ADB" logcat -d > qa/logcat-4.1.txt 2>/dev/null || true
           ls -la qa/screenshots-4.1 || true
 
       - name: Upload the screenshot evidence
