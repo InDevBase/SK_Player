@@ -65,6 +65,17 @@ object SyncOffsetPolicy {
         return positionUs in range.first..range.last
     }
 
+    /**
+     * Where the subtitle decoder must start reading for media position [positionUs]
+     * when cues are displayed [offsetUs] later. Clamped at 0 so the first cue of a
+     * file is never skipped.
+     */
+    fun decoderPositionUs(positionUs: Long, offsetUs: Long): Long =
+        (positionUs - offsetUs).coerceAtLeast(0L)
+
+    /** The time stamp a parsed chunk must carry so its cues land [offsetUs] later. */
+    fun inputTimeUs(timeUs: Long, offsetUs: Long): Long = timeUs + offsetUs
+
     fun key(mediaId: String, target: SyncTarget): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(mediaId.toByteArray())
         val hash = digest.joinToString("") { "%02x".format(it) }.take(24)

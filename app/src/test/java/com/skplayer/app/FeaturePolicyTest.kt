@@ -1,5 +1,6 @@
 package com.skplayer.app
 
+import com.skplayer.app.playback.EqualizerFailure
 import com.skplayer.app.playback.EqualizerModel
 import com.skplayer.app.playback.EqualizerState
 import com.skplayer.app.playback.SyncOffset
@@ -179,5 +180,44 @@ class FeaturePolicyTest {
         assertEquals(MimeTypes.APPLICATION_SUBRIP, SubtitleMime.of("/storage/x/movie.srt"))
         assertEquals(MimeTypes.APPLICATION_SUBRIP, SubtitleMime.of(null))
         assertEquals(MimeTypes.APPLICATION_SUBRIP, SubtitleMime.of("no-extension"))
+    }
+
+    // ---- subtitle shift arithmetic (the decoder uses exactly these) --------
+
+    @Test
+    fun theSubtitleDecoderPositionIsShiftedAndClamped() {
+        // With +500 ms, the cues that belong at 10 s live at 9.5 s in the file.
+        assertEquals(9_500_000L, SyncOffsetPolicy.decoderPositionUs(10_000_000L, 500_000L))
+        // A large offset near the start must not produce a negative position.
+        assertEquals(0L, SyncOffsetPolicy.decoderPositionUs(100_000L, 500_000L))
+        assertEquals(10_000_000L, SyncOffsetPolicy.decoderPositionUs(10_000_000L, 0L))
+        // Negative offsets read further ahead, never backwards.
+        assertEquals(10_500_000L, SyncOffsetPolicy.decoderPositionUs(10_000_000L, -500_000L))
+    }
+
+    @Test
+    fun aParsedChunkIsStampedSoItsCuesLandLater() {
+        assertEquals(1_500_000L, SyncOffsetPolicy.inputTimeUs(1_000_000L, 500_000L))
+        assertEquals(1_000_000L, SyncOffsetPolicy.inputTimeUs(1_000_000L, 0L))
+        // Shifting the position and the chunk stamp are inverses: a cue at T shows
+        // at T + offset, and the decoder was asked from P - offset.
+        val offsetUs = 750_000L
+        val cueAtUs = 3_000_000L
+        val stamped = SyncOffsetPolicy.inputTimeUs(cueAtUs, offsetUs)
+        val decoderStart = SyncOffsetPolicy.decoderPositionUs(cueAtUs, offsetUs)
+        assertEquals(stamped - cueAtUs, cueAtUs - decoderStart)
+    }
+
+    // ---- equalizer failure reporting ---------------------------------------
+
+    @Test
+    fun platformEffectFailuresGetDistinctHonestMessages() {
+        val messages = List(5) { EqualizerFailure.describe(null) }
+        assertEquals(1, messages.toSet().size)
+        // Different platform codes must not collapse into one vague message.
+        val codes = listOf(0, -1, -2, -3, -4, -5, -1234)
+        val distinct = codes.map { EqualizerFailure.describe(it) }.toSet()
+        assertTrue("expected several distinct reasons, got $distinct", distinct.size >= 4)
+        distinct.forEach { assertTrue(it.isNotBlank()) }
     }
 }

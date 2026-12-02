@@ -4094,11 +4094,7 @@ private fun EqualizerSheet(
                 Column(Modifier.weight(1f)) {
                     Text("Equalizer", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (equalizer.isAttached()) {
-                            "Applies to this device's audio output"
-                        } else {
-                            equalizer.lastError ?: "Available once audio starts"
-                        },
+                        equalizer.statusMessage(),
                         color = TextSecondary,
                         fontSize = 12.sp,
                     )

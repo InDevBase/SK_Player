@@ -3,29 +3,32 @@ package com.skplayer.app.playback
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.util.LruCache
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 
 /**
  * Seek-bar thumbnails, using the platform `MediaMetadataRetriever`.
  *
- * Real extraction (master plan P4), with the three properties that keep it from
- * hurting playback:
+ * Audit fixes in this version:
  *
- * - **Off the main thread.** Extraction costs 5–30 ms per frame; it runs on
- *   `Dispatchers.IO` and never on the UI thread.
- * - **Cancellable.** The caller runs it in a coroutine keyed by the frame index, so
- *   dragging past 20 frames cancels the 19 that are no longer wanted instead of
- *   queueing them. `ensureActive()` stops a job that was cancelled mid-frame.
- * - **Byte-bounded cache.** `LruCache` sized by bitmap bytes under
- *   [ThumbnailPolicy.MAX_CACHE_BYTES], never by count, so a long film cannot grow
- *   the heap without limit.
- *
- * The retriever is created lazily per media URI and closed when it changes or when
- * [release] is called: a leaked `MediaMetadataRetriever` holds a decoder open.
+ * - **Nothing blocks the main thread.** `release()` used to take the extractor lock
+ *   and close the retriever inline, which can block for tens of milliseconds while a
+ *   frame is being produced. It now detaches immediately and closes on
+ *   `Dispatchers.IO`; a frame in flight is still completed or cancelled by its own
+ *   coroutine.
+ * - **No full-resolution allocation.** `getScaledFrameAtTime` decodes straight to
+ *   the preview size on API 27+, so a 4K frame is never materialised in full. Older
+ *   devices fall back to `getFrameAtTime` + scale, and the bitmap is recycled.
+ * - **Bounded, byte-sized cache** and **cancellable** extraction (unchanged, still
+ *   required): the caller keys the job by frame index so a fast drag cancels the
+ *   frames it no longer needs.
  *
  * Device verification of latency and memory is BLOCKED (no hardware here).
  */
@@ -38,6 +41,9 @@ class ThumbnailExtractor(
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    /** Guards the retriever only; never held while waiting for the UI. */
     private val lock = Any()
     private var retriever: MediaMetadataRetriever? = null
     private var retrieverSource: String? = null
@@ -56,8 +62,8 @@ class ThumbnailExtractor(
 
     /**
      * Returns the frame for [positionMs], extracting it if needed.
-     * Returns null for live/unknown timelines, on cancellation, or when the platform
-     * cannot produce a frame (never throws).
+     * Null for live/unknown timelines, on cancellation, or when the platform cannot
+     * produce a frame. Never throws.
      */
     suspend fun thumbnail(
         mediaId: String,
@@ -69,11 +75,12 @@ class ThumbnailExtractor(
         val interval = ThumbnailPolicy.effectiveInterval(durationMs)
         val key = ThumbnailPolicy.cacheKey(mediaId, index)
         cache.get(key)?.let { return it }
-        if (ThumbnailPolicy.cacheCapacity(targetWidthPx.toLong() * targetWidthPx * 4) <= 0) return null
 
         return withContext(Dispatchers.IO) {
             coroutineContext.ensureActive()
-            val frame = synchronized(lock) { extract(source, ThumbnailPolicy.frameTimeMs(index, interval)) }
+            val frame = synchronized(lock) {
+                extract(source, ThumbnailPolicy.frameTimeMs(index, interval))
+            }
             coroutineContext.ensureActive()
             frame?.also { cache.put(key, it) }
         }
@@ -81,17 +88,29 @@ class ThumbnailExtractor(
 
     private fun extract(source: String, timeMs: Long): Bitmap? = try {
         val active = retrieverFor(source) ?: return null
-        active.getFrameAtTime(
-            timeMs * 1_000L,
-            MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-        )?.let { frame ->
-            // Keep the preview small: the panel shows it at ~160 dp.
-            Bitmap.createScaledBitmap(
-                frame,
+        val targetHeight = (targetWidthPx * 9 / 16).coerceAtLeast(1)
+        val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            // Decode straight to preview size: a 4K frame is never allocated.
+            active.getScaledFrameAtTime(
+                timeMs * 1_000L,
+                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
                 targetWidthPx,
-                (targetWidthPx * frame.height / frame.width.coerceAtLeast(1)).coerceAtLeast(1),
-                true,
-            ).also { if (it !== frame) frame.recycle() }
+                targetHeight,
+            )
+        } else {
+            active.getFrameAtTime(timeMs * 1_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        }
+        frame?.let { bitmap ->
+            if (bitmap.width == targetWidthPx) {
+                bitmap
+            } else {
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    targetWidthPx,
+                    (targetWidthPx * bitmap.height / bitmap.width.coerceAtLeast(1)).coerceAtLeast(1),
+                    true,
+                ).also { if (it !== bitmap) bitmap.recycle() }
+            }
         }
     } catch (error: Exception) {
         // A corrupt or unsupported container simply has no preview.
@@ -117,11 +136,14 @@ class ThumbnailExtractor(
         retrieverSource = null
     }
 
-    /** Releases the retriever and drops every cached bitmap. Idempotent. */
+    /**
+     * Drops the cache now and closes the retriever **off the main thread**.
+     * Idempotent; safe to call from a composable dispose.
+     */
     fun release() {
-        synchronized(lock) {
-            closeRetriever()
-            cache.evictAll()
+        cache.evictAll()
+        scope.launch {
+            synchronized(lock) { closeRetriever() }
         }
     }
 }

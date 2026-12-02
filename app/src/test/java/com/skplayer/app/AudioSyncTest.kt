@@ -2,6 +2,7 @@ package com.skplayer.app
 
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.skplayer.app.playback.AudioDelayClock
 import com.skplayer.app.playback.DelayAudioProcessor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -92,5 +93,48 @@ class AudioSyncTest {
             true
         }
         assertTrue("a float stream must not be silence-padded", threw)
+    }
+
+    // ---- audit fix: the audio clock, not just the silence ------------------
+
+    @Test
+    fun theOutputDurationGrowsByExactlyTheDelay() {
+        // 200 ms of inserted silence makes the output 200 ms longer.
+        assertEquals(1_200_000L, AudioDelayClock.outputDurationUs(1_000_000L, 200L))
+        assertEquals(1_000_000L, AudioDelayClock.outputDurationUs(1_000_000L, 0L))
+        assertEquals(1_000_000L, AudioDelayClock.outputDurationUs(1_000_000L, -500L))
+    }
+
+    @Test
+    fun mediaDurationIsTheExactInverseSoTheClockCannotDrift() {
+        val media = 5_000_000L
+        val output = AudioDelayClock.outputDurationUs(media, 250L)
+        assertEquals(media, AudioDelayClock.mediaDurationUs(output, 250L))
+        // Never negative, even if the sink reports a position inside the prefix.
+        assertEquals(0L, AudioDelayClock.mediaDurationUs(100_000L, 500L))
+        assertEquals(42L, AudioDelayClock.mediaDurationUs(42L, 0L))
+    }
+
+    @Test
+    fun theProcessorDeclaresTheSameDurationTheChainSubtracts() {
+        // This is the invariant that keeps A/V aligned: what the processor adds, the
+        // chain removes again.
+        val delayMs = 120L
+        val mediaUs = 2_000_000L
+        val processor = processor(delayMs)
+        processor.configure(format)
+        val declared = processor.getDurationAfterProcessorApplied(mediaUs)
+        assertEquals(AudioDelayClock.outputDurationUs(mediaUs, delayMs), declared)
+        assertEquals(mediaUs, AudioDelayClock.mediaDurationUs(declared, delayMs))
+    }
+
+    @Test
+    fun silenceFramesMatchTheSampleRate() {
+        assertEquals(4_800, AudioDelayClock.silenceFrames(100L, 48_000, 2))
+        assertEquals(0, AudioDelayClock.silenceFrames(0L, 48_000, 2))
+        assertEquals(0, AudioDelayClock.silenceFrames(-100L, 48_000, 2))
+        assertEquals(0, AudioDelayClock.silenceFrames(100L, 0, 2))
+        // 5 s is the maximum the UI can ask for.
+        assertEquals(240_000, AudioDelayClock.silenceFrames(5_000L, 48_000, 2))
     }
 }

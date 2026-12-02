@@ -3,7 +3,6 @@ package com.skplayer.app.playback
 import android.content.Context
 import android.os.Looper
 import androidx.media3.common.Format
-import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
@@ -18,20 +17,26 @@ import androidx.media3.extractor.text.SubtitleOutputBuffer
 /**
  * Subtitle synchronisation, implemented the Media3-compatible way (master plan P2).
  *
- * Media3 1.4.1 has **no** subtitle-delay parameter (`MediaItem.SubtitleConfiguration`
- * carries no timing, `Player` has no `setSubtitleOffset`), so the offset is applied
- * where Media3 allows it: at the decoder boundary that `TextRenderer` owns. The
- * verified mechanism, checked against the 1.4.1 jars:
+ * Media3 1.4.1 has no subtitle-delay parameter, so the offset is applied inside the
+ * decoder that `TextRenderer` owns. **Where** it is applied matters, and audit
+ * feedback moved it from the output side to the input side:
  *
- * - `DefaultRenderersFactory.buildTextRenderers(...)` is protected and overridable,
- * - `TextRenderer(TextOutput, Looper, SubtitleDecoderFactory)` is public,
- * - `SubtitleDecoderFactory.createDecoder(Format)` is the injection point,
- * - `SubtitleDecoder` extends `Decoder<SubtitleInputBuffer, SubtitleOutputBuffer,
- *   SubtitleDecoderException>` and `SubtitleOutputBuffer` exposes `setContent`,
- *   `timeUs` and the `Subtitle` timing accessors to override.
+ * - Shifting the **input** buffer's `timeUs` (and the decoder position) makes Media3
+ *   itself produce the shifted cue timings. Flags, end-of-stream, output-buffer
+ *   recycling and the cue timeline all stay Media3's own — nothing to reimplement
+ *   and nothing to get subtly wrong.
+ * - The earlier design wrapped `SubtitleOutputBuffer` and re-implemented its timing
+ *   accessors. That lost the buffer flags (`isDecodeOnly`, `isEndOfStream`), which
+ *   are final in `Buffer` and cannot be copied, so a preloaded cue could have been
+ *   shown early. That whole class is gone.
  *
- * Every cue is shifted by a single, bounded offset ([SyncOffsetPolicy]); the shift
- * is read per dequeue, so a change takes effect immediately without a reload.
+ * Seeking: `setPositionUs` is shifted too, because with an offset the cues that
+ * belong at media time `P` live at `P - offset` in the unshifted stream. It is
+ * clamped at 0 so the first cue of a file is never skipped.
+ *
+ * Live changes: the offset is read per input buffer, so changing it takes effect as
+ * the next chunk is parsed — no reload, no restart.
+ *
  * Device verification of lip-sync is BLOCKED (no hardware here).
  */
 @UnstableApi
@@ -60,7 +65,8 @@ private class ShiftingSubtitleDecoder(
     }
 
     override fun setPositionUs(positionUs: Long) {
-        delegate.setPositionUs(positionUs)
+        val offsetUs = offsetUsProvider()
+        delegate.setPositionUs(SyncOffsetPolicy.decoderPositionUs(positionUs, offsetUs))
     }
 
     @Throws(SubtitleDecoderException::class)
@@ -68,17 +74,18 @@ private class ShiftingSubtitleDecoder(
 
     @Throws(SubtitleDecoderException::class)
     override fun queueInputBuffer(inputBuffer: SubtitleInputBuffer) {
+        val offsetUs = offsetUsProvider()
+        if (offsetUs != 0L) {
+            // Media3 re-assigns `timeUs` from the sample before every queue, so this
+            // adjustment cannot accumulate across re-queues. End-of-stream buffers
+            // keep their flag; only the time base moves.
+            inputBuffer.timeUs = SyncOffsetPolicy.inputTimeUs(inputBuffer.timeUs, offsetUs)
+        }
         delegate.queueInputBuffer(inputBuffer)
     }
 
     @Throws(SubtitleDecoderException::class)
-    override fun dequeueOutputBuffer(): SubtitleOutputBuffer? {
-        val buffer = delegate.dequeueOutputBuffer() ?: return null
-        val shiftUs = offsetUsProvider()
-        // Zero offset stays a zero-cost pass-through.
-        if (shiftUs == 0L) return buffer
-        return ShiftedSubtitleOutputBuffer().apply { bind(buffer, shiftUs) }
-    }
+    override fun dequeueOutputBuffer(): SubtitleOutputBuffer? = delegate.dequeueOutputBuffer()
 
     override fun flush() = delegate.flush()
 
@@ -86,50 +93,12 @@ private class ShiftingSubtitleDecoder(
 }
 
 /**
- * A `SubtitleOutputBuffer` that presents another buffer's cues shifted in time.
- *
- * `setContent(timeUs, this, 0)` is reused so the buffer's own bookkeeping (time,
- * flags, subsample offset) is Media3's, while the timing accessors are shifted. The
- * contained subtitle is the source buffer, which keeps cue objects (and their
- * styling) untouched.
- */
-@UnstableApi
-private class ShiftedSubtitleOutputBuffer : SubtitleOutputBuffer() {
-
-    private var source: SubtitleOutputBuffer? = null
-    private var shiftUs: Long = 0L
-
-    fun bind(source: SubtitleOutputBuffer, shiftUs: Long) {
-        this.source = source
-        this.shiftUs = shiftUs
-        setContent(source.timeUs + shiftUs, source, 0L)
-    }
-
-    override fun getEventTimeCount(): Int = source?.eventTimeCount ?: 0
-
-    override fun getEventTime(index: Int): Long = (source?.getEventTime(index) ?: 0L) + shiftUs
-
-    override fun getNextEventTimeIndex(timeUs: Long): Int =
-        source?.getNextEventTimeIndex(timeUs - shiftUs) ?: -1
-
-    override fun getCues(timeUs: Long): List<Cue> =
-        source?.getCues(timeUs - shiftUs) ?: emptyList()
-
-    override fun release() {
-        source?.release()
-        source = null
-    }
-
-    override fun clear() {
-        super.clear()
-        source = null
-        shiftUs = 0L
-    }
-}
-
-/**
  * The renderers factory used by [Media3Backend]: the documented Media3 decoder
  * fallback, no extension decoders, and a text renderer that can shift subtitles.
+ *
+ * `DefaultRenderersFactory.buildTextRenderers(...)` and
+ * `TextRenderer(TextOutput, Looper, SubtitleDecoderFactory)` were both verified
+ * against the 1.4.1 jars before use.
  */
 @UnstableApi
 open class SkRenderersFactory(
@@ -146,7 +115,7 @@ open class SkRenderersFactory(
     ) {
         super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out)
         // Replace Media3's text renderer with one that owns the shifting factory, so
-        // every subtitle path (embedded and side-loaded) is affected consistently.
+        // embedded and side-loaded subtitles are treated identically.
         out.removeAll { renderer -> renderer is TextRenderer }
         out.add(
             TextRenderer(
