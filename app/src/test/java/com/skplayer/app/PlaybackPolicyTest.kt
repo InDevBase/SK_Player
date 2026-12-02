@@ -6,6 +6,7 @@ import com.skplayer.app.ui.sleepMenuLabel
 import com.skplayer.app.ui.LibrarySort
 import com.skplayer.app.ui.shouldAutoHide
 import com.skplayer.app.ui.showsCentrePlay
+import com.skplayer.app.ui.codecShortName
 import com.skplayer.app.ui.nextRepeatIndex
 import com.skplayer.app.ui.pipRatio
 import com.skplayer.app.ui.playWhenReadyFor
@@ -200,5 +201,29 @@ class PlaybackPolicyTest {
         assertTrue(playWhenReadyFor(false, wasPlaying = true, restorePending = false, restorePlaying = null))
         // Same video: never overridden by a restore value.
         assertTrue(playWhenReadyFor(true, wasPlaying = true, restorePending = true, restorePlaying = false))
+    }
+
+    // ---- P2: decoder indicator -------------------------------------------
+
+    @Test
+    fun codecShortNameCoversTheCommonVideoTypes() {
+        assertEquals("H.264", codecShortName("video/avc"))
+        assertEquals("HEVC", codecShortName("video/hevc"))
+        assertEquals("VP9", codecShortName("video/x-vnd.on2.vp9"))
+        assertEquals("VP8", codecShortName("video/x-vnd.on2.vp8"))
+        assertEquals("AV1", codecShortName("video/av01"))
+        assertEquals("MPEG-4", codecShortName("video/mp4v-es"))
+        assertEquals("MPEG-2", codecShortName("video/mpeg2"))
+        assertEquals("H.263", codecShortName("video/3gpp"))
+    }
+
+    @Test
+    fun codecShortNameIsCaseInsensitiveAndBlankForUnknownTypes() {
+        assertEquals("HEVC", codecShortName(" VIDEO/HEVC "))
+        assertNull(codecShortName(null))
+        assertNull(codecShortName(""))
+        assertNull(codecShortName("   "))
+        assertNull(codecShortName("audio/mp4a-latm"))
+        assertNull(codecShortName("application/octet-stream"))
     }
 }

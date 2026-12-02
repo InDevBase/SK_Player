@@ -32,10 +32,10 @@ All Gradle invocations need the aapt2 override on this arm64 host:
 | Session writer | `test/.../SessionWriterTest.kt` | 6 | **Off-thread persistence, latest-write-wins coalescing, sync flush wins, clear cancels (issue #6)** |
 | Compose UI (instrumented) | `androidTest/.../NetworkStreamScreenTest.kt` | 2 | Invalid scheme error, valid link starts playback |
 
-Result: **157 JVM tests, 0 failures, 0 skipped**; **2 Compose UI tests compiled**
+Result: **168 JVM tests, 0 failures, 0 skipped**; **2 Compose UI tests compiled**
 (not executed — no device).
 
-Baseline comparison: 3 classes / 20 tests → 8 JVM classes / 157 tests + 1 UI class / 2 tests.
+Baseline comparison: 3 classes / 20 tests → 9 JVM classes / 168 tests + 1 UI class / 2 tests.
 Nothing removed or disabled.
 
 Round 6 additions (GitHub issues #1–#6): 5 queue-window cases, 6 restore-policy
@@ -167,9 +167,9 @@ headphone unplug, process death, upgrade from 3.4.
 | Check | Command | Result |
 |---|---|---|
 | Clean build | `clean assembleDebug` | BUILD SUCCESSFUL |
-| Unit tests | `testDebugUnitTest` | 157/157 passed |
+| Unit tests | `testDebugUnitTest` | 168/168 passed |
 | Lint | `lintDebug` | 0 errors, 0 warnings |
-| Debug APK | `assembleDebug` | 19,565,703 bytes |
+| Debug APK | `assembleDebug` | 19,582,087 bytes |
 | Release APK | `assembleRelease` | 13,759,142 bytes, **unsigned** (no keystore in repo) |
 | Instrumentation APK | `assembleDebugAndroidTest` | BUILD SUCCESSFUL |
 | Package metadata | `aapt2 dump badging` | `com.skplayer.app` 3.5 (25), minSdk 26, target 34 |

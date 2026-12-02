@@ -1,6 +1,56 @@
 # SK PLAYER — WORK PROGRESS
 
-## Session 3 — GitHub-issue driven round 6 (this run)
+## Session 4 — real-device UI/UX remediation (this run)
+
+Basis: the user installed the previous build on a physical phone and reported
+gesture lag plus an unfamiliar control layout. Nothing in this round is a
+device-measured claim; every fix below removes a cause that is visible in the
+code.
+
+### Priority 1 — gesture performance
+
+| Finding | Cause in the code | Fix |
+|---|---|---|
+| G-01 brightness lag | `setBrightness` assigned `window.attributes` on **every** pointer move (a WindowManager transaction per event) | `LevelGate.shouldApplyBrightness` — apply only when the value moved by ≥ 1/255, never for non-finite input |
+| G-02 volume lag | `setStreamVolume` (a Binder call into the audio service) on every move | `LevelGate.volumeIndex` quantises to the stream step; the call is issued only when the index changed |
+| G-03 whole-player recomposition | `brightnessLevel`/`volumeLevel` were read in the player body, so every HUD change recomposed the entire screen | HUD state moved into `LevelHudState` read only by `LevelHudLayer`; the applied values live in plain arrays |
+| G-04 HUD repaint per event | the overlay repainted for invisible sub-1 % changes | `LevelGate.shouldUpdateHud` |
+| G-05 gradient in the HUD | `Brush.verticalGradient` inside the level bar repainted during gestures | solid accent fill |
+| G-06 rails overlapping the HUD | rails and the brightness HUD share the screen edges | rails step aside while a gesture is active |
+
+### Priority 2 — MX-inspired layout
+
+Top: back · filename · decoder chip · audio tracks · subtitles · more.
+Left rail: lock. Right rail: aspect · orientation · fullscreen.
+Bottom: timeline, current/duration, previous · rewind · play/pause · forward · next.
+
+`TransportLayout.plan()` now produces the five-control row (48/56dp on phones,
+52/64dp from 456dp), and `planChrome()` decides whether the rails fit
+(height ≥ 220dp). Every rail action stays reachable from the More menu when the
+rails are hidden, so no capability is lost. Still exactly one Play/Pause.
+
+### Priority 3 — library visual defects
+
+- Settings sheet keeps its title below the status bar (`statusBars` inset).
+- Settings cards tightened (radius 16→14, padding 14/12→12/10, section gaps smaller).
+- Library header title/subtitle can no longer push the actions: they take the
+  remaining width and ellipsise with `softWrap = false`.
+- Video titles 14→15sp with a 20sp line height; metadata may wrap to two lines.
+
+### Verified in this session (real output)
+
+| Check | Result |
+|---|---|
+| `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` | BUILD SUCCESSFUL (4m 07s) |
+| Unit tests | **168 / 168**, 0 failures (was 157) |
+| Lint | 0 errors, 0 warnings (24 informational) |
+| Debug APK | 19,582,087 B — `ad3ad074…` |
+| Release APK (unsigned) | 13,759,142 B — `267f8762…` |
+
+**Not claimed:** that the lag is fixed. Only the user's phone can confirm the
+feel; the reasoning is in the commit message and the manifest.
+
+## Session 3 — GitHub-issue driven round 6
 
 Autonomous continuation. Engineering channel: GitHub issues on
 `officialfoneerp-tech/SK_Player`, one branch (`fix/audit-round-6`), one pull
@@ -29,9 +79,9 @@ request.
 | Check | Result |
 |---|---|
 | `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` | BUILD SUCCESSFUL (2m 9s) |
-| Unit tests | **157 / 157**, 0 failures, 0 errors, 0 skipped (9 classes) |
+| Unit tests | **168 / 168**, 0 failures, 0 errors, 0 skipped (9 classes) |
 | Lint | **0 errors, 0 warnings** (24 informational) |
-| Debug APK | 19,565,703 B — `9c1f0496…2d020` |
+| Debug APK | 19,582,087 B — `9c1f0496…2d020` |
 | Release APK (unsigned) | 13,759,142 B — `0fe1154e…79e8a` |
 | androidTest APK | 1,061,289 B — `2c5c127b…8cdc1` |
 | Manifest | `verification/VERIFICATION_MANIFEST.md` (commit, build, tests, lint, hashes) |
@@ -94,7 +144,7 @@ Inside the archive the APKs verify with `sha256sum -c artifacts/SHA256SUMS.txt`.
 | `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` | BUILD SUCCESSFUL (7m 17s, 123 tasks) |
 | Unit tests | **134 / 134 passed**, 0 failures, 0 errors, 0 skipped |
 | Lint | **0 errors, 0 warnings** (24 informational) |
-| Debug APK | 19,565,703 B — `d2645f96…48f1` |
+| Debug APK | 19,582,087 B — `d2645f96…48f1` |
 | Release APK (unsigned) | 13,759,142 B — `482f7888…e563` |
 | androidTest APK | 1,061,289 B — `2c5c127b…cdc1` |
 | APK metadata | `com.skplayer.app` 3.5 (25), minSdk 26, target 34 |

@@ -22,7 +22,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -404,11 +407,12 @@ fun LibraryScreen(
                             SKLogo(size = 28.dp)
                             Spacer(Modifier.width(10.dp))
                         }
-                        Column {
+                        Column(Modifier.weight(1f, fill = false)) {
                             Text(
                                 titleText,
                                 style = MaterialTheme.typography.titleLarge,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
@@ -416,6 +420,7 @@ fun LibraryScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -1108,17 +1113,19 @@ private fun VideoRow(
             Text(
                 video.name,
                 color = TextPrimary,
-                fontSize = 14.sp,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 videoMeta(video, showFolderName),
                 color = TextSecondary,
                 fontSize = 11.sp,
-                maxLines = 1,
+                lineHeight = 15.sp,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -1561,7 +1568,10 @@ private fun LibrarySettingsSheet(
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 20.dp, end = 20.dp, bottom = 34.dp),
+                    // P3: the sheet can expand under the status bar on short
+                    // screens; keep the title below the inset.
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -1773,14 +1783,14 @@ private fun LibrarySettingsSheet(
 }
 
 @Composable
-private fun SettingsSectionLabel(text: String, top: androidx.compose.ui.unit.Dp = 8.dp) {
+private fun SettingsSectionLabel(text: String, top: androidx.compose.ui.unit.Dp = 6.dp) {
     Text(
         text,
         color = TextSecondary,
         fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 1.sp,
-        modifier = Modifier.padding(top = top, bottom = 8.dp),
+        modifier = Modifier.padding(top = top, bottom = 6.dp),
     )
 }
 
@@ -1794,11 +1804,11 @@ private fun SettingsClickRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(PanelSoft)
-            .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, GlassBorder, RoundedCornerShape(14.dp))
             .clickable(onClickLabel = title) { onClick() }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingsIcon(icon)

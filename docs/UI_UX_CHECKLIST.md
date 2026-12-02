@@ -9,7 +9,7 @@ Status legend
 | N/A | Not applicable in this project, with justification. |
 
 Verification environment: arm64 Linux container, no `/dev/kvm`, no connected device.
-Unit tests: `./gradlew testDebugUnitTest` — **157 tests, 0 failures**.
+Unit tests: `./gradlew testDebugUnitTest` — **168 tests, 0 failures**.
 Lint: `./gradlew lintDebug` — **0 errors, 0 warnings**.
 Builds: debug APK + androidTest APK + release APK all compile.
 
@@ -269,7 +269,7 @@ Builds: debug APK + androidTest APK + release APK all compile.
 | P4-060 | BLOCKED | Battery/CPU instrumentation — no device. |
 | P4-061 | PASS | No services, alarms, jobs or background polling; clipboard read only on open/resume; 500 ms UI timer only while composing. |
 | P4-062 | PASS | Player state in stable `remember` values; polling writes only on change; lazy lists with stable keys. Runtime profiling BLOCKED. |
-| P4-063 | PASS | `./gradlew testDebugUnitTest` -> 157 tests, 0 failures, 0 skipped (9 classes). |
+| P4-063 | PASS | `./gradlew testDebugUnitTest` -> 168 tests, 0 failures, 0 skipped (9 classes). |
 | P4-064 | PASS | Regression tests added per defect class: seek window, inert centre gesture, history keys, folder identity, URL validation, sleep label, permissions. |
 | P4-065 | PASS | `PlayerMathTest.dragDirectionDecidesTheGesture`, `tapsAreSeparatedFromDragsByTheTouchSlop`, `horizontalDragWinsOverASlightlyLargerVerticalStart`. |
 | P4-066 | PASS | `PlayerMathTest` seek/clamp/zoom/brightness/volume cases. |
@@ -283,11 +283,11 @@ Builds: debug APK + androidTest APK + release APK all compile.
 | P4-074 | PASS | `PermissionPolicyTest` (3 cases) plus the extracted `PermissionPolicy`. |
 | P4-075 | BLOCKED | `connectedDebugAndroidTest` — no device/emulator. |
 | P4-076 | PASS | Unit tests are pure JVM, no sleeps, no shared state, each asserting specific values. |
-| P4-077 | PASS | Baseline: 3 classes / 20 tests. Now: 9 JVM classes / 157 tests + 1 instrumented class / 2 tests. Nothing removed or disabled. |
+| P4-077 | PASS | Baseline: 3 classes / 20 tests. Now: 9 JVM classes / 168 tests + 1 instrumented class / 2 tests. Nothing removed or disabled. |
 | P4-078 | PASS | Gradle configuration succeeded (Gradle 8.7, AGP 8.6.1, Kotlin 2.0.20). |
 | P4-079 | PASS | `compileDebugKotlin` clean. |
 | P4-080 | PASS | `processDebugResources` / `packageDebug` clean. |
-| P4-081 | PASS | Unit-test XML reports: 157 tests, 0 failures, 0 errors (see `verification/VERIFICATION_MANIFEST.md`). |
+| P4-081 | PASS | Unit-test XML reports: 168 tests, 0 failures, 0 errors (see `verification/VERIFICATION_MANIFEST.md`). |
 | P4-082 | PASS | `lintDebug`: 0 errors, 0 warnings. |
 | P4-083 | PASS | Warning classes resolved: monochrome icon added, orientation and network-config warnings suppressed with written rationale, dependency/target notices disabled with justification. |
 | P4-084 | PASS | `assembleDebug` -> `app/build/outputs/apk/debug/app-debug.apk` (19,532,883 bytes). |

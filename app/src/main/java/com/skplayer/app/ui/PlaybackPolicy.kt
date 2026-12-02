@@ -1,6 +1,27 @@
 package com.skplayer.app.ui
 
 /**
+ * Short, human codec name for the header chip (P2: "decoder indicator where
+ * supported"). Returns null when there is nothing useful to show, so the chip
+ * never appears empty.
+ */
+fun codecShortName(mimeType: String?): String? {
+    val mime = mimeType?.trim()?.lowercase().orEmpty()
+    if (mime.isEmpty()) return null
+    return when {
+        mime.startsWith("video/avc") -> "H.264"
+        mime.startsWith("video/hevc") -> "HEVC"
+        mime.startsWith("video/x-vnd.on2.vp8") -> "VP8"
+        mime.startsWith("video/x-vnd.on2.vp9") -> "VP9"
+        mime.startsWith("video/av01") -> "AV1"
+        mime.startsWith("video/mp4v") -> "MPEG-4"
+        mime.startsWith("video/mpeg2") -> "MPEG-2"
+        mime.startsWith("video/3gpp") -> "H.263"
+        else -> null
+    }
+}
+
+/**
  * Which position a newly opened video starts from (audit issue #2).
  *
  * A pending restore is authoritative even when it says 0: an explicit "the user

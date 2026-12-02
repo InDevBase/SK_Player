@@ -9,9 +9,39 @@ Upgrade: **blocked** — the debug signature differs from the shipped 3.4 APK
 signed with the 3.4 key, the package name, the preference files and the one-time
 migrations are unchanged, so no user data is lost.
 
-## Round 6 — GitHub issues #1–#6 (this revision)
+## Device-feedback build (this revision)
 
-157 unit tests (was 94), 0 failures; lint 0/0.
+168 unit tests, 0 failures; lint 0/0. Based on real use on a phone — see
+`WORK_PROGRESS.md` Session 4 for the reasoning and what is *not* claimed.
+
+**Gestures**
+
+- Brightness and volume no longer push a system call on every pointer move: the
+  window-brightness transaction and the audio-stream call happen only when the
+  value really changed.
+- The brightness/volume overlay repaints on its own, so a gesture no longer
+  recomposes the whole player; it also updates only on a visible 1 % step and no
+  longer animates a gradient while your finger is down.
+- Side rails step aside during a gesture so they never fight the overlay.
+
+**Layout (MX-familiar, original SK branding)**
+
+- **Top:** back · filename · codec chip · audio tracks · subtitles · more options.
+- **Left rail:** lock. **Right rail:** aspect ratio · orientation · fullscreen.
+- **Bottom:** timeline with current/duration, then previous · rewind · play/pause ·
+  forward · next — larger buttons (52/64dp on wider screens) with 48dp minimums.
+- One Play/Pause only. Every rail action is also in the More menu, so a very
+  short window loses nothing.
+
+**Library**
+
+- Settings sheet no longer runs under the status bar; cards are tighter.
+- Header title/subtitle ellipsise instead of pushing the actions.
+- Video titles are larger with room for two metadata lines.
+
+## Round 6 — GitHub issues #1–#6 (previous revision)
+
+168 unit tests (was 94), 0 failures; lint 0/0.
 
 - **Large queues restore again (#1).** A folder with more than 500 videos used to
   lose the whole session. The record now stores a bounded window that always
@@ -207,8 +237,8 @@ all of them:
 
 | File | Size | SHA-256 |
 |---|---:|---|
-| `artifacts/SK-Player-3.5-debug.apk` | 19,565,703 B | `e6a82c06a503c4d5bc71782e64d89e0324df85af2f53bb73bf68cdf57dd1ca8a` |
-| `artifacts/SK-Player-3.5-release-unsigned.apk` | 13,759,142 B | `8ffe212b4cd3babff32602796b82c396fb38a0ac1e956ae653554a56bf547cb3` |
+| `artifacts/SK-Player-3.5-debug.apk` | 19,582,087 B | `ad3ad074a8edf9f76cee0c86a9390c9a3f0f683d18915f9fac33be8740305b72` |
+| `artifacts/SK-Player-3.5-release-unsigned.apk` | 13,759,142 B | `267f8762358ab17363a89bc1fc46caf7661fdd564c2553506bcd8b3cefb3a806` |
 | `artifacts/SK-Player-3.5-androidTest.apk` | 1,061,289 B | `2c5c127b3ff114b227683c4650f954264071d02ccd866158635f4b628a98cdc1` |
 
 Debug APK is signed with this build machine's Android debug key

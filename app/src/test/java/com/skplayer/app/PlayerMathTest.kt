@@ -1,6 +1,7 @@
 package com.skplayer.app
 
 import com.skplayer.app.ui.GestureMode
+import com.skplayer.app.ui.LevelGate
 import com.skplayer.app.ui.GesturePolicy
 import com.skplayer.app.ui.OrientationMode
 import com.skplayer.app.ui.TapZone
@@ -233,5 +234,57 @@ class PlayerMathTest {
         assertEquals(0f, PlayerMath.panLimit(0f, 1f), 0f)
         assertEquals(0f, PlayerMath.clampPan(50f, 0f, 1f), 0f)
         assertEquals(1f, PlayerMath.brightness(1f, 0f), 0f)
+    }
+
+    // ---- device feedback: gesture calls must be coalesced ------------------
+
+    @Test
+    fun brightnessIsWrittenOnlyWhenThePanelValueReallyChanges() {
+        val applied = 0.5f
+        // Jitter smaller than one panel step (1/255) must not touch the window.
+        assertFalse(LevelGate.shouldApplyBrightness(applied, applied + 0.0005f))
+        assertFalse(LevelGate.shouldApplyBrightness(applied, applied - 0.0005f))
+        // A real step does.
+        assertTrue(LevelGate.shouldApplyBrightness(applied, applied + 0.01f))
+        // The first movement always applies.
+        assertTrue(LevelGate.shouldApplyBrightness(LevelGate.NOT_APPLIED, applied))
+        // Clamped values compare on the clamped value, not the raw one.
+        assertFalse(LevelGate.shouldApplyBrightness(1f, 1.4f))
+        assertFalse(LevelGate.shouldApplyBrightness(PlayerMath.MIN_BRIGHTNESS, 0f))
+    }
+
+    @Test
+    fun nonFiniteBrightnessIsNeverApplied() {
+        listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY).forEach { bad ->
+            assertFalse(LevelGate.shouldApplyBrightness(0.5f, bad))
+        }
+    }
+
+    @Test
+    fun volumeStepsAreQuantisedSoRepeatedMovesDoNotRefireTheStream() {
+        assertEquals(0, LevelGate.volumeIndex(0f, 15))
+        assertEquals(8, LevelGate.volumeIndex(0.5f, 15))
+        assertEquals(15, LevelGate.volumeIndex(1f, 15))
+        assertEquals(15, LevelGate.volumeIndex(4f, 15))
+        assertEquals(0, LevelGate.volumeIndex(-3f, 15))
+        assertEquals(-1, LevelGate.volumeIndex(0.5f, 0))
+        assertEquals(-1, LevelGate.volumeIndex(Float.NaN, 15))
+
+        // Two fractions inside the same step map to one call.
+        val a = LevelGate.volumeIndex(0.410f, 15)
+        val b = LevelGate.volumeIndex(0.415f, 15)
+        assertEquals(a, b)
+        assertFalse(LevelGate.shouldApplyVolume(a, b))
+        assertTrue(LevelGate.shouldApplyVolume(a, LevelGate.volumeIndex(0.5f, 15)))
+        assertFalse(LevelGate.shouldApplyVolume(3, -1))
+    }
+
+    @Test
+    fun theHudOnlyRepaintsOnAVisiblePercentChange() {
+        assertEquals(50, LevelGate.displayPercent(0.5f))
+        assertEquals(100, LevelGate.displayPercent(1f))
+        assertEquals(0, LevelGate.displayPercent(Float.NaN))
+        assertFalse(LevelGate.shouldUpdateHud(50, LevelGate.displayPercent(0.5001f)))
+        assertTrue(LevelGate.shouldUpdateHud(50, LevelGate.displayPercent(0.52f)))
     }
 }
