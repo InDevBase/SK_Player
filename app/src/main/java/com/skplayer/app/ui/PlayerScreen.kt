@@ -331,19 +331,24 @@ fun PlayerScreen(
     // P3-02: ownership is explicit. Entering with background audio enabled releases any
     // previous engine first; entering without it stops the service and releases the
     // process-owned engine, so a local engine and a background engine never coexist.
+    val desiredOwner = remember {
+        PlaybackOwnershipPolicy.desiredOwner(useBackgroundEngine)
+    }
+    // Creating the holder is a plain object lookup; the *transition* (stopping the
+    // service, releasing a previous engine) is a side effect and therefore runs in a
+    // LaunchedEffect, never during composition.
     val engineHolder = remember {
-        PlaybackOwnership.enter(
+        if (useBackgroundEngine) PlaybackEngineHolder.get(context) else null
+    }
+    LaunchedEffect(Unit) {
+        PlaybackOwnership.reconcile(
             context = context,
-            to = PlaybackOwnershipPolicy.desiredOwner(useBackgroundEngine),
-            startService = { ctx ->
-                // Started on READY (see below), not here: a foreground service that
-                // never begins playback would hit the platform's start deadline.
-            },
+            to = desiredOwner,
+            startService = { /* started on READY, see ensureBackgroundService() */ },
             stopService = { ctx ->
                 runCatching { ctx.stopService(Intent(ctx, PlaybackService::class.java)) }
             },
         )
-        if (useBackgroundEngine) PlaybackEngineHolder.get(context) else null
     }
     val backend = remember {
         engineHolder?.backend ?: Media3Backend(
@@ -3024,6 +3029,10 @@ fun PlayerScreen(
             context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit()
                 .putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.AUDIO), offset.offsetMs)
                 .apply()
+            // R3-01: with the process-owned engine the processor reads a cached offset,
+            // so it must be refreshed here or the change would only apply to the next
+            // video.
+            engineHolder?.refreshOffsets()
         }
         SubtleSheet(title = "Audio timing", onClose = { audioSyncSheetOpen = false }) {
             Text(
@@ -3061,6 +3070,8 @@ fun PlayerScreen(
             context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit()
                 .putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.SUBTITLE), offset.offsetMs)
                 .apply()
+            // R3-01: the subtitle decoder reads the cached value on the renderer thread.
+            engineHolder?.refreshOffsets()
         }
         SubtleSheet(title = "Subtitle timing", onClose = { subtitleSyncSheetOpen = false }) {
             Text(

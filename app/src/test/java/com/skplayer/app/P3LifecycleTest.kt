@@ -203,4 +203,52 @@ class P3LifecycleTest {
         assertEquals("the last item is selected when the index is out of range", 1, state.index)
         assertEquals("B", state.current?.title)
     }
+
+    // ---- L05/L06: ownership side-effect ordering -------------------------
+
+    @Test
+    fun theServiceStopsBeforeTheEngineIsReleased() {
+        val toLocal = PlaybackOwnershipPolicy.next(EngineOwner.BACKGROUND, EngineOwner.LOCAL)
+        val steps = PlaybackOwnershipPolicy.steps(toLocal)
+        assertEquals(
+            listOf(
+                PlaybackOwnershipPolicy.Step.STOP_SERVICE,
+                PlaybackOwnershipPolicy.Step.RELEASE_ENGINE,
+            ),
+            steps,
+        )
+        // The invariant that matters: release never precedes the service stop.
+        assertTrue(
+            steps.indexOf(PlaybackOwnershipPolicy.Step.STOP_SERVICE) <
+                steps.indexOf(PlaybackOwnershipPolicy.Step.RELEASE_ENGINE),
+        )
+    }
+
+    @Test
+    fun enteringBackgroundAudioReleasesTheLocalEngineThenStartsTheService() {
+        val steps = PlaybackOwnershipPolicy.steps(
+            PlaybackOwnershipPolicy.next(EngineOwner.LOCAL, EngineOwner.BACKGROUND),
+        )
+        assertEquals(
+            listOf(
+                PlaybackOwnershipPolicy.Step.RELEASE_ENGINE,
+                PlaybackOwnershipPolicy.Step.START_SERVICE,
+            ),
+            steps,
+        )
+    }
+
+    @Test
+    fun aSameOwnerEntryPerformsNoSideEffectsAtAll() {
+        assertTrue(
+            PlaybackOwnershipPolicy.steps(
+                PlaybackOwnershipPolicy.next(EngineOwner.BACKGROUND, EngineOwner.BACKGROUND),
+            ).isEmpty(),
+        )
+        assertTrue(
+            PlaybackOwnershipPolicy.steps(
+                PlaybackOwnershipPolicy.next(EngineOwner.NONE, EngineOwner.LOCAL),
+            ).isEmpty(),
+        )
+    }
 }

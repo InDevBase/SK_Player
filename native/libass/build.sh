@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Cross-compiles fribidi + freetype + harfbuzz + libass for one Android ABI.
+#
+# libass is ISC-licensed; freetype (FTL/GPLv2 dual), fribidi (LGPL-2.1+) and harfbuzz
+# (MIT) are all compatible with the approved policy in docs/LICENSE_COMPATIBILITY.md,
+# but the LGPL parts impose the obligations listed there (dynamic linking, licence text,
+# written offer of source). That is why this script builds *shared* libraries and why
+# nothing is bundled into the APK until a device test proves the renderer.
+#
+# Usage: ./native/libass/build.sh <abi> <ndk-path>
+set -euo pipefail
+
+ABI="${1:?abi required: arm64-v8a | armeabi-v7a | x86_64}"
+NDK="${2:?ndk path required}"
+VERSIONS_FILE="$(dirname "$0")/versions.env"
+# shellcheck disable=SC1090
+source "$VERSIONS_FILE"
+
+case "$ABI" in
+  arm64-v8a)  TRIPLE=aarch64-linux-android;  API=21 ;;
+  armeabi-v7a) TRIPLE=armv7a-linux-androideabi; API=21 ;;
+  x86_64)     TRIPLE=x86_64-linux-android;   API=21 ;;
+  *) echo "unsupported abi: $ABI" >&2; exit 2 ;;
+esac
+
+TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64"
+export CC="$TOOLCHAIN/bin/${TRIPLE}${API}-clang"
+export CXX="$TOOLCHAIN/bin/${TRIPLE}${API}-clang++"
+export AR="$TOOLCHAIN/bin/llvm-ar"
+export RANLIB="$TOOLCHAIN/bin/llvm-ranlib"
+export STRIP="$TOOLCHAIN/bin/llvm-strip"
+export CFLAGS="-O2 -fPIC -DANDROID -D__ANDROID_API__=${API}"
+export LDFLAGS="-Wl,-z,max-page-size=16384"
+
+WORK="$(mktemp -d)"
+OUT="$(dirname "$0")/out/$ABI"
+mkdir -p "$OUT"
+PREFIX="$WORK/prefix"
+
+fetch() {
+  local name="$1" url="$2" sha="$3" dir="$4"
+  curl -fsSL "$url" -o "$WORK/$name.tar.xz"
+  echo "$sha  $WORK/$name.tar.xz" | sha256sum -c -
+  tar -C "$WORK" -xf "$WORK/$name.tar.xz"
+  echo "$WORK/$dir"
+}
+
+# --- fribidi (LGPL-2.1+) ---
+FRIBIDI_DIR=$(fetch "fribidi" "$FRIBIDI_URL" "$FRIBIDI_SHA256" "fribidi-$FRIBIDI_VERSION")
+meson setup "$FRIBIDI_DIR/build-$ABI" "$FRIBIDI_DIR" \
+  --cross-file "$(dirname "$0")/meson-android.ini" \
+  --prefix "$PREFIX" -Ddefault_library=shared -Ddocs=false -Dtests=false
+ninja -C "$FRIBIDI_DIR/build-$ABI" install
+
+# --- freetype (FTL / GPLv2) ---
+FREETYPE_DIR=$(fetch "freetype" "$FREETYPE_URL" "$FREETYPE_SHA256" "freetype-$FREETYPE_VERSION")
+cmake -S "$FREETYPE_DIR" -B "$FREETYPE_DIR/build-$ABI" \
+  -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI="$ABI" -DANDROID_PLATFORM="android-$API" \
+  -DCMAKE_INSTALL_PREFIX="$PREFIX" -DBUILD_SHARED_LIBS=ON \
+  -DFT_DISABLE_BZIP2=TRUE -DFT_DISABLE_HARFBUZZ=TRUE -DFT_DISABLE_BROTLI=TRUE
+cmake --build "$FREETYPE_DIR/build-$ABI" --target install -j"$(nproc)"
+
+# --- harfbuzz (MIT), freetype shaper disabled to avoid a cycle ---
+HARFBUZZ_DIR=$(fetch "harfbuzz" "$HARFBUZZ_URL" "$HARFBUZZ_SHA256" "harfbuzz-$HARFBUZZ_VERSION")
+meson setup "$HARFBUZZ_DIR/build-$ABI" "$HARFBUZZ_DIR" \
+  --cross-file "$(dirname "$0")/meson-android.ini" \
+  --prefix "$PREFIX" -Ddefault_library=shared \
+  -Dfreetype=disabled -Dglib=disabled -Dgobject=disabled \
+  -Dicu=disabled -Dgraphite=disabled -Dtests=disabled -Ddocs=disabled
+ninja -C "$HARFBUZZ_DIR/build-$ABI" install
+
+# --- libass (ISC) ---
+LIBASS_DIR=$(fetch "libass" "$LIBASS_URL" "$LIBASS_SHA256" "libass-$LIBASS_VERSION")
+"$LIBASS_DIR/autogen.sh"
+PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
+  "$LIBASS_DIR/configure" --host="$TRIPLE" --prefix="$PREFIX" \
+  --enable-shared --disable-static --disable-asm
+make -C "$LIBASS_DIR" -j"$(nproc)"
+make -C "$LIBASS_DIR" install
+
+cp "$PREFIX/lib/libass.so" "$OUT/libass.so"
+"$STRIP" --strip-unneeded "$OUT/libass.so"
+sha256sum "$OUT/libass.so" > "$OUT/libass.so.sha256"
+echo "built $OUT/libass.so"

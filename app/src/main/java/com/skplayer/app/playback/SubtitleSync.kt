@@ -104,7 +104,13 @@ private class ShiftingSubtitleDecoder(
 open class SkRenderersFactory(
     context: Context,
     private val subtitleOffsetUs: () -> Long,
+    /** Optional decoder ordering; Media3 reads it when the player is built. */
+    mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector? = null,
 ) : DefaultRenderersFactory(context) {
+
+    init {
+        mediaCodecSelector?.let { setMediaCodecSelector(it) }
+    }
 
     override fun buildTextRenderers(
         context: Context,

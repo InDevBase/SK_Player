@@ -1,0 +1,194 @@
+
+> Configure project :app
+WARNING: The option setting 'android.aapt2FromMavenOverride=/opt/android-aapt2/aapt2' is experimental.
+
+> Task :app:clean
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugResValues
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:checkDebugAarMetadata
+> Task :app:packageDebugResources
+> Task :app:parseDebugLocalResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:mergeDebugResources
+> Task :app:javaPreCompileDebug
+> Task :app:processDebugManifestForPackage
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:generateDebugAndroidTestResValues
+> Task :app:extractProguardFiles
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:checkDebugDuplicateClasses
+> Task :app:processDebugResources
+> Task :app:mergeExtDexDebug
+> Task :app:mergeLibDexDebug
+> Task :app:mergeDebugJniLibFolders
+> Task :app:mergeDebugNativeLibs
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so.
+
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:checkDebugAndroidTestAarMetadata
+> Task :app:mapDebugAndroidTestSourceSetPaths
+> Task :app:generateDebugAndroidTestResources
+> Task :app:mergeDebugAndroidTestResources
+> Task :app:processDebugAndroidTestManifest
+> Task :app:processDebugAndroidTestResources
+> Task :app:javaPreCompileDebugAndroidTest
+> Task :app:mergeDebugAndroidTestShaders
+> Task :app:compileDebugAndroidTestShaders NO-SOURCE
+> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :app:mergeDebugAndroidTestAssets
+> Task :app:compressDebugAndroidTestAssets
+> Task :app:desugarDebugAndroidTestFileDependencies
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:mergeExtDexDebugAndroidTest
+> Task :app:mergeLibDexDebugAndroidTest
+> Task :app:mergeDebugAndroidTestJniLibFolders
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebugAndroidTest
+> Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:checkReleaseAarMetadata
+> Task :app:generateReleaseResValues
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:mergeReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:parseReleaseLocalResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
+> Task :app:processReleaseResources
+
+> Task :app:compileDebugKotlin
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:74:33 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:75:33 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:110:44 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:112:43 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:116:33 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:117:33 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:130:33 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:131:33 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/LibraryScreen.kt:447:50 'val Icons.Filled.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Sort.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/PlayerScreen.kt:1213:26 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/PlayerScreen.kt:3392:51 'val Icons.Filled.List: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.List.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:47:26 'class Thumbnails : Any, BaseColumns' is deprecated. Deprecated in Java.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:47:37 'static fun getThumbnail(p0: ContentResolver!, p1: Long, p2: Int, p3: BitmapFactory.Options!): Bitmap!' is deprecated. Deprecated in Java.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:50:30 'class Thumbnails : Any, BaseColumns' is deprecated. Deprecated in Java.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:50:41 'static field MINI_KIND: Int' is deprecated. Deprecated in Java.
+
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugJavaRes
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugLintReportModel
+> Task :app:generateDebugUnitTestLintModel
+
+> Task :app:compileReleaseKotlin
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:74:33 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:75:33 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:110:44 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:112:43 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:116:33 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:117:33 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:130:33 'fun legacyPositionKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/data/PlaybackHistory.kt:131:33 'fun legacyTimestampKey(uriString: String): String' is deprecated. Legacy lookup only, used by the one-time migration.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/LibraryScreen.kt:447:50 'val Icons.Filled.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Sort.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/PlayerScreen.kt:1213:26 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/PlayerScreen.kt:3392:51 'val Icons.Filled.List: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.List.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:47:26 'class Thumbnails : Any, BaseColumns' is deprecated. Deprecated in Java.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:47:37 'static fun getThumbnail(p0: ContentResolver!, p1: Long, p2: Int, p3: BitmapFactory.Options!): Bitmap!' is deprecated. Deprecated in Java.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:50:30 'class Thumbnails : Any, BaseColumns' is deprecated. Deprecated in Java.
+w: file:///home/ubuntu/SK/app/src/main/java/com/skplayer/app/ui/VideoThumbnail.kt:50:41 'static field MINI_KIND: Int' is deprecated. Deprecated in Java.
+
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebug
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeDebugJavaResource
+> Task :app:mergeProjectDexDebug
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:compileDebugAndroidTestKotlin
+> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:mergeDebugAndroidTestGlobalSynthetics
+> Task :app:processDebugAndroidTestJavaRes
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:packageDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+> Task :app:assembleDebugAndroidTest
+> Task :app:buildKotlinToolingMetadata
+> Task :app:javaPreCompileRelease
+> Task :app:compileReleaseJavaWithJavac NO-SOURCE
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeReleaseNativeLibs
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so.
+
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:dexBuilderRelease
+> Task :app:desugarReleaseFileDependencies
+> Task :app:mergeReleaseStartupProfile UP-TO-DATE
+> Task :app:mergeExtDexRelease
+> Task :app:mergeDexRelease
+> Task :app:mergeReleaseArtProfile
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:compileReleaseArtProfile
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:processReleaseJavaRes
+> Task :app:mergeReleaseJavaResource
+> Task :app:optimizeReleaseResources
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+> Task :app:lintReportDebug
+> Task :app:lintDebug
+
+BUILD SUCCESSFUL in 3m 42s
+123 actionable tasks: 122 executed, 1 up-to-date
+exit=0

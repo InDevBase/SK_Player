@@ -86,19 +86,23 @@ object PlaybackOwnership {
     fun current(): EngineOwner = owner
 
     /** Performs the transition to [to] and returns what changed. */
-    fun enter(
+    fun reconcile(
         context: Context,
         to: EngineOwner,
         startService: (Context) -> Unit,
         stopService: (Context) -> Unit,
     ): PlaybackOwnershipPolicy.Transition {
         val transition = PlaybackOwnershipPolicy.next(owner, to)
-        if (transition.releasePrevious || transition.stopService) {
-            // Stop the previous engine first: never two live engines (P3-02).
-            PlaybackEngineHolder.releaseIfCreated()
+        // The order comes from the tested policy: the service holds a MediaSession over
+        // the engine's player, so it must stop before the engine is released.
+        PlaybackOwnershipPolicy.steps(transition).forEach { step ->
+            when (step) {
+                PlaybackOwnershipPolicy.Step.STOP_SERVICE -> runCatching { stopService(context) }
+                PlaybackOwnershipPolicy.Step.RELEASE_ENGINE ->
+                    PlaybackEngineHolder.releaseIfCreated()
+                PlaybackOwnershipPolicy.Step.START_SERVICE -> runCatching { startService(context) }
+            }
         }
-        if (transition.stopService) runCatching { stopService(context) }
-        if (transition.startService) runCatching { startService(context) }
         owner = to
         return transition
     }

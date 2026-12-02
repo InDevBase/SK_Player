@@ -41,6 +41,8 @@ class Media3Backend(
     private val subtitleOffsetMs: () -> Long = { 0L },
     /** Audio offset in milliseconds; positive delays audio. */
     private val audioOffsetMs: () -> Long = { 0L },
+    /** Order decoders software-first. Read at construction by Media3 (B-12). */
+    private val preferSoftwareDecoder: Boolean = false,
 ) : PlaybackBackend {
 
     private val appContext = context.applicationContext
@@ -51,6 +53,7 @@ class Media3Backend(
             appContext,
             subtitleOffsetUs = { subtitleOffsetMs() * 1_000L },
             audioOffsetMs = audioOffsetMs,
+            preferSoftwareDecoder = preferSoftwareDecoder,
         )
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF),
