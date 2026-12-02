@@ -73,11 +73,11 @@ Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 
 ## E. Media features
 
-| ID | Target | Accept | How |
-|---|---|---|---|
+| ID | Target | Accept | How | State |
+|---|---|---|---|---|
 | E-01 | Seek-bar thumbnails | p95 ≤ 150 ms, memory ≤ 24 MB | macrobenchmark |
 | E-02 | Playlist queue | order, next/prev, repeat, survives rotation | JVM + device |
-| E-03 | A-B repeat | loop exactly A–B, markers visible, clear | JVM + device |
+| E-03 | A-B repeat | loop exactly A–B, markers visible, clear | JVM + device | PARTIAL — `AbRepeatState`/`AbRepeatKeys` implemented and unit-tested (11 cases): <1 s segments refused, overshoot tolerance, per-media storage key, malformed storage decodes to none. Markers in the UI and the loop wiring are NOT done (UI frozen until device verification). |
 | E-04 | Resume history | bounded, hashed, completed markers | JVM |
 | E-05 | Session restore | process death reopens the video at its position | device |
 | E-06 | Library | folders, search, sort, continue watching, hidden privacy | JVM + device |

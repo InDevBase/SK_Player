@@ -63,6 +63,42 @@ gap rather than a false claim.
   not JVM-tested, and they are listed as such.
 - Production readiness is unchanged: NOT ready.
 
+## Session 8 — next safe milestone: A-B repeat policy (P4 slice)
+
+Chosen over P2 (subtitles) and P3 (audio) **for a reason, not for convenience**:
+
+- **P2 subtitle sync** has no supported Media3 mechanism. Media3 1.4.1 exposes no
+  subtitle-timing offset, so a sync feature needs a custom `SubtitleDecoder`/
+  renderer wrapper — unverifiable here and a real regression risk with no device.
+  ASS/SSA rendering needs libass, i.e. an NDK/ARM64 build this container cannot
+  produce or test. Both stay BLOCKED/PENDING rather than half-wired.
+- **P3** needs MediaSession/audio focus work that only a device can judge.
+- **P4 A-B repeat** is pure, self-contained and device-independent, so it is the
+  next milestone that can be *verified* here.
+
+### What was added
+
+`playback/AbRepeat.kt` (production) + `AbRepeatTest` (11 cases):
+
+- `AbRepeatState.markA/markB/clear`, `loopTarget(positionMs)`, `label()`.
+- Segments shorter than 1 s are refused (a two-frame loop strobes).
+- 120 ms overshoot tolerance so a seek landing a frame past B still loops.
+- A new A mark clears B; backwards B is refused; negative positions clamp.
+- `AbRepeatKeys` stores a segment per media id (`ab:<mediaId>`) and decodes
+  malformed values to "no segment" instead of throwing.
+
+**Not done, deliberately:** the A/B buttons and the loop seek wiring. The UI is
+frozen until device verification is possible, and shipping a control that seeks on
+a device nobody can test would be exactly the unverified claim this project avoids.
+
+### Verified
+
+- `testDebugUnitTest`: **204 tests, 0 failures** (193 → 204).
+- `lintDebug`: **0 errors, 0 warnings** (24 informational).
+- `BUILD SUCCESSFUL` — `verification/4.0-ab-repeat-build.log`.
+- Debug APK 19,645,696 B `b2d2d13d…`; release unsigned 13,791,910 B `c55986b8…`;
+  androidTest unchanged.
+
 ## Session 7 — P1e independent audit: E01–E06 fixed
 
 Independent source review of the P1e engine layer found six defects. All six are
