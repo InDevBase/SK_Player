@@ -92,8 +92,9 @@ class PlaybackService : MediaSessionService() {
             mediaSession = null
         }
         // The engine is process-scoped; releasing it here is what makes "background
-        // audio off" stop when the service goes away.
-        PlaybackEngineHolder.get(this).release()
+        // audio off" stop when the service goes away. `peek()` is mandatory: `get()`
+        // would *create* a player while the service is being destroyed (audit).
+        PlaybackEngineHolder.peek()?.release()
         super.onDestroy()
     }
 

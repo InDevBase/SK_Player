@@ -209,6 +209,7 @@ import com.skplayer.app.playback.MediaRequest
 import com.skplayer.app.playback.EqualizerModel
 import com.skplayer.app.playback.BackgroundPlayback
 import com.skplayer.app.playback.PlatformEqualizer
+import com.skplayer.app.playback.PlaybackNavigation
 import com.skplayer.app.playback.PlaybackOwnership
 import com.skplayer.app.playback.PlaybackOwnershipPolicy
 import com.skplayer.app.playback.PlaybackQueueManager
@@ -817,6 +818,14 @@ fun PlayerScreen(
     fun replaceMedia(playUri: Uri, subtitle: Uri?, startMs: Long) {
         pendingRestore = null
         pendingRestoreMediaId = null
+        // The queue is the authority: when this video is queued, load the whole queue
+        // at that index so the engine timeline and the queue can never diverge.
+        val queueIndex = queueManager.indexOf(playUri.toString())
+        if (queueIndex >= 0 && queueManager.state.items.size > 1) {
+            queueManager.playAt(queueIndex, startMs)
+            engineHolder?.refreshOffsets(playUri.toString())
+            return
+        }
         backend.setMedia(
             MediaRequest(
                 uri = playUri.toString(),
@@ -2468,12 +2477,32 @@ fun PlayerScreen(
                                 onPrev = {
                                     savePosition()
                                     interactionTick++
-                                    onPlayPrev?.invoke()
+                                    when (
+                                        PlaybackNavigation.decide(
+                                            queueSize = queueManager.state.items.size,
+                                            engineSize = player.mediaItemCount,
+                                            hasCallback = onPlayPrev != null,
+                                        )
+                                    ) {
+                                        PlaybackNavigation.Target.QUEUE -> queueManager.previous()
+                                        PlaybackNavigation.Target.LIBRARY -> onPlayPrev?.invoke()
+                                        PlaybackNavigation.Target.NONE -> Unit
+                                    }
                                 },
                                 onNext = {
                                     savePosition()
                                     interactionTick++
-                                    onPlayNext?.invoke()
+                                    when (
+                                        PlaybackNavigation.decide(
+                                            queueSize = queueManager.state.items.size,
+                                            engineSize = player.mediaItemCount,
+                                            hasCallback = onPlayNext != null,
+                                        )
+                                    ) {
+                                        PlaybackNavigation.Target.QUEUE -> queueManager.next()
+                                        PlaybackNavigation.Target.LIBRARY -> onPlayNext?.invoke()
+                                        PlaybackNavigation.Target.NONE -> Unit
+                                    }
                                 },
                                 onPip = { enterPip() },
                                 onAspect = { cycleAspect() },
@@ -3939,13 +3968,12 @@ private fun PlayerSettingsSheet(
 
                 SettingsSectionLabel("Repeat", top = 20.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        Player.REPEAT_MODE_OFF to "Off",
-                        Player.REPEAT_MODE_ONE to "One",
-                        Player.REPEAT_MODE_ALL to "All",
-                    ).forEach { (mode, label) ->
+                    // Labels and order come from one source (PlaybackNavigation), so
+                    // the sheet, the menu and the engine cannot disagree about what
+                    // REPEAT_MODE_* means.
+                    PlaybackNavigation.repeatModes.forEach { mode ->
                         ChoicePill(
-                            label = label,
+                            label = PlaybackNavigation.repeatLabel(mode),
                             selected = repeatMode == mode,
                             onClick = { onRepeat(mode) },
                         )

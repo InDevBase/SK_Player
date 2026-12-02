@@ -85,6 +85,34 @@ class PlaybackQueueManager(
         persist()
     }
 
+    /**
+     * Plays queue item [index], keeping the engine timeline equal to the queue.
+     *
+     * Audit: the player used to load a single item directly, which left a one-item
+     * engine timeline behind a multi-item queue — next/previous then acted on the
+     * wrong list. Every load now goes through here when the item is queued.
+     */
+    fun playAt(index: Int, startPositionMs: Long = 0L) {
+        if (index !in state.items.indices) return
+        state = PlaylistQueuePolicy.select(state, index)
+        if (player.mediaItemCount == state.items.size) {
+            player.seekTo(index, startPositionMs.coerceAtLeast(0L))
+        } else {
+            player.setMediaItems(
+                state.items.map { MediaItems.of(it.uri, it.subtitleUri, it.title) },
+                index,
+                startPositionMs.coerceAtLeast(0L),
+            )
+            player.prepare()
+        }
+        player.shuffleModeEnabled = state.shuffle
+        player.repeatMode = state.repeat
+        persist()
+    }
+
+    /** Index of [uri] in the queue, or -1. */
+    fun indexOf(uri: String): Int = state.items.indexOfFirst { it.uri == uri }
+
     fun add(item: QueueItem, playNext: Boolean = false) {
         val before = state
         state = PlaylistQueuePolicy.add(state, item, playNext)

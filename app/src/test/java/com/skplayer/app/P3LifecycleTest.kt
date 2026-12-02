@@ -141,13 +141,14 @@ class P3LifecycleTest {
         assertEquals("B", PlaylistQueuePolicy.next(off).current?.title)
         assertEquals("A", PlaylistQueuePolicy.previous(off).current?.title)
 
-        val all = state("A", "B", index = 1, repeat = 1)
+        // Media3 numbering: REPEAT_MODE_ALL == 2 (previously mis-mapped to 1)
+        val all = state("A", "B", index = 1, repeat = 2)
         assertEquals("A", PlaylistQueuePolicy.next(all).current?.title)
-        val wrapBack = PlaylistQueuePolicy.previous(state("A", "B", index = 0, repeat = 1))
+        val wrapBack = PlaylistQueuePolicy.previous(state("A", "B", index = 0, repeat = 2))
         assertEquals("B", wrapBack.current?.title)
 
         // Repeat-one does not move the index at all.
-        val one = state("A", "B", index = 0, repeat = 2)
+        val one = state("A", "B", index = 0, repeat = 1)
         assertEquals(0, PlaylistQueuePolicy.next(one).index)
         assertEquals(0, PlaylistQueuePolicy.previous(one).index)
     }
@@ -156,7 +157,7 @@ class P3LifecycleTest {
     fun hasNextAndHasPreviousMatchTheRepeatMode() {
         val end = state("A", "B", index = 1)
         assertFalse(end.hasNext)
-        assertTrue(PlaylistQueuePolicy.setRepeat(end, 1).hasNext)
+        assertTrue(PlaylistQueuePolicy.setRepeat(end, 2).hasNext)
         assertTrue(QueueState().let { !it.hasNext && !it.hasPrevious })
     }
 

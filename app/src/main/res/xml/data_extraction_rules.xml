@@ -8,10 +8,16 @@
         <exclude domain="sharedpref" path="sk_positions.xml" />
         <exclude domain="sharedpref" path="skplayer_library.xml" />
         <exclude domain="sharedpref" path="sk_session.xml" />
+            <exclude domain="sharedpref" path="sk_player_queue.xml" />
+        <exclude domain="sharedpref" path="sk_player_sync.xml" />
+        <exclude domain="sharedpref" path="sk_player_ab_repeat.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="sk_positions.xml" />
         <exclude domain="sharedpref" path="skplayer_library.xml" />
         <exclude domain="sharedpref" path="sk_session.xml" />
+            <exclude domain="sharedpref" path="sk_player_queue.xml" />
+        <exclude domain="sharedpref" path="sk_player_sync.xml" />
+        <exclude domain="sharedpref" path="sk_player_ab_repeat.xml" />
     </device-transfer>
 </data-extraction-rules>
