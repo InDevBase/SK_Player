@@ -99,8 +99,17 @@ class PlaybackService : MediaSessionService() {
         // would leave the player screen bound to a released player. When playback is
         // idle the service is the last user, so it releases the engine and any effects.
         val holder = PlaybackEngineHolder.peek()
-        if (holder != null && !holder.isPlaying()) {
-            holder.release()
+        when {
+            holder == null -> Unit
+            holder.isPlaying() -> {
+                // Audit round 6: if the service is destroyed while audio is running, the
+                // notification is gone but the engine would keep decoding — audio without
+                // any control surface, which Android does not allow for background media.
+                // Pause it and keep the engine: the activity may still be showing it, and
+                // releasing here would leave that screen on a released player.
+                runCatching { holder.backend.exoPlayer.pause() }
+            }
+            else -> holder.release()
         }
         super.onDestroy()
     }

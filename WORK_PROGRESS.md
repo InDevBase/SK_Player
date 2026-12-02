@@ -63,6 +63,36 @@ gap rather than a false claim.
   not JVM-tested, and they are listed as such.
 - Production readiness is unchanged: NOT ready.
 
+## Session 17 — round 6, CI green (incl. emulator), final packaging
+
+### Round 6 finding (fixed)
+
+| ID | Severity | File / function | Root cause | Fix |
+|---|---|---|---|---|
+| R6-01 | High | `service/PlaybackService.kt` `onDestroy` | destroying the service while audio was running left the engine decoding with no notification — background audio without any control surface; releasing instead would have left the activity on a released player | pause the engine and keep it (the activity may still show it); release only when idle |
+
+**Clean-audit counter: 0/2** — round 6 still found a defect; rounds 7+ pending.
+
+### CI: executed and green
+
+| Workflow | Result |
+|---|---|
+| `dependency-and-secret-scan` | **PASS** (OSV + gitleaks) |
+| `android-verify` / `unit-and-lint` | **PASS** — unit tests, lint and the debug APK on a clean GitHub runner (no local aapt2 override) |
+| `android-verify` / `instrumentation` | **PASS** — API 34 x86_64 emulator, 4 instrumented tests: real `SharedPreferences` queue round-trip, corrupt-queue handling, sanitised notification `MediaItem`, explicit title |
+| `native-libass` | **FAIL** — builds fribidi + freetype, reaches the harfbuzz compile, then the matrix job is terminated by the job time budget |
+
+Runtime rows that are now **PASS (emulator scope only)**: queue persistence across a real
+process-level store, corrupt persisted queue handling, notification metadata sanitisation.
+Everything requiring real playback, a real notification or real audio stays BLOCKED.
+
+### Final local verification
+
+- **273 unit tests, 0 failures**; **4 instrumented tests PASS on the emulator (CI)**.
+- lint **0 errors, 0 warnings**.
+- build: `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` → **BUILD SUCCESSFUL** (`verification/4.0-final-build.log`).
+- Debug APK 20,584,835 B `347a0ff3…`; release unsigned 14,566,512 B `b7a68307…`; androidTest 1,064,255 B `b73466bd…`.
+
 ## Session 16 — audit rounds 4-5, CI executed for real, instrumentation added
 
 Branch `feat/p3-background-playback`. `main` (`2d60862`) and the 3.5 baseline untouched.
