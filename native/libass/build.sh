@@ -41,7 +41,8 @@ fetch() {
   local name="$1" url="$2" sha="$3" dir="$4"
   local archive="$WORK/$name.tar.${url##*.}"
   curl -fsSL "$url" -o "$archive"
-  echo "$sha  $archive" | sha256sum -c -
+  # `-c` prints "<file>: OK" on stdout; keep it off the captured return value.
+  echo "$sha  $archive" | sha256sum -c - >&2
   tar -C "$WORK" -xf "$archive"
   echo "$WORK/$dir"
 }
