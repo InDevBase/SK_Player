@@ -63,6 +63,61 @@ gap rather than a false claim.
   not JVM-tested, and they are listed as such.
 - Production readiness is unchanged: NOT ready.
 
+## Session 10 — second integration review + working features
+
+### Integration defects fixed
+
+| Finding | Fix | Evidence |
+|---|---|---|
+| Media replacement paths diverged | One `replaceMedia()` in `PlayerScreen` calls `backend.setMedia(...)` for the first load, the state-preserving retry and the manual Retry button, so the decoder reset, analytics generation and pending restore are reset by exactly one code path | `SubtitleMime` shared by all paths; compile + review |
+| Analytics used `currentMediaItem`, not the event | The decoder callbacks now resolve the media id from the event's **own** timeline window (`eventTime.timeline.getWindow(eventTime.windowIndex, …).mediaItem.mediaId`) and drop the event when it is absent or does not match the generation | review + policy tests |
+| A-B bounds for short/live/non-seekable media | `AbRepeatPolicy.canLoop(duration, isLive, isSeekable)`; `AbRepeatController.onMediaReady` disarms and clears on live/non-seekable/short media; marks clamp to a *known* duration; the menu item shows "not available" and is disabled | 4 new tests |
+| Pending restore could be consumed by a stale timeline | `pendingRestoreMediaId` binds the parked snapshot to its media; a mismatch drops it | review + coordinator tests |
+
+### Working features (not policy-only)
+
+| Feature | Implementation | Verified by |
+|---|---|---|
+| **Platform equalizer** | `playback/PlatformEqualizer.kt` — real `android.media.audiofx.Equalizer` on the Media3 audio session (`onAudioSessionIdChanged`), effect re-created per session and released on detach/player dispose, every `AudioEffect` call guarded (it throws in normal use), curve persisted; sheet with 6 presets + 5 band sliders reachable from the More menu | compile + preset/band/mapping tests |
+| **Seek-bar thumbnails** | `playback/ThumbnailExtractor.kt` — `MediaMetadataRetriever` on `Dispatchers.IO`, `ensureActive()` cancellation, byte-bounded `LruCache` (16 MB), retriever reuse/release; the scrub preview shows the frame and the `LaunchedEffect` key cancels stale extractions | policy tests + compile |
+| **Subtitle sync** | `playback/SubtitleSync.kt` — Media3-compatible offset through `TextRenderer`'s `SubtitleDecoderFactory`: `ShiftingSubtitleDecoder` + `ShiftedSubtitleOutputBuffer`, installed by `SkRenderersFactory.buildTextRenderers` (both members verified against the 1.4.1 jars). Offset read live per cue; sheet from the More menu; persisted per media | compile + offset/arithmetic tests |
+| **Audio sync** | `playback/AudioSync.kt` — real `DelayAudioProcessor` (`BaseAudioProcessor`) inserting a sample-exact silence prefix, installed via `DefaultAudioSink` with a custom `AudioProcessorChain`. Negative offsets are reported as unsupported, never faked | **5 JVM tests driving the production PCM path** (`AudioSyncTest`) |
+| **Background audio / MediaSession** | **Not implemented** — see below | — |
+
+### Why background playback is still the one open feature
+
+`MediaSessionService` requires the **service to own the player** and the UI to talk
+to it through a `MediaController`; otherwise two players exist. That is a rewrite of
+the player screen's lifecycle — the largest structural change in 4.0 — and every
+acceptance criterion (notification, audio focus, lock-screen, PiP interaction) is
+device-only. Shipping it half-wired, or shipping it and calling it verified, would
+break the project's own rule. It needs its own milestone with device access.
+`docs/4.0_FEATURE_RESEARCH.md` §4 records the exact design and the dependency
+(`androidx.media3:media3-session:1.4.1`, Apache-2.0).
+
+### Verified
+
+- `testDebugUnitTest`: **237 tests, 0 failures** (232 → 237).
+- `lintDebug`: **0 errors, 0 warnings** (27 informational).
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease`:
+  **BUILD SUCCESSFUL** (`verification/4.0-features-build.log`).
+- Debug APK 19,680,449 B `fd8bb3e3…`; release unsigned 13,824,678 B `a990c77e…`;
+  androidTest unchanged.
+
+### Self-audit of this session
+
+- The first `markA` change broke marking without a known duration; caught by the
+  suite (7 failures) and fixed with "refuse only when the duration is *known* and
+  too short".
+- `DelayAudioProcessor.queueInput` was rewritten to emit one contiguous buffer
+  (silence + samples) instead of two `replaceOutputBuffer` calls.
+- `SkRenderersFactory` had a placeholder constructor from scaffolding; removed.
+
+### Still BLOCKED
+
+Audible equalizer result, thumbnail latency/memory, lip-sync, decoder fallback and
+HDR remain device-only. Background playback: not started (structural + device).
+
 ## Session 9 — integration review fixes (1–5) + feature foundations
 
 Branch `develop/4.0`; `main` (`2d60862`) and the 3.5 baseline remain untouched.

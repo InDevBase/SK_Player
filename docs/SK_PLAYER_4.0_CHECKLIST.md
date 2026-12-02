@@ -55,7 +55,7 @@ Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 |---|---|---|---|
 | C-01 | SRT/VTT rendering | matches reference timing | device screenshots |
 | C-02 | ASS/SSA via libass (ISC) | full styling, embedded fonts | reference sample set |
-| C-03 | Subtitle sync ±5 s | offset applied live, reset | device |
+| C-03 | Subtitle sync ±5 s | offset applied live, reset | device | PARTIAL — implemented through a `SubtitleDecoderFactory` wrapper (`ShiftingSubtitleDecoder`); offset bounded/quantised and unit tested; lip-sync BLOCKED |
 | C-04 | Styling (size/colour/outline/position) | persisted, applies immediately | Compose + device |
 | C-05 | Subtitle OFF does not leak across files | override cleared on load | JVM policy + device |
 | C-06 | Bitmap subtitles (PGS/VOBSUB) | supported or explicitly documented | device |
@@ -64,7 +64,7 @@ Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 
 | ID | Target | Accept | How |
 |---|---|---|---|
-| D-01 | Audio sync offset | ±5 s, persisted per file | device |
+| D-01 | Audio sync offset | ±5 s, persisted per file | device | PARTIAL — real `DelayAudioProcessor` (silence prefix) in the sink chain, 5 JVM tests on the production PCM path; audible result BLOCKED. Negative offsets reported unsupported |
 | D-02 | Equalizer | 5–10 bands, presets, off by default | device |
 | D-03 | Background audio | continues with screen off after opt-in | device |
 | D-04 | MediaSession | notification/lockscreen controls work | device |
@@ -75,7 +75,7 @@ Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 
 | ID | Target | Accept | How | State |
 |---|---|---|---|---|
-| E-01 | Seek-bar thumbnails | p95 ≤ 150 ms, memory ≤ 24 MB | macrobenchmark |
+| E-01 | Seek-bar thumbnails | p95 ≤ 150 ms, memory ≤ 24 MB | macrobenchmark | PARTIAL — `ThumbnailExtractor` (MediaMetadataRetriever, IO dispatcher, cancellation, 16 MB LruCache) wired to the scrub preview; latency/memory BLOCKED |
 | E-02 | Playlist queue | order, next/prev, repeat, survives rotation | JVM + device |
 | E-03 | A-B repeat | loop exactly A–B, markers visible, clear | JVM + device | PARTIAL — `AbRepeatState`/`AbRepeatKeys` implemented and unit-tested (11 cases): <1 s segments refused, overshoot tolerance, per-media storage key, malformed storage decodes to none. Markers in the UI and the loop wiring are NOT done (UI frozen until device verification). |
 | E-04 | Resume history | bounded, hashed, completed markers | JVM |

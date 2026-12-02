@@ -296,7 +296,19 @@ fun PlayerScreen(
         )
     }
     var subtitleSyncSheetOpen by remember { mutableStateOf(false) }
-    val backend = remember { Media3Backend(context, subtitleOffsetMs = { subtitleOffsetMs }) }
+    // Audio timing: a real PCM delay prefix (playback/DelayAudioProcessor.kt).
+    var audioOffsetMs by remember(uri) {
+        mutableStateOf(
+            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE)
+                .getLong(SyncOffsetPolicy.key(uri.toString(), SyncTarget.AUDIO), 0L),
+        )
+    }
+    var audioSyncSheetOpen by remember { mutableStateOf(false) }
+    val backend = remember { Media3Backend(
+            context,
+            subtitleOffsetMs = { subtitleOffsetMs },
+            audioOffsetMs = { audioOffsetMs },
+        ) }
     val player = remember(backend) { backend.exoPlayer }
 
     val audioManager = remember {
@@ -2357,6 +2369,8 @@ fun PlayerScreen(
                                 },
                                 onPip = { enterPip() },
                                 onAspect = { cycleAspect() },
+                                audioSyncLabel = SyncOffset.of(SyncTarget.AUDIO, audioOffsetMs).label(),
+                                onAudioSync = { audioSyncSheetOpen = true },
                                 subtitleSyncLabel = SyncOffset.of(SyncTarget.SUBTITLE, subtitleOffsetMs).label(),
                                 onSubtitleSync = { subtitleSyncSheetOpen = true },
                                 equalizerLabel = equalizer.state().presetName,
@@ -2728,7 +2742,44 @@ fun PlayerScreen(
             }
         }
 
-        if (subtitleSyncSheetOpen) {
+        if (audioSyncSheetOpen) {
+        val current = SyncOffset.of(SyncTarget.AUDIO, audioOffsetMs)
+        fun commit(offset: SyncOffset) {
+            audioOffsetMs = offset.offsetMs
+            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit()
+                .putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.AUDIO), offset.offsetMs)
+                .apply()
+        }
+        SubtleSheet(title = "Audio timing", onClose = { audioSyncSheetOpen = false }) {
+            Text(
+                current.label(),
+                color = TextPrimary,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Light,
+            )
+            Text(
+                if (audioOffsetMs < 0L) {
+                    "Delaying audio later is supported; pulling audio earlier is not."
+                } else {
+                    "Adds a short silence so the audio plays this much later than video."
+                },
+                color = TextSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionPill("− 0.1 s") { commit(current.nudged(-2)) }
+                ActionPill("Reset") { commit(current.reset()) }
+                ActionPill("+ 0.1 s") { commit(current.nudged(2)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+                ActionPill("− 0.05 s") { commit(current.nudged(-1)) }
+                ActionPill("+ 0.05 s") { commit(current.nudged(1)) }
+            }
+        }
+    }
+
+    if (subtitleSyncSheetOpen) {
         val current = SyncOffset.of(SyncTarget.SUBTITLE, subtitleOffsetMs)
         fun commit(offset: SyncOffset) {
             subtitleOffsetMs = offset.offsetMs
@@ -2994,6 +3045,8 @@ private fun TransportMoreMenu(
     onNext: () -> Unit,
     onPip: () -> Unit,
     onAspect: () -> Unit,
+    audioSyncLabel: String,
+    onAudioSync: () -> Unit,
     subtitleSyncLabel: String,
     onSubtitleSync: () -> Unit,
     equalizerLabel: String,
@@ -3046,6 +3099,14 @@ private fun TransportMoreMenu(
                 onClick = {
                     onExpandedChange(false)
                     onAspect()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Audio timing · $audioSyncLabel") },
+                leadingIcon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onAudioSync()
                 },
             )
             DropdownMenuItem(

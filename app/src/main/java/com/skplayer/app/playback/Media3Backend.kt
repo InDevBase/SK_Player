@@ -39,13 +39,19 @@ class Media3Backend(
     private val onFailure: (PlaybackFailure) -> Unit = {},
     /** Subtitle offset in milliseconds, read live on every decoded cue. */
     private val subtitleOffsetMs: () -> Long = { 0L },
+    /** Audio offset in milliseconds; positive delays audio. */
+    private val audioOffsetMs: () -> Long = { 0L },
 ) : PlaybackBackend {
 
     private val appContext = context.applicationContext
 
     private val player: ExoPlayer = ExoPlayer.Builder(
         appContext,
-        SkRenderersFactory(appContext) { subtitleOffsetMs() * 1_000L }
+        SyncAwareRenderersFactory(
+            appContext,
+            subtitleOffsetUs = { subtitleOffsetMs() * 1_000L },
+            audioOffsetMs = audioOffsetMs,
+        )
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF),
     ).build().apply {

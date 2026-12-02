@@ -132,7 +132,7 @@ private class ShiftedSubtitleOutputBuffer : SubtitleOutputBuffer() {
  * fallback, no extension decoders, and a text renderer that can shift subtitles.
  */
 @UnstableApi
-class SkRenderersFactory(
+open class SkRenderersFactory(
     context: Context,
     private val subtitleOffsetUs: () -> Long,
 ) : DefaultRenderersFactory(context) {

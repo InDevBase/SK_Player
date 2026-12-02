@@ -1,3 +1,3 @@
 2c5c127b3ff114b227683c4650f954264071d02ccd866158635f4b628a98cdc1  SK-Player-3.5-4.0engine-androidTest.apk
-0f55e6e91e94efe5d750d423a38f947cee43f44f1fa84e0fe9cd4dc1e6159708  SK-Player-3.5-4.0engine-debug.apk
-3f3c921b47803968218421f971a6f0173d4fb34e70ef075bad259fa80f53ea78  SK-Player-3.5-4.0engine-release-unsigned.apk
+fd8bb3e3ef2f585810d110484878030173597d47ba030169d8ffc74283ac6924  SK-Player-3.5-4.0engine-debug.apk
+a990c77ededa7de84db831cbfb4360ce621679aa0b504a160d2b8654dc925cd9  SK-Player-3.5-4.0engine-release-unsigned.apk
