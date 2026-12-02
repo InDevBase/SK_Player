@@ -146,6 +146,8 @@ fun LibraryScreen(
     onPickFile: () -> Unit = {},
     onOpenNetwork: (String?) -> Unit = {},
     clipboardTick: Int = 0,
+    /** Reopens the player for the item that is playing in the background. */
+    onResumePlayback: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -381,7 +383,7 @@ fun LibraryScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         // P3: shows and controls background audio through the playback session;
         // renders nothing when background audio is off.
-        bottomBar = { NowPlayingBar() },
+        bottomBar = { NowPlayingBar(onOpenPlayer = onResumePlayback) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(

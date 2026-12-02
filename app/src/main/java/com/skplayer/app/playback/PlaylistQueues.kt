@@ -24,6 +24,9 @@ object PlaylistQueues {
         )
     }
 
+    /** The item the queue points at, or null when the queue is empty. */
+    fun current(context: Context): QueueItem? = QueueStore(context.applicationContext).load().current
+
     fun addNext(context: Context, item: QueueItem) {
         val store = QueueStore(context.applicationContext)
         store.save(PlaylistQueuePolicy.add(store.load(), item, playNext = true))

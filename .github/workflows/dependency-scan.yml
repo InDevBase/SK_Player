@@ -19,14 +19,9 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v4
-      - name: Scan direct Maven dependencies with OSV-Scanner
-        uses: google/osv-scanner-action/osv-scanner-action@v1.9.1
-        with:
-          scan-args: |-
-            --lockfile=gradle.lockfile
-        continue-on-error: false
-      - name: Fallback query against the OSV API
-        if: always()
+      # The project does not generate a gradle.lockfile, so the authoritative check is
+      # the explicit query set below (every direct dependency, exact version).
+      - name: Query the OSV API for every direct dependency
         run: |
           curl -sS -X POST -d @verification/osv-queries.json \
             https://api.osv.dev/v1/querybatch -o verification/osv-scan-raw.json

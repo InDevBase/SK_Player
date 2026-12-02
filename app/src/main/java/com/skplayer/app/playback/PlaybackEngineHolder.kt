@@ -70,6 +70,11 @@ class PlaybackEngineHolder private constructor(context: Context) {
 
     fun isClosed(): Boolean = closed
 
+    /** True while the engine is actually playing; read on the app thread only. */
+    fun isPlaying(): Boolean =
+        !closed && runCatching { backend.exoPlayer.isPlaying }.getOrDefault(false)
+
+
     /** Re-reads the persisted sync offsets for [id]; called on the app thread only. */
     fun refreshOffsets(id: String? = mediaId) {
         if (id == null) {

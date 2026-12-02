@@ -836,6 +836,9 @@ fun PlayerScreen(
                 uri = playUri.toString(),
                 startPositionMs = startMs.coerceAtLeast(0L),
                 subtitleUri = subtitle?.toString(),
+                // Audit round 4: the notification and the now-playing bar get the
+                // library's display name, never the URI.
+                title = title,
             ),
         )
     }

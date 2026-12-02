@@ -288,6 +288,23 @@ class MainActivity : ComponentActivity() {
                                         networkOpen = true
                                     },
                                     clipboardTick = resumeTick,
+                                    // Tapping the now-playing bar reopens the player for
+                                    // the item that is already loaded: PlayerScreen
+                                    // attaches instead of re-preparing, so playback is
+                                    // not restarted (audit round 4).
+                                    onResumePlayback = {
+                                        val playing = com.skplayer.app.playback
+                                            .PlaylistQueues.current(this@MainActivity)
+                                        val match = playing?.let { item ->
+                                            playQueue.firstOrNull { it.uri.toString() == item.uri }
+                                        }
+                                        if (match != null) {
+                                            queueIndex = playQueue.indexOf(match)
+                                            selectedVideo = match
+                                            restorePending = false
+                                            persistSession()
+                                        }
+                                    },
                                 )
                             }
                         } else {

@@ -39,9 +39,10 @@ PREFIX="$WORK/prefix"
 
 fetch() {
   local name="$1" url="$2" sha="$3" dir="$4"
-  curl -fsSL "$url" -o "$WORK/$name.tar.xz"
-  echo "$sha  $WORK/$name.tar.xz" | sha256sum -c -
-  tar -C "$WORK" -xf "$WORK/$name.tar.xz"
+  local archive="$WORK/$name.tar.${url##*.}"
+  curl -fsSL "$url" -o "$archive"
+  echo "$sha  $archive" | sha256sum -c -
+  tar -C "$WORK" -xf "$archive"
   echo "$WORK/$dir"
 }
 

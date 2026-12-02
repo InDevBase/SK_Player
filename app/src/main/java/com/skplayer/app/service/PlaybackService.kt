@@ -91,10 +91,17 @@ class PlaybackService : MediaSessionService() {
             release()
             mediaSession = null
         }
-        // The engine is process-scoped; releasing it here is what makes "background
-        // audio off" stop when the service goes away. `peek()` is mandatory: `get()`
-        // would *create* a player while the service is being destroyed (audit).
-        PlaybackEngineHolder.peek()?.release()
+        // The engine is process-scoped. `peek()` is mandatory: `get()` would *create*
+        // a player while the service is being destroyed (audit R2-01).
+        //
+        // Ownership (audit round 4): the service must not release an engine that is
+        // still playing, because the activity may still be showing it. Releasing here
+        // would leave the player screen bound to a released player. When playback is
+        // idle the service is the last user, so it releases the engine and any effects.
+        val holder = PlaybackEngineHolder.peek()
+        if (holder != null && !holder.isPlaying()) {
+            holder.release()
+        }
         super.onDestroy()
     }
 
