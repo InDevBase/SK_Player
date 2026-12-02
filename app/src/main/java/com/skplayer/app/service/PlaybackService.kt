@@ -64,31 +64,47 @@ class PlaybackService : MediaSessionService() {
         val built = runCatching { buildSession() }
         if (built.isFailure) {
             android.util.Log.e(TAG, "playback session could not start", built.exceptionOrNull())
-            // R9-05: a failed start must not leave the engine flagged as service-owned.
+            // R10-01: a failed construction must not leave a claim behind, and it must not take
+            // the engine away from another owner. dropOwnership() detaches only this service's
+            // key, and the policy decides whether anybody else still needs the engine.
             dropOwnership()
             stopSelf()
-        } else {
-            // buildSession() has just created (or found) the engine; claim that instance.
-            PlaybackEngineHolder.peek()?.let { holder ->
-                ownedHolder = holder
-                holder.attach(serviceOwnerKey)
-                holder.setServiceActive(true)
-            }
         }
     }
 
-    /** Releases this service's ownership of the engine without touching other owners. */
+    /**
+     * Releases this service's ownership claim. Deliberately the **only** place the service
+     * touches ownership state: it detaches exactly its own key and never reaches for another
+     * engine through `peek()`.
+     */
     private fun dropOwnership() {
         val holder = ownedHolder ?: return
         ownedHolder = null
-        if (!holder.isClosed()) {
-            holder.detach(serviceOwnerKey)
-            holder.setServiceActive(false)
+        if (holder.isClosed()) return
+        holder.detach(serviceOwnerKey)
+        holder.detachService(serviceOwnerKey)
+        // Only this service was using it? Then stop the engine here instead of leaking it.
+        if (PlaybackOwnershipPolicy.decide(
+                serviceActive = false,
+                activitiesAttached = holder.ownerCount(),
+                isPlaying = holder.isPlaying(),
+            ) != PlaybackOwnershipPolicy.Release.KEEP && !holder.isClosed()
+        ) {
+            runCatching { holder.backend.exoPlayer.pause() }
+            holder.release()
         }
     }
 
+    /**
+     * Builds the session over the process engine and claims **that exact instance** (R10-01).
+     * The claim happens here, at construction time, so the destroy path never has to guess with
+     * `peek()` which engine the service was serving.
+     */
     private fun buildSession() {
         val holder = PlaybackEngineHolder.get(this)
+        ownedHolder = holder
+        holder.attach(serviceOwnerKey)
+        holder.attachService(serviceOwnerKey)
         val openAppIntent = PendingIntent.getActivity(
             this,
             0,
@@ -125,37 +141,14 @@ class PlaybackService : MediaSessionService() {
             release()
             mediaSession = null
         }
-        // The engine is process-scoped. `peek()` is mandatory: `get()` would *create*
-        // a player while the service is being destroyed (audit R2-01).
+        // R10-01: no `peek()` fallback — the service acts only on the instance it claimed while
+        // constructing the session, so a dying service can never destroy a player that belongs
+        // to the activity or to a service instance that is starting up.
         //
-        // Ownership (audit round 4): the service must not release an engine that is
-        // still playing, because the activity may still be showing it. Releasing here
-        // would leave the player screen bound to a released player. When playback is
-        // idle the service is the last user, so it releases the engine and any effects.
-        val holder = ownedHolder ?: PlaybackEngineHolder.peek()
-        if (holder != null) {
-            // Drop this service's claim first, so the decision below counts the owners that
-            // remain rather than this dying service.
-            ownedHolder = null
-            if (!holder.isClosed()) {
-                holder.detach(serviceOwnerKey)
-                holder.setServiceActive(false)
-            }
-            when (PlaybackOwnershipPolicy.decide(
-                serviceActive = holder.isOwner(serviceOwnerKey),
-                activitiesAttached = holder.ownerCount(),
-                isPlaying = holder.isPlaying(),
-            )) {
-                PlaybackOwnershipPolicy.Release.KEEP -> Unit
-                // R9-02: pausing alone left an engine, an equalizer and its audio session alive
-                // with nobody owning them. Pause first (never leave orphan sound), then release.
-                PlaybackOwnershipPolicy.Release.PAUSE -> {
-                    runCatching { holder.backend.exoPlayer.pause() }
-                    if (!holder.isClosed()) holder.release()
-                }
-                PlaybackOwnershipPolicy.Release.RELEASE -> if (!holder.isClosed()) holder.release()
-            }
-        }
+        // R11-01: this used to repeat the detach-and-decide sequence that dropOwnership()
+        // already implements. Two copies of an ownership teardown is exactly how the earlier
+        // bugs reappear, so destruction now delegates to the single helper.
+        dropOwnership()
         super.onDestroy()
     }
 

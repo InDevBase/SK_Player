@@ -53,10 +53,18 @@ class PlaybackEngineHolder private constructor(context: Context) {
     @Volatile
     private var audioOffsetMs: Long = 0L
 
-    /** True while a MediaSessionService holds this engine. */
-    @Volatile
-    var serviceActive: Boolean = false
-        private set
+    /**
+     * Services currently serving this engine, keyed by service instance (audit R13-01).
+     *
+     * A single boolean could not tell two service instances apart: when an old instance was
+     * destroyed late, its `setServiceActive(false)` cleared the flag of the instance that had
+     * already replaced it, and the policy then treated a live service as gone.
+     */
+    private val serviceOwners = OwnerRegistry()
+
+    /** True while any MediaSessionService instance holds this engine. */
+    val serviceActive: Boolean
+        get() = !serviceOwners.isEmpty()
 
     /** @return true when this call attached [key]. */
     fun attach(key: Any): Boolean = owners.attach(key)
@@ -68,9 +76,13 @@ class PlaybackEngineHolder private constructor(context: Context) {
 
     fun isOwner(key: Any): Boolean = owners.contains(key)
 
-    fun setServiceActive(active: Boolean) {
-        serviceActive = active
-    }
+    /** @return true when this call was the one that registered [key] as a service owner. */
+    fun attachService(key: Any): Boolean = serviceOwners.attach(key)
+
+    /** @return true when [key] really was a service owner and is now removed. */
+    fun detachService(key: Any): Boolean = serviceOwners.detach(key)
+
+    fun isServiceOwner(key: Any): Boolean = serviceOwners.contains(key)
 
     val equalizer = PlatformEqualizer(appContext)
 
@@ -121,6 +133,7 @@ class PlaybackEngineHolder private constructor(context: Context) {
      */
     fun release() {
         owners.clear()
+        serviceOwners.clear()
         synchronized(LOCK) {
             if (closed) return
             closed = true

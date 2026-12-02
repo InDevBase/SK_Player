@@ -31,6 +31,7 @@ jobs:
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           python3 tools/check_16kb.py "$APK"
+          python3 tools/check_no_experimental_native.py "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -3
       - name: Upload reports

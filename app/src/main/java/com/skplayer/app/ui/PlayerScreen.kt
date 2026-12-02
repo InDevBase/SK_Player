@@ -3123,7 +3123,13 @@ fun PlayerScreen(
     if (settingsOpen) {
             PlayerSettingsSheet(
                 backgroundAudio = BackgroundPlayback.isEnabled(context),
-                onBackgroundAudio = { enabled -> BackgroundPlayback.setEnabled(context, enabled) },
+                onBackgroundAudio = { enabled ->
+                    BackgroundPlayback.setEnabled(context, enabled)
+                    // R12-01: the manifest declares POST_NOTIFICATIONS but nothing ever asked
+                    // for it, so on Android 13+ the media notification could be withheld while
+                    // the service ran. Ask at the moment the user opts in, never at launch.
+                    if (enabled) requestNotificationPermissionOnce(context)
+                },
                 speed = speed,
                 onSpeed = { speed = it },
                 subtitleEnabled = subtitleEnabled,
@@ -4562,4 +4568,35 @@ private fun ActionPill(label: String, onClick: () -> Unit) {
     ) {
         Text(label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
+}
+
+/**
+ * Asks for the runtime notification permission the first time background audio is enabled
+ * (R12-01). Only ever triggered by the user's own opt-in, never at launch.
+ */
+private fun requestNotificationPermissionOnce(context: android.content.Context) {
+    if (android.os.Build.VERSION.SDK_INT < 33) return
+    val activity = context.findActivity() ?: return
+    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+        activity,
+        android.Manifest.permission.POST_NOTIFICATIONS,
+    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    if (granted) return
+    androidx.core.app.ActivityCompat.requestPermissions(
+        activity,
+        arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+        NOTIFICATION_PERMISSION_REQUEST,
+    )
+}
+
+private const val NOTIFICATION_PERMISSION_REQUEST = 4711
+
+/** The activity behind a Compose [android.content.Context] wrapper, if there is one. */
+private fun android.content.Context.findActivity(): android.app.Activity? {
+    var current: android.content.Context? = this
+    while (current is android.content.ContextWrapper) {
+        if (current is android.app.Activity) return current
+        current = current.baseContext
+    }
+    return current as? android.app.Activity
 }
