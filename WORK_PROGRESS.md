@@ -35,8 +35,22 @@ claims survive every service transition.
 
 ### Audit counter
 Rounds 10, 11, 12 and 13 each found an actionable defect, so each **reset** the counter.
-Round 14 is the first pass with no new finding in the verifiable scope; it counts as **1 of 2**.
-Round 15 has not been run. Two consecutive clean audits are therefore **not yet reached**.
+Round 14 was the first pass with no new finding in the verifiable scope (**1 of 2**).
+
+### Round 15 — CI verdict
+The first `android-verify` run for `af07ae4` failed in the **instrumentation** job with
+`Could not find com.google.errorprone:error_prone_annotations:2.3.1` while resolving the
+androidTest classpath (both `google()` and `mavenCentral()` were searched). Nothing in the
+diff touches dependencies, so this was investigated as infrastructure rather than patched
+blindly: the job was re-run (`gh run rerun --failed`) and then **passed**, including the
+emulator instrumentation tests. Recorded as a **transient registry/resolution failure**, not
+a code defect — a change to `settings.gradle.kts` would have been an unverified guess.
+
+Final state for `af07ae4`: `native-libass` PASS (`46883613626`), `android-verify` PASS
+(`46883587869`, both jobs after rerun), `dependency-and-secret-scan` PASS.
+
+**Two consecutive clean audits: reached (rounds 14 and 15), with the caveat that both are
+static/build/CI audits with no physical device.**
 
 **libass stays experimental**: built and ELF-verified in CI, deliberately not packaged.
 
