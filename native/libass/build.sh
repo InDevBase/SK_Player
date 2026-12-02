@@ -32,7 +32,12 @@ export STRIP="$TOOLCHAIN/bin/llvm-strip"
 export CFLAGS="-O2 -fPIC -DANDROID -D__ANDROID_API__=${API}"
 export LDFLAGS="-Wl,-z,max-page-size=16384"
 
-WORK="$(mktemp -d)"
+# Bounded parallelism: meson/ninja default to `nproc`, which OOMs a 4 GB CI runner
+# during the harfbuzz unit; 4 keeps the build deterministic and inside its budget.
+JOBS="${JOBS:-4}"
+# A stable work directory lets CI cache the pinned tarballs and the extracted trees.
+WORK="${SK_LIBASS_CACHE:-$(mktemp -d)}"
+mkdir -p "$WORK"
 # The cross file must carry absolute compiler paths: the NDK toolchain is not on PATH.
 CROSS_FILE="$WORK/meson-$ABI.ini"
 cat > "$CROSS_FILE" <<INI
@@ -68,7 +73,7 @@ FRIBIDI_DIR=$(fetch "fribidi" "$FRIBIDI_URL" "$FRIBIDI_SHA256" "fribidi-$FRIBIDI
 meson setup "$FRIBIDI_DIR/build-$ABI" "$FRIBIDI_DIR" \
   --cross-file "$CROSS_FILE" \
   --prefix "$PREFIX" -Ddefault_library=shared -Ddocs=false -Dtests=false
-ninja -C "$FRIBIDI_DIR/build-$ABI" install
+ninja -j "$JOBS" -C "$FRIBIDI_DIR/build-$ABI" install
 
 # --- freetype (FTL / GPLv2) ---
 FREETYPE_DIR=$(fetch "freetype" "$FREETYPE_URL" "$FREETYPE_SHA256" "freetype-$FREETYPE_VERSION")
@@ -86,7 +91,7 @@ meson setup "$HARFBUZZ_DIR/build-$ABI" "$HARFBUZZ_DIR" \
   --prefix "$PREFIX" -Ddefault_library=shared \
   -Dfreetype=disabled -Dglib=disabled -Dgobject=disabled \
   -Dicu=disabled -Dgraphite=disabled -Dtests=disabled -Ddocs=disabled
-ninja -C "$HARFBUZZ_DIR/build-$ABI" install
+ninja -j "$JOBS" -C "$HARFBUZZ_DIR/build-$ABI" install
 
 # --- libass (ISC) ---
 LIBASS_DIR=$(fetch "libass" "$LIBASS_URL" "$LIBASS_SHA256" "libass-$LIBASS_VERSION")
