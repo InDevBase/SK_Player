@@ -63,6 +63,57 @@ gap rather than a false claim.
   not JVM-tested, and they are listed as such.
 - Production readiness is unchanged: NOT ready.
 
+## Session 9 — integration review fixes (1–5) + feature foundations
+
+Branch `develop/4.0`; `main` (`2d60862`) and the 3.5 baseline remain untouched.
+
+### The five integration findings, fixed
+
+| # | Finding | Fix | Test |
+|---|---|---|---|
+| 1 | `DisposableEffect(player)` captured the original uri/media id | The listener reads `uriNow`/`mediaIdNow` (`rememberUpdatedState`), and the failure path resolves identity from `player.currentMediaItem?.mediaId`, i.e. the actual media event, so a stale failure can neither re-prepare nor relabel the next video | `theRetryBudgetIsPerVideo…` |
+| 2 | Track restore ran right after the asynchronous `prepare()` | The snapshot is parked in `pendingRestore` and applied in `onTracksChanged`, when the new timeline's tracks exist. Subtitles **OFF** is a separate field (`subtitlesDisabled`), so an intentional OFF cannot become auto-selection — and a real track id always wins over the flag | `aSnapshotKeepsSubtitlesOffSeparate…` |
+| 3 | Decoder status never reset; label read once | Reset on every `setMedia` and on `release`; events are dropped when `player.currentMediaItem.mediaId` is not the current generation; the UI now collects `backend.decoderStatus` (`StateFlow`) so the label reacts to real changes | policy-level (ACTIVE/AVAILABLE/UNKNOWN) |
+| 4 | Retry near end / live / flapping | `startPosition(…, isLive)` never resets a live or unknown-duration stream; `RetryCoordinator` refunds the budget only after **real progress** past the failure point (3 s) and enforces a **hard ceiling of 3** automatic retries per media | `aRetryNearTheEnd…`, `reachingReadyRefunds…OnlyAfterRealProgress`, `theRetryStormCeilingHolds…` |
+| 5 | A-B repeat only existed as a policy | `AbRepeatController` drives the loop from the existing position updates (same 500 ms loop), latches the seek so one loop boundary issues **exactly one** seek, clamps marks to the media duration, persists per media under a **SHA-256** key, and is reachable from the existing More menu ("A-B repeat · Set A / Set B / A-B looping"). No new control on the deck, no redesign | `AbRepeatTest` (16 cases incl. latch, bounds, duration clamp, hashed key) |
+
+Two defects were found by self-review of this work and fixed before commit: a parked
+restore could leak onto the *next* media (now cleared on media start), and an
+explicit track id could be overridden by the OFF flag (now the id wins).
+
+### Feature foundations (verified, device-free)
+
+`docs/4.0_FEATURE_RESEARCH.md` records the practical research for subtitle sync,
+audio sync, equalizer, background playback and seek thumbnails, with the concrete
+Media3 findings (no subtitle/audio delay API in 1.4.1; `Equalizer` needs a live audio
+session; `MediaSessionService` is the documented background pattern and needs
+`media3-session` + foreground-service permissions; `MediaMetadataRetriever` is the
+dependency-free thumbnail route).
+
+Implemented and unit-tested here:
+
+| Module | What it fixes in place | Tests |
+|---|---|---|
+| `playback/SyncOffset.kt` | offset clamped to ±5 s, quantised to 50 ms, `0` = off; `shiftCue`/`isCueVisible` are exactly what a subtitle-decoder wrapper needs; hashed per-media keys | 5 |
+| `playback/EqualizerModel.kt` | five bands, six presets, ±12 dB clamp, "Custom" state, nearest-band mapping to real device bands, `isFlat` so a no-op effect is skipped | 4 |
+| `playback/ThumbnailPolicy.kt` | stable frame grid, ≤120 frames and 16 MB, interval coarsening for long films, refusal on live timelines, hashed keys | 5 |
+
+### Verified
+
+- `testDebugUnitTest`: **227 tests, 0 failures** (204 → 227).
+- `lintDebug`: **0 errors, 0 warnings** (24 informational).
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+  assembleRelease`: **BUILD SUCCESSFUL** (`verification/4.0-integration-build.log`).
+- Debug APK 19,631,297 B `0f55e6e9…`; release unsigned 13,791,910 B `3f3c921b…`;
+  androidTest unchanged 1,061,289 B. `artifacts/4.0/SHA256SUMS.txt`.
+
+### Still BLOCKED / not started
+
+Device-only: subtitle/audio offset application, equalizer effect on a real session,
+thumbnail extraction latency and memory, A-B loop feel, decoder fallback and HDR.
+Background playback + MediaSession is **not started** on purpose: it moves the player
+into a service (largest lifecycle change in 4.0) and its acceptance is device-only.
+
 ## Session 8 — next safe milestone: A-B repeat policy (P4 slice)
 
 Chosen over P2 (subtitles) and P3 (audio) **for a reason, not for convenience**:

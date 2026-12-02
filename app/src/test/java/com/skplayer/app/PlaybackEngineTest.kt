@@ -390,16 +390,81 @@ class PlaybackEngineTest {
     }
 
     @Test
-    fun reachingReadyRefundsTheRetryBudget() {
+    fun reachingReadyRefundsTheRetryBudgetOnlyAfterRealProgress() {
         val coordinator = RetryCoordinator()
         val networkFailure = PlaybackFailureClassifier.classify(
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
         )
         coordinator.onMediaStart("v")
-        assertEquals(PlaybackRetry.Action.Retry, coordinator.onFailure("v", networkFailure))
-        // Playback recovered; a later, unrelated failure gets its own retry.
-        coordinator.onPlaybackReady()
-        assertEquals(PlaybackRetry.Action.Retry, coordinator.onFailure("v", networkFailure))
+        assertEquals(
+            PlaybackRetry.Action.Retry,
+            coordinator.onFailure("v", networkFailure, positionMs = 10_000L),
+        )
+        // READY at the same position is the signature of a READY/error flap: it must
+        // not refund the budget, or the retry would loop forever (audit item 4).
+        coordinator.onPlaybackReady(10_000L)
+        assertEquals(
+            PlaybackRetry.Action.GiveUp,
+            coordinator.onFailure("v", networkFailure, positionMs = 10_000L),
+        )
+
+        // Real progress past the failure point does refund it.
+        val recovered = RetryCoordinator()
+        recovered.onMediaStart("v")
+        recovered.onFailure("v", networkFailure, positionMs = 10_000L)
+        recovered.onPlaybackReady(20_000L)
+        assertEquals(
+            PlaybackRetry.Action.Retry,
+            recovered.onFailure("v", networkFailure, positionMs = 20_000L),
+        )
+    }
+
+    @Test
+    fun theRetryStormCeilingHoldsWhateverTheFlapping() {
+        val coordinator = RetryCoordinator()
+        val networkFailure = PlaybackFailureClassifier.classify(
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        )
+        coordinator.onMediaStart("v")
+        var retries = 0
+        var position = 0L
+        repeat(20) {
+            // Each cycle "recovers" slightly further so the budget would refund.
+            position += RetryCoordinator.PROGRESS_MS + 1_000L
+            coordinator.onPlaybackReady(position)
+            if (coordinator.onFailure("v", networkFailure, position) == PlaybackRetry.Action.Retry) {
+                retries++
+            }
+        }
+        assertEquals(RetryCoordinator.MAX_TOTAL_ATTEMPTS, retries)
+        assertEquals(0, coordinator.attemptsFor())
+    }
+
+    @Test
+    fun aRetryNearTheEndDoesNotRestartAPlayablePosition() {
+        // A video that fails 1 s before the end restarts from 0 (that position would
+        // fire ENDED immediately), but a live stream keeps its position.
+        val nearEnd = PlaybackTransition.capture(599_000L, playing = true, speed = 1f)
+        assertEquals(0L, nearEnd.startPosition(durationMs = 600_000L))
+        assertEquals(599_000L, nearEnd.startPosition(durationMs = 600_000L, isLive = true))
+        // Unknown duration (live HLS) must never be reset either.
+        assertEquals(599_000L, nearEnd.startPosition(durationMs = 0L))
+    }
+
+    @Test
+    fun aSnapshotKeepsSubtitlesOffSeparateFromAutoSelection() {
+        val off = PlaybackTransition.capture(
+            1_000L,
+            playing = true,
+            speed = 1f,
+            textTrackId = null,
+            subtitlesDisabled = true,
+        )
+        assertTrue("an explicit OFF must survive a re-prepare", off.subtitlesDisabled)
+        assertNull(off.textTrackId)
+
+        val auto = PlaybackTransition.capture(1_000L, playing = true, speed = 1f)
+        assertFalse("no decision yet is not the same as OFF", auto.subtitlesDisabled)
     }
 
     @Test

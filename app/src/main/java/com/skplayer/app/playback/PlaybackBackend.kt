@@ -105,6 +105,13 @@ data class PlaybackSnapshot(
     val audioTrackId: String? = null,
     val textTrackId: String? = null,
     val subtitleUri: String? = null,
+    /**
+     * Subtitles were explicitly turned OFF, which is a different state from "no
+     * track was selected yet" (audit item 2). Without this a restore could not
+     * tell an intentional OFF from an automatic selection and would silently
+     * turn subtitles back on.
+     */
+    val subtitlesDisabled: Boolean = false,
 ) {
     /**
      * Where a re-prepare should start.
@@ -112,8 +119,15 @@ data class PlaybackSnapshot(
      * A position inside the last few seconds would immediately fire `ENDED`, so it
      * restarts from the beginning instead of pretending to resume.
      */
-    fun startPosition(durationMs: Long, tailMs: Long = 3_000L): Long {
+    fun startPosition(
+        durationMs: Long,
+        tailMs: Long = 3_000L,
+        isLive: Boolean = false,
+    ): Long {
         val position = positionMs.coerceAtLeast(0L)
+        // A live stream has no end to fall off, and its position is not
+        // comparable with a stale duration: never reset it (audit item 4).
+        if (isLive) return position
         if (durationMs <= 0L) return position
         if (position >= durationMs - tailMs) return 0L
         return position.coerceAtMost(durationMs)
@@ -129,6 +143,7 @@ object PlaybackTransition {
         audioTrackId: String? = null,
         textTrackId: String? = null,
         subtitleUri: String? = null,
+        subtitlesDisabled: Boolean = false,
     ): PlaybackSnapshot = PlaybackSnapshot(
         positionMs = positionMs.coerceAtLeast(0L),
         playing = playing,
@@ -136,6 +151,7 @@ object PlaybackTransition {
         audioTrackId = audioTrackId,
         textTrackId = textTrackId,
         subtitleUri = subtitleUri,
+        subtitlesDisabled = subtitlesDisabled,
     )
 }
 
@@ -147,37 +163,72 @@ object PlaybackTransition {
  * This is production code — `PlayerScreen` delegates to it — so the regression
  * tests exercise the real path, not a copy of it.
  */
-class RetryCoordinator(private val maxAttempts: Int = PlaybackRetry.MAX_AUTOMATIC_ATTEMPTS) {
+class RetryCoordinator(
+    private val maxAttempts: Int = PlaybackRetry.MAX_AUTOMATIC_ATTEMPTS,
+    private val maxTotalAttempts: Int = MAX_TOTAL_ATTEMPTS,
+) {
 
     private var mediaId: String? = null
     private var attempts = 0
+    private var totalAttempts = 0
+    private var lastFailurePositionMs = -1L
 
-    /** Call for every media load; a new id resets the attempt budget. */
+    /** Call for every media load; a new id resets every budget. */
     fun onMediaStart(id: String) {
         if (mediaId != id) {
             mediaId = id
             attempts = 0
+            totalAttempts = 0
+            lastFailurePositionMs = -1L
         }
     }
 
-    /** Call when playback reaches READY so a later, unrelated failure gets its own retry. */
-    fun onPlaybackReady() {
-        attempts = 0
+    /**
+     * Refunds the per-failure budget only when playback actually moved past the
+     * point where it failed (audit item 4). A READY that arrives at the same
+     * position — the signature of a repeated READY/error flap — must not refund,
+     * or the retry would loop forever.
+     */
+    fun onPlaybackReady(positionMs: Long) {
+        if (lastFailurePositionMs >= 0 && positionMs > lastFailurePositionMs + PROGRESS_MS) {
+            attempts = 0
+            lastFailurePositionMs = -1L
+        }
     }
 
     /** 0 for the first failure of the current media, 1 after one automatic retry. */
     fun attemptsFor(): Int = attempts
 
+    /** How many automatic retries this media has used in total (storm guard). */
+    fun totalAttemptsFor(): Int = totalAttempts
+
     /**
-     * Decides what to do with [failure] that happened for [id].
+     * Decides what to do with [failure] that happened for [id] at [positionMs].
      *
      * A failure whose id no longer matches the current media is discarded: the
      * queue already moved on, and re-preparing would hijack the new video.
      */
-    fun onFailure(id: String, failure: PlaybackFailure): PlaybackRetry.Action {
+    fun onFailure(
+        id: String,
+        failure: PlaybackFailure,
+        positionMs: Long = 0L,
+    ): PlaybackRetry.Action {
         if (id != mediaId) return PlaybackRetry.Action.GiveUp
+        if (totalAttempts >= maxTotalAttempts) return PlaybackRetry.Action.GiveUp
         val action = PlaybackRetry.next(failure, attempts)
-        if (action == PlaybackRetry.Action.Retry) attempts++
+        if (action == PlaybackRetry.Action.Retry) {
+            attempts++
+            totalAttempts++
+            lastFailurePositionMs = positionMs
+        }
         return action
+    }
+
+    companion object {
+        /** Hard ceiling per media item, whatever the failure pattern looks like. */
+        const val MAX_TOTAL_ATTEMPTS = 3
+
+        /** Playback must advance this far past a failure to count as recovered. */
+        const val PROGRESS_MS = 3_000L
     }
 }

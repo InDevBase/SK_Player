@@ -1,17 +1,19 @@
 package com.skplayer.app.playback
 
+import java.security.MessageDigest
+
 /**
  * A-B repeat: loop a chosen segment of one video (master plan P4).
  *
  * Pure on purpose: the player asks [AbRepeatState] where to seek, so the loop
- * policy is unit tested instead of being discovered on a phone. Nothing here
- * touches the engine, and no engine feature is claimed.
+ * policy is unit tested instead of being discovered on a phone.
  *
  * Rules:
  * - A mark alone does nothing; the loop starts only when both marks exist and
  *   A is strictly before B.
- * - A segment shorter than [MIN_SEGMENT_MS] is refused: a two-frame loop strobes
- *   and is never what a user asked for.
+ * - A segment shorter than [MIN_SEGMENT_MS] is refused: a two-frame loop strobes.
+ * - A mark is clamped to the media duration, so a stray tap near the end cannot
+ *   create a segment that can never be reached (audit item 5).
  * - The end-of-segment test has a small tolerance so a seek that lands a frame
  *   past B still loops instead of falling out of the segment.
  */
@@ -23,15 +25,16 @@ data class AbRepeatState(
         get() = aMs != null && bMs != null && (bMs!! - aMs!!) >= MIN_SEGMENT_MS
 
     /** Sets A and clears B: a new segment always starts from a clean pair. */
-    fun markA(positionMs: Long): AbRepeatState = AbRepeatState(aMs = positionMs.coerceAtLeast(0L), bMs = null)
+    fun markA(positionMs: Long, durationMs: Long = 0L): AbRepeatState =
+        AbRepeatState(aMs = positionMs.coerceIn(0L, maxPosition(durationMs)), bMs = null)
 
     /**
      * Sets B. Refused (state unchanged) when it would create a segment shorter
      * than [MIN_SEGMENT_MS], so a mis-tap cannot produce an unusable loop.
      */
-    fun markB(positionMs: Long): AbRepeatState {
+    fun markB(positionMs: Long, durationMs: Long = 0L): AbRepeatState {
         val a = aMs ?: return this
-        val b = positionMs.coerceAtLeast(0L)
+        val b = positionMs.coerceIn(0L, maxPosition(durationMs))
         if (b - a < MIN_SEGMENT_MS) return this
         return AbRepeatState(aMs = a, bMs = b)
     }
@@ -40,7 +43,7 @@ data class AbRepeatState(
 
     /**
      * The target position for [positionMs], or null when no seek is due.
-     * Called on every position update, so it must stay allocation-free and cheap.
+     * Called on every position update, so it stays allocation-free and cheap.
      */
     fun loopTarget(positionMs: Long): Long? {
         if (!isActive) return null
@@ -50,17 +53,21 @@ data class AbRepeatState(
             // Overshoot tolerance absorbs the delay between the position update and
             // the seek actually being applied.
             positionMs >= b - END_TOLERANCE_MS -> a
-            positionMs < a - END_TOLERANCE_MS -> null
+            // Before the segment starts (e.g. the user seeked out of it) or inside
+            // the segment: nothing to do.
             else -> null
         }
     }
 
-    /** What the button/should-shows: "Set A", "Set B", "Looping". */
+    /** What the menu entry shows: "Set A", "Set B", "A-B looping". */
     fun label(): String = when {
         isActive -> "A-B looping"
         aMs == null -> "Set A"
         else -> "Set B"
     }
+
+    private fun maxPosition(durationMs: Long): Long =
+        if (durationMs > 0L) durationMs - END_TOLERANCE_MS else Long.MAX_VALUE
 
     companion object {
         /** Anything shorter than this is a strobe, not a loop. */
@@ -71,9 +78,18 @@ data class AbRepeatState(
     }
 }
 
-/** Persistence key for a segment, per media id, so a loop does not leak to the next video. */
+/**
+ * Persistence for the loop, per media.
+ *
+ * The key is a SHA-256 of the media id — the same rule the playback history uses
+ * (`data/HistoryKeys.kt`) — so a file path or a stream URL never becomes a
+ * preference name (audit item 5).
+ */
 object AbRepeatKeys {
-    fun forMedia(mediaId: String): String = "ab:$mediaId"
+    fun forMedia(mediaId: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(mediaId.toByteArray())
+        return "ab_" + digest.joinToString("") { "%02x".format(it) }.take(32)
+    }
 
     /** Encodes a segment as `a-b`, or "" for none. */
     fun encode(state: AbRepeatState): String {
@@ -90,5 +106,74 @@ object AbRepeatKeys {
         val b = parts[1].toLongOrNull() ?: return AbRepeatState()
         val state = AbRepeatState(aMs = a.coerceAtLeast(0L), bMs = b.coerceAtLeast(0L))
         return if (state.isActive) state else AbRepeatState()
+    }
+}
+
+/**
+ * Drives the loop from the player's position updates (audit item 5).
+ *
+ * Two things this exists to prevent:
+ * - **Repeated pending seeks.** A position update can arrive several times before
+ *   the seek is applied; without a latch the player would issue the same seek
+ *   again and again and stutter.
+ * - **Unbounded segments.** Marks are clamped to the real duration, and the
+ *   controller is reset on every media change so a loop never leaks to the next
+ *   video.
+ */
+class AbRepeatController {
+
+    private var current = AbRepeatState()
+    private var seekPending = false
+
+    fun state(): AbRepeatState = current
+
+    val isActive: Boolean get() = current.isActive
+
+    /** Loads a persisted segment for the media that is starting. */
+    fun restore(state: AbRepeatState) {
+        current = state
+        seekPending = false
+    }
+
+    fun setA(positionMs: Long, durationMs: Long): AbRepeatState {
+        current = current.markA(positionMs, durationMs)
+        seekPending = false
+        return current
+    }
+
+    fun setB(positionMs: Long, durationMs: Long): AbRepeatState {
+        current = current.markB(positionMs, durationMs)
+        seekPending = false
+        return current
+    }
+
+    fun clear(): AbRepeatState {
+        current = current.clear()
+        seekPending = false
+        return current
+    }
+
+    /** One tap of the menu entry: A → B → clear. Returns the new state. */
+    fun cycle(positionMs: Long, durationMs: Long): AbRepeatState = when {
+        !current.isActive && current.aMs == null -> setA(positionMs, durationMs)
+        !current.isActive -> setB(positionMs, durationMs)
+        else -> clear()
+    }
+
+    /**
+     * Called for every position update. Returns the seek target exactly once per
+     * loop boundary: the latch is released when the seek lands inside the segment.
+     */
+    fun onPosition(positionMs: Long): Long? {
+        if (seekPending) {
+            val b = current.bMs
+            if (b == null || positionMs < b - AbRepeatState.END_TOLERANCE_MS) {
+                seekPending = false
+            }
+            return null
+        }
+        val target = current.loopTarget(positionMs) ?: return null
+        seekPending = true
+        return target
     }
 }

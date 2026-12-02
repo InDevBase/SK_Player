@@ -17,6 +17,7 @@ import android.os.Looper
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Rational
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberUpdatedState
 import android.view.LayoutInflater
 import android.widget.FrameLayout
@@ -183,6 +184,8 @@ import com.skplayer.app.ScreenshotStore
 import com.skplayer.app.data.PlaybackHistory
 import com.skplayer.app.data.PlaybackSession
 import com.skplayer.app.data.UriSafety
+import com.skplayer.app.playback.AbRepeatController
+import com.skplayer.app.playback.AbRepeatKeys
 import com.skplayer.app.playback.CodecProbe
 import com.skplayer.app.playback.DecoderPolicy
 import com.skplayer.app.playback.DecoderStateKind
@@ -191,6 +194,7 @@ import com.skplayer.app.playback.DecoderRequest
 import com.skplayer.app.playback.Media3Backend
 import com.skplayer.app.playback.PlaybackFailureClassifier
 import com.skplayer.app.playback.PlaybackRetry
+import com.skplayer.app.playback.PlaybackSnapshot
 import com.skplayer.app.playback.PlaybackTransition
 import com.skplayer.app.playback.RetryCoordinator
 import com.skplayer.app.formatDuration
@@ -288,10 +292,36 @@ fun PlayerScreen(
     var buffering by remember { mutableStateOf(false) }
     var prepared by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
-    // Audit E02: the retry budget is bound to the media it belongs to, so a late
-    // failure from the previous video can never re-prepare the next one.
-    val retryCoordinator = remember { RetryCoordinator() }
+    // Audit item 1: the listener below is registered once, so it must read the
+    // *current* uri/mac id through state, never a value captured at composition.
+    val uriNow by rememberUpdatedState(uri)
     val currentMediaId = uri.toString()
+    val mediaIdNow by rememberUpdatedState(currentMediaId)
+    // Audit item 2: track ids are only valid once the new timeline exists, so a
+    // re-prepare parks its snapshot here and it is applied in onTracksChanged.
+    var pendingRestore by remember { mutableStateOf<PlaybackSnapshot?>(null) }
+    // Audit E02: the retry budget is bound to the media it belongs to.
+    val retryCoordinator = remember { RetryCoordinator() }
+    // A-B repeat (P4, audit item 5): the controller owns the loop policy, bounds and
+    // the pending-seek latch; the screen only feeds positions and persists the
+    // segment per media under a hashed key.
+    val abRepeat = remember { AbRepeatController() }
+    var abLabel by remember(uri) { mutableStateOf("Set A") }
+    fun abPrefs() = context.getSharedPreferences("sk_player_ab_repeat", Context.MODE_PRIVATE)
+    fun loadAbRepeat(mediaId: String) {
+        abRepeat.restore(
+            AbRepeatKeys.decode(abPrefs().getString(AbRepeatKeys.forMedia(mediaId), null)),
+        )
+        abLabel = abRepeat.state().label()
+    }
+    fun cycleAbRepeat() {
+        val state = abRepeat.cycle(player.currentPosition, player.duration.coerceAtLeast(0L))
+        abLabel = state.label()
+        val store = abPrefs().edit()
+        val key = AbRepeatKeys.forMedia(uriNow.toString())
+        if (state.isActive) store.putString(key, AbRepeatKeys.encode(state)) else store.remove(key)
+        store.apply()
+    }
     var durationMs by remember { mutableStateOf(0L) }
     var positionMs by remember { mutableStateOf(0L) }
     var bufferedMs by remember { mutableStateOf(0L) }
@@ -346,19 +376,15 @@ fun PlayerScreen(
     // 4.0: what this device can actually do with the current stream. Probed off
     // the main thread once per format; purely informational, so the app never
     // offers a decoder mode it cannot honour.
-    // Audit E05: separate what the engine *reported* from what the app *predicts*.
-    // E04: the MediaCodecList walk runs off the main thread, once; the UI only ever
-    // reads the cached snapshot.
-    var decoderLabel by remember(uri) { mutableStateOf<String?>(null) }
+    // Audit item 3: the label follows the engine's real decoder state through the
+    // backend flow, so a decoder change (or a reset on media replacement) is
+    // reflected instead of being read once.
+    val activeDecoderStatus by backend.decoderStatus.collectAsState()
+    var predictedDecoderLabel by remember(uri) { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { runCatching { CodecProbe.prefetch() } }
     }
-    LaunchedEffect(videoFormat, videoWidth, videoHeight, prepared) {
-        val active = backend.activeDecoder()
-        if (active.kind == DecoderStateKind.ACTIVE) {
-            decoderLabel = active.label()
-            return@LaunchedEffect
-        }
+    LaunchedEffect(videoFormat, videoWidth, videoHeight) {
         val format = videoFormat ?: return@LaunchedEffect
         val transfer = format.colorInfo?.colorTransfer
         val request = DecoderRequest(
@@ -367,13 +393,20 @@ fun PlayerScreen(
             height = videoHeight,
             tenBit = transfer == C.COLOR_TRANSFER_ST2084 || transfer == C.COLOR_TRANSFER_HLG,
         )
-        decoderLabel = withContext(Dispatchers.IO) {
+        predictedDecoderLabel = withContext(Dispatchers.IO) {
             runCatching {
                 val capabilities = CodecProbe.cachedOrNull().orEmpty()
                 val decision = DecoderPolicy.decide(request, capabilities)
                 DecoderStatusClassifier.available(decision, format.sampleMimeType)?.label()
             }.getOrNull()
         }
+    }
+    // An ACTIVE decoder always wins; otherwise the prediction is shown, labelled as
+    // such, and "not reported yet" when neither is known.
+    val decoderLabel: String? = when (activeDecoderStatus.kind) {
+        DecoderStateKind.ACTIVE -> activeDecoderStatus.label()
+        DecoderStateKind.AVAILABLE -> activeDecoderStatus.label()
+        DecoderStateKind.UNKNOWN -> predictedDecoderLabel
     }
     var audioFormat by remember { mutableStateOf<Format?>(null) }
     var fileSizeBytes by remember { mutableStateOf(0L) }
@@ -835,6 +868,10 @@ fun PlayerScreen(
         lastLoadedUri = key
         // E02: a new media item resets the retry budget for that item only.
         retryCoordinator.onMediaStart(key)
+        // A parked restore belongs to the media that failed; a new media must not
+        // receive it (self-review finding).
+        pendingRestore = null
+        loadAbRepeat(key)
         // A new video always starts with its controls visible.
         if (!sameVideo) controlsVisible = true
         if (!sameVideo) {
@@ -1033,9 +1070,6 @@ fun PlayerScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Audit E02: capture the *real* state — playWhenReady, speed, position, audio
-    // track, subtitle track and the external subtitle file — instead of
-    // `playing = true, speed = 1f`.
     val reprepareCurrent by rememberUpdatedState<() -> Unit> {
         val snapshot = PlaybackTransition.capture(
             positionMs = player.currentPosition,
@@ -1044,19 +1078,24 @@ fun PlayerScreen(
             audioTrackId = selectedTrackId(C.TRACK_TYPE_AUDIO),
             textTrackId = selectedTrackId(C.TRACK_TYPE_TEXT),
             subtitleUri = subtitleUri?.toString(),
+            // Audit item 2: subtitle OFF is preserved as its own state, so the
+            // restore cannot turn an intentional OFF back into auto-selection.
+            subtitlesDisabled = !subtitleEnabled,
         )
         val externalSubtitle = snapshot.subtitleUri?.let { Uri.parse(it) }
-        player.setMediaItem(
-            buildItem(uri, externalSubtitle),
-            snapshot.startPosition(player.duration),
+        // Audit item 4: never reset a live stream, and do not restart a video that
+        // failed inside its last seconds when the timeline is unknown.
+        val startAt = snapshot.startPosition(
+            durationMs = player.duration,
+            isLive = runCatching { player.isCurrentMediaItemLive }.getOrDefault(false),
         )
+        // Audit item 2: the ids are re-applied when the new timeline reports its
+        // tracks, not immediately after the asynchronous prepare().
+        pendingRestore = snapshot
+        player.setMediaItem(buildItem(uri, externalSubtitle), startAt)
         player.prepare()
         player.setPlaybackSpeed(snapshot.speed)
         player.playWhenReady = snapshot.playing
-        // Track ids are only valid on the new timeline, so they are re-applied
-        // after the media item is set, not before.
-        restoreTrack(C.TRACK_TYPE_AUDIO, snapshot.audioTrackId)
-        restoreTrack(C.TRACK_TYPE_TEXT, snapshot.textTrackId)
     }
 
     DisposableEffect(player) {
@@ -1078,7 +1117,12 @@ fun PlayerScreen(
                 // read as one opaque string (audit E06).
                 val failure = PlaybackFailureClassifier.classify(error.errorCode)
                 // E02: the decision is bound to the media it belongs to.
-                val action = retryCoordinator.onFailure(currentMediaId, failure)
+                val failedMediaId = player.currentMediaItem?.mediaId ?: mediaIdNow
+                val action = retryCoordinator.onFailure(
+                    failedMediaId,
+                    failure,
+                    positionMs = player.currentPosition,
+                )
                 if (action == PlaybackRetry.Action.Retry) {
                     // One automatic re-prepare per video, restoring the real state.
                     reprepareCurrent()
@@ -1086,7 +1130,7 @@ fun PlayerScreen(
                     // E06: predefined sentence only — never the raw Media3 message,
                     // which can contain a URL, a file path or a provider name.
                     playbackError = failure.message(
-                        isNetwork = uri.scheme?.startsWith("http") == true,
+                        isNetwork = uriNow.scheme?.startsWith("http") == true,
                     )
                 }
             }
@@ -1111,7 +1155,7 @@ fun PlayerScreen(
                 buffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY) {
                     prepared = true
-                    retryCoordinator.onPlaybackReady()
+                    retryCoordinator.onPlaybackReady(player.currentPosition)
                     durationMs = player.duration.coerceAtLeast(0L)
                     seekable = durationMs > 0L && player.isCurrentMediaItemSeekable &&
                         !player.isCurrentMediaItemLive
@@ -1187,6 +1231,23 @@ fun PlayerScreen(
                 if (selectedAudio != null) {
                     selectedAudioLabel = trackLabel(selectedAudio.getTrackFormat(0), "Audio")
                 }
+
+                // Audit item 2: a re-prepare parks its snapshot here and the track
+                // ids are applied only now, when the new timeline has tracks.
+                // Applying them right after prepare() silently did nothing.
+                pendingRestore?.let { restore ->
+                    pendingRestore = null
+                    restoreTrack(C.TRACK_TYPE_AUDIO, restore.audioTrackId)
+                    when {
+                        // A real track id wins: it is evidence subtitles were on.
+                        restore.textTrackId != null ->
+                            restoreTrack(C.TRACK_TYPE_TEXT, restore.textTrackId)
+                        // Explicit OFF stays off; it must not become auto-selected.
+                        restore.subtitlesDisabled -> restoreTrack(C.TRACK_TYPE_TEXT, null)
+                        // Neither id nor OFF: leave the player's own selection alone.
+                        else -> Unit
+                    }
+                }
             }
         }
         player.addListener(listener)
@@ -1243,9 +1304,16 @@ fun PlayerScreen(
     LaunchedEffect(Unit) {
         while (true) {
             if (player.isPlaying) {
-                positionMs = player.currentPosition
+                val now = player.currentPosition
+                positionMs = now
                 durationMs = player.duration.coerceAtLeast(0L)
                 bufferedMs = player.bufferedPosition
+                // Audit item 5: the A-B loop runs off the same position updates the
+                // rest of the UI uses. onPosition returns a target at most once per
+                // boundary, so the seek cannot be issued repeatedly.
+                abRepeat.onPosition(now)?.let { target ->
+                    runCatching { player.seekTo(target) }
+                }
             }
             volumeMuted = runCatching {
                 audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
@@ -2232,6 +2300,8 @@ fun PlayerScreen(
                                 },
                                 onPip = { enterPip() },
                                 onAspect = { cycleAspect() },
+                                abLabel = abLabel,
+                                onAbRepeat = { cycleAbRepeat() },
                             )
                         }
                     }
@@ -2790,6 +2860,8 @@ private fun TransportMoreMenu(
     onNext: () -> Unit,
     onPip: () -> Unit,
     onAspect: () -> Unit,
+    abLabel: String,
+    onAbRepeat: () -> Unit,
 ) {
     Box {
         PlayerIconButton(
@@ -2835,6 +2907,15 @@ private fun TransportMoreMenu(
                 onClick = {
                     onExpandedChange(false)
                     onAspect()
+                },
+            )
+            // A-B repeat lives in the existing menu: no new control on the deck.
+            DropdownMenuItem(
+                text = { Text("A-B repeat · $abLabel") },
+                leadingIcon = { Icon(Icons.Filled.Repeat, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onAbRepeat()
                 },
             )
         }

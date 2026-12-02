@@ -14,6 +14,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * The Media3 (ExoPlayer 1.4.1) implementation of [PlaybackBackend].
@@ -57,14 +59,51 @@ class Media3Backend(
                 onFailure(PlaybackFailureClassifier.classify(error.errorCode))
             }
         })
-        addAnalyticsListener(object : AnalyticsListener {
+    }
+
+    override val name: String = "Media3 1.4.1"
+
+    /** The underlying player, for the existing PlayerView binding. */
+    val exoPlayer: ExoPlayer get() = player
+
+    /**
+     * The decoder state, observable so the UI reacts to real decoder changes
+     * instead of reading once (audit item 3).
+     */
+    val decoderStatus = MutableStateFlow(DecoderStatusClassifier.unknown())
+
+    /**
+     * Bumped on every media replacement and on release. Analytics callbacks that
+     * belong to an older generation are dropped, so a late event from the previous
+     * video can never label the current one.
+     */
+    private val generation = AtomicInteger(0)
+
+    @Volatile
+    private var audioDecoderName: String? = null
+
+    /** The video decoder Media3 reported as initialised, else unknown. */
+    override fun activeDecoder(): DecoderStatus = decoderStatus.value
+
+    /** Audio decoder name, for diagnostics only. */
+    fun activeAudioDecoder(): String? = audioDecoderName
+
+    /** Media id the current generation belongs to; used to drop stale events. */
+    @Volatile
+    private var generationMediaId: String? = null
+
+    init {
+        player.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoDecoderInitialized(
                 eventTime: AnalyticsListener.EventTime,
                 decoderName: String,
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long,
             ) {
-                decoder = DecoderStatusClassifier.active(
+                // Audit item 3: an event that belongs to a media item we already
+                // replaced must not label the current video.
+                if (player.currentMediaItem?.mediaId != generationMediaId) return
+                decoderStatus.value = DecoderStatusClassifier.active(
                     codecName = decoderName,
                     mimeType = currentVideoMime(),
                     capabilities = CodecProbe.cachedOrNull().orEmpty(),
@@ -77,27 +116,11 @@ class Media3Backend(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long,
             ) {
+                if (player.currentMediaItem?.mediaId != generationMediaId) return
                 audioDecoderName = decoderName
             }
         })
     }
-
-    override val name: String = "Media3 1.4.1"
-
-    /** The underlying player, for the existing PlayerView binding. */
-    val exoPlayer: ExoPlayer get() = player
-
-    @Volatile
-    private var decoder: DecoderStatus = DecoderStatusClassifier.unknown()
-
-    @Volatile
-    private var audioDecoderName: String? = null
-
-    /** The video decoder Media3 reported as initialised, else unknown. */
-    override fun activeDecoder(): DecoderStatus = decoder
-
-    /** Audio decoder name, for diagnostics only. */
-    fun activeAudioDecoder(): String? = audioDecoderName
 
     private fun currentVideoMime(): String? = runCatching {
         val tracks = player.currentTracks
@@ -120,8 +143,10 @@ class Media3Backend(
                 ),
             )
         }
-        decoder = DecoderStatusClassifier.unknown()
+        decoderStatus.value = DecoderStatusClassifier.unknown()
         audioDecoderName = null
+        generation.incrementAndGet()
+        generationMediaId = request.uri
         player.setMediaItem(builder.build(), request.startPositionMs.coerceAtLeast(0L))
         player.prepare()
     }
@@ -188,6 +213,11 @@ class Media3Backend(
     }
 
     override fun release() {
+        // Audit item 3: a released backend reports nothing as active.
+        generation.incrementAndGet()
+        generationMediaId = null
+        decoderStatus.value = DecoderStatusClassifier.unknown()
+        audioDecoderName = null
         runCatching { player.release() }
     }
 }
