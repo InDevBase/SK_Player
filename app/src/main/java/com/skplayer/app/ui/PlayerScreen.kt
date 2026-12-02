@@ -42,6 +42,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,6 +79,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
@@ -108,6 +110,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -200,10 +203,14 @@ private val GlassBorder = Color(0x1AFFFFFF)
 private val TrackDim = Color(0x3DFFFFFF)
 private val BufferedDim = Color(0x7AFFFFFF)
 
-private data class LevelIndicator(
-    val icon: ImageVector,
+/**
+ * Brightness/volume overlay state. Held in its own [androidx.compose.runtime.MutableState]
+ * and read only by [LevelHudLayer], so a gesture updates one small composable
+ * instead of recomposing the whole player (device feedback, P1).
+ */
+private data class LevelHudState(
+    val isVolume: Boolean,
     val fraction: Float,
-    val text: String? = null,
     val muted: Boolean = false,
 )
 
@@ -335,6 +342,15 @@ fun PlayerScreen(
     val density = LocalDensity.current.density
     val screenWidthDp = configuration.screenWidthDp
     val compact = screenWidthDp < 560
+    // P2: the side rails follow the window size (they are side elements and are
+    // never clipped by the transport row), while the transport row itself is
+    // sized from the width actually available (R09, BoxWithConstraints below).
+    val chrome = TransportLayout.planChrome(
+        availableWidthDp = TransportLayout.availableForScreen(screenWidthDp),
+        availableHeightDp = configuration.screenHeightDp,
+        hasPrev = hasPrev && onPlayPrev != null,
+        hasNext = hasNext && onPlayNext != null,
+    )
     // BUG08: no interactive control is smaller than the 48dp touch target.
     val controlSize = if (screenWidthDp < 640) 48.dp else 52.dp
     val sidePad = when {
@@ -369,8 +385,12 @@ fun PlayerScreen(
     var lastTapY by remember { mutableStateOf(0f) }
     var lastGestureSeekAt by remember { mutableStateOf(0L) }
     var indicator by remember { mutableStateOf<String?>(null) }
-    var brightnessLevel by remember { mutableStateOf<Float?>(null) }
-    var volumeLevel by remember { mutableStateOf<Float?>(null) }
+    // Device feedback (P1): the level HUD owns its state, and the values that
+    // decide whether a system call is needed live in plain holders so writing
+    // them never schedules a recomposition.
+    val levelHud = remember { mutableStateOf<LevelHudState?>(null) }
+    val appliedBrightness = remember { floatArrayOf(LevelGate.NOT_APPLIED) }
+    val appliedVolumeIndex = remember { intArrayOf(-1) }
     // BUG06: any in-flight drag or pinch blocks the auto-hide timer.
     var gestureActive by remember { mutableStateOf(false) }
     var insecureDismissed by rememberSaveable(uri) { mutableStateOf(false) }
@@ -405,11 +425,45 @@ fun PlayerScreen(
         if (position > 0L) PlaybackHistory.save(context, key, position)
     }
 
-    fun setBrightness(value: Float) {
+    /**
+     * P1: a window-brightness write is a WindowManager transaction. Only push it
+     * when the effective panel value really changed.
+     */
+    fun applyBrightness(value: Float) {
         val window = activity?.window ?: return
+        if (!LevelGate.shouldApplyBrightness(appliedBrightness[0], value)) return
+        val target = value.coerceIn(PlayerMath.MIN_BRIGHTNESS, 1f)
+        appliedBrightness[0] = target
         val attrs = window.attributes
-        attrs.screenBrightness = value.coerceIn(0.01f, 1f)
+        attrs.screenBrightness = target
         window.attributes = attrs
+    }
+
+    /**
+     * P1: `setStreamVolume` is a Binder call into the audio service. Only issue
+     * it when the quantised stream index actually changed.
+     */
+    fun applyVolume(value: Float) {
+        val index = LevelGate.volumeIndex(value, maxVolume)
+        if (!LevelGate.shouldApplyVolume(appliedVolumeIndex[0], index)) return
+        appliedVolumeIndex[0] = index
+        runCatching { audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0) }
+        if (value > 0f && volumeMuted) volumeMuted = false
+    }
+
+    /** Repaints the HUD only for a visible (1 %) change. */
+    fun updateLevelHud(isVolume: Boolean, fraction: Float) {
+        val shown = levelHud.value
+        val next = LevelGate.displayPercent(fraction)
+        val sameKind = shown != null && shown.isVolume == isVolume
+        if (sameKind && !LevelGate.shouldUpdateHud(LevelGate.displayPercent(shown.fraction), next)) {
+            return
+        }
+        levelHud.value = LevelHudState(
+            isVolume = isVolume,
+            fraction = fraction,
+            muted = isVolume && volumeMuted,
+        )
     }
 
     /**
@@ -426,11 +480,7 @@ fun PlayerScreen(
         return (system / 255f).coerceIn(PlayerMath.MIN_BRIGHTNESS, 1f)
     }
 
-    fun setVolumeFraction(value: Float) {
-        val index = (value * maxVolume).roundToInt().coerceIn(0, maxVolume)
-        runCatching { audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0) }
-        if (value > 0f) volumeMuted = false
-    }
+    fun setVolumeFraction(value: Float) = applyVolume(value)
 
     fun currentVolumeFraction(): Float =
         audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVolume
@@ -1345,11 +1395,13 @@ fun PlayerScreen(
                                             }
                                             2 -> {
                                                 brightnessBase = currentBrightness()
-                                                brightnessLevel = brightnessBase
+                                                appliedBrightness[0] = LevelGate.NOT_APPLIED
+                                                updateLevelHud(isVolume = false, fraction = brightnessBase)
                                             }
                                             3 -> {
                                                 volumeBase = currentVolumeFraction()
-                                                volumeLevel = volumeBase
+                                                appliedVolumeIndex[0] = -1
+                                                updateLevelHud(isVolume = true, fraction = volumeBase)
                                             }
                                         }
                                     }
@@ -1374,16 +1426,17 @@ fun PlayerScreen(
                                                 brightnessBase,
                                                 total.y / size.height,
                                             )
-                                            setBrightness(next)
-                                            brightnessLevel = next
+                                            // System call gated to real changes; HUD gated to 1 %.
+                                            applyBrightness(next)
+                                            updateLevelHud(isVolume = false, fraction = next)
                                         }
                                         3 -> {
                                             val next = PlayerMath.volume(
                                                 volumeBase,
                                                 total.y / size.height,
                                             )
-                                            setVolumeFraction(next)
-                                            volumeLevel = next
+                                            applyVolume(next)
+                                            updateLevelHud(isVolume = true, fraction = next)
                                         }
                                         6 -> Unit
                                     }
@@ -1403,8 +1456,10 @@ fun PlayerScreen(
                                 }
                                 pressState = 0
                                 dragging = false
-                                brightnessLevel = null
-                                volumeLevel = null
+                                levelHud.value = null
+                                // A new gesture re-arms the system-call gates.
+                                appliedBrightness[0] = LevelGate.NOT_APPLIED
+                                appliedVolumeIndex[0] = -1
 
                                 // BUG03: a release after a long press is not a tap.
                                 // BUG04: both taps must be close together and in the
@@ -1460,8 +1515,9 @@ fun PlayerScreen(
                                 pressState = 0
                                 gestureActive = false
                                 dragging = false
-                                brightnessLevel = null
-                                volumeLevel = null
+                                levelHud.value = null
+                                appliedBrightness[0] = LevelGate.NOT_APPLIED
+                                appliedVolumeIndex[0] = -1
                                 if (longPressActive) {
                                     longPressActive = false
                                     runCatching { player.setPlaybackSpeed(speed) }
@@ -1559,7 +1615,9 @@ fun PlayerScreen(
             }
         }
 
-        // Top control bar: back, branding, file info, subtitle, settings, more.
+        // TOP (P2, MX-familiar): back · filename · decoder chip · audio ·
+        // subtitles · more. Settings moved into the More menu, so the row stays
+        // readable at 320dp.
         AnimatedVisibility(
             visible = controlsVisible && !locked && !inPip,
             enter = fadeIn(tween(160)),
@@ -1575,7 +1633,7 @@ fun PlayerScreen(
                         )
                     )
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 14.dp),
+                    .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PlayerIconButton(
@@ -1584,9 +1642,12 @@ fun PlayerScreen(
                     size = controlSize,
                     onClick = onBack,
                 )
-                Spacer(Modifier.width(10.dp))
-                SKLogo(size = if (compact) 28.dp else 32.dp)
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(6.dp))
+                // Branding is kept, but only when the title still has room.
+                if (!compact) {
+                    SKLogo(size = 28.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         displayTitle,
@@ -1604,11 +1665,43 @@ fun PlayerScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(Modifier.width(8.dp))
+                // Decoder / codec indicator (spec: "where supported").
+                val codec = codecShortName(videoFormat?.sampleMimeType)
+                if (codec != null && !compact) {
+                    Spacer(Modifier.width(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x33FFFFFF))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            codec,
+                            color = Accent,
+                            style = TextStyle(
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.4.sp,
+                            ),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    PlayerIconButton(
+                        icon = Icons.Filled.GraphicEq,
+                        description = if (audioTracks.size > 1) {
+                            "Audio tracks (${audioTracks.size})"
+                        } else {
+                            "Audio track"
+                        },
+                        size = controlSize,
+                        enabled = audioTracks.isNotEmpty(),
+                    ) { showAudioDialog = true }
                     PlayerIconButton(
                         icon = Icons.Filled.Subtitles,
                         description = "Subtitles",
@@ -1623,11 +1716,6 @@ fun PlayerScreen(
                             )
                         }
                     }
-                    PlayerIconButton(
-                        icon = Icons.Filled.Settings,
-                        description = "Playback settings",
-                        size = controlSize,
-                    ) { settingsOpen = true }
                     PlayerMoreMenu(
                         expanded = moreMenuOpen,
                         onExpandedChange = { moreMenuOpen = it },
@@ -1659,8 +1747,87 @@ fun PlayerScreen(
                         onOpenSettings = { settingsOpen = true },
                         muted = volumeMuted,
                         onToggleMute = { toggleMute() },
+                        locked = locked,
+                        onLock = {
+                            locked = true
+                            controlsVisible = false
+                            moreMenuOpen = false
+                        },
+                        inPip = inPip,
+                        onPip = { enterPip() },
                         size = controlSize,
                     )
+                }
+            }
+        }
+
+        // LEFT RAIL (P2): screen lock / unlock.
+        if (chrome.leftRail.isNotEmpty() && controlsVisible && !locked && !inPip && !gestureActive) {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(tween(160)),
+                exit = fadeOut(tween(130)),
+                modifier = Modifier.align(Alignment.CenterStart),
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(start = 10.dp),
+                ) {
+                    PlayerIconButton(
+                        icon = Icons.Filled.Lock,
+                        description = "Lock controls",
+                        size = controlSize,
+                        onClick = {
+                            locked = true
+                            controlsVisible = false
+                        },
+                    )
+                }
+            }
+        }
+
+        // RIGHT RAIL (P2): aspect ratio and display controls.
+        if (chrome.rightRail.isNotEmpty() && controlsVisible && !locked && !inPip && !gestureActive) {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(tween(160)),
+                exit = fadeOut(tween(130)),
+                modifier = Modifier.align(Alignment.CenterEnd),
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(end = 10.dp),
+                ) {
+                    chrome.rightRail.forEach { rail ->
+                        when (rail) {
+                            RailSlot.ASPECT -> AspectCycleButton(
+                                size = controlSize,
+                                mode = aspectMode,
+                                onClick = { cycleAspect() },
+                            )
+
+                            RailSlot.ORIENTATION -> PlayerIconButton(
+                                icon = Icons.Filled.ScreenRotation,
+                                description = "Orientation · ${orientationMode.label}",
+                                size = controlSize,
+                                onClick = { cycleOrientation() },
+                            )
+
+                            RailSlot.FULLSCREEN -> PlayerIconButton(
+                                icon = if (immersive) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                                description = if (immersive) "Exit full screen" else "Full screen",
+                                size = controlSize,
+                                onClick = { toggleFullscreen() },
+                            )
+
+                            RailSlot.LOCK -> Unit
+                        }
+                    }
                 }
             }
         }
@@ -1856,21 +2023,12 @@ fun PlayerScreen(
                 ) {
                     deck.slots.forEach { slot ->
                         when (slot) {
-                            TransportSlot.LOCK -> PlayerIconButton(
-                                icon = Icons.Filled.Lock,
-                                description = "Lock controls",
-                                size = deck.targetDp.dp,
-                                onClick = {
-                                    locked = true
-                                    controlsVisible = false
-                                    // BUG05: zoom and pan survive locking.
-                                },
-                            )
-
                             TransportSlot.PREV -> PlayerIconButton(
                                 icon = Icons.Filled.SkipPrevious,
                                 description = "Previous video",
                                 size = deck.targetDp.dp,
+                                // Always laid out (familiar position); only its
+                                // availability changes.
                                 enabled = hasPrev && onPlayPrev != null,
                                 onClick = {
                                     savePosition()
@@ -1883,7 +2041,7 @@ fun PlayerScreen(
                                 icon = Icons.Filled.Replay10,
                                 description = "Rewind 10 seconds",
                                 size = deck.targetDp.dp,
-                                iconSize = deck.targetDp.dp * 0.46f,
+                                iconSize = deck.targetDp.dp * 0.5f,
                                 // BUG17: unsupported seeking is disabled, not ignored.
                                 enabled = seekable,
                                 onClick = { seekBy(-10_000) },
@@ -1899,7 +2057,7 @@ fun PlayerScreen(
                                 icon = Icons.Filled.Forward10,
                                 description = "Forward 10 seconds",
                                 size = deck.targetDp.dp,
-                                iconSize = deck.targetDp.dp * 0.46f,
+                                iconSize = deck.targetDp.dp * 0.5f,
                                 enabled = seekable,
                                 onClick = { seekBy(10_000) },
                             )
@@ -1914,19 +2072,6 @@ fun PlayerScreen(
                                     interactionTick++
                                     onPlayNext?.invoke()
                                 },
-                            )
-
-                            TransportSlot.PIP -> PlayerIconButton(
-                                icon = Icons.Filled.PictureInPictureAlt,
-                                description = "Picture-in-picture",
-                                size = deck.targetDp.dp,
-                                onClick = { enterPip() },
-                            )
-
-                            TransportSlot.ASPECT -> AspectCycleButton(
-                                size = deck.targetDp.dp,
-                                mode = aspectMode,
-                                onClick = { cycleAspect() },
                             )
 
                             TransportSlot.MORE -> TransportMoreMenu(
@@ -2196,29 +2341,10 @@ fun PlayerScreen(
             }
         }
 
-        // Brightness / volume side indicator.
-        val level = brightnessLevel?.let {
-            LevelIndicator(Icons.Filled.Brightness6, it)
-        } ?: volumeLevel?.let {
-            LevelIndicator(
-                icon = if (volumeMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                fraction = if (volumeMuted) 0f else it,
-                muted = volumeMuted,
-            )
-        }
-        if (level != null && !locked && !inPip) {
-            val levelAlignment = if (brightnessLevel != null) {
-                Alignment.CenterStart
-            } else {
-                Alignment.CenterEnd
-            }
-            VerticalLevel(
-                indicator = level,
-                onIconClick = if (volumeLevel != null) ({ toggleMute() }) else null,
-                modifier = Modifier
-                    .align(levelAlignment)
-                    .padding(horizontal = 16.dp),
-            )
+        // Brightness / volume side indicator. The state is read *inside* the
+        // child, so a gesture repaints only this overlay.
+        if (!locked && !inPip) {
+            LevelHudLayer(levelHud, onMute = { toggleMute() })
         }
 
         // Locked screen.
@@ -2742,8 +2868,32 @@ private fun PlayerSeekBar(
 }
 
 @Composable
+private fun BoxScope.LevelHudLayer(
+    state: MutableState<LevelHudState?>,
+    onMute: () -> Unit,
+) {
+    val level = state.value ?: return
+    val muted = level.muted && level.isVolume
+    VerticalLevel(
+        icon = when {
+            !level.isVolume -> Icons.Filled.Brightness6
+            muted -> Icons.AutoMirrored.Filled.VolumeOff
+            else -> Icons.AutoMirrored.Filled.VolumeUp
+        },
+        fraction = if (muted) 0f else level.fraction,
+        text = "${LevelGate.displayPercent(level.fraction)}%",
+        onIconClick = if (level.isVolume) onMute else null,
+        modifier = Modifier
+            .align(if (level.isVolume) Alignment.CenterEnd else Alignment.CenterStart)
+            .padding(horizontal = 16.dp),
+    )
+}
+
+@Composable
 private fun VerticalLevel(
-    indicator: LevelIndicator,
+    icon: ImageVector,
+    fraction: Float,
+    text: String,
     onIconClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -2769,7 +2919,7 @@ private fun VerticalLevel(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                indicator.icon,
+                icon,
                 contentDescription = if (onIconClick != null) "Mute or unmute" else null,
                 tint = TextPrimary,
                 modifier = Modifier.size(18.dp),
@@ -2787,13 +2937,15 @@ private fun VerticalLevel(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .fillMaxHeight(indicator.fraction.coerceIn(0f, 1f))
-                    .background(Brush.verticalGradient(listOf(Accent, AccentDeep))),
+                    .fillMaxHeight(fraction.coerceIn(0f, 1f))
+                    // Solid fill: a gradient repainted on every gesture frame is
+                    // exactly the cost the device feedback complained about.
+                    .background(Accent),
             )
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            indicator.text ?: "${(indicator.fraction * 100).roundToInt()}%",
+            text,
             color = TextPrimary,
             fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
@@ -2820,6 +2972,10 @@ private fun PlayerMoreMenu(
     onOpenSettings: () -> Unit,
     muted: Boolean,
     onToggleMute: () -> Unit,
+    locked: Boolean,
+    onLock: () -> Unit,
+    inPip: Boolean,
+    onPip: () -> Unit,
     size: Dp,
 ) {
     Box {
@@ -2833,6 +2989,30 @@ private fun PlayerMoreMenu(
             expanded = expanded,
             onDismissRequest = { onExpandedChange(false) },
         ) {
+            // P2: the side rails are the primary home for lock and display
+            // controls; this menu keeps every action reachable when a very
+            // short window hides them.
+            DropdownMenuItem(
+                text = { Text(if (locked) "Unlock screen" else "Lock screen") },
+                leadingIcon = {
+                    Icon(
+                        if (locked) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                        contentDescription = null,
+                    )
+                },
+                onClick = {
+                    onExpandedChange(false)
+                    onLock()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(if (inPip) "Picture-in-picture" else "Picture-in-picture") },
+                leadingIcon = { Icon(Icons.Filled.PictureInPictureAlt, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onPip()
+                },
+            )
             DropdownMenuItem(
                 text = { Text("Screenshot") },
                 leadingIcon = { Icon(Icons.Filled.PhotoCamera, contentDescription = null) },

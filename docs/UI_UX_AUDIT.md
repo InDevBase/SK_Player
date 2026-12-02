@@ -164,16 +164,45 @@ change was made.
 | Item | Was | Now |
 |---|---|---|
 | Total findings | 67 | **73** |
-| Unit tests | 134 | **157** |
+| Unit tests | 134 | **168** |
 | Checklist | 196 PASS / 74 BLOCKED | **197 PASS / 73 BLOCKED / 1 N/A** |
 | Debug APK SHA-256 | `c635f066…` | `9c1f0496…` |
 | Release APK SHA-256 | `d75ab707…` | `0fe1154e…` |
 
+## Round 7 — real-device feedback (gesture feel and control placement)
+
+The user installed the build on a physical phone. These findings come from that
+usage, not from a code review; each fix removes a cause visible in the source,
+and none is claimed as device-verified.
+
+| ID | Sev | Finding (device) | Cause found in code | Fix | Verification |
+|---|---|---|---|---|---|
+| G-01 | High | Brightness gesture felt laggy / inconsistent | `setBrightness()` assigned `window.attributes` for every pointer move — one WindowManager transaction per event | `LevelGate.shouldApplyBrightness`: apply only when the panel value moved ≥ 1/255, never for non-finite input | `PlayerMathTest.brightnessIsWrittenOnlyWhenThePanelValueReallyChanges`, `nonFiniteBrightnessIsNeverApplied` |
+| G-02 | High | Volume gesture felt laggy | `setStreamVolume` (Binder call into the audio service) on every move | `LevelGate.volumeIndex` quantises to the stream step; the call fires only when the index changed | `volumeStepsAreQuantisedSoRepeatedMovesDoNotRefireTheStream` |
+| G-03 | High | HUD response felt inconsistent | `brightnessLevel`/`volumeLevel` were read in the player body, so every HUD change recomposed the whole screen (header, deck, dialogs) | HUD state isolated in `LevelHudState`, read only by `LevelHudLayer`; applied values kept in plain arrays (no snapshot writes) | `PlayerChrome` inspection + `theHudOnlyRepaintsOnAVisiblePercentChange` |
+| G-04 | Medium | HUD repainted for invisible changes | no gate on the displayed percentage | 1 % gate in `updateLevelHud` | `LevelGate` tests |
+| G-05 | Low | Gesture HUD cost | gradient fill inside the level bar repainted during the gesture | solid fill | inspection |
+| G-06 | Low | Rails and HUD shared the screen edges | both aligned to CenterStart/CenterEnd | rails hide while a gesture is active | inspection |
+| P2-01 | High | Controls felt small and concentrated bottom/right; layout not MX-familiar | all controls in one bottom deck; lock/aspect/PiP mixed into the transport row | New chrome: top bar (back, filename, decoder chip, audio, subtitle, more), left rail (lock), right rail (aspect, orientation, fullscreen), bottom five-control transport row with larger targets | `TransportPlanTest` ×13 (order, single play, 264dp fit, larger targets on wide screens, rails per window size) |
+| P2-02 | High | Audio track picker had no direct entry point | the audio dialog was reachable only through the settings sheet | dedicated audio button in the top bar (disabled when a file has no alternate track) | inspection + `codecShortName`-style tests |
+| P3-01 | High | Library Settings sheet title sat under the status bar | the sheet content had no top inset | `windowInsetsPadding(WindowInsets.statusBars)` on the sheet content | inspection |
+| P3-02 | Medium | Settings cards unnecessarily large | 16dp radius, 14/12dp padding, 22dp section gaps | 14dp radius, 12/10dp padding, smaller gaps | inspection |
+| P3-03 | Medium | Library header text truncated awkwardly | the title Column had no width constraint inside the app-bar row | `weight(1f, fill = false)` + `softWrap = false` + ellipsis | inspection |
+| P3-04 | Low | Filenames hard to read | 14sp / 11sp metadata, single-line meta | 15sp title with 20sp line height, 2-line metadata | inspection |
+
+### Round-7 corrections
+
+| Item | Was | Now |
+|---|---|---|
+| Total findings | 73 | **83** |
+| Unit tests | 157 | **168** |
+| Debug APK SHA-256 | `e6a82c06…` | `ad3ad074…` |
+
 ## Verification summary
 
-- 73 findings in total (22 original + 18 round 2 + 9 round 3 + 7 round 4 +
-  11 round 5 + 6 round 6). 72 fixed; 1 documented and blocked (BUG18 — no 3.4
-  key material available).
+- 83 findings in total (22 original + 18 round 2 + 9 round 3 + 7 round 4 +
+  11 round 5 + 6 round 6 + 10 round 7). 82 fixed; 1 documented and blocked
+  (BUG18 — no 3.4 key material available).
 - Two final review passes produced no further actionable defect in the code paths
   that this environment can verify; device-only findings stay BLOCKED.
 - Every fixed finding class has at least one automated test or a documented

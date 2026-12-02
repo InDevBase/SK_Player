@@ -3,20 +3,25 @@ package com.skplayer.app.ui
 /**
  * One interactive slot of the bottom transport deck.
  *
- * R09: the deck is laid out from the width actually available to the row (not
- * from the screen configuration), so split-screen, desktop windowing and
- * landscape/portrait changes all produce a deck that fits without clipping.
+ * Device feedback (P2): the deck follows the MX-familiar arrangement — previous,
+ * rewind, one prominent play/pause, forward, next. Lock and aspect/display moved
+ * to side rails, so they are no longer transport slots.
  */
 enum class TransportSlot {
-    LOCK,
     PREV,
     REWIND,
     PLAY,
     FORWARD,
     NEXT,
-    PIP,
-    ASPECT,
     MORE,
+}
+
+/** Side-rail controls: lock on the left, display controls on the right. */
+enum class RailSlot {
+    LOCK,
+    ASPECT,
+    ORIENTATION,
+    FULLSCREEN,
 }
 
 data class TransportPlan(
@@ -37,12 +42,44 @@ data class TransportPlan(
     val allTargetsLargeEnough: Boolean
         get() = playSizeDp >= TransportLayout.MIN_TARGET_DP &&
             targetDp >= TransportLayout.MIN_TARGET_DP
+
+    /** BUG01: at most one play/pause slot can ever be present. */
+    val playSlotCount: Int get() = slots.count { it == TransportSlot.PLAY }
+
+    /** The MX-familiar order is part of the contract. */
+    val transportOrderCorrect: Boolean
+        get() = if (slots.contains(TransportSlot.MORE)) {
+            slots == listOf(TransportSlot.PLAY, TransportSlot.MORE)
+        } else {
+            slots == listOf(
+                TransportSlot.PREV,
+                TransportSlot.REWIND,
+                TransportSlot.PLAY,
+                TransportSlot.FORWARD,
+                TransportSlot.NEXT,
+            )
+        }
+}
+
+/**
+ * The whole player chrome for one window size: the bottom deck plus the two
+ * side rails.
+ */
+data class ChromePlan(
+    val transport: TransportPlan,
+    val leftRail: List<RailSlot>,
+    val rightRail: List<RailSlot>,
+) {
+    val railsVisible: Boolean get() = leftRail.isNotEmpty() || rightRail.isNotEmpty()
 }
 
 object TransportLayout {
 
     /** Every interactive slot is at least this large. */
     const val MIN_TARGET_DP = 48
+
+    /** Comfortable size on a phone in landscape. */
+    const val LARGE_TARGET_DP = 52
 
     /** Horizontal page padding on each side of the deck. */
     const val PAGE_PADDING_DP = 6
@@ -51,6 +88,10 @@ object TransportLayout {
 
     /** The play button is larger than the rest, and never smaller than 48dp. */
     const val PLAY_SIZE_DP = 56
+    const val LARGE_PLAY_SIZE_DP = 64
+
+    /** A rail needs this much height for three stacked 48dp controls. */
+    const val RAIL_MIN_HEIGHT_DP = 220
 
     /** Space left for the row after the deck's own horizontal padding. */
     fun availableForScreen(screenWidthDp: Int): Int =
@@ -59,9 +100,9 @@ object TransportLayout {
     /**
      * Three tiers, chosen by the width the row really has:
      *
-     * - `>= 456dp`: full row (lock, queue neighbours, +/-10s, play, PiP, aspect)
-     * - `>= 264dp`: primary row, secondary controls in the overflow
-     * - `< 264dp`:  extreme split-screen fallback (play + overflow only)
+     * - `>= 456dp`: large controls (52/64dp, 10dp gaps)
+     * - `>= 264dp`: phone controls (48/56dp, 4dp gaps) — fits exactly at 264
+     * - `< 264dp`: extreme split-screen fallback (play + overflow only)
      */
     fun plan(
         availableWidthDp: Int,
@@ -69,28 +110,25 @@ object TransportLayout {
         hasNext: Boolean,
     ): TransportPlan = when {
         availableWidthDp >= 456 -> TransportPlan(
-            slots = buildList {
-                add(TransportSlot.LOCK)
-                if (hasPrev) add(TransportSlot.PREV)
-                add(TransportSlot.REWIND)
-                add(TransportSlot.PLAY)
-                add(TransportSlot.FORWARD)
-                if (hasNext) add(TransportSlot.NEXT)
-                add(TransportSlot.PIP)
-                add(TransportSlot.ASPECT)
-            },
-            playSizeDp = PLAY_SIZE_DP,
-            targetDp = MIN_TARGET_DP,
-            gapDp = 6,
+            slots = listOf(
+                TransportSlot.PREV,
+                TransportSlot.REWIND,
+                TransportSlot.PLAY,
+                TransportSlot.FORWARD,
+                TransportSlot.NEXT,
+            ),
+            playSizeDp = LARGE_PLAY_SIZE_DP,
+            targetDp = LARGE_TARGET_DP,
+            gapDp = 10,
         )
 
         availableWidthDp >= 264 -> TransportPlan(
             slots = listOf(
-                TransportSlot.LOCK,
+                TransportSlot.PREV,
                 TransportSlot.REWIND,
                 TransportSlot.PLAY,
                 TransportSlot.FORWARD,
-                TransportSlot.MORE,
+                TransportSlot.NEXT,
             ),
             playSizeDp = PLAY_SIZE_DP,
             targetDp = MIN_TARGET_DP,
@@ -98,10 +136,7 @@ object TransportLayout {
         )
 
         else -> TransportPlan(
-            slots = listOf(
-                TransportSlot.PLAY,
-                TransportSlot.MORE,
-            ),
+            slots = listOf(TransportSlot.PLAY, TransportSlot.MORE),
             playSizeDp = PLAY_SIZE_DP,
             targetDp = MIN_TARGET_DP,
             gapDp = 4,
@@ -114,4 +149,27 @@ object TransportLayout {
         hasPrev: Boolean,
         hasNext: Boolean,
     ): TransportPlan = plan(availableForScreen(screenWidthDp), hasPrev, hasNext)
+
+    /**
+     * Full chrome for a window: bottom deck plus side rails. The rails need
+     * vertical room; on a very short window they are dropped and every rail
+     * action stays reachable from the More menu.
+     */
+    fun planChrome(
+        availableWidthDp: Int,
+        availableHeightDp: Int,
+        hasPrev: Boolean,
+        hasNext: Boolean,
+    ): ChromePlan {
+        val railsFit = availableHeightDp >= RAIL_MIN_HEIGHT_DP && availableWidthDp >= 240
+        return ChromePlan(
+            transport = plan(availableWidthDp, hasPrev, hasNext),
+            leftRail = if (railsFit) listOf(RailSlot.LOCK) else emptyList(),
+            rightRail = if (railsFit) {
+                listOf(RailSlot.ASPECT, RailSlot.ORIENTATION, RailSlot.FULLSCREEN)
+            } else {
+                emptyList()
+            },
+        )
+    }
 }
