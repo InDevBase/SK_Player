@@ -1,99 +1,122 @@
 package com.skplayer.app.playback
 
 import android.content.Context
-import android.net.Uri
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-
-/**
- * Builds the `MediaItem` for a request, so the UI path and the service path create
- * byte-identical items (media id, subtitle configuration and MIME included).
- */
-object MediaItems {
-
-    fun of(request: MediaRequest): MediaItem {
-        val builder = MediaItem.Builder()
-            .setUri(request.uri)
-            .setMediaId(request.uri)
-        request.subtitleUri?.let { subtitle ->
-            builder.setSubtitleConfigurations(
-                listOf(
-                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle))
-                        .setMimeType(SubtitleMime.of(subtitle))
-                        .setLanguage("und")
-                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                        .build(),
-                ),
-            )
-        }
-        return builder.build()
-    }
-
-    fun of(uri: String, subtitleUri: String? = null): MediaItem =
-        of(MediaRequest(uri = uri, subtitleUri = subtitleUri))
-}
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 
 /**
  * The single playback engine owner (P3).
  *
- * One `ExoPlayer` (inside [Media3Backend]), one equalizer and one pair of sync
- * offsets exist for the whole process, whether the player screen is visible or the
- * service is running in the background. The service wraps that engine in a
- * `MediaSession`; because both live in the same process they share the same player
- * instance, so there is no handover, no second player and no duplicated state.
+ * Audit P3-01 fixes:
+ * - [release] is **idempotent** and **clears the singleton**, so a later [get]
+ *   builds a fresh engine instead of handing out a released player.
+ * - [get] never returns a closed holder: a stale reference that lost the race is
+ *   reported through [isClosed] and the callers re-create.
+ * - The holder is created exactly once under a lock, so two threads cannot build two
+ *   engines.
  *
- * The sync offsets are read from the persisted preferences on every cue/buffer, so a
- * change made in the settings sheet applies to the engine even while the UI is gone.
+ * Audit P3-04 fixes: ExoPlayer getters must only be read on the app's thread. The
+ * renderer threads (subtitle decoder, audio processor) need the media id and the sync
+ * offsets, so both are **cached in volatile fields** updated from the app thread:
+ * - [mediaId] is refreshed in `onMediaItemTransition` (an app-thread callback),
+ * - the offsets are refreshed by [refreshOffsets] whenever the UI changes them.
+ * No engine call is made from a renderer thread.
  */
-@androidx.media3.common.util.UnstableApi
+@UnstableApi
 class PlaybackEngineHolder private constructor(context: Context) {
 
     private val appContext = context.applicationContext
     private val syncPrefs = appContext.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE)
 
+    @Volatile
+    private var closed = false
+
+    /** Media id of the current item, cached for the renderer threads (P3-04). */
+    @Volatile
+    var mediaId: String? = null
+        private set
+
+    @Volatile
+    private var subtitleOffsetMs: Long = 0L
+
+    @Volatile
+    private var audioOffsetMs: Long = 0L
+
     val equalizer = PlatformEqualizer(appContext)
 
     val backend: Media3Backend = Media3Backend(
         appContext,
-        subtitleOffsetMs = { offsetForSyncKey(SyncTarget.SUBTITLE) },
-        audioOffsetMs = { offsetForSyncKey(SyncTarget.AUDIO) },
+        subtitleOffsetMs = { subtitleOffsetMs },
+        audioOffsetMs = { audioOffsetMs },
     )
 
+    /** Queue shared by the player, the library and the service (P3 queue milestone). */
+    val queue = PlaybackQueueManager(appContext, backend.exoPlayer)
+
     init {
-        backend.exoPlayer.addListener(object : androidx.media3.common.Player.Listener {
+        backend.exoPlayer.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                // The effect follows the real audio session, in the foreground and in
-                // the background alike.
                 equalizer.attachAudioSession(audioSessionId)
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // App thread: safe to cache and to re-read the persisted offsets.
+                mediaId = mediaItem?.mediaId
+                refreshOffsets(mediaItem?.mediaId)
             }
         })
     }
 
-    fun player(): Media3Backend = backend
+    fun isClosed(): Boolean = closed
 
-    private fun offsetForSyncKey(target: SyncTarget): Long {
-        val mediaId = runCatching { backend.exoPlayer.currentMediaItem?.mediaId }.getOrNull()
-            ?: return 0L
-        return syncPrefs.getLong(SyncOffsetPolicy.key(mediaId, target), 0L)
+    /** Re-reads the persisted sync offsets for [id]; called on the app thread only. */
+    fun refreshOffsets(id: String? = mediaId) {
+        if (id == null) {
+            subtitleOffsetMs = 0L
+            audioOffsetMs = 0L
+            return
+        }
+        subtitleOffsetMs = syncPrefs.getLong(SyncOffsetPolicy.key(id, SyncTarget.SUBTITLE), 0L)
+        audioOffsetMs = syncPrefs.getLong(SyncOffsetPolicy.key(id, SyncTarget.AUDIO), 0L)
     }
 
-    /** Releases everything this process owns. Called by the service on destroy. */
+    /**
+     * Releases the engine and every effect exactly once, then clears the singleton so
+     * the next [get] starts clean.
+     */
     fun release() {
-        runCatching { equalizer.release() }
-        backend.release()
+        synchronized(LOCK) {
+            if (closed) return
+            closed = true
+            mediaId = null
+            runCatching { queue.saveNow() }
+            runCatching { equalizer.release() }
+            runCatching { backend.release() }
+            if (instance === this) instance = null
+        }
     }
 
     companion object {
+        private val LOCK = Any()
+
         @Volatile
         private var instance: PlaybackEngineHolder? = null
 
-        /** The engine is created lazily on first use and then shared. */
-        fun get(context: Context): PlaybackEngineHolder =
-            instance ?: synchronized(this) {
-                instance ?: PlaybackEngineHolder(context).also { instance = it }
-            }
+        /** The live engine, or null when none exists. Never a released player (P3-01). */
+        fun peek(): PlaybackEngineHolder? = instance?.takeIf { !it.closed }
 
-        /** True when an engine already exists (used to decide whether to restore a queue). */
-        fun isCreated(): Boolean = instance != null
+        fun isCreated(): Boolean = peek() != null
+
+        /** The engine, creating it if needed. Never returns a closed holder. */
+        fun get(context: Context): PlaybackEngineHolder = synchronized(LOCK) {
+            val live = instance?.takeIf { !it.closed }
+            live ?: PlaybackEngineHolder(context.applicationContext).also { instance = it }
+        }
+
+        /** Releases the engine if it exists. Safe when nothing was created. */
+        fun releaseIfCreated() {
+            synchronized(LOCK) { instance?.takeIf { !it.closed } }?.release()
+        }
     }
 }

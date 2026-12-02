@@ -159,25 +159,11 @@ class Media3Backend(
     }.getOrNull()
 
     override fun setMedia(request: MediaRequest) {
-        val builder = MediaItem.Builder()
-            .setUri(request.uri)
-            .setMediaId(request.uri)
-        request.subtitleUri?.let { subtitle ->
-            builder.setSubtitleConfigurations(
-                listOf(
-                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle))
-                        .setMimeType(SubtitleMime.of(subtitle))
-                        .setLanguage("und")
-                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                        .build(),
-                ),
-            )
-        }
         decoderStatus.value = DecoderStatusClassifier.unknown()
         audioDecoderName = null
         generation.incrementAndGet()
         generationMediaId = request.uri
-        player.setMediaItem(builder.build(), request.startPositionMs.coerceAtLeast(0L))
+        player.setMediaItem(MediaItems.of(request), request.startPositionMs.coerceAtLeast(0L))
         player.prepare()
     }
 

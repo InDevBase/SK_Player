@@ -76,7 +76,7 @@ Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 | ID | Target | Accept | How | State |
 |---|---|---|---|---|
 | E-01 | Seek-bar thumbnails | p95 ≤ 150 ms, memory ≤ 24 MB | macrobenchmark | PARTIAL — `ThumbnailExtractor` (MediaMetadataRetriever, IO dispatcher, cancellation, 16 MB LruCache) wired to the scrub preview; latency/memory BLOCKED |
-| E-02 | Playlist queue | order, next/prev, repeat, survives rotation | JVM + device |
+| E-02 | Playlist queue | order, next/prev, repeat, survives rotation | JVM + device | PARTIAL — `PlaylistQueue` policy (10 tests) + `PlaybackQueueManager` on the single engine + persistence + library population + Queue sheet (reorder/shuffle/repeat/remove); device run BLOCKED |
 | E-03 | A-B repeat | loop exactly A–B, markers visible, clear | JVM + device | PARTIAL — `AbRepeatState`/`AbRepeatKeys` implemented and unit-tested (11 cases): <1 s segments refused, overshoot tolerance, per-media storage key, malformed storage decodes to none. Markers in the UI and the loop wiring are NOT done (UI frozen until device verification). |
 | E-04 | Resume history | bounded, hashed, completed markers | JVM |
 | E-05 | Session restore | process death reopens the video at its position | device |

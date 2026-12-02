@@ -43,6 +43,17 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        // A failure to build the session must not leave a foreground service running
+        // with nothing to show (audit P3-03): log it, stop, and let the player report
+        // that background audio is unavailable.
+        val built = runCatching { buildSession() }
+        if (built.isFailure) {
+            android.util.Log.e(TAG, "playback session could not start", built.exceptionOrNull())
+            stopSelf()
+        }
+    }
+
+    private fun buildSession() {
         val holder = PlaybackEngineHolder.get(this)
         val openAppIntent = PendingIntent.getActivity(
             this,
@@ -56,6 +67,9 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(openAppIntent)
             .setCallback(SessionCallback())
             .build()
+        // A queue persisted by a previous run is restored paused, so reopening the app
+        // or the notification shows the same order instead of an empty session.
+        runCatching { holder.queue.restoreIntoPlayer() }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -125,5 +139,10 @@ class PlaybackService : MediaSessionService() {
                 mediaSession.setSessionExtras(android.os.Bundle.EMPTY)
             }
         }
+    }
+
+
+    private companion object {
+        const val TAG = "SkPlaybackService"
     }
 }

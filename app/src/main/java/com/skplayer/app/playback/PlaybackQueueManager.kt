@@ -1,0 +1,169 @@
+package com.skplayer.app.playback
+
+import android.content.Context
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+
+/**
+ * Applies the persistent queue to the single engine (P3 queue milestone).
+ *
+ * Shared by the player, the library and the service: they all reach it through
+ * `PlaybackEngineHolder.queue`, so there is exactly one queue for one player. The
+ * player's own modes are used for the parts Media3 already implements
+ * (`shuffleModeEnabled`, `repeatMode`, `seekToNext/Previous`), and Media3's queue
+ * (`setMediaItems`, `moveMediaItem`) is what actually holds the items — no parallel
+ * item list is played.
+ *
+ * Persistence is debounced: the queue is written on every structural change, and one
+ * last time on release, so a process death keeps the order the user left.
+ */
+@UnstableApi
+class PlaybackQueueManager(
+    context: Context,
+    private val player: Player,
+) {
+
+    private val store = QueueStore(context.applicationContext)
+
+    var state: QueueState = store.load()
+        private set
+
+    init {
+        // Mirror the engine's own mode changes so the persisted queue never lies.
+        player.addListener(object : Player.Listener {
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                if (state.shuffle != shuffleModeEnabled) {
+                    state = state.copy(shuffle = shuffleModeEnabled)
+                    persist()
+                }
+            }
+
+            override fun onRepeatModeChanged(repeatMode: Int) {
+                if (state.repeat != repeatMode) {
+                    state = state.copy(repeat = repeatMode)
+                    persist()
+                }
+            }
+
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                val index = player.currentMediaItemIndex
+                if (index in state.items.indices && index != state.index) {
+                    state = state.copy(index = index)
+                    persist()
+                }
+            }
+        })
+    }
+
+    /** Restores the persisted queue into the engine without starting playback. */
+    fun restoreIntoPlayer() {
+        if (state.items.isEmpty() || player.mediaItemCount > 0) return
+        player.setMediaItems(
+            state.items.map { MediaItems.of(it.uri, it.subtitleUri, it.title) },
+            state.index.coerceIn(0, state.items.lastIndex),
+            0L,
+        )
+        player.playWhenReady = false
+        player.shuffleModeEnabled = state.shuffle
+        player.repeatMode = state.repeat
+    }
+
+    /** Replaces the queue, e.g. when a folder is opened. */
+    fun setAll(items: List<QueueItem>, index: Int, startPositionMs: Long = 0L) {
+        state = PlaylistQueuePolicy.setAll(items, index, state.shuffle, state.repeat)
+        if (state.items.isEmpty()) {
+            player.clearMediaItems()
+        } else {
+            player.setMediaItems(
+                state.items.map { MediaItems.of(it.uri, it.subtitleUri, it.title) },
+                state.index,
+                startPositionMs.coerceAtLeast(0L),
+            )
+        }
+        player.shuffleModeEnabled = state.shuffle
+        player.repeatMode = state.repeat
+        persist()
+    }
+
+    fun add(item: QueueItem, playNext: Boolean = false) {
+        val before = state
+        state = PlaylistQueuePolicy.add(state, item, playNext)
+        if (state === before || state.items.size == before.items.size) return
+        val at = if (playNext) (player.currentMediaItemIndex + 1).coerceAtMost(player.mediaItemCount) else player.mediaItemCount
+        runCatching { player.addMediaItem(at, MediaItems.of(item.uri, item.subtitleUri, item.title)) }
+        persist()
+    }
+
+    fun removeAt(index: Int) {
+        if (index !in state.items.indices) return
+        state = PlaylistQueuePolicy.remove(state, index)
+        runCatching { player.removeMediaItem(index) }
+        persist()
+    }
+
+    /** Reorder: applies to both the model and the engine so playback order follows. */
+    fun move(from: Int, to: Int) {
+        if (from == to) return
+        state = PlaylistQueuePolicy.move(state, from, to)
+        runCatching { player.moveMediaItem(from, to) }
+        persist()
+    }
+
+    fun setShuffle(enabled: Boolean) {
+        state = PlaylistQueuePolicy.setShuffle(state, enabled)
+        player.shuffleModeEnabled = enabled
+        persist()
+    }
+
+    fun setRepeat(mode: Int) {
+        state = PlaylistQueuePolicy.setRepeat(state, mode)
+        player.repeatMode = state.repeat
+        persist()
+    }
+
+    /** Next/previous honour the queue policy and the engine's own order. */
+    fun next() {
+        if (player.hasNextMediaItem()) {
+            player.seekToNextMediaItem()
+        } else if (state.repeat == Player.REPEAT_MODE_ALL && player.mediaItemCount > 0) {
+            player.seekTo(0, 0L)
+        }
+        state = PlaylistQueuePolicy.next(state)
+        persist()
+    }
+
+    fun previous() {
+        if (player.hasPreviousMediaItem()) {
+            player.seekToPreviousMediaItem()
+        } else if (state.repeat == Player.REPEAT_MODE_ALL && player.mediaItemCount > 0) {
+            player.seekTo(player.mediaItemCount - 1, 0L)
+        }
+        state = PlaylistQueuePolicy.previous(state)
+        persist()
+    }
+
+    fun saveNow() = persist()
+
+    private fun persist() {
+        store.save(state)
+    }
+}
+
+/** Persists the queue text. One key, no media identifiers in the key itself. */
+class QueueStore(private val context: Context) {
+
+    fun load(): QueueState = PlaylistQueuePolicy.decode(
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null),
+    )
+
+    fun save(state: QueueState) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY, PlaylistQueuePolicy.encode(state))
+            .apply()
+    }
+
+    private companion object {
+        const val PREFS = "sk_player_queue"
+        const val KEY = "queue"
+    }
+}

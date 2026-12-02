@@ -48,6 +48,10 @@ class NowPlayingController(private val context: Context) {
     private var controller: MediaController? = null
     private var future: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
 
+    /** Guards against a connection completing after the screen was disposed. */
+    @Volatile
+    private var released = false
+
     /** Connects once. Safe to call repeatedly. */
     fun connect() {
         if (controller != null || future != null) return
@@ -59,6 +63,14 @@ class NowPlayingController(private val context: Context) {
         future = pending
         pending.addListener(
             {
+                if (released) {
+                    // Disposed while connecting: release the late controller instead
+                    // of leaking a session connection.
+                    runCatching { pending.get() }.getOrNull()?.let { late ->
+                        runCatching { late.release() }
+                    }
+                    return@addListener
+                }
                 controller = runCatching { pending.get() }.getOrNull()?.also { it.addListener(listener) }
                 publish()
             },
@@ -76,15 +88,19 @@ class NowPlayingController(private val context: Context) {
 
     private fun publish() {
         val player = controller ?: return
+        if (released) return
+        // P3-05: never show the media id (a URI) — only the sanitised title.
+        val title = runCatching { player.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() } }
+            .getOrNull()
         _state.value = State(
             connected = true,
-            title = runCatching { player.mediaMetadata.title?.toString() }
-                .getOrNull() ?: player.currentMediaItem?.mediaId,
+            title = title,
             playing = player.isPlaying,
         )
     }
 
     fun release() {
+        released = true
         val player = controller
         controller = null
         if (player != null) {

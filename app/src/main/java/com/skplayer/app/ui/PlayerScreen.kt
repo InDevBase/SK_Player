@@ -76,6 +76,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Autorenew
@@ -204,6 +209,9 @@ import com.skplayer.app.playback.MediaRequest
 import com.skplayer.app.playback.EqualizerModel
 import com.skplayer.app.playback.BackgroundPlayback
 import com.skplayer.app.playback.PlatformEqualizer
+import com.skplayer.app.playback.PlaybackOwnership
+import com.skplayer.app.playback.PlaybackOwnershipPolicy
+import com.skplayer.app.playback.PlaybackQueueManager
 import com.skplayer.app.playback.PlaybackEngineHolder
 import com.skplayer.app.playback.ThumbnailExtractor
 import com.skplayer.app.playback.SyncOffset
@@ -218,6 +226,7 @@ import com.skplayer.app.playback.PlaybackSnapshot
 import com.skplayer.app.playback.PlaybackTransition
 import com.skplayer.app.playback.RetryCoordinator
 import com.skplayer.app.service.PlaybackService
+import com.skplayer.app.service.Notifications
 import com.skplayer.app.formatDuration
 import com.skplayer.app.formatSize
 import kotlinx.coroutines.CancellationException
@@ -318,7 +327,23 @@ fun PlayerScreen(
     // purpose: switching owners mid-playback would need a handover for no benefit,
     // so the toggle applies the next time a video is opened.
     val useBackgroundEngine = remember { BackgroundPlayback.isEnabled(context) }
-    val engineHolder = remember { if (useBackgroundEngine) PlaybackEngineHolder.get(context) else null }
+    // P3-02: ownership is explicit. Entering with background audio enabled releases any
+    // previous engine first; entering without it stops the service and releases the
+    // process-owned engine, so a local engine and a background engine never coexist.
+    val engineHolder = remember {
+        PlaybackOwnership.enter(
+            context = context,
+            to = PlaybackOwnershipPolicy.desiredOwner(useBackgroundEngine),
+            startService = { ctx ->
+                // Started on READY (see below), not here: a foreground service that
+                // never begins playback would hit the platform's start deadline.
+            },
+            stopService = { ctx ->
+                runCatching { ctx.stopService(Intent(ctx, PlaybackService::class.java)) }
+            },
+        )
+        if (useBackgroundEngine) PlaybackEngineHolder.get(context) else null
+    }
     val backend = remember {
         engineHolder?.backend ?: Media3Backend(
             context,
@@ -328,15 +353,27 @@ fun PlayerScreen(
     }
     val player = remember(backend) { backend.exoPlayer }
     // The media service promotes the same engine to a foreground playback session,
-    // which is what keeps decoding alive with the screen off.
-    LaunchedEffect(useBackgroundEngine) {
-        if (useBackgroundEngine) {
-            runCatching {
-                ContextCompat.startForegroundService(
-                    context,
-                    Intent(context, PlaybackService::class.java),
-                )
-            }
+    // which is what keeps decoding alive with the screen off. It is started when the
+    // player is actually ready (or playing), never on a bare screen open: a foreground
+    // service that has nothing to play violates the platform's start deadline.
+    var serviceStartError by remember { mutableStateOf<String?>(null) }
+    fun ensureBackgroundService() {
+        if (!useBackgroundEngine) return
+        if (!Notifications.canPost(context)) {
+            // Android 13+ without the notification permission: a foreground media
+            // service cannot show its controls, so stay in the foreground instead of
+            // starting something the user cannot control.
+            serviceStartError = "Allow notifications to keep audio playing in the background"
+            return
+        }
+        runCatching {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, PlaybackService::class.java),
+            )
+        }.onFailure {
+            // Never swallowed: the user is told background audio did not start.
+            serviceStartError = "Background audio could not start"
         }
     }
 
@@ -375,6 +412,13 @@ fun PlayerScreen(
     val equalizer = remember {
         engineHolder?.equalizer ?: PlatformEqualizer(context)
     }
+    // The queue is shared with the library and the service when the process owns the
+    // engine; a screen-local manager keeps the same persisted order otherwise.
+    val queueManager = remember {
+        engineHolder?.queue ?: PlaybackQueueManager(context, player)
+    }
+    var queueRevision by remember { mutableStateOf(0) }
+    var queueSheetOpen by remember { mutableStateOf(false) }
     // Seek preview thumbnails: extraction runs off the main thread, keyed by the
     // frame index, so dragging cancels the frames it no longer needs.
     val thumbnailExtractor = remember { ThumbnailExtractor(context) }
@@ -1001,7 +1045,15 @@ fun PlayerScreen(
         playbackError = null
         ended = false
         resumedFromHistory = !sameVideo && !startFromBeginning && start > 0L
-        replaceMedia(uri, subtitleUri, start)
+        // P3-05: with the process-owned engine the media may already be loaded (the
+        // user is reopening the player from the notification or the now-playing bar).
+        // Replacing it would restart playback from the saved position; attach instead.
+        val alreadyLoaded = useBackgroundEngine &&
+            player.currentMediaItem?.mediaId == key &&
+            player.playbackState != Player.STATE_IDLE
+        if (!alreadyLoaded) {
+            replaceMedia(uri, subtitleUri, start)
+        }
         player.playWhenReady = playWhenReadyFor(
             sameVideo = sameVideo,
             wasPlaying = wasPlaying,
@@ -1200,7 +1252,10 @@ fun PlayerScreen(
 
             override fun onIsPlayingChanged(value: Boolean) {
                 isPlaying = value
-                if (value) prepared = true
+                if (value) {
+                    prepared = true
+                    ensureBackgroundService()
+                }
             }
 
             override fun onPlayWhenReadyChanged(playWhenReadyValue: Boolean, reason: Int) {
@@ -1253,6 +1308,7 @@ fun PlayerScreen(
                 buffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY) {
                     prepared = true
+                    ensureBackgroundService()
                     retryCoordinator.onPlaybackReady(player.currentPosition)
                     abRepeat.onMediaReady(
                         durationMs = player.duration.coerceAtLeast(0L),
@@ -1372,6 +1428,7 @@ fun PlayerScreen(
         onDispose {
             savePosition()
             player.setPlaybackSpeed(1f)
+            PlaybackOwnership.onScreenExit()
             thumbnailExtractor.release()
             if (!useBackgroundEngine) {
                 equalizer.release()
@@ -2420,6 +2477,8 @@ fun PlayerScreen(
                                 },
                                 onPip = { enterPip() },
                                 onAspect = { cycleAspect() },
+                                queueLabel = "${queueManager.state.items.size}",
+                                onQueue = { queueSheetOpen = true },
                                 subtitleStyleLabel = "${subtitleStyle.textSizeSp.toInt()} sp",
                                 onSubtitleStyle = { subtitleStyleSheetOpen = true },
                                 audioSyncLabel = SyncOffset.of(SyncTarget.AUDIO, audioOffsetMs).label(),
@@ -2795,7 +2854,86 @@ fun PlayerScreen(
             }
         }
 
-        if (subtitleStyleSheetOpen) {
+        if (queueSheetOpen) {
+        val queueState = queueManager.state
+        SubtleSheet(title = "Queue", onClose = { queueSheetOpen = false }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionPill(if (queueState.shuffle) "Shuffle · on" else "Shuffle · off") {
+                    queueManager.setShuffle(!queueState.shuffle)
+                    queueRevision++
+                }
+                ActionPill(
+                    when (queueState.repeat) {
+                        1 -> "Repeat · all"
+                        2 -> "Repeat · one"
+                        else -> "Repeat · off"
+                    },
+                ) {
+                    queueManager.setRepeat((queueState.repeat + 1) % 3)
+                    queueRevision++
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            if (queueState.items.isEmpty()) {
+                Text(
+                    "Nothing queued yet. Opening a folder fills the queue.",
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                )
+            } else {
+                queueState.items.take(40).forEachIndexed { index, item ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${if (index == queueState.index) "▶ " else ""}${item.title}",
+                            color = if (index == queueState.index) Accent else TextPrimary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(
+                            onClick = {
+                                if (index > 0) {
+                                    queueManager.move(index, index - 1)
+                                    queueRevision++
+                                }
+                            },
+                            enabled = index > 0,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move up", tint = TextSecondary)
+                        }
+                        IconButton(
+                            onClick = {
+                                if (index < queueState.items.lastIndex) {
+                                    queueManager.move(index, index + 1)
+                                    queueRevision++
+                                }
+                            },
+                            enabled = index < queueState.items.lastIndex,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down", tint = TextSecondary)
+                        }
+                        IconButton(
+                            onClick = {
+                                queueManager.removeAt(index)
+                                queueRevision++
+                            },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Remove from queue", tint = TextSecondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (subtitleStyleSheetOpen) {
         SubtleSheet(title = "Subtitle style", onClose = { subtitleStyleSheetOpen = false }) {
             Text(
                 "Size · ${subtitleStyle.textSizeSp.toInt()} sp",
@@ -3155,6 +3293,8 @@ private fun TransportMoreMenu(
     onNext: () -> Unit,
     onPip: () -> Unit,
     onAspect: () -> Unit,
+    queueLabel: String,
+    onQueue: () -> Unit,
     subtitleStyleLabel: String,
     onSubtitleStyle: () -> Unit,
     audioSyncLabel: String,
@@ -3211,6 +3351,14 @@ private fun TransportMoreMenu(
                 onClick = {
                     onExpandedChange(false)
                     onAspect()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Queue · $queueLabel items") },
+                leadingIcon = { Icon(Icons.Filled.List, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onQueue()
                 },
             )
             DropdownMenuItem(

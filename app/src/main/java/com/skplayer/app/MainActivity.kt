@@ -261,6 +261,19 @@ class MainActivity : ComponentActivity() {
                                     onOpen = { item, list, fromStart ->
                                         playQueue = list
                                         queueIndex = list.indexOfFirst { it.id == item.id }
+                                        // The persistent queue is the single source of
+                                        // order for the player, the library and the
+                                        // service; opening a folder replaces it.
+                                        com.skplayer.app.playback.PlaylistQueues.replace(
+                                            context = this@MainActivity,
+                                            items = list.map { video ->
+                                                com.skplayer.app.playback.QueueItem(
+                                                    uri = video.uri.toString(),
+                                                    title = video.name,
+                                                )
+                                            },
+                                            index = queueIndex.coerceAtLeast(0),
+                                        )
                                         startOverNext = fromStart
                                         selectedVideo = item
                                         sessionPositionMs = 0L

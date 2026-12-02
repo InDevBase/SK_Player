@@ -51,6 +51,8 @@ data class MediaRequest(
     val uri: String,
     val startPositionMs: Long = 0L,
     val subtitleUri: String? = null,
+    /** Display name for the notification / now-playing bar; never a raw URI. */
+    val title: String? = null,
     val mimeTypeHint: String? = null,
     val width: Int = 0,
     val height: Int = 0,
