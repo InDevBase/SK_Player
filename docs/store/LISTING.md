@@ -6,6 +6,10 @@ Every claim below maps to a feature that exists in `release/3.5.1-playstore`.
 | Field | Value |
 |---|---|
 | App name | **SK Player** |
+| Developer name | **KARISHAN SIVAKUMAR** |
+| Support email | **sk@vizhi.me** |
+| Website | **https://sk.vizhi.me** |
+| Privacy policy URL | **https://sk.vizhi.me/privacy** |
 | Package / application ID | `com.skplayer.app` |
 | Version name / code | `3.5.1` / `26` |
 | Category | **Video Players & Editors** (primary), no secondary |
@@ -99,7 +103,7 @@ changes. This version does not contain advertising or purchases.
 - **Photo and video permissions declaration:** see `PERMISSIONS_DECLARATION.md`.
 - **Government apps / news / health:** no.
 - **Financial features:** none.
-- **Developer contact (owner must fill):** email `[OWNER EMAIL]`, website `[OWNER URL]`, phone optional.
+- **Developer contact:** email `sk@vizhi.me`, website `https://sk.vizhi.me` (both are live/locked).
 
 ## Localisation
 Source strings are English only. No localised listings are prepared; adding them later

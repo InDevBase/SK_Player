@@ -11,7 +11,7 @@ in the release branch.
 | Is all user data encrypted in transit? | N/A — no data is transmitted | — |
 | Do you provide a way for users to request data deletion? | N/A — the developer holds no data; app data is removed by clearing app data / uninstalling | `data/SessionStore.kt` |
 | Does the app use the Android Advertising ID? | **No** | `AD_ID` permission is absent from the merged manifest |
-| Do you have a privacy policy URL? | Yes — `docs/store/PRIVACY_POLICY.html` (must be hosted over HTTPS before submission) | — |
+| Do you have a privacy policy URL? | Yes — `https://sk.vizhi.me/privacy (source: `website/privacy.html`) | — |
 
 ## Section 2 — Data types (all "not collected")
 Location: no · Personal info: no · Financial info: no · Health & fitness: no ·

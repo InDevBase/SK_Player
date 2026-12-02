@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sk.vizhi.me/sitemap.xml

@@ -7,9 +7,22 @@ for f in "$@"; do
   sha256sum "$f"
   case "$f" in
     *.aab)
-      unzip -l "$f" | grep -qE "base/manifest/AndroidManifest.xml" && echo "  bundle contains base module" || { echo "  MISSING base module"; fail=1; }
-      unzip -l "$f" | grep -q "BundleConfig.pb" && echo "  BundleConfig.pb present" || { echo "  MISSING BundleConfig.pb"; fail=1; }
-      if unzip -p "$f" META-INF/UPLOAD.RSA >/dev/null 2>&1; then echo "  upload signature: present"; else echo "  upload signature: ABSENT (unsigned)"; fi
+      python3 - "$f" <<'PYEOF'
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1]); n = z.namelist()
+ok = True
+for label, pred in (("base module", lambda x: 'base/manifest/AndroidManifest.xml' in x),
+                    ("BundleConfig.pb", lambda x: x == 'BundleConfig.pb'),
+                    ("DEX in base", lambda x: any(v.startswith('base/dex/') for v in x))):
+    hit = any(pred(v) for v in n)
+    print(f"  {label}: {'present' if hit else 'MISSING'}"); ok &= hit
+sig = [v for v in n if v.startswith('META-INF/') and v.endswith(('.RSA', '.DSA', '.EC'))]
+print("  upload signature:", sig if sig else "ABSENT (unsigned)")
+ok &= bool(sig)
+sys.exit(0 if ok else 1)
+PYEOF
+      [ $? -eq 0 ] || fail=1
+      jarsigner -verify "$f" >/dev/null 2>&1 && echo "  jarsigner: verified" || { echo "  jarsigner: NOT verified"; fail=1; }
       ;;
     *.apk)
       if command -v apksigner >/dev/null; then apksigner verify --print-certs "$f" || fail=1

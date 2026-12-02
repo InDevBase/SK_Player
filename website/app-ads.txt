@@ -1,0 +1,10 @@
+# app-ads.txt for sk.vizhi.me — prepared for the planned AdMob integration.
+#
+# This file must contain only authorised-seller lines. While SK Player 3.5.1 ships no
+# advertising there is nothing to authorise, so no seller line is present yet.
+#
+# When AdMob is enabled, replace the block below with the line Google gives you in
+# AdMob -> Sites -> app-ads.txt, for example:
+#   google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
+# and deploy this file again. The developer website registered in Play Console must be
+# https://sk.vizhi.me for Google to fetch it.
