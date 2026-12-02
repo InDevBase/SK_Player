@@ -45,6 +45,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Setup Gradle cache (the emulator job starts from a cold cache)
+        uses: gradle/actions/setup-gradle@v4
+      - name: Accept SDK licences
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"             "platforms;android-34" "build-tools;34.0.0" >/dev/null
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -58,7 +64,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: ./gradlew --no-daemon connectedDebugAndroidTest
+          script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
       - name: Upload instrumentation results
         if: always()
         uses: actions/upload-artifact@v4
