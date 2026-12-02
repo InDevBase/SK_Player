@@ -67,7 +67,7 @@ Legend: TARGET = feature, ACCEPT = acceptance criterion, HOW = verification.
 | D-01 | Audio sync offset | ±5 s, persisted per file | device | PARTIAL — real `DelayAudioProcessor` (silence prefix) in the sink chain, 5 JVM tests on the production PCM path; audible result BLOCKED. Negative offsets reported unsupported |
 | D-02 | Equalizer | 5–10 bands, presets, off by default | device |
 | D-03 | Background audio | continues with screen off after opt-in | device |
-| D-04 | MediaSession | notification/lockscreen controls work | device |
+| D-04 | MediaSession | notification/lockscreen controls work | device | PARTIAL — `PlaybackService` (MediaSessionService) wraps the single engine, notification via `DefaultMediaNotificationProvider`, controller access restricted; **device verification BLOCKED** |
 | D-05 | Audio focus / becoming noisy | pauses on call/unplug | device |
 | D-06 | Track selection labels | language + codec, check on active | Compose |
 

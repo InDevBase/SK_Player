@@ -1,0 +1,129 @@
+package com.skplayer.app.service
+
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.skplayer.app.MainActivity
+import com.skplayer.app.playback.PlaybackEngineHolder
+
+/**
+ * Background audio for SK Player 4.0 (P3).
+ *
+ * Architecture: **one engine owner**. `PlaybackEngineHolder` owns the single
+ * `ExoPlayer` (and the equalizer); this service wraps that engine in a
+ * `MediaSession` and keeps the process in the foreground so decoding continues with
+ * the screen off. Because the activity and this service run in the same process they
+ * share the same player instance — there is no second player, no handover and
+ * therefore no state to synchronise.
+ *
+ * What the service provides:
+ * - the media notification and lock-screen controls (Media3's
+ *   `DefaultMediaNotificationProvider` is used as-is),
+ * - a foreground service of type `mediaPlayback`, so playback survives the screen
+ *   turning off and the activity being destroyed,
+ * - audio focus and headphone-disconnect handling, which `ExoPlayer` performs
+ *   because `Media3Backend` sets audio attributes with `handleAudioFocus = true`,
+ *   `setHandleAudioBecomingNoisy(true)` and `setWakeMode(WAKE_MODE_LOCAL)`,
+ * - the session callback that makes notification actions seek and re-open the app.
+ *
+ * The service is only started when the user opts in (`BackgroundPlayback`), and it
+ * starts as a foreground service immediately, which is what Android 12+ requires of
+ * media playback started from the foreground.
+ *
+ * Device verification (notification appearance, lock-screen controls, screen-off
+ * behaviour) is BLOCKED — no hardware here.
+ */
+@UnstableApi
+class PlaybackService : MediaSessionService() {
+
+    private var mediaSession: MediaSession? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val holder = PlaybackEngineHolder.get(this)
+        val openAppIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        mediaSession = MediaSession.Builder(this, holder.backend.exoPlayer)
+            .setSessionActivity(openAppIntent)
+            .setCallback(SessionCallback())
+            .build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+
+    /**
+     * Android may kill the task while the notification is showing. Keep playing when
+     * the user removed the task but audio is active, stop otherwise so a stale
+     * notification never remains.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = mediaSession?.player
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+            stopSelf()
+        }
+    }
+
+    override fun onDestroy() {
+        mediaSession?.run {
+            release()
+            mediaSession = null
+        }
+        // The engine is process-scoped; releasing it here is what makes "background
+        // audio off" stop when the service goes away.
+        PlaybackEngineHolder.get(this).release()
+        super.onDestroy()
+    }
+
+    /** Notification / lock-screen commands that Media3 does not handle itself. */
+    private inner class SessionCallback : MediaSession.Callback {
+
+        /**
+         * Only system controllers (lock screen, Bluetooth, Android Auto) and our own
+         * app may control playback. The service has to be exported for the system to
+         * find the session, so the restriction belongs here, not in the manifest.
+         */
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val allowed = controller.isTrusted || controller.packageName == packageName
+            return if (allowed) {
+                super.onConnect(session, controller)
+            } else {
+                MediaSession.ConnectionResult.reject()
+            }
+        }
+
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): com.google.common.util.concurrent.ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            // Nothing to resume automatically: SK Player always starts from a file the
+            // user picked, and the durable session (PlaybackSession) handles resume.
+            return com.google.common.util.concurrent.Futures.immediateFuture(
+                MediaSession.MediaItemsWithStartPosition(
+                    emptyList(),
+                    0,
+                    0L,
+                ),
+            )
+        }
+
+        override fun onPostConnect(mediaSession: MediaSession, controller: MediaSession.ControllerInfo) {
+            // Keep the notification in sync as soon as a controller attaches.
+            val player = mediaSession.player
+            if (player.playbackState == Player.STATE_READY) {
+                mediaSession.setSessionExtras(android.os.Bundle.EMPTY)
+            }
+        }
+    }
+}

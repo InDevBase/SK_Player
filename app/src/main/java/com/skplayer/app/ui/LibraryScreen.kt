@@ -379,6 +379,9 @@ fun LibraryScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        // P3: shows and controls background audio through the playback session;
+        // renders nothing when background audio is off.
+        bottomBar = { NowPlayingBar() },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(

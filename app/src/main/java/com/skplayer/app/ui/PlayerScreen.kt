@@ -3,6 +3,7 @@ package com.skplayer.app.ui
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
@@ -201,7 +202,9 @@ import com.skplayer.app.playback.DecoderRequest
 import com.skplayer.app.playback.Media3Backend
 import com.skplayer.app.playback.MediaRequest
 import com.skplayer.app.playback.EqualizerModel
+import com.skplayer.app.playback.BackgroundPlayback
 import com.skplayer.app.playback.PlatformEqualizer
+import com.skplayer.app.playback.PlaybackEngineHolder
 import com.skplayer.app.playback.ThumbnailExtractor
 import com.skplayer.app.playback.SyncOffset
 import com.skplayer.app.playback.SyncOffsetPolicy
@@ -214,6 +217,7 @@ import com.skplayer.app.playback.PlaybackRetry
 import com.skplayer.app.playback.PlaybackSnapshot
 import com.skplayer.app.playback.PlaybackTransition
 import com.skplayer.app.playback.RetryCoordinator
+import com.skplayer.app.service.PlaybackService
 import com.skplayer.app.formatDuration
 import com.skplayer.app.formatSize
 import kotlinx.coroutines.CancellationException
@@ -308,12 +312,33 @@ fun PlayerScreen(
         )
     }
     var audioSyncSheetOpen by remember { mutableStateOf(false) }
-    val backend = remember { Media3Backend(
+    // P3: with background audio enabled the engine belongs to the process (the
+    // service owns it) so it survives the screen; otherwise this screen owns it and
+    // leaving the player stops playback, exactly as in 3.5. Read once per screen on
+    // purpose: switching owners mid-playback would need a handover for no benefit,
+    // so the toggle applies the next time a video is opened.
+    val useBackgroundEngine = remember { BackgroundPlayback.isEnabled(context) }
+    val engineHolder = remember { if (useBackgroundEngine) PlaybackEngineHolder.get(context) else null }
+    val backend = remember {
+        engineHolder?.backend ?: Media3Backend(
             context,
             subtitleOffsetMs = { subtitleOffsetMs },
             audioOffsetMs = { audioOffsetMs },
-        ) }
+        )
+    }
     val player = remember(backend) { backend.exoPlayer }
+    // The media service promotes the same engine to a foreground playback session,
+    // which is what keeps decoding alive with the screen off.
+    LaunchedEffect(useBackgroundEngine) {
+        if (useBackgroundEngine) {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, PlaybackService::class.java),
+                )
+            }
+        }
+    }
 
     val audioManager = remember {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -347,7 +372,9 @@ fun PlayerScreen(
     val abRepeat = remember { AbRepeatController() }
     // Platform equalizer: one instance per player screen, attached to the live
     // audio session and released with the player.
-    val equalizer = remember { PlatformEqualizer(context) }
+    val equalizer = remember {
+        engineHolder?.equalizer ?: PlatformEqualizer(context)
+    }
     // Seek preview thumbnails: extraction runs off the main thread, keyed by the
     // frame index, so dragging cancels the frames it no longer needs.
     val thumbnailExtractor = remember { ThumbnailExtractor(context) }
@@ -1163,9 +1190,11 @@ fun PlayerScreen(
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                // Media3 reports the real session; the effect is (re)created here,
-                // never guessed, and released when the session goes away.
-                equalizer.attachAudioSession(audioSessionId)
+                // With the process-owned engine the holder attaches the effect (it
+                // outlives this screen); otherwise this screen owns it.
+                if (!useBackgroundEngine) {
+                    equalizer.attachAudioSession(audioSessionId)
+                }
                 equalizerRevision++
             }
 
@@ -1343,9 +1372,11 @@ fun PlayerScreen(
         onDispose {
             savePosition()
             player.setPlaybackSpeed(1f)
-            equalizer.release()
             thumbnailExtractor.release()
-            backend.release()
+            if (!useBackgroundEngine) {
+                equalizer.release()
+                backend.release()
+            }
             val window = activity?.window
             if (window != null) {
                 val attrs = window.attributes
@@ -2902,6 +2933,8 @@ fun PlayerScreen(
 
     if (settingsOpen) {
             PlayerSettingsSheet(
+                backgroundAudio = BackgroundPlayback.isEnabled(context),
+                onBackgroundAudio = { enabled -> BackgroundPlayback.setEnabled(context, enabled) },
                 speed = speed,
                 onSpeed = { speed = it },
                 subtitleEnabled = subtitleEnabled,
@@ -3593,6 +3626,8 @@ private fun PlayerMoreMenu(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerSettingsSheet(
+    backgroundAudio: Boolean,
+    onBackgroundAudio: (Boolean) -> Unit,
     speed: Float,
     onSpeed: (Float) -> Unit,
     subtitleEnabled: Boolean,
@@ -3871,6 +3906,32 @@ private fun PlayerSettingsSheet(
                             }
                         }
                     }
+                }
+                Spacer(Modifier.height(10.dp))
+                // P3 opt-in: background audio. Applies the next time a video opens;
+                // switching engine ownership mid-playback is deliberately not done.
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Background audio",
+                            color = TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            "Keep playing with the screen off, with notification controls. " +
+                                "Takes effect the next time you open a video.",
+                            color = TextSecondary,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    Switch(
+                        checked = backgroundAudio,
+                        onCheckedChange = onBackgroundAudio,
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(

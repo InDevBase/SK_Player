@@ -93,6 +93,20 @@ plainly rather than claimed as finished.
   `DecoderPolicy.selectionOrder()` provides the tested order that such an override
   would need (B-12).
 
+### 3.4 Engine ownership (P3)
+
+`playback/PlaybackEngineHolder` owns the single `Media3Backend` (one `ExoPlayer`), the
+equalizer and the sync-offset providers for the whole process.
+`service/PlaybackService` wraps that engine in a `MediaSession` and runs as a
+`mediaPlayback` foreground service. Activity and service share the process, so they
+share the player instance: there is no handover and no second engine.
+
+Ownership is **opt-in** (`playback/BackgroundPlayback`, default off). With it off, the
+player screen creates and releases its own engine exactly as in 3.5; with it on, the
+holder owns it and the screen merely borrows it. The toggle deliberately applies when
+the next video opens, because migrating a live engine between owners has no benefit and
+would risk the accepted playback behaviour.
+
 ### 3.3 Decoder reporting
 
 `DecoderStatus` has three states: **ACTIVE** (from
