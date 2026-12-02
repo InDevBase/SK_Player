@@ -50,6 +50,16 @@ rails are hidden, so no capability is lost. Still exactly one Play/Pause.
 **Not claimed:** that the lag is fixed. Only the user's phone can confirm the
 feel; the reasoning is in the commit message and the manifest.
 
+### Delivery
+
+| Item | Value |
+|---|---|
+| Branch | `feat/device-feedback` |
+| Pull request | #8 → merged into `main` as `ff55d19` |
+| Pre-release | `v3.5-device-feedback-rc2` — debug APK + `SHA256SUMS.txt` attached for phone testing |
+| Reviewer feedback | none posted before merge (polled 3× over 45 s; 0 reviews, 0 comments) |
+| Device steps for this round | `DEVICE_ACCEPTANCE_CHECKLIST.md` D-48…D-53 |
+
 ## Session 3 — GitHub-issue driven round 6
 
 Autonomous continuation. Engineering channel: GitHub issues on
