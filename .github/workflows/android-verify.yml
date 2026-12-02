@@ -68,7 +68,7 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Emulator QA: fixtures, runtime tests and screenshot capture
+      - name: "Emulator QA - fixtures, runtime tests and screenshot capture"
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
