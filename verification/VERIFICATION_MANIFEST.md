@@ -54,6 +54,12 @@ Instrumented: 2 Compose tests compiled, **not executed** (no device).
 `artifacts/SHA256SUMS.txt` verifies all three. Debug cert `044a7cd3…90c2`
 (v2 scheme). The release APK is **unsigned** (no keystore).
 
+Reproducibility, measured: a repeat `assembleDebug` reports `UP-TO-DATE` and
+produces a byte-identical debug APK (same SHA-256 as above), so the shipped and
+pre-released binary provably matches this source tree. The **unsigned** release
+APK is not byte-reproducible across runs — zip entry timestamps differ — so its
+recorded hash identifies the artefact in `artifacts/`, not a rebuild.
+
 ## 6. What this build does NOT claim
 
 - **No visual equivalence with MX Player 1.99.1.** The 2025 UI was studied through
