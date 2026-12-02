@@ -32,6 +32,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +47,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -109,6 +111,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -133,6 +137,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -193,6 +199,12 @@ import com.skplayer.app.playback.DecoderStatusClassifier
 import com.skplayer.app.playback.DecoderRequest
 import com.skplayer.app.playback.Media3Backend
 import com.skplayer.app.playback.MediaRequest
+import com.skplayer.app.playback.EqualizerModel
+import com.skplayer.app.playback.PlatformEqualizer
+import com.skplayer.app.playback.ThumbnailExtractor
+import com.skplayer.app.playback.SyncOffset
+import com.skplayer.app.playback.SyncOffsetPolicy
+import com.skplayer.app.playback.SyncTarget
 import com.skplayer.app.playback.PlaybackFailureClassifier
 import com.skplayer.app.playback.PlaybackRetry
 import com.skplayer.app.playback.PlaybackSnapshot
@@ -275,7 +287,16 @@ fun PlayerScreen(
     // 4.0: the engine is created through the PlaybackBackend seam (see
     // playback/Media3Backend.kt), which enables Media3's documented decoder
     // fallback and pins the extension renderer mode to OFF (none is packaged).
-    val backend = remember { Media3Backend(context) }
+    // Subtitle timing: persisted per media under a hashed key and read live by the
+    // decoder wrapper, so a change applies to the next cue without a reload.
+    var subtitleOffsetMs by remember(uri) {
+        mutableStateOf(
+            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE)
+                .getLong(SyncOffsetPolicy.key(uri.toString(), SyncTarget.SUBTITLE), 0L),
+        )
+    }
+    var subtitleSyncSheetOpen by remember { mutableStateOf(false) }
+    val backend = remember { Media3Backend(context, subtitleOffsetMs = { subtitleOffsetMs }) }
     val player = remember(backend) { backend.exoPlayer }
 
     val audioManager = remember {
@@ -308,6 +329,15 @@ fun PlayerScreen(
     // the pending-seek latch; the screen only feeds positions and persists the
     // segment per media under a hashed key.
     val abRepeat = remember { AbRepeatController() }
+    // Platform equalizer: one instance per player screen, attached to the live
+    // audio session and released with the player.
+    val equalizer = remember { PlatformEqualizer(context) }
+    // Seek preview thumbnails: extraction runs off the main thread, keyed by the
+    // frame index, so dragging cancels the frames it no longer needs.
+    val thumbnailExtractor = remember { ThumbnailExtractor(context) }
+    var previewFrame by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var equalizerSheetOpen by remember { mutableStateOf(false) }
+    var equalizerRevision by remember { mutableStateOf(0) }
     var abLabel by remember(uri) { mutableStateOf("Set A") }
     var abEnabled by remember(uri) { mutableStateOf(true) }
     fun abPrefs() = context.getSharedPreferences("sk_player_ab_repeat", Context.MODE_PRIVATE)
@@ -1102,6 +1132,13 @@ fun PlayerScreen(
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                // Media3 reports the real session; the effect is (re)created here,
+                // never guessed, and released when the session goes away.
+                equalizer.attachAudioSession(audioSessionId)
+                equalizerRevision++
+            }
+
             override fun onIsPlayingChanged(value: Boolean) {
                 isPlaying = value
                 if (value) prepared = true
@@ -1276,6 +1313,8 @@ fun PlayerScreen(
         onDispose {
             savePosition()
             player.setPlaybackSpeed(1f)
+            equalizer.release()
+            thumbnailExtractor.release()
             backend.release()
             val window = activity?.window
             if (window != null) {
@@ -2318,6 +2357,10 @@ fun PlayerScreen(
                                 },
                                 onPip = { enterPip() },
                                 onAspect = { cycleAspect() },
+                                subtitleSyncLabel = SyncOffset.of(SyncTarget.SUBTITLE, subtitleOffsetMs).label(),
+                                onSubtitleSync = { subtitleSyncSheetOpen = true },
+                                equalizerLabel = equalizer.state().presetName,
+                                onEqualizer = { equalizerSheetOpen = true },
                                 abLabel = abLabel,
                                 abEnabled = abEnabled,
                                 onAbRepeat = { cycleAbRepeat() },
@@ -2489,6 +2532,26 @@ fun PlayerScreen(
             )
         }
 
+        // Seek preview frame: the LaunchedEffect is keyed by the frame position and
+        // duration, so a fast drag cancels the previous extraction instead of
+        // queueing it. Nothing is extracted for live or unknown timelines.
+        LaunchedEffect(dragging, seekPreview, durationMs, uriKey) {
+            if (!dragging || inPip) {
+                previewFrame = null
+                return@LaunchedEffect
+            }
+            previewFrame = thumbnailExtractor.cached(
+                mediaId = uriKey,
+                positionMs = seekPreview,
+                durationMs = durationMs,
+            ) ?: thumbnailExtractor.thumbnail(
+                mediaId = uriKey,
+                source = uriKey,
+                positionMs = seekPreview,
+                durationMs = durationMs,
+            )
+        }
+
         // Seeking preview.
         if (dragging && !inPip) {
             Column(
@@ -2500,6 +2563,18 @@ fun PlayerScreen(
                     .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
                     .padding(horizontal = 24.dp, vertical = 16.dp),
             ) {
+                previewFrame?.let { frame ->
+                    Image(
+                        bitmap = frame.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .padding(bottom = 10.dp)
+                            .width(160.dp)
+                            .heightIn(max = 96.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                }
                 Text(
                     formatDuration(seekPreview),
                     color = TextPrimary,
@@ -2653,7 +2728,51 @@ fun PlayerScreen(
             }
         }
 
-        if (settingsOpen) {
+        if (subtitleSyncSheetOpen) {
+        val current = SyncOffset.of(SyncTarget.SUBTITLE, subtitleOffsetMs)
+        fun commit(offset: SyncOffset) {
+            subtitleOffsetMs = offset.offsetMs
+            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit()
+                .putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.SUBTITLE), offset.offsetMs)
+                .apply()
+        }
+        SubtleSheet(title = "Subtitle timing", onClose = { subtitleSyncSheetOpen = false }) {
+            Text(
+                current.label(),
+                color = TextPrimary,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Light,
+            )
+            Text(
+                "Shifts every subtitle cue. Positive shows them later.",
+                color = TextSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionPill("− 0.1 s") { commit(current.nudged(-2)) }
+                ActionPill("Reset") { commit(current.reset()) }
+                ActionPill("+ 0.1 s") { commit(current.nudged(2)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+                ActionPill("− 0.05 s") { commit(current.nudged(-1)) }
+                ActionPill("+ 0.05 s") { commit(current.nudged(1)) }
+            }
+        }
+    }
+
+    if (equalizerSheetOpen) {
+        // The sheet reads `equalizerRevision` so a change made here (or by a new
+        // audio session) is reflected without leaving the sheet.
+        EqualizerSheet(
+            equalizer = equalizer,
+            revision = equalizerRevision,
+            onChanged = { equalizerRevision++ },
+            onClose = { equalizerSheetOpen = false },
+        )
+    }
+
+    if (settingsOpen) {
             PlayerSettingsSheet(
                 speed = speed,
                 onSpeed = { speed = it },
@@ -2875,6 +2994,10 @@ private fun TransportMoreMenu(
     onNext: () -> Unit,
     onPip: () -> Unit,
     onAspect: () -> Unit,
+    subtitleSyncLabel: String,
+    onSubtitleSync: () -> Unit,
+    equalizerLabel: String,
+    onEqualizer: () -> Unit,
     abLabel: String,
     abEnabled: Boolean,
     onAbRepeat: () -> Unit,
@@ -2923,6 +3046,22 @@ private fun TransportMoreMenu(
                 onClick = {
                     onExpandedChange(false)
                     onAspect()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Subtitle timing · $subtitleSyncLabel") },
+                leadingIcon = { Icon(Icons.Filled.Subtitles, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onSubtitleSync()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Equalizer · $equalizerLabel") },
+                leadingIcon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onEqualizer()
                 },
             )
             // A-B repeat lives in the existing menu: no new control on the deck.
@@ -3862,5 +4001,162 @@ private fun DialogChoiceRow(label: String, selected: Boolean, onClick: () -> Uni
                 modifier = Modifier.size(18.dp),
             )
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EqualizerSheet(
+    equalizer: PlatformEqualizer,
+    revision: Int,
+    onChanged: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val state = equalizer.state()
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = sheetState,
+        containerColor = Panel,
+        contentColor = TextPrimary,
+        scrimColor = Color(0x99040A14),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { Box(Modifier.padding(top = 10.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(GlassBorder)) },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 6.dp, bottom = 26.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Equalizer", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (equalizer.isAttached()) {
+                            "Applies to this device's audio output"
+                        } else {
+                            equalizer.lastError ?: "Available once audio starts"
+                        },
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
+                Switch(
+                    checked = state.enabled,
+                    onCheckedChange = {
+                        equalizer.setEnabled(it)
+                        onChanged()
+                    },
+                    enabled = equalizer.isAttached(),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "PRESETS",
+                color = TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(top = 14.dp, bottom = 8.dp),
+            )
+            // The settings sheet wraps its pills in plain Rows; matching that keeps
+            // this sheet on stable Compose APIs (no experimental layout opt-in).
+            EqualizerModel.PRESETS.chunked(3).forEach { rowPresets ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = 8.dp),
+                ) {
+                    rowPresets.forEach { preset ->
+                        ChoicePill(
+                            label = preset.name,
+                            selected = state.presetName == preset.name,
+                            onClick = {
+                                equalizer.setPreset(preset.name)
+                                onChanged()
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            EqualizerModel.CENTER_FREQUENCIES_HZ.forEachIndexed { index, hz ->
+                val gain = state.gainsDb.getOrElse(index) { 0 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (hz >= 1000) "${hz / 1000}k" else "$hz",
+                        color = TextSecondary,
+                        fontSize = 11.sp,
+                        modifier = Modifier.width(38.dp),
+                    )
+                    Slider(
+                        value = gain.toFloat(),
+                        onValueChange = {
+                            equalizer.setBandGain(index, it.roundToInt())
+                            onChanged()
+                        },
+                        valueRange = EqualizerModel.MIN_GAIN_DB.toFloat()..EqualizerModel.MAX_GAIN_DB.toFloat(),
+                        steps = EqualizerModel.MAX_GAIN_DB * 2 - 1,
+                        modifier = Modifier.weight(1f),
+                        enabled = equalizer.isAttached() && state.enabled,
+                    )
+                    Text(
+                        "${if (gain > 0) "+" else ""}$gain dB",
+                        color = TextPrimary,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.width(52.dp),
+                    )
+                }
+            }
+            Text(
+                "Gains are clamped to ±12 dB and mapped to this device's own bands.",
+                color = TextSecondary.copy(alpha = 0.75f),
+                fontSize = 10.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubtleSheet(
+    title: String,
+    onClose: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = sheetState,
+        containerColor = Panel,
+        contentColor = TextPrimary,
+        scrimColor = Color(0x99040A14),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 4.dp, bottom = 28.dp),
+        ) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ActionPill(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x33FFFFFF))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Text(label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }

@@ -37,13 +37,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class Media3Backend(
     context: Context,
     private val onFailure: (PlaybackFailure) -> Unit = {},
+    /** Subtitle offset in milliseconds, read live on every decoded cue. */
+    private val subtitleOffsetMs: () -> Long = { 0L },
 ) : PlaybackBackend {
 
     private val appContext = context.applicationContext
 
     private val player: ExoPlayer = ExoPlayer.Builder(
         appContext,
-        DefaultRenderersFactory(appContext)
+        SkRenderersFactory(appContext) { subtitleOffsetMs() * 1_000L }
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF),
     ).build().apply {
