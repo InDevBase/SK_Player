@@ -107,10 +107,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skplayer.app.data.FolderIdentity
+import com.skplayer.app.data.LibraryFailureReason
+import com.skplayer.app.data.LibraryScanException
 import com.skplayer.app.data.HiddenFoldersStore
 import com.skplayer.app.data.PlaybackHistory
 import com.skplayer.app.data.UriSafety
@@ -156,7 +159,7 @@ fun LibraryScreen(
     val cachedVideos = remember { VideoRepository.cachedVideos() }
     var videos by remember { mutableStateOf(cachedVideos ?: emptyList()) }
     var loading by remember { mutableStateOf(cachedVideos == null) }
-    var loadError by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<LibraryFailureReason?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
@@ -241,7 +244,7 @@ fun LibraryScreen(
             VideoRepository.cachedVideos()?.let { cached ->
                 videos = cached
                 loading = false
-                loadError = false
+                loadError = null
                 // Show the cached list instantly, then rescan for new files.
                 // BUG16: a failed rescan is reported instead of being swallowed.
                 runCatching {
@@ -254,13 +257,24 @@ fun LibraryScreen(
             }
         }
         loading = true
-        loadError = false
+        loadError = null
         runCatching {
             withContext(Dispatchers.IO) { VideoRepository.loadVideos(context) }
         }.onSuccess {
             videos = it
             refreshError = false
-        }.onFailure { loadError = true }
+            loadError = null
+        }.onFailure { failure ->
+            val reason = (failure as? LibraryScanException)?.reason
+                ?: LibraryFailureReason.QUERY_FAILED
+            // Audit 4.1 (D-01): a failed rescan must not throw away a library the user can
+            // still browse. The full-screen error is only shown when there is nothing to show.
+            if (videos.isEmpty()) {
+                loadError = reason
+            } else {
+                refreshError = true
+            }
+        }
         loading = false
     }
 
@@ -535,7 +549,13 @@ fun LibraryScreen(
                 when {
                     loading -> LoadingState()
 
-                    loadError -> ErrorState(onRetry = { refreshKey++ })
+                    loadError != null && videos.isEmpty() -> ErrorState(
+                        reason = loadError ?: LibraryFailureReason.QUERY_FAILED,
+                        onRetry = {
+                            loadError = null
+                            refreshKey++
+                        },
+                    )
 
                     videos.isEmpty() -> EmptyLibrary(
                         onPickFile = onPickFile,
@@ -1388,7 +1408,22 @@ private fun LoadingState() {
 }
 
 @Composable
-private fun ErrorState(onRetry: () -> Unit) {
+private fun ErrorState(reason: LibraryFailureReason, onRetry: () -> Unit) {
+    // Audit 4.1 (D-03): the reason decides the message and the action. Telling a user to
+    // "check storage permission" when MediaStore simply failed is what hid the real bug.
+    val title = when (reason) {
+        LibraryFailureReason.PERMISSION -> "No access to videos"
+        LibraryFailureReason.QUERY_FAILED -> "Could not read the video library"
+        LibraryFailureReason.UNAVAILABLE -> "Video library unavailable"
+    }
+    val body = when (reason) {
+        LibraryFailureReason.PERMISSION ->
+            "SK Player needs permission to read videos on this device. Grant it, then retry."
+        LibraryFailureReason.QUERY_FAILED ->
+            "The media database did not answer. This is usually temporary; retry, or rescan the library."
+        LibraryFailureReason.UNAVAILABLE ->
+            "No media store is available right now. If this device is still starting up, retry in a moment."
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -1396,13 +1431,10 @@ private fun ErrorState(onRetry: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Could not load videos", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            "Check storage permission and try again.",
-            color = TextSecondary,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
-        )
+        Text(title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text(body, color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(18.dp))
         Button(onClick = onRetry) { Text("Retry") }
     }
 }

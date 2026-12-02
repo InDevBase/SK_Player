@@ -2,6 +2,7 @@ package com.skplayer.app.data
 
 import android.content.ContentUris
 import android.content.Context
+import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -20,6 +21,37 @@ data class VideoItem(
     val bucketId: Long? = null,
 )
 
+/**
+ * Why a library scan produced no usable list (audit 4.1, D-03/D-04).
+ *
+ * The screen used to show one generic "check storage permission" message for every failure,
+ * because the repository threw a single `IllegalStateException` and dropped the real exception
+ * with `runCatching { }.getOrNull()`. These reasons let the UI name the actual cause.
+ */
+enum class LibraryFailureReason {
+    /** The app may not read media: permission missing, revoked, or partial access lost. */
+    PERMISSION,
+
+    /** MediaStore answered with an error or threw while reading rows. */
+    QUERY_FAILED,
+
+    /** The scan could not be started (no cursor, no volume on this device). */
+    UNAVAILABLE,
+}
+
+class LibraryScanException(val reason: LibraryFailureReason, cause: Throwable? = null) :
+    Exception(reason.name, cause)
+
+/** Pure mapping from a thrown error to the reason the UI shows (unit-tested). */
+object LibraryFailures {
+    fun reasonFor(failure: Throwable): LibraryFailureReason = when (failure) {
+        is LibraryScanException -> failure.reason
+        is SecurityException -> LibraryFailureReason.PERMISSION
+        is NullPointerException -> LibraryFailureReason.UNAVAILABLE
+        else -> LibraryFailureReason.QUERY_FAILED
+    }
+}
+
 object VideoRepository {
 
     @Volatile
@@ -34,12 +66,7 @@ object VideoRepository {
     }
 
     fun loadVideos(context: Context): List<VideoItem> {
-        val result = LinkedHashMap<Long, VideoItem>()
-        val collection = if (Build.VERSION.SDK_INT >= 29) {
-            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        } else {
-            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-        }
+        val collection = collectionUri()
         val projection = arrayOf(
             MediaStore.Video.Media._ID,
             MediaStore.Video.Media.DISPLAY_NAME,
@@ -59,56 +86,65 @@ object VideoRepository {
             null
         }
 
-        fun query(selection: String?) = runCatching {
-            context.contentResolver.query(collection, projection, selection, null, sortOrder)
-        }.getOrNull()
-
-        val cursor = (
-            query(pendingSelection) ?: run {
-                // Some providers reject IS_PENDING; fall back to an unfiltered scan.
-                if (pendingSelection != null) query(null) else null
-            }
-            ) ?: throw IllegalStateException("The media library could not be read")
-
-        cursor.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
-            val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
-            val durCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
-            val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
-            val dateCol = cursor.getColumnIndex(MediaStore.Video.Media.DATE_ADDED)
-            val widthCol = cursor.getColumnIndex(MediaStore.Video.Media.WIDTH)
-            val heightCol = cursor.getColumnIndex(MediaStore.Video.Media.HEIGHT)
-            val bucketCol = cursor.getColumnIndex(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
-            val bucketIdCol = cursor.getColumnIndex(MediaStore.Video.Media.BUCKET_ID)
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(idCol)
-                val name = cursor.getString(nameCol) ?: "Video"
-                val duration = if (durCol >= 0) cursor.getLong(durCol) else 0L
-                val size = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
-                val addedSeconds = if (dateCol >= 0) cursor.getLong(dateCol) else 0L
-                val width = if (widthCol >= 0) cursor.getInt(widthCol) else 0
-                val height = if (heightCol >= 0) cursor.getInt(heightCol) else 0
-                val bucket = if (bucketCol >= 0) cursor.getString(bucketCol) else null
-                val bucketId = if (bucketIdCol >= 0 && !cursor.isNull(bucketIdCol)) {
-                    cursor.getLong(bucketIdCol)
-                } else {
-                    null
-                }
-                val uri = ContentUris.withAppendedId(collection, id)
-                // De-duplicate by MediaStore id (P3-019).
-                result[id] = VideoItem(
-                    id = id,
-                    uri = uri,
-                    name = name,
-                    durationMs = duration,
-                    sizeBytes = size,
-                    dateAddedMs = addedSeconds * 1000L,
-                    width = width,
-                    height = height,
-                    bucket = bucket,
-                    bucketId = bucketId,
+        val cursor = queryLibrary(context, collection, projection, pendingSelection, sortOrder)
+        val result = LinkedHashMap<Long, VideoItem>()
+        var skipped = 0
+        cursor.use { c ->
+            // Only the id is truly mandatory. Every other column is optional: several OEM
+            // providers (and the Download volume on some 13/14 builds) omit DURATION, SIZE,
+            // WIDTH, HEIGHT or BUCKET_ID, and `getColumnIndexOrThrow` on any of them used to
+            // abort the whole scan - the reported "Download has 2 videos but cannot be opened"
+            // defect (audit 4.1, D-02).
+            val idCol = c.getColumnIndex(MediaStore.Video.Media._ID)
+            if (idCol < 0) {
+                throw LibraryScanException(
+                    LibraryFailureReason.QUERY_FAILED,
+                    IllegalStateException("provider omitted the _ID column"),
                 )
             }
+            val nameCol = c.getColumnIndex(MediaStore.Video.Media.DISPLAY_NAME)
+            val durCol = c.getColumnIndex(MediaStore.Video.Media.DURATION)
+            val sizeCol = c.getColumnIndex(MediaStore.Video.Media.SIZE)
+            val dateCol = c.getColumnIndex(MediaStore.Video.Media.DATE_ADDED)
+            val widthCol = c.getColumnIndex(MediaStore.Video.Media.WIDTH)
+            val heightCol = c.getColumnIndex(MediaStore.Video.Media.HEIGHT)
+            val bucketCol = c.getColumnIndex(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
+            val bucketIdCol = c.getColumnIndex(MediaStore.Video.Media.BUCKET_ID)
+
+            while (c.moveToNext()) {
+                // A single unreadable row must not cost the user the rest of the library.
+                val item = runCatching {
+                    val id = c.getLong(idCol)
+                    val name = if (nameCol >= 0) c.getString(nameCol) else null
+                    VideoItem(
+                        id = id,
+                        uri = ContentUris.withAppendedId(collection, id),
+                        name = name?.takeIf { it.isNotBlank() } ?: "Video",
+                        durationMs = if (durCol >= 0 && !c.isNull(durCol)) c.getLong(durCol) else 0L,
+                        sizeBytes = if (sizeCol >= 0 && !c.isNull(sizeCol)) c.getLong(sizeCol) else 0L,
+                        dateAddedMs = if (dateCol >= 0 && !c.isNull(dateCol)) {
+                            c.getLong(dateCol) * 1000L
+                        } else {
+                            0L
+                        },
+                        width = if (widthCol >= 0 && !c.isNull(widthCol)) c.getInt(widthCol) else 0,
+                        height = if (heightCol >= 0 && !c.isNull(heightCol)) c.getInt(heightCol) else 0,
+                        bucket = if (bucketCol >= 0) c.getString(bucketCol) else null,
+                        bucketId = if (bucketIdCol >= 0 && !c.isNull(bucketIdCol)) {
+                            c.getLong(bucketIdCol)
+                        } else {
+                            null
+                        },
+                    )
+                }.getOrNull()
+                if (item != null) result[item.id] = item else skipped++
+            }
+        }
+        if (skipped > 0 && result.isEmpty()) {
+            throw LibraryScanException(
+                LibraryFailureReason.QUERY_FAILED,
+                IllegalStateException("$skipped row(s) could not be read"),
+            )
         }
         val videos = result.values.toList()
         cached = videos
@@ -116,4 +152,48 @@ object VideoRepository {
         PlaybackHistory.prune(context)
         return videos
     }
+
+    /** The MediaStore volume this scan reads (external, all volumes, on API 29+). */
+    fun collectionUri(): Uri = if (Build.VERSION.SDK_INT >= 29) {
+        MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+    } else {
+        MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+    }
+
+    /**
+     * Runs the query, retrying without the `IS_PENDING` filter once if a provider rejects it,
+     * and converts every failure into a [LibraryScanException] that names the real cause.
+     */
+    private fun queryLibrary(
+        context: Context,
+        collection: Uri,
+        projection: Array<String>,
+        pendingSelection: String?,
+        sortOrder: String,
+    ): Cursor {
+        try {
+            return context.contentResolver.query(collection, projection, pendingSelection, null, sortOrder)
+                ?: throw LibraryScanException(
+                    LibraryFailureReason.UNAVAILABLE,
+                    IllegalStateException("provider returned no cursor"),
+                )
+        } catch (security: SecurityException) {
+            throw LibraryScanException(LibraryFailureReason.PERMISSION, security)
+        } catch (first: Throwable) {
+            if (first is LibraryScanException) throw first
+            if (pendingSelection == null) throw classify(first)
+            // Retry unfiltered: some providers do not understand IS_PENDING.
+            try {
+                return context.contentResolver.query(collection, projection, null, null, sortOrder)
+                    ?: throw classify(first)
+            } catch (security: SecurityException) {
+                throw LibraryScanException(LibraryFailureReason.PERMISSION, security)
+            } catch (second: Throwable) {
+                throw if (second is LibraryScanException) second else classify(second)
+            }
+        }
+    }
+
+    private fun classify(failure: Throwable): LibraryScanException =
+        LibraryScanException(LibraryFailures.reasonFor(failure), failure)
 }
