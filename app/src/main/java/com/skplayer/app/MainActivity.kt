@@ -59,6 +59,9 @@ import com.skplayer.app.data.ItemAvailability
 import com.skplayer.app.data.PlaybackSession
 import com.skplayer.app.data.SessionItem
 import com.skplayer.app.data.SessionRestore
+import androidx.media3.common.util.UnstableApi
+import com.skplayer.app.playback.PlaybackEngineHolder
+import com.skplayer.app.playback.PlaybackOwnershipPolicy
 import com.skplayer.app.data.SessionStore
 import com.skplayer.app.data.SessionSummary
 import com.skplayer.app.data.SessionWriter
@@ -78,6 +81,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class MainActivity : ComponentActivity() {
 
     private var externalUri by mutableStateOf<Uri?>(null)
@@ -411,8 +415,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Audit round 7: the activity is an explicit owner of the process engine, so the
+        // service can no longer destroy a paused or buffering player that is still on screen.
+        PlaybackEngineHolder.peek()?.attachActivity()
+    }
+
     override fun onStop() {
         super.onStop()
+        // Release only if this was the last owner. Deliberately no pause here: leaving the
+        // screen must keep the historical playback behaviour.
+        val holder = PlaybackEngineHolder.peek()
+        if (holder != null) {
+            holder.detachActivity()
+            val decision = PlaybackOwnershipPolicy.decide(
+                serviceActive = holder.serviceActive,
+                activitiesAttached = holder.attachedActivityCount(),
+                isPlaying = holder.isPlaying(),
+            )
+            if (decision == PlaybackOwnershipPolicy.Release.RELEASE) holder.release()
+        }
         // A checkpoint may have arrived since the last write; make the durable
         // record match what the user saw when the app left the screen.
         persistSessionNow()

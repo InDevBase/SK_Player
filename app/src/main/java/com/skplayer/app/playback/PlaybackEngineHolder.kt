@@ -32,6 +32,9 @@ class PlaybackEngineHolder private constructor(context: Context) {
     @Volatile
     private var closed = false
 
+    /** Activities currently displaying this engine (audit round 7). */
+    private val attachedActivities = java.util.concurrent.atomic.AtomicInteger(0)
+
     /** Media id of the current item, cached for the renderer threads (P3-04). */
     @Volatile
     var mediaId: String? = null
@@ -42,6 +45,25 @@ class PlaybackEngineHolder private constructor(context: Context) {
 
     @Volatile
     private var audioOffsetMs: Long = 0L
+
+    /** True while a MediaSessionService holds this engine. */
+    @Volatile
+    var serviceActive: Boolean = false
+        private set
+
+    fun attachActivity() {
+        attachedActivities.incrementAndGet()
+    }
+
+    fun detachActivity() {
+        if (attachedActivities.decrementAndGet() < 0) attachedActivities.set(0)
+    }
+
+    fun attachedActivityCount(): Int = attachedActivities.get()
+
+    fun setServiceActive(active: Boolean) {
+        serviceActive = active
+    }
 
     val equalizer = PlatformEqualizer(appContext)
 
