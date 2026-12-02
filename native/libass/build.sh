@@ -113,7 +113,8 @@ else
   fi
   PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
     "$LIBASS_DIR/configure" --host="$TRIPLE" --prefix="$PREFIX" \
-    --enable-shared --disable-static --disable-asm
+    --enable-shared --disable-static --disable-asm \
+    --disable-fontconfig --disable-require-system-font-provider
   make -C "$LIBASS_DIR" -j"$JOBS"
   make -C "$LIBASS_DIR" install
 fi
