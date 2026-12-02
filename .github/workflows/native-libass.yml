@@ -31,6 +31,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Install build tools first (meson/ninja are required by fribidi/harfbuzz)
+        run: sudo apt-get update && sudo apt-get install -y meson ninja-build
+
       - name: Install Android NDK r26d
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.3.11579264" >/dev/null
@@ -39,7 +42,8 @@ jobs:
       - name: Cross-compile dependencies and libass
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool pkg-config nasm
+          sudo apt-get install -y autoconf automake libtool pkg-config nasm \
+            meson ninja-build python3-pip
           ./native/libass/build.sh "${{ matrix.abi }}" "$NDK"
 
       - name: Verify the shared object
