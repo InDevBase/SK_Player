@@ -73,6 +73,24 @@ echo "== media visible to MediaStore after the run"
   --projection _id:_display_name 2>&1 | head -12 || true
 
 echo "== pulling evidence while the device is still alive"
+# `adb pull` from the app's external files dir silently produced nothing (the artifact held only
+# logs), so the screenshots are streamed out as a tar through `run-as`, which runs as the app
+# user and can always read its own storage.
+"$ADB" shell run-as com.skplayer.app.debug ls -la files 2>&1 | head -5 || true
+"$ADB" exec-out run-as com.skplayer.app.debug \
+  tar -cf - -C /sdcard/Android/data/com.skplayer.app.debug/files screenshots \
+  > qa/shots.tar 2>/dev/null || true
+if [ -s qa/shots.tar ]; then
+  tar -xf qa/shots.tar -C "$OUT" 2>/dev/null || true
+  find "$OUT" -name '*.png' | sort
+else
+  echo "  tar export produced nothing; falling back to per-file cat"
+  for f in $("$ADB" shell run-as com.skplayer.app.debug \
+             ls /sdcard/Android/data/com.skplayer.app.debug/files/screenshots 2>/dev/null | tr -d '\r'); do
+    "$ADB" exec-out run-as com.skplayer.app.debug \
+      cat "/sdcard/Android/data/com.skplayer.app.debug/files/screenshots/$f" > "$OUT/$f" || true
+  done
+fi
 "$ADB" pull /sdcard/Android/data/com.skplayer.app.debug/files/screenshots "$OUT" || true
 "$ADB" logcat -d > qa/logcat-4.1.txt || true
 "$ADB" shell dumpsys media_session > qa/dumpsys-media-session.txt || true
