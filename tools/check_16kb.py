@@ -67,10 +67,33 @@ def check_library(name: str, blob: bytes) -> list:
     return problems
 
 
+def read_library(path):
+    """Return [(name, bytes)] for a .so file or for every .so inside an APK/AAB."""
+    if not zipfile.is_zipfile(path):
+        with open(path, "rb") as f:
+            return [(path, f.read())]
+    with zipfile.ZipFile(path) as z:
+        return [(n, z.read(n)) for n in z.namelist() if n.endswith(".so")]
+
+
 def main(paths) -> int:
     bad = 0
     for path in paths:
         print(f"=== {path}")
+        libs = read_library(path)
+        if not libs:
+            print("  no native libraries in this artifact -> 16 KB requirement N/A")
+            continue
+        for n, blob in libs:
+            problems = check_library(n, blob)
+            if problems:
+                bad += 1
+                print(f"  FAIL {n}")
+                for pr in problems:
+                    print(f"       - {pr}")
+            else:
+                print(f"  OK   {n} (all PT_LOAD aligned to >= {PAGE:#x})")
+        continue
         with zipfile.ZipFile(path) as z:
             libs = [n for n in z.namelist() if n.endswith(".so")]
             if not libs:

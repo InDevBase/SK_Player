@@ -340,6 +340,14 @@ fun PlayerScreen(
     val engineHolder = remember {
         if (useBackgroundEngine) PlaybackEngineHolder.get(context) else null
     }
+    // Audit R8-01: the engine may be created here, after Activity.onStart already ran, so the
+    // screen claims ownership itself. The key is stable for the screen's lifetime and the claim
+    // is dropped on dispose, which is exactly when the screen stops owning the player.
+    val screenOwnerKey = remember { Any() }
+    DisposableEffect(engineHolder) {
+        engineHolder?.attach(screenOwnerKey)
+        onDispose { engineHolder?.detach(screenOwnerKey) }
+    }
     LaunchedEffect(Unit) {
         PlaybackOwnership.reconcile(
             context = context,

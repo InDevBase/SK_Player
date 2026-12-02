@@ -107,7 +107,7 @@ class PlaybackService : MediaSessionService() {
             // released while an activity is attached; only the last owner releases.
             when (PlaybackOwnershipPolicy.decide(
                 serviceActive = false,
-                activitiesAttached = holder.attachedActivityCount(),
+                activitiesAttached = holder.ownerCount(),
                 isPlaying = holder.isPlaying(),
             )) {
                 PlaybackOwnershipPolicy.Release.KEEP -> Unit

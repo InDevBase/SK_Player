@@ -32,8 +32,15 @@ class PlaybackEngineHolder private constructor(context: Context) {
     @Volatile
     private var closed = false
 
-    /** Activities currently displaying this engine (audit round 7). */
-    private val attachedActivities = java.util.concurrent.atomic.AtomicInteger(0)
+    /**
+     * Owners currently displaying this engine, keyed by identity (audit R8-01).
+     *
+     * A plain counter was attached only from `Activity.onStart`, which runs *before* the player
+     * screen creates the engine: a holder created later was never attached, so the service could
+     * treat it as unowned and pause or release a player the activity was still showing. Keys make
+     * attach/detach idempotent and let a caller detach the exact instance it attached.
+     */
+    private val owners = OwnerRegistry()
 
     /** Media id of the current item, cached for the renderer threads (P3-04). */
     @Volatile
@@ -51,15 +58,15 @@ class PlaybackEngineHolder private constructor(context: Context) {
     var serviceActive: Boolean = false
         private set
 
-    fun attachActivity() {
-        attachedActivities.incrementAndGet()
-    }
+    /** @return true when this call attached [key]. */
+    fun attach(key: Any): Boolean = owners.attach(key)
 
-    fun detachActivity() {
-        if (attachedActivities.decrementAndGet() < 0) attachedActivities.set(0)
-    }
+    /** @return true when [key] really was an owner and is now removed. */
+    fun detach(key: Any): Boolean = owners.detach(key)
 
-    fun attachedActivityCount(): Int = attachedActivities.get()
+    fun ownerCount(): Int = owners.size
+
+    fun isOwner(key: Any): Boolean = owners.contains(key)
 
     fun setServiceActive(active: Boolean) {
         serviceActive = active
@@ -113,6 +120,7 @@ class PlaybackEngineHolder private constructor(context: Context) {
      * the next [get] starts clean.
      */
     fun release() {
+        owners.clear()
         synchronized(LOCK) {
             if (closed) return
             closed = true

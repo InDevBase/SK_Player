@@ -415,23 +415,48 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Identity used to claim ownership of the process engine (audit R8-01). The activity
+     * records the **instance** it attached rather than re-resolving `peek()` later: the
+     * engine may be created after `onStart`, or replaced while the activity lives, and a
+     * detach must never hit a holder it never attached to.
+     */
+    private val engineOwnerKey = Any()
+
+    /** The exact engine instance this activity attached, or null when it owns nothing. */
+    private var attachedHolder: PlaybackEngineHolder? = null
+
+    /** Claims ownership of [holder] and records it; idempotent and instance-exact. */
+    private fun claimEngine(holder: PlaybackEngineHolder?) {
+        if (holder == null) return
+        holder.attach(engineOwnerKey)
+        attachedHolder = holder
+    }
+
+    private fun releaseEngineClaim() {
+        val holder = attachedHolder ?: return
+        attachedHolder = null
+        if (!holder.isClosed()) holder.detach(engineOwnerKey)
+    }
+
     override fun onStart() {
         super.onStart()
-        // Audit round 7: the activity is an explicit owner of the process engine, so the
+        // Audit round 7/8: the activity is an explicit owner of the process engine, so the
         // service can no longer destroy a paused or buffering player that is still on screen.
-        PlaybackEngineHolder.peek()?.attachActivity()
+        claimEngine(PlaybackEngineHolder.peek())
     }
 
     override fun onStop() {
         super.onStop()
         // Release only if this was the last owner. Deliberately no pause here: leaving the
-        // screen must keep the historical playback behaviour.
-        val holder = PlaybackEngineHolder.peek()
-        if (holder != null) {
-            holder.detachActivity()
+        // screen must keep the historical playback behaviour. The detach is resolved through
+        // the recorded instance, so an engine created after onStart is handled too.
+        val holder = attachedHolder
+        releaseEngineClaim()
+        if (holder != null && !holder.isClosed()) {
             val decision = PlaybackOwnershipPolicy.decide(
                 serviceActive = holder.serviceActive,
-                activitiesAttached = holder.attachedActivityCount(),
+                activitiesAttached = holder.ownerCount(),
                 isPlaying = holder.isPlaying(),
             )
             if (decision == PlaybackOwnershipPolicy.Release.RELEASE) holder.release()

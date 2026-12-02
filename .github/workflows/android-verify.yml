@@ -26,6 +26,13 @@ jobs:
             "platforms;android-34" "build-tools;34.0.0" >/dev/null
       - name: Unit tests, lint and debug APK
         run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+
+      - name: Verify 16 KB ELF segments and APK packaging alignment
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/check_16kb.py "$APK"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -3
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4

@@ -58,7 +58,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y autoconf automake libtool pkg-config nasm \
             meson ninja-build python3-pip
-          SK_LIBASS_CACHE="$HOME/.cache/sk-libass" ./native/libass/build.sh "${{ matrix.abi }}" "$NDK"
+          # `bash -x` so the next failure names the exact command instead of only exit 127.
+          SK_LIBASS_CACHE="$HOME/.cache/sk-libass" \
+            bash -x ./native/libass/build.sh "${{ matrix.abi }}" "$NDK"
+
+      - name: Verify 16 KB ELF segment alignment (real verifier)
+        run: |
+          SO="native/libass/out/${{ matrix.abi }}/libass.so"
+          python3 tools/check_16kb.py "$SO"
 
       - name: Verify the shared object
         run: |
