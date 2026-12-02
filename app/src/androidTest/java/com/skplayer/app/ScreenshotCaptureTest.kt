@@ -42,7 +42,7 @@ class ScreenshotCaptureTest {
         runCatching { device.dumpWindowHierarchy(File(shotDir(), "$name.xml")) }
     }
 
-    @Test
+    @Test(timeout = 300_000)
     fun captureTheRealApplicationScreens() {
         val manifest = StringBuilder()
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -91,11 +91,14 @@ class ScreenshotCaptureTest {
                 device.pressBack()
             }
 
-            // Rotated view - the library must survive a configuration change
+            // Rotated view - the library must survive a configuration change. Wrapped tightly:
+            // a stuck rotation must not eat the whole test budget.
             runCatching {
                 device.setOrientationLeft()
                 Thread.sleep(2_000)
                 capture(7, "library-landscape", manifest)
+            }
+            runCatching {
                 device.setOrientationNatural()
                 Thread.sleep(1_500)
             }

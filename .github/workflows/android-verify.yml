@@ -47,6 +47,9 @@ jobs:
   instrumentation:
     runs-on: ubuntu-24.04
     needs: unit-and-lint
+    # A hung emulator must fail the job, not occupy it for hours (the first attempt sat in
+    # progress indefinitely with no budget).
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -65,52 +68,63 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Seed lawful media fixtures and grant the media permission
-        # A fixture problem must never mask the instrumentation result: the test tolerates an
-        # empty library, and this step reports what it managed to do.
-        continue-on-error: true
-        run: |
-          set +e
-          ADB="$ANDROID_HOME/platform-tools/adb"
-          "$ADB" wait-for-device
-          mkdir -p /tmp/fixtures
-          for i in 1 2; do
-            ffmpeg -y -loglevel error -f lavfi -i testsrc=size=640x360:rate=25:duration=3 \
-              -f lavfi -i sine=frequency=$((300+i*100)):duration=3 \
-              -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest /tmp/fixtures/movie$i.mp4
-            "$ADB" push /tmp/fixtures/movie$i.mp4 /sdcard/Movies/fixture-movie$i.mp4
-          done
-          ffmpeg -y -loglevel error -f lavfi -i testsrc=size=480x270:rate=25:duration=2 \
-            -c:v libx264 -pix_fmt yuv420p /tmp/fixtures/download1.mp4
-          "$ADB" push /tmp/fixtures/download1.mp4 /sdcard/Download/fixture-download1.mp4
-          for f in movie1 movie2; do
-            "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-              -d "file:///sdcard/Movies/fixture-$f.mp4" >/dev/null 2>&1
-          done
-          "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-            -d "file:///sdcard/Download/fixture-download1.mp4" >/dev/null 2>&1
-          "$ADB" shell pm grant com.skplayer.app.debug android.permission.READ_MEDIA_VIDEO
-          "$ADB" shell pm grant com.skplayer.app.debug android.permission.POST_NOTIFICATIONS
-          "$ADB" shell content query --uri content://media/external/video/media \
-            --projection _id:_display_name | head -5
-          exit 0
-
-      - name: Run instrumentation tests on an emulator
+      - name: Emulator QA: fixtures, runtime tests and screenshot capture
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
-      - name: Pull the real runtime screenshots and logs
-        if: always()
-        run: |
-          mkdir -p qa/screenshots-4.1
-          ADB="$ANDROID_HOME/platform-tools/adb"
-          "$ADB" pull /sdcard/Android/data/com.skplayer.app.debug/files/screenshots qa/screenshots-4.1 || true
-          "$ADB" logcat -d > qa/logcat-4.1.txt 2>/dev/null || true
-          ls -la qa/screenshots-4.1 || true
+          # Everything that needs the running device happens here. Copying screenshots in a
+          # later step cannot work: the emulator is already gone by then.
+          script: |
+            set -x
+            ADB="$ANDROID_HOME/platform-tools/adb"
+            "$ADB" wait-for-device
+            "$ADB" shell input keyevent 82 || true
+
+            mkdir -p qa/screenshots-4.1
+
+            # Reproducible, self-generated fixtures - lawful content only.
+            for i in 1 2; do
+              ffmpeg -y -loglevel error -f lavfi -i testsrc=size=640x360:rate=25:duration=3 \
+                -f lavfi -i sine=frequency=$((300+i*100)):duration=3 \
+                -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest /tmp/movie$i.mp4 || true
+              "$ADB" push /tmp/movie$i.mp4 /sdcard/Movies/fixture-movie$i.mp4 || true
+            done
+            ffmpeg -y -loglevel error -f lavfi -i testsrc=size=480x270:rate=25:duration=2 \
+              -c:v libx264 -pix_fmt yuv420p /tmp/download1.mp4 || true
+            "$ADB" push /tmp/download1.mp4 /sdcard/Download/fixture-download1.mp4 || true
+            ffmpeg -y -loglevel error -f lavfi -i testsrc=size=480x270:rate=25:duration=2 \
+              -c:v libx264 -pix_fmt yuv420p /tmp/camera1.mp4 || true
+            "$ADB" push /tmp/camera1.mp4 /sdcard/DCIM/Camera/fixture-camera1.mp4 || true
+
+            for f in /sdcard/Movies/fixture-movie1.mp4 /sdcard/Movies/fixture-movie2.mp4 \
+                     /sdcard/Download/fixture-download1.mp4 /sdcard/DCIM/Camera/fixture-camera1.mp4; do
+              "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+                -d "file://$f" >/dev/null 2>&1 || true
+              "$ADB" shell cmd media_session scan 2>/dev/null || true
+            done
+            "$ADB" shell content call --uri content://media --method scan_volume \
+              --arg external_primary >/dev/null 2>&1 || true
+
+            "$ADB" shell pm grant com.skplayer.app.debug android.permission.READ_MEDIA_VIDEO || true
+            "$ADB" shell pm grant com.skplayer.app.debug android.permission.POST_NOTIFICATIONS || true
+            "$ADB" shell content query --uri content://media/external/video/media \
+              --projection _id:_display_name 2>&1 | head -10
+
+            set +e
+            ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+            TEST_EXIT=$?
+            set -e
+
+            # Fetch the evidence while the device still exists.
+            "$ADB" pull /sdcard/Android/data/com.skplayer.app.debug/files/screenshots \
+              qa/screenshots-4.1 || true
+            "$ADB" logcat -d > qa/logcat-4.1.txt || true
+            find qa -type f | head -60
+
+            exit $TEST_EXIT
 
       - name: Upload the screenshot evidence
         if: always()
