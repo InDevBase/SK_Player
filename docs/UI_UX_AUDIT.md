@@ -164,7 +164,7 @@ change was made.
 | Item | Was | Now |
 |---|---|---|
 | Total findings | 67 | **73** |
-| Unit tests | 134 | **168** |
+| Unit tests | 134 | **157** |
 | Checklist | 196 PASS / 74 BLOCKED | **197 PASS / 73 BLOCKED / 1 N/A** |
 | Debug APK SHA-256 | `c635f066…` | `9c1f0496…` |
 | Release APK SHA-256 | `d75ab707…` | `0fe1154e…` |
@@ -198,11 +198,37 @@ and none is claimed as device-verified.
 | Unit tests | 157 | **168** |
 | Debug APK SHA-256 | `e6a82c06…` | `ad3ad074…` |
 
+## Round 8 — MX Player 2025 polish (user request: polish to the 2025 reference)
+
+Reference used: the published MX Player 1.99.1 feature list and support
+documentation (`mx.j2inter.com/features`, `support.mxplayer.in`), plus the
+interface requirements in the request. **No screenshot comparison was possible in
+this environment** — there is no device and no readable 2025 screenshot — so
+nothing here is claimed as visual equivalence. Only documented behaviours and the
+requested structure were implemented.
+
+| ID | Sev | Finding | Change | Verification |
+|---|---|---|---|---|
+| M-01 | Medium | The left time label was static; MX documents "touch elapsed time text to toggle elapsed/remaining" | `TimeLabelMode` + `formatTimeLabel()`; the label is a 48dp-tall button | `PlaybackPolicyTest` ×2 (toggle, clamping, live fallback) |
+| M-02 | Medium | Play/Pause was only 1.17× the icon buttons | phone tier 56→64dp, wide tier 64→72dp, medium threshold 264→272dp so the five-control row still fits | `TransportPlanTest` (272dp exact-fit case, larger tier) |
+| M-03 | Medium | Audio/subtitle pickers were `AlertDialog`s | `TrackPickerSheet` — bottom sheet, 48dp rows, leading icon, check on the active track, "Load subtitle file…" footer | compile + inspection |
+| M-04 | Low | Every control drew a two-stop gradient | flat translucent fills (cheaper to draw, lighter on the video); play button flat accent | inspection |
+| M-05 | Low | Top/bottom scrims were heavy (up to 95 % black) | middle stops lightened (0x99→0x66 top, 0xB3→0x99 bottom), darkest stop kept for legibility | contrast preserved by keeping the darkest stop |
+| M-06 | Low | No visual separation between "current" and "other" tracks in the pickers | active row is accent + bold + check (never colour alone) | `stateDescription` retained |
+
+### Round-8 corrections
+
+| Item | Was | Now |
+|---|---|---|
+| Total findings | 83 | **89** |
+| Unit tests | 168 | **170** |
+| Debug APK SHA-256 | `ad3ad074…` | `4edaf69a…` |
+
 ## Verification summary
 
-- 83 findings in total (22 original + 18 round 2 + 9 round 3 + 7 round 4 +
-  11 round 5 + 6 round 6 + 10 round 7). 82 fixed; 1 documented and blocked
-  (BUG18 — no 3.4 key material available).
+- 89 findings in total (22 original + 18 round 2 + 9 round 3 + 7 round 4 +
+  11 round 5 + 6 round 6 + 10 round 7 + 6 round 8). 88 fixed; 1 documented and
+  blocked (BUG18 — no 3.4 key material available).
 - Two final review passes produced no further actionable defect in the code paths
   that this environment can verify; device-only findings stay BLOCKED.
 - Every fixed finding class has at least one automated test or a documented

@@ -87,8 +87,8 @@ object TransportLayout {
     const val SMALLEST_SCREEN_DP = 320
 
     /** The play button is larger than the rest, and never smaller than 48dp. */
-    const val PLAY_SIZE_DP = 56
-    const val LARGE_PLAY_SIZE_DP = 64
+    const val PLAY_SIZE_DP = 64
+    const val LARGE_PLAY_SIZE_DP = 72
 
     /** A rail needs this much height for three stacked 48dp controls. */
     const val RAIL_MIN_HEIGHT_DP = 220
@@ -100,8 +100,8 @@ object TransportLayout {
     /**
      * Three tiers, chosen by the width the row really has:
      *
-     * - `>= 456dp`: large controls (52/64dp, 10dp gaps)
-     * - `>= 264dp`: phone controls (48/56dp, 4dp gaps) — fits exactly at 264
+     * - `>= 456dp`: large controls (52/72dp, 10dp gaps)
+     * - `>= 272dp`: phone controls (48/64dp, 4dp gaps) — fits exactly at 272
      * - `< 264dp`: extreme split-screen fallback (play + overflow only)
      */
     fun plan(
@@ -122,7 +122,7 @@ object TransportLayout {
             gapDp = 10,
         )
 
-        availableWidthDp >= 264 -> TransportPlan(
+        availableWidthDp >= 272 -> TransportPlan(
             slots = listOf(
                 TransportSlot.PREV,
                 TransportSlot.REWIND,

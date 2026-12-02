@@ -78,11 +78,11 @@ class TransportPlanTest {
 
     @Test
     fun theSmallestSupportedWidthStillFitsTheFiveControlRow() {
-        // 264 is the documented threshold: 4 x 48 + 56 + 4 gaps of 4 = 264.
-        val deck = plan(264)
+        // 272 is the documented threshold: 4 x 48 + 64 + 4 gaps of 4 = 272.
+        val deck = plan(272)
         assertEquals(5, deck.slots.size)
-        assertEquals(264, deck.contentWidthDp)
-        assertTrue(deck.fits(264))
+        assertEquals(272, deck.contentWidthDp)
+        assertTrue(deck.fits(272))
     }
 
     @Test

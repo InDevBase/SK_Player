@@ -31,7 +31,7 @@ Comparison of the realistic engine options for SK Player 4.0. All figures marked
 | Licence | Apache-2.0 | depends on engine B | LGPL if built without GPL; GPL otherwise | LGPL core (dynamic link) |
 | Build complexity | low (Maven) | medium–high (native toolchain) | high (NDK, submodules) | high (AAR or source build) |
 | Long-term maintenance | official AndroidX | two audits per release | community, fast-moving | community, large |
-| Existing test coverage | our 168 tests + Media3 suite | must test both engines | metadata only | metadata only |
+| Existing test coverage | our 170 tests + Media3 suite | must test both engines | metadata only | metadata only |
 
 ## 3. Evidence gathered this cycle
 

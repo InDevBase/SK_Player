@@ -8,8 +8,8 @@ Build under test (release candidate):
 
 | Artefact | Size | SHA-256 |
 |---|---:|---|
-| `artifacts/SK-Player-3.5-debug.apk` | 19,582,087 B | `ad3ad074a8edf9f76cee0c86a9390c9a3f0f683d18915f9fac33be8740305b72` |
-| `artifacts/SK-Player-3.5-release-unsigned.apk` | 13,759,142 B | `267f8762358ab17363a89bc1fc46caf7661fdd564c2553506bcd8b3cefb3a806` |
+| `artifacts/SK-Player-3.5-debug.apk` | 19,582,087 B | `4edaf69a8f137faf04efc4fddf9b5fc36a17b4c3d76205a0a4c5b6b859732fd0` |
+| `artifacts/SK-Player-3.5-release-unsigned.apk` | 13,759,142 B | `b4c1dbbd0e860dbcc767bdbca442f1d1ccf244a177438d08c142cbab54f6a319` |
 | `artifacts/SK-Player-3.5-androidTest.apk` | 1,061,289 B | `2c5c127b3ff114b227683c4650f954264071d02ccd866158635f4b628a98cdc1` |
 
 The debug APK is signed with this machine's debug key
@@ -106,32 +106,36 @@ size/density, navigation mode (gesture / three-button), font scale.
 | D-50 | Check the new chrome | Top row (back, filename, codec chip, audio, subtitles, more), lock on the left edge, aspect/orientation/fullscreen on the right edge, five-control row at the bottom (P2-01) | | BLOCKED |
 | D-51 | Rotate to portrait, then to split screen | Bottom row stays centred and complete; rails stay reachable or every rail action is in the More menu (P2-01) | | BLOCKED |
 | D-52 | Open library → Settings on a phone with a notch/status bar | Title fully visible below the status bar (P3-01) | | BLOCKED |
-| D-53 | Open a long folder name; check a long filename in the list | Header ellipsises without moving the toolbar actions; filenames are readable over two lines (P3-03/P3-04) | | BLOCKED |
+| D-53 | Tap the left time label twice | It switches between elapsed and remaining, and stays on the last choice (M-01) | | BLOCKED |
+| D-54 | Open the audio and subtitle pickers | Bottom sheet, 48dp rows, the active track marked with accent + check, "Load subtitle file…" present (M-03) | | BLOCKED |
+| D-55 | Compare Play/Pause against the neighbouring buttons | Clearly the largest control; exactly one play control on screen (M-02) | | BLOCKED |
+| D-56 | Watch over a bright scene with controls visible | Overlay scrims are light enough not to swallow the picture, labels still readable (M-04/M-05) | | BLOCKED |
+| D-57 | Open a long folder name; check a long filename in the list | Header ellipsises without moving the toolbar actions; filenames are readable over two lines (P3-03/P3-04) | | BLOCKED |
 
 ## 7. Accessibility
 
 | # | Step | Expected | Evidence | Status |
 |---|---|---|---|---|
-| D-54 | TalkBack: play, pause, seek, unlock | Every action reachable and announced | | BLOCKED |
-| D-55 | Font scale 200 % | No clipped labels, panels scroll | | BLOCKED |
-| D-56 | Gesture and three-button navigation | Controls clear of the insets in both modes | | BLOCKED |
+| D-58 | TalkBack: play, pause, seek, unlock | Every action reachable and announced | | BLOCKED |
+| D-59 | Font scale 200 % | No clipped labels, panels scroll | | BLOCKED |
+| D-60 | Gesture and three-button navigation | Controls clear of the insets in both modes | | BLOCKED |
 
 ## 8. Performance (methods in `docs/PERFORMANCE_REPORT.md` §3)
 
 | # | Metric | Target | Evidence | Status |
 |---|---|---|---|---|
-| D-57 | Cold start to first frame | ≤ 1.2 s | `am start -W`, 5 runs, median | BLOCKED |
-| D-58 | Seek latency p95 | ≤ 250 ms | frame capture + position delta | BLOCKED |
-| D-59 | Janky frames during control animation | < 1 % | `dumpsys gfxinfo` framestats | BLOCKED |
-| D-60 | Memory, 30 min playback | no monotonic growth | `dumpsys meminfo` every 5 min | BLOCKED |
-| D-61 | Leaks after 10 open/close cycles | no retained Activity/Player | heap dump | BLOCKED |
+| D-61 | Cold start to first frame | ≤ 1.2 s | `am start -W`, 5 runs, median | BLOCKED |
+| D-62 | Seek latency p95 | ≤ 250 ms | frame capture + position delta | BLOCKED |
+| D-63 | Janky frames during control animation | < 1 % | `dumpsys gfxinfo` framestats | BLOCKED |
+| D-64 | Memory, 30 min playback | no monotonic growth | `dumpsys meminfo` every 5 min | BLOCKED |
+| D-65 | Leaks after 10 open/close cycles | no retained Activity/Player | heap dump | BLOCKED |
 
 ## 9. Upgrade path (BUG18)
 
 | # | Step | Expected | Evidence | Status |
 |---|---|---|---|---|
-| D-62 | Install over an installed 3.4 debug build | Fails today with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` — expected until the original key is supplied | | BLOCKED |
-| D-63 | Signed release over 3.4 with the original key | Version 3.5, resume positions and hidden folders preserved | | BLOCKED |
+| D-66 | Install over an installed 3.4 debug build | Fails today with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` — expected until the original key is supplied | | BLOCKED |
+| D-67 | Signed release over 3.4 with the original key | Version 3.5, resume positions and hidden folders preserved | | BLOCKED |
 
 ## 10. Recording the result
 

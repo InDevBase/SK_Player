@@ -11,7 +11,7 @@ and is not claimed. See [docs/FINAL_AUDIT_REPORT.md](docs/FINAL_AUDIT_REPORT.md)
 | | |
 |---|---|
 | Version | 3.5 (`versionCode 25`) |
-| Unit tests | 168, 0 failures |
+| Unit tests | 170, 0 failures |
 | Lint | 0 errors, 0 warnings |
 | Checklist | 196 PASS / 74 BLOCKED / 1 N/A of 271 |
 | Findings | 67 total — 66 fixed, 1 documented (signing identity, BUG18) |
@@ -30,7 +30,7 @@ and signing keys are deliberately excluded by `.gitignore`.
 
 ## What is verified, and what is not
 
-Verified in this environment: clean build, 168 JVM tests, lint, debug,
+Verified in this environment: clean build, 170 JVM tests, lint, debug,
 instrumentation and unsigned release APKs, APK metadata, archive integrity and
 checksums.
 

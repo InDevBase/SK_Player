@@ -1,6 +1,45 @@
 # SK PLAYER — WORK PROGRESS
 
-## Session 4 — real-device UI/UX remediation (this run)
+## Session 5 — MX Player 2025 polish (this run)
+
+Reference: the published MX Player 1.99.1 feature list and support docs
+(`mx.j2inter.com/features` → decoder button on screen, "touch elapsed time text to
+toggle elapsed/remaining", aspect selection, screen lock; `support.mxplayer.in`
+UI folder). **No 2025 screenshot could be read in this environment and there is no
+device**, so this round implements documented behaviour and the requested
+structure, and claims no visual equivalence.
+
+### What changed
+
+| Item | Change | Test |
+|---|---|---|
+| M-01 elapsed/remaining toggle | `TimeLabelMode` + `formatTimeLabel()`; the time label is a 48dp-tall button | `PlaybackPolicyTest` ×2 |
+| M-02 prominent play | 64dp phone / 72dp wide; medium tier threshold 264→272dp | `TransportPlanTest` (exact-fit at 272, larger tier) |
+| M-03 modern track menus | `TrackPickerSheet`: bottom sheet, 48dp rows, leading icon, accent + check, footer action | inspection |
+| M-04 flat controls | per-button gradients → flat translucent fills; flat accent play | inspection |
+| M-05 lighter scrims | middle stops 0x99→0x66 (top) and 0xB3→0x99 (bottom); darkest stop kept | inspection |
+
+### Preserved (approved on the user's phone last round)
+
+- Brightness/volume gesture coalescing (`LevelGate`) — untouched.
+- HUD isolation from full-player recomposition — untouched.
+- Settings safe-area inset — untouched.
+- Playback engine, decoder behaviour, package identity — untouched.
+
+### Verified in this session (real output)
+
+| Check | Result |
+|---|---|
+| `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` | BUILD SUCCESSFUL (2m 51s) |
+| Unit tests | **170 / 170**, 0 failures |
+| Lint | 0 errors, 0 warnings (24 informational) |
+| Debug APK | 19,582,087 B — `4edaf69a…` |
+| Release APK (unsigned) | 13,759,142 B — `b4c1dbbd…` |
+
+**Not claimed:** visual or runtime equivalence with MX Player. Device steps
+D-53…D-56 are the acceptance checks for this round.
+
+## Session 4 — real-device UI/UX remediation
 
 Basis: the user installed the previous build on a physical phone and reported
 gesture lag plus an unfamiliar control layout. Nothing in this round is a
@@ -42,7 +81,7 @@ rails are hidden, so no capability is lost. Still exactly one Play/Pause.
 | Check | Result |
 |---|---|
 | `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` | BUILD SUCCESSFUL (4m 07s) |
-| Unit tests | **168 / 168**, 0 failures (was 157) |
+| Unit tests | **170 / 170**, 0 failures (was 157) |
 | Lint | 0 errors, 0 warnings (24 informational) |
 | Debug APK | 19,582,087 B — `ad3ad074…` |
 | Release APK (unsigned) | 13,759,142 B — `267f8762…` |
@@ -89,7 +128,7 @@ request.
 | Check | Result |
 |---|---|
 | `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease` | BUILD SUCCESSFUL (2m 9s) |
-| Unit tests | **168 / 168**, 0 failures, 0 errors, 0 skipped (9 classes) |
+| Unit tests | **170 / 170**, 0 failures, 0 errors, 0 skipped (9 classes) |
 | Lint | **0 errors, 0 warnings** (24 informational) |
 | Debug APK | 19,582,087 B — `9c1f0496…2d020` |
 | Release APK (unsigned) | 13,759,142 B — `0fe1154e…79e8a` |

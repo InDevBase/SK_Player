@@ -61,7 +61,7 @@ no experimental code is added to 3.5.
 
 1. Every approved feature has an automated test (JVM and/or instrumented) plus a
    recorded device test row.
-2. No regression in the existing 168 JVM tests; the suite grows with each phase.
+2. No regression in the existing 170 JVM tests; the suite grows with each phase.
 3. 320dp layout, font scale 200 %, TalkBack on the player controls, and PiP all
    verified on device.
 4. Cold start ≤ 1.2 s, seek latency p95 ≤ 250 ms, no memory growth over 30 min.
