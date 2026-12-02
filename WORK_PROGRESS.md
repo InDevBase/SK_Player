@@ -1,5 +1,41 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 27 — verified captures only; folder navigation proven on the emulator
+
+Independent audit of session 26 was correct: those eight images were permission dialogs, the
+launcher and a search screen, because the app never left the permission prompt and the test
+captured unconditionally. That harness is gone.
+
+### What changed
+- `pm grant READ_MEDIA_VIDEO / READ_MEDIA_VISUAL_USER_SELECTED / POST_NOTIFICATIONS` before and
+  inside the run, so the app cannot sit on a permission screen.
+- **Every capture is guarded**: the expected element (settings control, `fixture-` video row,
+  player transport) must be found first; a missing element is written to `missing.txt` and
+  **fails the test** instead of producing a misleading image.
+- The flow walks library -> folder -> video -> player -> controls -> settings -> sort -> legal ->
+  search -> landscape.
+
+### Real result of run 46941066430
+Seven guarded screenshots, each with the view hierarchy that proved the state:
+
+`01-library-home`, **`02-folder-Movies`**, `03-library-after-folder`, `04-settings-sheet`,
+`05-sort-selector`, `06-library-landscape`, `07-library-restored`.
+
+**Folder navigation works on the emulator with the seeded fixtures** - the owner-reported
+Download-folder path (open folder, see the fixture row) is now exercised and captured, which is
+the first runtime evidence for the P1 fix. The old unverified set was deleted from the repo.
+
+The run **failed by design**: the player, legal and search captures did not satisfy their guards,
+so the test refused to emit them and reported the missing steps. Player-screen selectors and the
+legal dialog still need to be matched to the real content descriptions - that is the next fix,
+not a claimed pass.
+
+### Still not done
+- 40+ screenshots: **7 verified** now.
+- Visual inspection: **BLOCKED** (`look_at_image` returns HTTP 403 in this session).
+- P3 premium UI work: **not started**.
+- Two consecutive clean audits: **0/2**.
+
 ## Session 26 — first real emulator screenshots captured
 
 Commit chain: `68a9a8f` → last run [46935509236](https://github.com/officialfoneerp-tech/SK_Player/actions/runs/46935509236).
