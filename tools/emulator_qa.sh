@@ -63,6 +63,10 @@ for f in /sdcard/Movies/fixture-movie1.mp4 /sdcard/Movies/fixture-movie2.mp4 \
 done
 
 echo "== running the instrumentation suite (also installs the APKs)"
+# Permissions before the run, so the app never starts on a permission screen.
+"$ADB" shell pm grant com.skplayer.app.debug android.permission.READ_MEDIA_VIDEO 2>/dev/null || true
+"$ADB" shell pm install-existing com.skplayer.app.debug >/dev/null 2>&1 || true
+
 set +e
 ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
 TEST_EXIT=$?
