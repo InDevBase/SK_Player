@@ -39,6 +39,15 @@ structure, and claims no visual equivalence.
 **Not claimed:** visual or runtime equivalence with MX Player. Device steps
 D-53…D-56 are the acceptance checks for this round.
 
+### Delivery
+
+| Item | Value |
+|---|---|
+| Branch | `feat/mx-2025-polish` |
+| Pull request | #9 → merged into `main` as `0e171e5` |
+| Pre-release | `v3.5-mx-polish-rc3` — debug APK + `SHA256SUMS.txt` attached |
+| Reviewer feedback | none posted before merge (polled 2×; 0 reviews, 0 comments) |
+
 ## Session 4 — real-device UI/UX remediation
 
 Basis: the user installed the previous build on a physical phone and reported
