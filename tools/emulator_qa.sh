@@ -40,6 +40,11 @@ make_video movie1.mp4 640 360 3 1
 make_video movie2.mp4 480 270 3 1
 make_video download1.mp4 480 270 2 0
 make_video camera1.mp4 640 360 2 0
+# The player chapter needs a clip long enough that playback cannot finish while the test is
+# opening menus, locking the screen and rotating. With the 2-3 s fixtures above, every menu step
+# ran against an already-completed player, which is why player-quick-menu, player-settings and
+# player-locked failed their guards. 180 s is plenty and testsrc compresses to a small file.
+make_video long1.mp4 640 360 180 1
 make_video corrupt.mp4 320 180 1 0 && : # kept as a real video; a corrupt fixture is pushed below
 
 printf 'not a video' > "$TMP/broken.mp4"
@@ -51,12 +56,14 @@ push_fixture() { # local remote
 echo "== installing fixtures on the device"
 push_fixture movie1.mp4 /sdcard/Movies/fixture-movie1.mp4
 push_fixture movie2.mp4 /sdcard/Movies/fixture-movie2.mp4
+push_fixture long1.mp4 /sdcard/Movies/fixture-long.mp4
 push_fixture download1.mp4 /sdcard/Download/fixture-download1.mp4
 push_fixture camera1.mp4 /sdcard/DCIM/Camera/fixture-camera1.mp4
 push_fixture broken.mp4 /sdcard/Download/fixture-broken.mp4
 
 echo "== asking MediaStore to index them"
 for f in /sdcard/Movies/fixture-movie1.mp4 /sdcard/Movies/fixture-movie2.mp4 \
+         /sdcard/Movies/fixture-long.mp4 \
          /sdcard/Download/fixture-download1.mp4 /sdcard/DCIM/Camera/fixture-camera1.mp4; do
   "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
     -d "file://$f" >/dev/null 2>&1 || true

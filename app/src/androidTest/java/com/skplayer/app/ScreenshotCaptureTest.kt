@@ -78,19 +78,56 @@ class ScreenshotCaptureTest {
     private fun orientationIsLandscape(): Boolean = device.displayWidth > device.displayHeight
 
     private fun assertOrientation(tag: String, landscape: Boolean) {
+        val ok = awaitOrientation(landscape)
         assertEquals(
             "[$tag] unexpected orientation (w=${device.displayWidth}, h=${device.displayHeight})",
             landscape,
-            orientationIsLandscape(),
+            if (ok) landscape else orientationIsLandscape(),
         )
     }
 
-    /** Inside a folder the toolbar shows the folder name; at the library root it shows the brand. */
+    /**
+     * Inside a folder the toolbar shows the folder name; at the library root it shows the brand.
+     * This polls: UiDevice.findObject is instantaneous, so one call right after pressBack read the
+     * library while it was still recomposing and reported a false "not at the root".
+     */
     private fun atLibraryRoot(): Boolean =
-        device.findObject(androidx.test.uiautomator.By.textContains("SK Player")) != null
+        await(androidx.test.uiautomator.By.textContains("SK Player"), 5_000) != null
 
     private fun assertLibraryRoot(tag: String) {
         assertTrue("[$tag] not back at the library root", atLibraryRoot())
+    }
+
+    /** Polls the display until it reports [landscape]; real rotation is not instantaneous. */
+    private fun awaitOrientation(landscape: Boolean, timeoutMs: Long = 10_000): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (orientationIsLandscape() == landscape) return true
+            Thread.sleep(250)
+        }
+        return orientationIsLandscape() == landscape
+    }
+
+    /** Swipes up inside a sheet until [selector] appears, for rows below the fold. */
+    private fun scrollUntil(
+        selector: androidx.test.uiautomator.BySelector,
+        maxSwipes: Int = 5,
+    ): UiObject2? {
+        await(selector, 1_200)?.let { return it }
+        repeat(maxSwipes) {
+            runCatching {
+                device.swipe(
+                    device.displayWidth / 2,
+                    (device.displayHeight * 0.75f).toInt(),
+                    device.displayWidth / 2,
+                    (device.displayHeight * 0.30f).toInt(),
+                    24,
+                )
+            }
+            device.waitForIdle(500)
+            await(selector, 800)?.let { return it }
+        }
+        return null
     }
 
     /** Blocks until [selector] is on screen; returns null when it never appears. */
@@ -242,10 +279,9 @@ class ScreenshotCaptureTest {
                 device.pressBack()
                 Thread.sleep(1_000)
                 // Coming back must land on the library root, not stay inside the folder (V06).
+                // softCheck already records the failure once, so this branch must not add it again.
                 if (softCheck("library-after-Download") { assertLibraryRoot("after-Download") }) {
                     capture("library-after-Download", By.desc("Settings"))
-                } else {
-                    missing += "library-after-Download"
                 }
             } else {
                 missing += "Download-folder-row"
@@ -259,7 +295,8 @@ class ScreenshotCaptureTest {
                 device.waitForIdle(1_000)
                 // Inside a folder the header shows the folder name; a video row only exists
                 // when the folder really has playable content.
-                val video = await(By.textContains("fixture-"), 6_000)
+                val video = await(By.textContains("fixture-long"), 6_000)
+                    ?: await(By.textContains("fixture-"), 6_000)
                 capture("folder-$folderName", By.textContains("fixture-"))
                 if (video != null) {
                     tap(video, 2_500)
@@ -269,6 +306,13 @@ class ScreenshotCaptureTest {
                     val deck = await(By.desc("Play or pause"), 10_000)
                     capture("player-playing", By.desc("Play or pause"))
                     if (deck != null) {
+                        // Pause before touching any menu. The fixtures used to be 2-3 s, so
+                        // playback had already completed by the time the quick menu opened and
+                        // the player no longer offered it: that, not the product, was why
+                        // player-quick-menu / player-settings / player-locked were missing.
+                        tap(await(By.desc("Play or pause"), 3_000), 1_200)
+                        capture("player-paused", By.desc("Play or pause"))
+
                         // 1) chrome visible (tap once to toggle the overlay)
                         runCatching {
                             device.click(device.displayWidth / 2, device.displayHeight / 2)
@@ -339,11 +383,17 @@ class ScreenshotCaptureTest {
                             }
                         }
 
-                        // 7) Locked state
+                        // 7) Locked state: the unlock affordance is the proof that locking took
+                        // effect. The "Locked" pill only exists while the chrome is hidden, so
+                        // guarding on that text alone was a race.
                         if (tap(await(By.desc("Lock controls"), 4_000))) {
-                            capture("player-locked", By.text("Locked"))
-                            tap(await(By.desc("Unlock screen"), 4_000), 900)
-                            Thread.sleep(600)
+                            if (await(By.desc("Unlock screen"), 5_000) != null) {
+                                capture("player-locked", By.desc("Unlock screen"))
+                                tap(await(By.desc("Unlock screen"), 4_000), 900)
+                                Thread.sleep(600)
+                            } else {
+                                missing += "player-locked (no unlock affordance after locking)"
+                            }
                         } else {
                             missing += "player-lock"
                         }
@@ -356,10 +406,16 @@ class ScreenshotCaptureTest {
                             capture("player-landscape", By.desc("Play or pause"))
                         }
                         runCatching {
+                            device.unfreezeRotation()
                             device.setOrientationNatural()
-                            Thread.sleep(1_800)
+                            Thread.sleep(1_200)
                         }
-                        softCheck("player-restored") { assertOrientation("player-restored", false) }
+                        softCheck("player-restored") {
+                            assertTrue(
+                                "[player-restored] display did not return to portrait",
+                                awaitOrientation(landscape = false, timeoutMs = 10_000),
+                            )
+                        }
 
                         back(1_400)
                     }
@@ -380,8 +436,10 @@ class ScreenshotCaptureTest {
             capture("settings-actions", By.text("Open video file"))
             capture("settings-network-row", By.text("Network stream"))
 
-            // Legal / licences dialog
-            if (tap(await(By.textContains("Privacy, terms"), 3_000), 900)) {
+            // Legal / licences dialog. The row lives in the About section at the bottom of a tall
+            // sheet, so it has to be scrolled into view; looking for it without scrolling is why
+            // legal-dialog-trigger was reported missing.
+            if (tap(scrollUntil(By.textContains("Privacy, terms")), 900)) {
                 capture("legal-dialog", By.textContains("Version 4.1.0"))
                 tap(await(By.text("Close"), 3_000))
                 Thread.sleep(600)
@@ -409,8 +467,10 @@ class ScreenshotCaptureTest {
                 missing += "sort-toolbar"
             }
 
-            // Search mode (empty query, then a real query against the fixtures)
-            if (tap(await(By.desc("Search"), 4_000), 900)) {
+            // Search mode (empty query, then a real query against the fixtures).
+            // The toolbar control is described "Search videos" - the bare "Search" guard could
+            // never match, which is why search-toolbar was reported missing.
+            if (tap(await(By.desc("Search videos"), 4_000), 900)) {
                 capture("search-empty", By.textContains("Type a file name"))
                 val field = await(By.clazz("android.widget.EditText"), 4_000)
                 if (field != null) {
@@ -439,12 +499,17 @@ class ScreenshotCaptureTest {
                 capture("library-landscape", By.desc("Settings"))
             }
             runCatching {
+                device.unfreezeRotation()
                 device.setOrientationNatural()
-                Thread.sleep(1_800)
+                Thread.sleep(1_200)
             }
             @Suppress("UNUSED_VARIABLE")
             val restoredOk = softCheck("restored") {
-                assertOrientation("restored", landscape = false)
+                assertTrue(
+                    "[restored] display did not return to portrait " +
+                        "(w=${device.displayWidth}, h=${device.displayHeight})",
+                    awaitOrientation(landscape = false, timeoutMs = 10_000),
+                )
                 assertLibraryRoot("restored")
             }
             if (restoredOk) {
