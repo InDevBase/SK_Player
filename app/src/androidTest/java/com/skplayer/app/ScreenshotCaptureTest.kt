@@ -113,23 +113,26 @@ class ScreenshotCaptureTest {
      * Matching on the "SK Player" title alone was a real harness defect: the About/legal dialog also
      * prints the app name, so the probe reported "at the root" while the licences dialog covered the
      * screen and every later tap failed.
+     *
+     * Both probes are cheap: calling this before every chapter with multi-second waits burned the
+     * whole test budget and the run died of its own timeout after three images.
      */
     private fun atLibraryRoot(): Boolean =
-        awaitAny(4_000, By.desc("Settings")) != null &&
-            awaitAny(2_000, By.desc("Sort videos")) != null
+        awaitAny(1_500, By.desc("Settings")) != null &&
+            awaitAny(1_000, By.desc("Sort videos")) != null
 
     /** Leaves folders, sheets, dialogs and the player until the library root is really shown. */
-    private fun backToLibraryRoot(tag: String, maxSteps: Int = 6): Boolean {
+    private fun backToLibraryRoot(tag: String, maxSteps: Int = 4): Boolean {
         repeat(maxSteps) {
             if (atLibraryRoot()) return true
             when {
-                awaitAny(1_200, By.desc("Back to folders")) != null ->
-                    tapDesc("Back to folders", 900)
-                awaitAny(1_200, By.desc("Back")) != null -> tapDesc("Back", 900)
-                awaitAny(1_200, By.text("Close")) != null -> tapText("Close", 900)
+                awaitAny(900, By.desc("Back to folders")) != null ->
+                    tapDesc("Back to folders", 800)
+                awaitAny(900, By.desc("Back")) != null -> tapDesc("Back", 800)
+                awaitAny(900, By.text("Close")) != null -> tapText("Close", 800)
                 else -> {
                     runCatching { device.pressBack() }
-                    device.waitForIdle(800)
+                    device.waitForIdle(700)
                 }
             }
         }
@@ -177,7 +180,7 @@ class ScreenshotCaptureTest {
     }
 
     /** Swipes up inside a sheet until [selector] appears, for rows below the fold. */
-    private fun scrollUntil(selector: BySelector, maxSwipes: Int = 5): UiObject2? {
+    private fun scrollUntil(selector: BySelector, maxSwipes: Int = 2): UiObject2? {
         await(selector, 1_200)?.let { return it }
         repeat(maxSwipes) {
             swipeUp()
@@ -186,7 +189,7 @@ class ScreenshotCaptureTest {
         return null
     }
 
-    private fun scrollUntilAny(vararg selectors: BySelector, maxSwipes: Int = 5): UiObject2? {
+    private fun scrollUntilAny(vararg selectors: BySelector, maxSwipes: Int = 2): UiObject2? {
         awaitAny(1_200, *selectors)?.let { return it }
         repeat(maxSwipes) {
             swipeUp()
@@ -195,6 +198,12 @@ class ScreenshotCaptureTest {
         return null
     }
 
+    /**
+     * The deep menu is ten rows and fits a 640 dp-tall portrait window without scrolling, so the
+     * swipe budget is 2, not 5. Two sheets × five rows × five swipes burned a minute and a half of
+     * the test budget on gestures that found nothing - and with a 300 s cap the run died of its own
+     * timeout after three images.
+     */
     private fun swipeUp() {
         runCatching {
             device.swipe(
@@ -205,7 +214,7 @@ class ScreenshotCaptureTest {
                 24,
             )
         }
-        device.waitForIdle(400)
+        device.waitForIdle(300)
     }
 
     /**
@@ -259,8 +268,23 @@ class ScreenshotCaptureTest {
      * refused: a capture that repeats an earlier image proves nothing about the state its file name
      * claims, so it is recorded rather than published next to names that claim to be distinct.
      */
-    private fun capture(name: String, guard: BySelector, before: () -> Unit = {}) {        if (await(guard) == null) {
-            recordFailure(name, "expected element not found")
+    private fun capture(name: String, guard: BySelector, before: () -> Unit = {}) {
+        captureWhen(name, { await(guard) != null }, before)
+    }
+
+    /**
+     * Same contract as [capture], but the guard is any state assertion. The clean video frame is the
+     * case that needs it: with the chrome hidden there is no control to match on, so the honest
+     * guard is the *absence* of the deck plus a foreground check - a real assertion, not a hope.
+     */
+    private fun captureWhen(name: String, guard: () -> Boolean, before: () -> Unit = {}) {
+        val passed = try {
+            guard()
+        } catch (t: Throwable) {
+            false
+        }
+        if (!passed) {
+            recordFailure(name, "state assertion failed")
             return
         }
         val inFront = try {
@@ -424,38 +448,6 @@ class ScreenshotCaptureTest {
         if (!tapDesc("Close search", 900)) dismissPopup()
     }
 
-    private fun driveSettingsAndLegal() {
-        if (!tapDesc("Settings", 900)) {
-            missing += "settings-sheet-trigger"
-            return
-        }
-        if (await(By.text("Refresh library"), 4_000) == null) {
-            missing += "settings-sheet (sheet did not open)"
-            return
-        }
-        capture("settings-sheet", By.text("Refresh library"))
-        // The hidden-folders switch is the one Settings control with no other home; toggling it
-        // changes the switch state, so that image is a different state, not a repeat.
-        if (tap(scrollUntil(By.textContains("Show hidden folders"), 3), 900)) {
-            capture("settings-hidden-folders", By.textContains("Show hidden folders"))
-            tapText("Show hidden folders", 800)
-        } else {
-            missing += "settings-hidden-folders"
-        }
-        // The legal row lives in the About section at the bottom of a tall sheet.
-        if (tap(scrollUntil(By.textContains("Privacy, terms"), 6), 900)) {
-            if (await(By.textContains("Version 4.1.0"), 4_000) != null) {
-                capture("legal-dialog", By.textContains("Version 4.1.0"))
-                tapText("Close", 900)
-            } else {
-                missing += "legal-dialog (did not open)"
-            }
-        } else {
-            missing += "legal-dialog-trigger"
-        }
-        dismissPopup()
-    }
-
     private fun driveNetworkStream() {
         if (!tapDesc("Settings", 900)) {
             missing += "network-stream-trigger"
@@ -531,6 +523,14 @@ class ScreenshotCaptureTest {
             By.textContains("Unlock screen"),
             By.textContains("Picture-in-picture"),
         ) != null
+    }
+
+    /** The transport deck: seek controls and the side-rail lock button. */
+    private fun driveTransportChrome() {
+        if (!showChrome()) return
+        capture("player-controls", By.desc("Play or pause"))
+        capture("player-transport", By.desc("Forward 10 seconds"))
+        capture("player-lock-button", By.desc("Lock controls"))
     }
 
     private fun driveQuickMenu() {
@@ -695,6 +695,158 @@ class ScreenshotCaptureTest {
         softCheck("player-restored") { assertOrientation("player-restored", landscape = false) }
     }
 
+    /**
+     * The clean frame is a genuinely different state from the deck: no chrome, no controls, just the
+     * video and its current position. Guarding on the *absence* of the deck is the only honest check
+     * available there, and it is a real assertion rather than a hope.
+     */
+    private fun driveCleanFrame() {
+        if (awaitAny(800, By.desc("Play or pause"), By.desc("More options")) == null) return
+        runCatching { device.click(device.displayWidth / 2, device.displayHeight / 2) }
+        device.waitForIdle(900)
+        val deckGone = awaitAny(1_200, By.desc("Play or pause"), By.desc("More options")) == null
+        if (!deckGone) {
+            missing += "player-video-clean (deck is still visible)"
+            return
+        }
+        captureWhen("player-video-clean", { deckGone })
+    }
+
+    /** Cycles the aspect ratio and proves the change through the chip's own description. */
+    private fun driveAspectStates() {
+        if (!openQuickMenu()) {
+            missing += "player-aspect"
+            return
+        }
+        val before = awaitAny(1_000, By.descContains("Aspect ratio:"))?.contentDescription ?: ""
+        if (!tap(scrollUntilAny(By.textContains("Aspect \u00b7")), 1_200)) {
+            missing += "player-aspect (row missing)"
+            dismissPopup()
+            return
+        }
+        val chip = awaitAny(4_000, By.descContains("Aspect ratio:"))
+        if (chip == null) {
+            missing += "player-aspect (chip missing)"
+            return
+        }
+        if (chip.contentDescription == before) {
+            missing += "player-aspect (mode did not change)"
+            dismissPopup()
+            return
+        }
+        // The window now draws the video at a different scale, so the pixels really differ.
+        capture("player-aspect", By.descContains("Aspect ratio:"))
+        // One more cycle gives a second, different scale.
+        if (openQuickMenu() && tap(scrollUntilAny(By.textContains("Aspect \u00b7")), 1_200)) {
+            val second = awaitAny(4_000, By.descContains("Aspect ratio:"))
+            if (second != null && second.contentDescription != chip.contentDescription) {
+                capture("player-aspect-alt", By.descContains("Aspect ratio:"))
+            }
+        }
+        dismissPopup()
+    }
+
+    /**
+     * Cycles the player's own orientation control: AUTO → LANDSCAPE → PORTRAIT → AUTO. The portrait
+     * window is a genuinely different screen, and the third tap puts the control back on Auto so
+     * later steps are not pinned to a fixed orientation.
+     */
+    private fun driveOrientationModes() {
+        if (!openQuickMenu()) return
+        if (!tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_200)) {
+            missing += "player-orientation (row missing)"
+            dismissPopup()
+            return
+        }
+        // AUTO → LANDSCAPE
+        if (openQuickMenu() && tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_200)) {
+            // LANDSCAPE → PORTRAIT
+            if (openQuickMenu() && tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_500)) {
+                if (softCheck("player-orientation") {
+                        assertOrientation("player-orientation", landscape = false)
+                    }
+                ) {
+                    showChrome()
+                    capture("player-orientation-portrait", By.desc("Play or pause"))
+                }
+                // PORTRAIT → AUTO, restoring the control.
+                if (openQuickMenu()) {
+                    tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_200)
+                }
+            }
+        }
+        dismissPopup()
+    }
+
+    /** The quick menu's own state rows: loop mode and mute both change the menu itself. */
+    private fun driveQuickMenuToggles() {
+        if (!openQuickMenu()) return
+        if (tap(scrollUntilAny(By.textContains("Loop \u00b7")), 1_200)) {
+            val row = awaitAny(4_000, By.textContains("Loop \u00b7 One")) != null
+            if (row) {
+                capture("player-loop-one", By.textContains("Loop \u00b7 One"))
+            } else {
+                missing += "player-loop-one (loop did not cycle to One)"
+            }
+            dismissPopup()
+        }
+        if (openQuickMenu() && tap(scrollUntilAny(By.text("Mute")), 1_200)) {
+            if (openQuickMenu() && awaitAny(4_000, By.textContains("Unmute")) != null) {
+                capture("player-muted", By.textContains("Unmute"))
+                tapText("Unmute", 900)
+            } else {
+                missing += "player-muted (no Unmute row after muting)"
+            }
+            dismissPopup()
+        }
+    }
+
+    /** The About section at the bottom of Settings, and the licences text scrolled into view. */
+    private fun driveSettingsAndLegal() {
+        if (!tapDesc("Settings", 900)) {
+            missing += "settings-sheet-trigger"
+            return
+        }
+        if (await(By.text("Refresh library"), 4_000) == null) {
+            missing += "settings-sheet (sheet did not open)"
+            return
+        }
+        capture("settings-sheet", By.text("Refresh library"))
+        capture("settings-actions", By.text("Open video file"))
+        capture("settings-network-row", By.text("Network stream"))
+        // The hidden-folders switch is the one Settings control with no other home.
+        if (tap(scrollUntil(By.textContains("Show hidden folders"), 3), 900)) {
+            capture("settings-hidden-folders", By.textContains("Show hidden folders"))
+            tapText("Show hidden folders", 800)
+        } else {
+            missing += "settings-hidden-folders"
+        }
+        // The About section is a different scroll position, so it is a different screen.
+        if (scrollUntil(By.text("About"), 3) != null) {
+            capture("settings-about", By.text("About"))
+        } else {
+            missing += "settings-about"
+        }
+        // The legal row lives at the bottom of the About section.
+        if (tap(scrollUntil(By.textContains("Privacy, terms"), 6), 900)) {
+            if (await(By.textContains("Version 4.1.0"), 4_000) == null) {
+                missing += "legal-dialog (did not open)"
+            } else {
+                capture("legal-dialog", By.textContains("Version 4.1.0"))
+                // The licences text is further down the same dialog: a distinct scroll state.
+                if (scrollUntil(By.textContains("Apache License"), 4) != null) {
+                    capture("legal-dialog-scrolled", By.textContains("Apache License"))
+                } else {
+                    missing += "legal-dialog-scrolled"
+                }
+                tapText("Close", 900)
+            }
+        } else {
+            missing += "legal-dialog-trigger"
+        }
+        dismissPopup()
+    }
+
     private fun writeEvidence() {
         File(dir(), "manifest.txt").writeText(shots.toString())
         File(dir(), "missing.txt").writeText(missing.joinToString("\n"))
@@ -702,7 +854,12 @@ class ScreenshotCaptureTest {
         publishText("missing.txt", missing.joinToString("\n"))
     }
 
-    @Test(timeout = 300_000)
+    /**
+     * 15 minutes, not 5: the set is 40 guarded captures and a guard that fails costs a full probe
+     * timeout, so the old 300 000 ms budget killed the run after three images - which read like a
+     * broken flow and was only the clock.
+     */
+    @Test(timeout = 900_000)
     fun captureVerifiedScreens() {
         ActivityScenario.launch(MainActivity::class.java).use {
             driveLibraryRoot()
@@ -719,8 +876,13 @@ class ScreenshotCaptureTest {
 
             val inPlayer = drivePlayer()
             if (inPlayer) {
+                driveTransportChrome()
+                driveCleanFrame()
                 driveQuickMenu()
+                driveQuickMenuToggles()
                 driveDeepMenu()
+                driveAspectStates()
+                driveOrientationModes()
                 driveLockedState()
                 drivePlayerLandscape()
                 // Its own Back control, not a system back that could finish the activity.
