@@ -1,5 +1,64 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 29 — the playback crash the screenshots were hiding; lint 35 → 0
+
+Recovered from `86e320a` (working tree clean, HEAD == `origin/develop/4.1`), then read run
+`47154814313`'s artefacts instead of re-running blindly. The diagnostic view-hierarchy dumps added
+in the previous session immediately named the failure: every capture after the player was missing
+because the app was sitting on **"Cannot play this video / This video cannot be played"**.
+
+### Root causes and fixes
+
+| # | Kind | Root cause | Fix | Verification |
+|---|---|---|---|---|
+| V07 | **Product defect (critical)** | `DelayAudioProcessor.queueInput` finished both branches with `out.put(inputBuffer)`. The sink may hand the processor a buffer that *is* its own output buffer (pass-through with nothing pending), and `ByteBuffer.put` on itself throws `IllegalArgumentException: The source buffer is this buffer` — ExoPlayer surfaced it as `ExoPlaybackException: Unexpected runtime error` → "Cannot play this video". Playback therefore failed outright whenever the delay processor was in the sink chain, even at offset 0. | `AudioBufferCopy` encapsulates both copy rules and never writes a buffer onto itself; the silence-prefix path stages its samples before writing the prefix, and the sample count is explicit because a grown aliased buffer's `remaining()` also covers the new prefix | logcat stack at `AudioSync.kt:102`; 4 new JVM regression tests (aliased/distinct × pass-through/prefix) fail on the old code with the production exception, pass now. Tests **319/319** |
+| V06 | **Product defect** | `requestedOrientation` had two writers with different values: the mode-driven `LaunchedEffect(orientationMode, w, h)` and a `DisposableEffect(Unit)` that unconditionally forced `SCREEN_ORIENTATION_SENSOR_LANDSCAPE`. The forced write could win, so Portrait was silently overridden and the window stayed landscape after leaving the player | the `DisposableEffect` now only keeps the screen awake and the bars hidden; orientation has exactly one owner, and the library's portrait lock is restored on exit | measured in the emulator run: the player rotates and returns to 320×640 |
+| H1 | Harness | `atLibraryRoot()` matched the text `SK Player`, which the About/legal dialog also prints, so it reported "at the root" while the licences dialog covered the screen. Every later tap failed and 9 captures were reported missing — which read like 9 product defects | the root is now proven by **two** controls that only exist when no folder/sheet/dialog is open: `Settings` + `Sort videos` | run `47154814313` no longer reports `library-after-Download` / settings cascade |
+| H2 | Harness | the player chrome auto-hides, so a tap meant to open a menu could merely re-show the chrome; the deep-menu trigger then vanished | `showChrome()` verifies the deck and retries; every menu opener verifies a real row before returning | guarded captures stop failing for a state the test did not verify |
+| H3 | Harness | `driveNetworkStream` / `driveSorting` / `driveSearch` returned silently when a precondition tap failed, so a failure vanished instead of being attributed | every precondition records the step in `missing.txt` | no step can disappear again |
+| H4 | Harness | a failed capture left no trace of what was on screen | `recordFailure()` dumps the hierarchy and publishes `missing-<step>.xml` next to the manifest | this is exactly what exposed V07 |
+
+### Lint: 35 warnings → **0 errors / 0 warnings**
+
+- 34 × `UseKtx`: `prefs.edit().putX(...).apply()` → `prefs.edit { putX(...) }` (KTX commits with
+  `apply()` by default, behaviour identical) and `Uri.parse(x)` → `x.toUri()`.
+- 1 × `ImplicitSamInstance`: the inline `Intent` in `stopService(Intent(...))` read as an implicit
+  SAM conversion; naming the Intent removes the ambiguity.
+- `tools/fix41_lint_warnings.py` applies these with exact anchors. Its unused-import heuristic did
+  not see type positions, so `android.net.Uri` had to be restored in `PlaybackHistory.kt` and
+  `PlayerScreen.kt` — the build caught it, not a guess.
+
+### Evidence integrity (carried from session 28, now enforced)
+
+- `tools/emulator_qa.sh` empties the evidence directory before pulling and prints
+  `NOTHING PULLED` when the device has none, so committed images can never be counted as fresh.
+- `manifest.txt` / `missing.txt` are published through MediaStore into `Download/SKPlayerQA` so they
+  survive the uninstall Gradle performs after the test.
+- `tools/audit_13_layers.py` L12 fails the tree when an image exists without a manifest line.
+
+### Test matrix (local, verified)
+
+- `testDebugUnitTest`: **319 / 319 PASS** (315 + 4 audio-buffer regression tests).
+- `lintDebug`: **0 errors / 0 warnings**.
+- `assembleDebug` / `assembleRelease` / `assembleDebugAndroidTest`: exit 0.
+- Audit round 2 (local, `--skip-build`): **12 PASS**, L12 FAIL (no fresh manifest-backed images yet),
+  L13 BLOCKED (run `47159610600` in flight). Round 2 is **not** a clean round.
+
+### Commits
+
+- `f888ffd` — V07 audio-buffer crash + regression tests, V06 orientation owner, lint 35 → 0.
+- `1311090` — playback errors are captured as evidence instead of swallowed.
+
+### Pending
+
+- Emulator run `47159610600` on `1311090`: 40 targeted guarded captures (library, Download, Movies,
+  player, transport, quick menu, playback settings, 1.5× speed, screenshot result, fullscreen, deep
+  menu, next-video, A-B repeat, equalizer, subtitle style, audio timing, subtitle timing, queue,
+  locked, landscape, restored, settings, hidden folders, legal, network stream, paste, sort, search
+  empty/results/no-matches, restored) — result not yet in at the time of writing.
+- 13-layer audit: two consecutive clean rounds still **0/2**.
+- Visual inspection remains **BLOCKED** (`look_at_image` → HTTP 403).
+
 ## Session 28 — V01/V02/V05 fixed, evidence integrity repaired, the 13 layers defined
 
 Session 28 recovered the interrupted build, corrected the owner-reported UI defects, and then

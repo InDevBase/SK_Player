@@ -11,8 +11,9 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
+import java.security.MessageDigest
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -24,12 +25,16 @@ import org.junit.runner.RunWith
  * An earlier version captured whatever happened to be on screen: the independent audit found
  * permission dialogs, the launcher and a search screen among the images. A screenshot is only
  * taken here after a specific element has been found, so an image can never represent a state the
- * test did not verify. A missing element is written to `missing.txt` and fails the test - never
- * silently skipped, never replaced by a stale file, never marked PASS.
+ * test did not verify.
  *
- * The sequence lives in small `drive*` functions, each of which leaves the app in a known state
- * before the next one starts. When a precondition fails it records the missing evidence, so a
- * failure is always attributed to a step instead of vanishing into a bare `return`.
+ * Two integrity rules make the set count as evidence:
+ *
+ * 1. **A guard must pass before the shutter.** A missing element is written to `missing.txt`,
+ *    its view hierarchy is kept, and the test fails - never a silent skip.
+ * 2. **No two images may share pixels.** Four player captures came out byte-identical because the
+ *    same deck satisfied all four guards, so the file names claimed four states while the set held
+ *    one. `capture()` now refuses a duplicate, records which earlier image it matched, and the plan
+ *    below only schedules screens that genuinely differ.
  */
 @RunWith(AndroidJUnit4::class)
 class ScreenshotCaptureTest {
@@ -41,6 +46,9 @@ class ScreenshotCaptureTest {
     private val shots = StringBuilder()
     private val missing = mutableListOf<String>()
     private var step = 0
+
+    /** SHA-256 of every published image, so two names can never share pixels. */
+    private val seenHashes = mutableMapOf<String, String>()
 
     @Before
     fun grantMediaAccess() {
@@ -104,8 +112,7 @@ class ScreenshotCaptureTest {
      *
      * Matching on the "SK Player" title alone was a real harness defect: the About/legal dialog also
      * prints the app name, so the probe reported "at the root" while the licences dialog covered the
-     * screen. Every later tap then failed and nine captures were reported missing - which read like
-     * nine product defects and was one ambiguous check.
+     * screen and every later tap failed.
      */
     private fun atLibraryRoot(): Boolean =
         awaitAny(4_000, By.desc("Settings")) != null &&
@@ -133,7 +140,6 @@ class ScreenshotCaptureTest {
         return true
     }
 
-    /** Which package owns the focused window; the only honest foreground proof. */
     private fun foregroundPackage(): String = device.currentPackageName ?: "<unknown>"
 
     private fun assertForeground(tag: String) {
@@ -144,9 +150,9 @@ class ScreenshotCaptureTest {
     private fun orientationIsLandscape(): Boolean = device.displayWidth > device.displayHeight
 
     /**
-     * Freezes the display in one orientation. The library and the player each own their rotation
-     * through `requestedOrientation`; a frozen device rotation is what a device-settings change
-     * looks like to the window, so this is the honest way to test the transition.
+     * Rotates the display. The player and the library each own their rotation through
+     * `requestedOrientation`; a frozen device rotation is what a device-settings change looks like
+     * to the window, so this is how the transition is exercised.
      */
     private fun setRotation(portrait: Boolean) {
         runCatching {
@@ -174,16 +180,7 @@ class ScreenshotCaptureTest {
     private fun scrollUntil(selector: BySelector, maxSwipes: Int = 5): UiObject2? {
         await(selector, 1_200)?.let { return it }
         repeat(maxSwipes) {
-            runCatching {
-                device.swipe(
-                    device.displayWidth / 2,
-                    (device.displayHeight * 0.75f).toInt(),
-                    device.displayWidth / 2,
-                    (device.displayHeight * 0.30f).toInt(),
-                    24,
-                )
-            }
-            device.waitForIdle(400)
+            swipeUp()
             await(selector, 800)?.let { return it }
         }
         return null
@@ -192,25 +189,28 @@ class ScreenshotCaptureTest {
     private fun scrollUntilAny(vararg selectors: BySelector, maxSwipes: Int = 5): UiObject2? {
         awaitAny(1_200, *selectors)?.let { return it }
         repeat(maxSwipes) {
-            runCatching {
-                device.swipe(
-                    device.displayWidth / 2,
-                    (device.displayHeight * 0.75f).toInt(),
-                    device.displayWidth / 2,
-                    (device.displayHeight * 0.30f).toInt(),
-                    24,
-                )
-            }
-            device.waitForIdle(400)
+            swipeUp()
             awaitAny(800, *selectors)?.let { return it }
         }
         return null
     }
 
+    private fun swipeUp() {
+        runCatching {
+            device.swipe(
+                device.displayWidth / 2,
+                (device.displayHeight * 0.75f).toInt(),
+                device.displayWidth / 2,
+                (device.displayHeight * 0.30f).toInt(),
+                24,
+            )
+        }
+        device.waitForIdle(400)
+    }
+
     /**
-     * Shows the player chrome. The deck auto-hides, so a single tap is a race: the tap that was
-     * meant to *open* a menu could just re-show the chrome. This verifies the deck is up and
-     * retries instead.
+     * Shows the player chrome. The deck auto-hides, so a single tap is a race: the tap meant to
+     * *open* a menu could just re-show the chrome and the menu never opened.
      */
     private fun showChrome(maxTries: Int = 3): Boolean {
         repeat(maxTries) {
@@ -230,7 +230,7 @@ class ScreenshotCaptureTest {
 
     /**
      * A codec or pipeline failure is a real state, not something to hide: it is captured as
-     * evidence, recorded as a missing step, and dismissed so the rest of the run can continue.
+     * evidence, recorded as a missing step, and dismissed so the rest of the run continues.
      * Without this the error dialog swallowed every later tap and nine captures vanished with no
      * clue in the artefact - which is how the aliased-buffer crash stayed invisible.
      */
@@ -255,16 +255,21 @@ class ScreenshotCaptureTest {
     // ------------------------------------------------------------------ capture
 
     /**
-     * Captures only when the expected element is present. [guard] is the evidence that the screen
-     * is the one the file name claims. On failure the view hierarchy is kept, so the next round can
-     * be diagnosed from the artefact instead of guessed at.
+     * Captures only when [guard] is present and the app is really in front. Duplicate pixels are
+     * refused: a capture that repeats an earlier image proves nothing about the state its file name
+     * claims, so it is recorded rather than published next to names that claim to be distinct.
      */
-    private fun capture(name: String, guard: BySelector, before: () -> Unit = {}) {
-        if (await(guard) == null) {
+    private fun capture(name: String, guard: BySelector, before: () -> Unit = {}) {        if (await(guard) == null) {
             recordFailure(name, "expected element not found")
             return
         }
-        if (!softCheck(name) { assertForeground(name) }) {
+        val inFront = try {
+            assertForeground(name)
+            true
+        } catch (t: Throwable) {
+            false
+        }
+        if (!inFront) {
             recordFailure(name, "not in the foreground (${foregroundPackage()})")
             return
         }
@@ -275,16 +280,26 @@ class ScreenshotCaptureTest {
             recordFailure(name, "screenshot unavailable")
             return
         }
-        step += 1
-        val fileName = "%02d-%s.png".format(step, name)
-        runCatching {
-            FileOutputStream(File(dir(), fileName)).use {
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-            }
+        val bytes = ByteArrayOutputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
         }
-        publish(bitmap, fileName)
+        val hash = MessageDigest.getInstance("SHA-256")
+            .digest(bytes).joinToString("") { "%02x".format(it) }
+        val duplicateOf = seenHashes[hash]
+        if (duplicateOf != null) {
+            missing += "$name (identical pixels to $duplicateOf)"
+            shots.appendLine("MISSING\t-\t$name (identical pixels to $duplicateOf)")
+            return
+        }
+        val nextStep = step + 1
+        val fileName = "%02d-%s.png".format(nextStep, name)
+        seenHashes[hash] = fileName
+        step = nextStep
+        runCatching { File(dir(), fileName).writeBytes(bytes) }
+        publishBytes(bytes, fileName)
         runCatching { device.dumpWindowHierarchy(File(dir(), "%02d-%s.xml".format(step, name))) }
-        shots.appendLine("$fileName\t${bitmap.width}x${bitmap.height}\t$name")
+        shots.appendLine("$fileName\t${bitmap.width}x${bitmap.height}\t$name\t$hash")
     }
 
     /** Keeps what was actually on screen when a capture refused to happen. */
@@ -298,7 +313,15 @@ class ScreenshotCaptureTest {
         }
     }
 
-    // ------------------------------------------------------------------ the flow
+    // ------------------------------------------------------------------ library chapter
+
+    private fun driveLibraryRoot() {
+        if (!backToLibraryRoot("library-ready", maxSteps = 3)) {
+            writeEvidence()
+            assertTrue("app never reached the library: $missing", false)
+        }
+        capture("library-home", By.desc("Settings"))
+    }
 
     private fun driveDownloadFolder() {
         // V09: the owner's defect is specific to Download, so that folder is opened first and on
@@ -309,234 +332,96 @@ class ScreenshotCaptureTest {
         }
         if (await(By.textContains("fixture-download"), 6_000) == null) {
             missing += "Download-folder-content"
-            backToLibraryRoot("after-Download")
-            return
+        } else {
+            capture("folder-Download", By.textContains("fixture-download"))
         }
-        capture("folder-Download", By.textContains("fixture-download"))
         // Coming back must land on the library root, not stay inside the folder (V06).
-        if (backToLibraryRoot("library-after-Download")) {
-            capture("library-after-Download", By.desc("Settings"))
-        }
+        backToLibraryRoot("after-Download")
     }
 
-    /** Opens the long fixture: the 2-3 s clips ended before the menus could open. */
-    private fun drivePlayer(): Boolean {
-        val folder = awaitAny(3_000, By.textContains("Movies"), By.textContains("Camera"))
-        if (folder == null) {
-            missing += "folder-list (Movies/Download/Camera not visible)"
-            return false
+    private fun driveMoviesFolder() {
+        if (!tapText("Movies", 1_200)) {
+            missing += "Movies-folder-row"
+            return
         }
-        val folderName = folder.text ?: "folder"
-        tap(folder, 1_000)
-        val video = await(By.textContains("fixture-long"), 6_000)
-            ?: await(By.textContains("fixture-"), 6_000)
-        capture("folder-$folderName", By.textContains("fixture-"))
-        if (video == null) {
-            missing += "folder-content (no fixture row inside $folderName)"
-            backToLibraryRoot("after-$folderName")
-            return false
+        if (await(By.textContains("fixture-"), 6_000) == null) {
+            missing += "Movies-folder-content"
+            return
         }
-        tap(video, 2_500)
-        // The transport control is the proof that decoding actually started. The description is
-        // "Play or pause", not "Play".
-        if (!showChrome(4)) {
-            if (settlePlaybackError("player-deck")) return false
-            missing += "player-deck (player never opened)"
-            backToLibraryRoot("after-$folderName")
-            return false
-        }
-        settlePlaybackError("player-playing")
-        capture("player-playing", By.desc("Play or pause"))
-        // Pause: a deterministic timeline means the menus cannot disappear mid-chapter.
-        tapDesc("Play or pause", 1_200)
-        capture("player-paused", By.desc("Play or pause"))
-        return true
+        capture("folder-Movies", By.textContains("fixture-"))
     }
 
-    private fun driveTransportChrome() {
-        showChrome()
-        capture("player-controls", By.desc("Play or pause"))
-        capture("player-transport", By.desc("Forward 10 seconds"))
-        capture("player-lock-button", By.desc("Lock controls"))
+    private fun driveCameraFolder() {
+        backToLibraryRoot("before-Camera")
+        if (!tapText("Camera", 1_200)) return
+        if (await(By.textContains("fixture-camera"), 5_000) == null) {
+            backToLibraryRoot("after-Camera")
+            return
+        }
+        capture("folder-Camera", By.textContains("fixture-camera"))
+        backToLibraryRoot("after-Camera")
     }
 
-    /**
-     * The quick menu (More options) has ten rows; on a 320dp-high landscape window it is taller
-     * than the window, so only the first rows are on screen. The guard is the first row, which is
-     * always visible; specific rows are scrolled to.
-     */
-    private fun openQuickMenu(): Boolean {
-        if (!showChrome()) return false
-        if (!tapDesc("More options", 900) && !tapDesc("More options", 900)) return false
-        return awaitAny(5_000,
-            By.textContains("Lock screen"),
-            By.textContains("Unlock screen"),
-            By.textContains("Picture-in-picture"),
-        ) != null
-    }
-
-    private fun driveQuickMenu() {
-        if (!openQuickMenu()) {
-            if (settlePlaybackError("player-quick-menu")) return
-            missing += "player-quick-menu (menu did not open)"
+    private fun driveSorting() {
+        if (!tapDesc("Sort videos", 900)) {
+            missing += "sort-toolbar"
+            return
+        }
+        if (await(By.text("Largest first"), 4_000) == null) {
+            missing += "sort-selector (drop-down did not open)"
             dismissPopup()
             return
         }
-        capture("player-quick-menu", By.textContains("Picture-in-picture"))
-        drivePlaybackSettingsFromQuickMenu()
-        driveScreenshotFromQuickMenu()
-        driveFullscreenFromQuickMenu()
+        capture("sort-selector", By.text("Largest first"))
+        // Choosing a different order re-orders the list, so the next image is a different state.
+        if (tapText("Largest first", 1_200)) {
+            capture("library-sort-largest", By.desc("Sort videos"))
+        } else {
+            missing += "sort-largest (order did not change)"
+        }
         dismissPopup()
     }
 
-    private fun drivePlaybackSettingsFromQuickMenu() {
-        if (!openQuickMenu()) {
-            missing += "player-settings-item"
+    private fun driveSearch() {
+        // The toolbar control is described "Search videos" - a bare "Search" guard never matched.
+        if (!tapDesc("Search videos", 900)) {
+            missing += "search-toolbar"
             return
         }
-        if (!tap(scrollUntilAny(By.textContains("Playback settings")), 900)) {
-            missing += "player-settings-item"
-            dismissPopup()
+        if (await(By.textContains("Type a file name"), 4_000) == null) {
+            missing += "search-empty (search did not open)"
             return
         }
-        if (await(By.textContains("Playback speed"), 5_000) == null) {
-            missing += "player-settings (sheet did not open)"
-            dismissPopup()
-            return
-        }
-        capture("player-settings", By.textContains("Playback speed"))
-        // 1.5x is not the default, so its presence proves the pill is real and not a label.
-        if (tap(scrollUntil(By.text("1.5\u00d7"), 3), 900)) {
-            capture("player-speed-15x", By.text("1.5\u00d7"))
-            tap(scrollUntil(By.text("1\u00d7"), 3), 800)
+        capture("search-empty", By.textContains("Type a file name"))
+        val field = await(By.clazz("android.widget.EditText"), 4_000)
+        if (field == null) {
+            missing += "search-field"
         } else {
-            missing += "player-speed-pill"
-        }
-        tapDesc("Close settings", 900)
-    }
-
-    private fun driveScreenshotFromQuickMenu() {
-        if (!openQuickMenu()) return
-        if (!tap(scrollUntilAny(By.text("Screenshot")), 1_500)) {
-            missing += "player-screenshot"
-            dismissPopup()
-            return
-        }
-        // The result pill is the evidence: it only exists once the capture was attempted, and its
-        // text says whether it worked - including when the video forbids it.
-        val pill = awaitAny(5_000,
-            By.textContains("Saved to Pictures"),
-            By.textContains("Screenshot saved"),
-            By.textContains("doesn't allow screenshots"),
-            By.textContains("Couldn't"),
-        )
-        if (pill == null) {
-            missing += "player-screenshot-result (no result pill)"
-        } else {
-            capture("player-screenshot-result", By.textContains(pill.text ?: ""))
-        }
-    }
-
-    private fun driveFullscreenFromQuickMenu() {
-        if (!openQuickMenu()) return
-        if (tap(scrollUntilAny(By.text("Fullscreen")), 1_500)) {
-            if (openQuickMenu() &&
-                awaitAny(3_000, By.text("Exit fullscreen")) != null
-            ) {
-                capture("player-fullscreen", By.text("Exit fullscreen"))
-                tapText("Exit fullscreen", 1_200)
+            runCatching {
+                field.click()
+                device.waitForIdle(400)
+                field.text = "fixture"
+            }
+            if (awaitAny(5_000, By.textContains("result")) != null) {
+                capture("search-results", By.textContains("result"))
             } else {
-                missing += "player-fullscreen (no Exit fullscreen after toggling)"
+                missing += "search-results (no result row)"
             }
-        } else {
-            missing += "player-fullscreen-item"
-        }
-        dismissPopup()
-    }
-
-    /** The deep menu (More playback controls): queue, styles, sync, equalizer, A-B repeat. */
-    private fun openDeepMenu(): Boolean {
-        if (!showChrome()) return false
-        if (!tapDesc("More playback controls", 900)) return false
-        return awaitAny(5_000,
-            By.textContains("Previous video"),
-            By.textContains("Next video"),
-            By.textContains("Aspect \u00b7"),
-        ) != null
-    }
-
-    private fun driveDeepMenu() {
-        if (!openDeepMenu()) {
-            if (settlePlaybackError("player-more-menu")) return
-            missing += "player-more-menu-trigger"
-            return
-        }
-        capture("player-more-menu", By.textContains("Aspect \u00b7"))
-        // When adjacent clips exist, the deep menu is the only place that exposes them.
-        if (awaitAny(1_000, By.textContains("Next video")) != null) {
-            capture("player-next-video", By.textContains("Next video"))
-        }
-        if (awaitAny(1_000, By.textContains("A-B repeat")) != null) {
-            capture("player-ab-repeat", By.textContains("A-B repeat"))
-        }
-        dismissPopup()
-
-        driveSheet("Equalizer", "player-equalizer")
-        driveSheet("Subtitle style", "player-subtitle-style")
-        driveSheet("Audio timing", "player-audio-timing")
-        driveSheet("Subtitle timing", "player-subtitle-timing")
-        driveSheet("Queue", "player-queue")
-    }
-
-    /** Opens the deep menu, taps one row, captures the sheet it opens, then closes it. */
-    private fun driveSheet(row: String, name: String) {
-        if (!openDeepMenu()) {
-            missing += "$name-item"
-            return
-        }
-        val target = scrollUntilAny(By.textContains("$row \u00b7"), By.textContains(row))
-        if (!tap(target, 1_000)) {
-            missing += "$name-item"
-            dismissPopup()
-            return
-        }
-        if (await(By.textContains(row), 4_000) == null) {
-            missing += "$name (sheet did not open)"
-            dismissPopup()
-            return
-        }
-        capture(name, By.textContains(row))
-        // Sheets close with their own control when they have one.
-        if (!tapText("Close", 900)) {
-            dismissPopup()
-        }
-    }
-
-    /**
-     * The unlock affordance is the proof that locking took effect: the "Locked" pill only exists
-     * while the chrome is hidden, so guarding on that text alone was a race.
-     */
-    private fun driveLockedState() {
-        repeat(2) { attempt ->
-            if (!showChrome()) return@repeat
-            if (!tapDesc("Lock controls", 1_000)) return@repeat
-            if (awaitAny(4_000, By.desc("Unlock screen")) != null) {
-                capture("player-locked", By.desc("Unlock screen"))
-                tapDesc("Unlock screen", 900)
-                return
+            runCatching { field.text = "no-such-video-zzz" }
+            if (await(By.textContains("No matches"), 5_000) != null) {
+                capture("search-no-matches", By.textContains("No matches"))
+            } else {
+                missing += "search-no-matches"
             }
-            if (attempt == 1) missing += "player-locked (no unlock affordance after locking)"
+            // Clearing the query brings the rows back: a third, genuinely different state.
+            runCatching { field.text = "fixture" }
+            if (awaitAny(5_000, By.textContains("result")) != null) {
+                capture("search-cleared", By.textContains("result"))
+            } else {
+                missing += "search-cleared"
+            }
         }
-    }
-
-    private fun drivePlayerLandscape() {
-        setRotation(portrait = false)
-        if (softCheck("player-landscape") { assertOrientation("player-landscape", landscape = true) }) {
-            showChrome()
-            capture("player-landscape", By.desc("Play or pause"))
-        }
-        setRotation(portrait = true)
-        softCheck("player-restored") { assertOrientation("player-restored", landscape = false) }
+        if (!tapDesc("Close search", 900)) dismissPopup()
     }
 
     private fun driveSettingsAndLegal() {
@@ -549,9 +434,8 @@ class ScreenshotCaptureTest {
             return
         }
         capture("settings-sheet", By.text("Refresh library"))
-        capture("settings-actions", By.text("Open video file"))
-        capture("settings-network-row", By.text("Network stream"))
-        // The hidden-folders switch is the one Settings control with no other home.
+        // The hidden-folders switch is the one Settings control with no other home; toggling it
+        // changes the switch state, so that image is a different state, not a repeat.
         if (tap(scrollUntil(By.textContains("Show hidden folders"), 3), 900)) {
             capture("settings-hidden-folders", By.textContains("Show hidden folders"))
             tapText("Show hidden folders", 800)
@@ -592,57 +476,6 @@ class ScreenshotCaptureTest {
         dismissPopup()
     }
 
-    private fun driveSorting() {
-        if (!tapDesc("Sort videos", 900)) {
-            missing += "sort-toolbar"
-            return
-        }
-        if (await(By.text("Largest first"), 4_000) == null) {
-            missing += "sort-selector (drop-down did not open)"
-            dismissPopup()
-            return
-        }
-        capture("sort-selector", By.text("Largest first"))
-        dismissPopup()
-    }
-
-    private fun driveSearch() {
-        // The toolbar control is described "Search videos" - a bare "Search" guard never matched.
-        if (!tapDesc("Search videos", 900)) {
-            missing += "search-toolbar"
-            return
-        }
-        if (await(By.textContains("Type a file name"), 4_000) == null) {
-            missing += "search-empty (search did not open)"
-            return
-        }
-        capture("search-empty", By.textContains("Type a file name"))
-        val field = await(By.clazz("android.widget.EditText"), 4_000)
-        if (field == null) {
-            missing += "search-field"
-        } else {
-            runCatching {
-                field.click()
-                device.waitForIdle(400)
-                field.text = "fixture"
-            }
-            if (awaitAny(5_000, By.textContains("result")) != null) {
-                capture("search-results", By.textContains("result"))
-            } else {
-                missing += "search-results (no result row)"
-            }
-            runCatching {
-                field.text = "no-such-video-zzz"
-            }
-            if (await(By.textContains("No matches"), 5_000) != null) {
-                capture("search-no-matches", By.textContains("No matches"))
-            } else {
-                missing += "search-no-matches"
-            }
-        }
-        if (!tapDesc("Close search", 900)) dismissPopup()
-    }
-
     private fun driveLibraryLandscape() {
         setRotation(portrait = false)
         if (softCheck("library-landscape") { assertOrientation("library-landscape", landscape = true) }) {
@@ -652,6 +485,214 @@ class ScreenshotCaptureTest {
         if (softCheck("restored") { assertOrientation("restored", landscape = false) }) {
             capture("library-restored", By.desc("Settings"))
         }
+    }
+
+    // ------------------------------------------------------------------ player chapter
+
+    /** Opens the long fixture: the 2-3 s clips ended before the menus could open. */
+    private fun drivePlayer(): Boolean {
+        backToLibraryRoot("before-player")
+        if (!tapText("Movies", 1_200)) {
+            missing += "Movies-folder-row"
+            return false
+        }
+        val video = await(By.textContains("fixture-long"), 6_000)
+            ?: await(By.textContains("fixture-"), 6_000)
+        if (video == null) {
+            missing += "player-video (no fixture row)"
+            backToLibraryRoot("after-Movies")
+            return false
+        }
+        tap(video, 2_500)
+        if (!showChrome(4)) {
+            if (settlePlaybackError("player-deck")) return false
+            missing += "player-deck (player never opened)"
+            backToLibraryRoot("after-Movies")
+            return false
+        }
+        if (settlePlaybackError("player-controls")) return false
+        // Pause: a deterministic timeline means the menus cannot disappear mid-chapter.
+        tapDesc("Play or pause", 1_200)
+        capture("player-controls", By.desc("Play or pause"))
+        // Seeking changes both the frame and the time label, so this is a distinct state.
+        if (tapDesc("Forward 10 seconds", 1_200)) {
+            capture("player-seek", By.desc("Play or pause"))
+        } else {
+            missing += "player-seek (seek control missing)"
+        }
+        return true
+    }
+
+    private fun openQuickMenu(): Boolean {
+        if (!showChrome()) return false
+        if (!tapDesc("More options", 900) && !tapDesc("More options", 900)) return false
+        return awaitAny(5_000,
+            By.textContains("Lock screen"),
+            By.textContains("Unlock screen"),
+            By.textContains("Picture-in-picture"),
+        ) != null
+    }
+
+    private fun driveQuickMenu() {
+        if (!openQuickMenu()) {
+            if (settlePlaybackError("player-quick-menu")) return
+            missing += "player-quick-menu (menu did not open)"
+            dismissPopup()
+            return
+        }
+        capture("player-quick-menu", By.textContains("Picture-in-picture"))
+
+        if (openQuickMenu() && tap(scrollUntilAny(By.textContains("Playback settings")), 900)) {
+            if (await(By.textContains("Playback speed"), 5_000) != null) {
+                capture("player-settings", By.textContains("Playback speed"))
+                if (tap(scrollUntil(By.text("1.5\u00d7"), 3), 900)) {
+                    capture("player-speed-15x", By.text("1.5\u00d7"))
+                    if (tap(scrollUntil(By.text("2\u00d7"), 3), 900)) {
+                        capture("player-speed-2x", By.text("2\u00d7"))
+                    } else {
+                        missing += "player-speed-2x"
+                    }
+                    tap(scrollUntil(By.text("1\u00d7"), 3), 800)
+                } else {
+                    missing += "player-speed-pill"
+                }
+                tapDesc("Close settings", 900)
+            } else {
+                missing += "player-settings (sheet did not open)"
+                dismissPopup()
+            }
+        } else {
+            missing += "player-settings-item"
+        }
+
+        driveScreenshotResult()
+        driveFullscreen()
+        dismissPopup()
+    }
+
+    private fun driveScreenshotResult() {
+        if (!openQuickMenu()) return
+        if (!tap(scrollUntilAny(By.text("Screenshot")), 1_500)) {
+            missing += "player-screenshot"
+            dismissPopup()
+            return
+        }
+        // The result pill is the evidence: it only exists once the capture was attempted, and its
+        // text says whether it worked - including when the video forbids it.
+        val pill = awaitAny(5_000,
+            By.textContains("Saved to Pictures"),
+            By.textContains("Screenshot saved"),
+            By.textContains("doesn't allow screenshots"),
+            By.textContains("Couldn't"),
+        )
+        if (pill == null) {
+            missing += "player-screenshot-result (no result pill)"
+        } else {
+            capture("player-screenshot-result", By.textContains(pill.text ?: ""))
+        }
+    }
+
+    private fun driveFullscreen() {
+        if (!openQuickMenu()) return
+        if (!tap(scrollUntilAny(By.text("Fullscreen")), 1_500)) {
+            missing += "player-fullscreen-item"
+            return
+        }
+        if (openQuickMenu() && awaitAny(3_000, By.text("Exit fullscreen")) != null) {
+            capture("player-fullscreen", By.text("Exit fullscreen"))
+            tapText("Exit fullscreen", 1_200)
+        } else {
+            missing += "player-fullscreen (no Exit fullscreen after toggling)"
+        }
+        dismissPopup()
+    }
+
+    private fun openDeepMenu(): Boolean {
+        if (!showChrome()) return false
+        if (!tapDesc("More playback controls", 900)) return false
+        return awaitAny(5_000,
+            By.textContains("Previous video"),
+            By.textContains("Next video"),
+            By.textContains("Aspect \u00b7"),
+        ) != null
+    }
+
+    private fun driveDeepMenu() {
+        if (!openDeepMenu()) {
+            if (settlePlaybackError("player-more-menu")) return
+            missing += "player-more-menu-trigger"
+            return
+        }
+        capture("player-more-menu", By.textContains("Aspect \u00b7"))
+        // A different aspect mode rescales the video, so the frame itself changes.
+        if (tap(scrollUntilAny(By.textContains("Aspect \u00b7")), 1_200)) {
+            showChrome()
+            capture("player-aspect", By.descContains("Aspect ratio:"))
+        } else {
+            missing += "player-aspect"
+        }
+        if (openDeepMenu() && awaitAny(1_000, By.textContains("A-B repeat")) != null) {
+            capture("player-ab-repeat", By.textContains("A-B repeat"))
+        }
+        dismissPopup()
+
+        driveSheet("Equalizer", "player-equalizer", preset = "Rock")
+        driveSheet("Subtitle style", "player-subtitle-style")
+        driveSheet("Audio timing", "player-audio-timing")
+        driveSheet("Subtitle timing", "player-subtitle-timing")
+        driveSheet("Queue", "player-queue")
+    }
+
+    /** Opens the deep menu, taps one row, captures the sheet it opens, then closes it. */
+    private fun driveSheet(row: String, name: String, preset: String? = null) {
+        if (!openDeepMenu()) {
+            missing += "$name-item"
+            return
+        }
+        val target = scrollUntilAny(By.textContains("$row \u00b7"), By.textContains(row))
+        if (!tap(target, 1_000)) {
+            missing += "$name-item"
+            dismissPopup()
+            return
+        }
+        if (await(By.textContains(row), 4_000) == null) {
+            missing += "$name (sheet did not open)"
+            dismissPopup()
+            return
+        }
+        capture(name, By.textContains(row))
+        // A second state of the same sheet, only when it really has a preset to switch to.
+        if (preset != null && tapText(preset, 900)) {
+            capture("$name-preset", By.textContains(preset))
+        }
+        if (!tapText("Close", 900)) dismissPopup()
+    }
+
+    /**
+     * The unlock affordance is the proof that locking took effect: the "Locked" pill only exists
+     * while the chrome is hidden, so guarding on that text alone was a race.
+     */
+    private fun driveLockedState() {
+        repeat(2) { attempt ->
+            if (!showChrome()) return@repeat
+            if (!tapDesc("Lock controls", 1_000)) return@repeat
+            if (awaitAny(4_000, By.desc("Unlock screen")) != null) {
+                capture("player-locked", By.desc("Unlock screen"))
+                tapDesc("Unlock screen", 900)
+                return
+            }
+            if (attempt == 1) missing += "player-locked (no unlock affordance after locking)"
+        }
+    }
+
+    private fun drivePlayerLandscape() {
+        setRotation(portrait = false)
+        if (softCheck("player-landscape") { assertOrientation("player-landscape", landscape = true) }) {
+            showChrome()
+            capture("player-landscape", By.desc("Play or pause"))
+        }
+        setRotation(portrait = true)
+        softCheck("player-restored") { assertOrientation("player-restored", landscape = false) }
     }
 
     private fun writeEvidence() {
@@ -664,18 +705,20 @@ class ScreenshotCaptureTest {
     @Test(timeout = 300_000)
     fun captureVerifiedScreens() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            if (!backToLibraryRoot("library-ready", maxSteps = 3)) {
-                // The library must be reachable: the settings control exists only once the app is
-                // past the permission screen.
-                writeEvidence()
-                assertTrue("app never reached the library: $missing", false)
-            }
-            capture("library-home", By.desc("Settings"))
+            driveLibraryRoot()
             driveDownloadFolder()
-            backToLibraryRoot("before-player")
+            driveSorting()
+            driveSearch()
+            backToLibraryRoot("after-search")
+            driveSettingsAndLegal()
+            backToLibraryRoot("after-settings")
+            driveNetworkStream()
+            driveCameraFolder()
+            driveMoviesFolder()
+            backToLibraryRoot("before-player-chapter")
+
             val inPlayer = drivePlayer()
             if (inPlayer) {
-                driveTransportChrome()
                 driveQuickMenu()
                 driveDeepMenu()
                 driveLockedState()
@@ -684,18 +727,6 @@ class ScreenshotCaptureTest {
                 tapDesc("Back", 1_400)
             }
             backToLibraryRoot("after-player")
-            capture("library-after-folder", By.desc("Settings"))
-
-            driveSettingsAndLegal()
-            backToLibraryRoot("after-settings")
-            driveNetworkStream()
-            backToLibraryRoot("after-network")
-            driveSorting()
-            backToLibraryRoot("after-sort")
-            driveSearch()
-            if (backToLibraryRoot("library-after-search")) {
-                capture("library-after-search", By.desc("Settings"))
-            }
             driveLibraryLandscape()
         }
 
@@ -733,7 +764,7 @@ class ScreenshotCaptureTest {
         }
     }
 
-    private fun publish(bitmap: Bitmap, fileName: String) {
+    private fun publishBytes(bytes: ByteArray, fileName: String) {
         runCatching {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
@@ -743,9 +774,7 @@ class ScreenshotCaptureTest {
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
-            resolver.openOutputStream(uri)?.use {
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-            }
+            resolver.openOutputStream(uri)?.use { it.write(bytes) }
             resolver.update(
                 uri,
                 ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) },
