@@ -228,6 +228,20 @@ class ScreenshotCaptureTest {
         device.waitForIdle(600)
     }
 
+    /**
+     * A codec or pipeline failure is a real state, not something to hide: it is captured as
+     * evidence, recorded as a missing step, and dismissed so the rest of the run can continue.
+     * Without this the error dialog swallowed every later tap and nine captures vanished with no
+     * clue in the artefact - which is how the aliased-buffer crash stayed invisible.
+     */
+    private fun settlePlaybackError(tag: String): Boolean {
+        if (await(By.textContains("Cannot play this video"), 1_500) == null) return false
+        capture("player-error", By.textContains("Cannot play this video"))
+        missing += "$tag (playback error dialog: \"Cannot play this video\")"
+        if (!tapText("Close", 900)) dismissPopup()
+        return true
+    }
+
     /** Runs a guard without aborting the run; a failure is recorded as missing evidence. */
     private fun softCheck(tag: String, block: () -> Unit): Boolean =
         try {
@@ -326,10 +340,12 @@ class ScreenshotCaptureTest {
         // The transport control is the proof that decoding actually started. The description is
         // "Play or pause", not "Play".
         if (!showChrome(4)) {
+            if (settlePlaybackError("player-deck")) return false
             missing += "player-deck (player never opened)"
             backToLibraryRoot("after-$folderName")
             return false
         }
+        settlePlaybackError("player-playing")
         capture("player-playing", By.desc("Play or pause"))
         // Pause: a deterministic timeline means the menus cannot disappear mid-chapter.
         tapDesc("Play or pause", 1_200)
@@ -361,6 +377,7 @@ class ScreenshotCaptureTest {
 
     private fun driveQuickMenu() {
         if (!openQuickMenu()) {
+            if (settlePlaybackError("player-quick-menu")) return
             missing += "player-quick-menu (menu did not open)"
             dismissPopup()
             return
@@ -450,6 +467,7 @@ class ScreenshotCaptureTest {
 
     private fun driveDeepMenu() {
         if (!openDeepMenu()) {
+            if (settlePlaybackError("player-more-menu")) return
             missing += "player-more-menu-trigger"
             return
         }
