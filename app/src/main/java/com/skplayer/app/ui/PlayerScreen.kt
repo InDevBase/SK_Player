@@ -17,6 +17,7 @@ import android.os.Looper
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Rational
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberUpdatedState
 import android.view.LayoutInflater
 import android.widget.FrameLayout
@@ -31,6 +32,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +47,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -83,6 +86,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -108,6 +112,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -132,6 +138,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -164,7 +172,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -176,8 +183,6 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.ui.PlayerView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -186,6 +191,29 @@ import com.skplayer.app.ScreenshotStore
 import com.skplayer.app.data.PlaybackHistory
 import com.skplayer.app.data.PlaybackSession
 import com.skplayer.app.data.UriSafety
+import com.skplayer.app.playback.AbRepeatController
+import com.skplayer.app.playback.AbRepeatKeys
+import com.skplayer.app.playback.CodecProbe
+import com.skplayer.app.playback.DecoderPolicy
+import com.skplayer.app.playback.DecoderStateKind
+import com.skplayer.app.playback.DecoderStatusClassifier
+import com.skplayer.app.playback.DecoderRequest
+import com.skplayer.app.playback.Media3Backend
+import com.skplayer.app.playback.MediaRequest
+import com.skplayer.app.playback.EqualizerModel
+import com.skplayer.app.playback.PlatformEqualizer
+import com.skplayer.app.playback.ThumbnailExtractor
+import com.skplayer.app.playback.SyncOffset
+import com.skplayer.app.playback.SyncOffsetPolicy
+import com.skplayer.app.playback.SyncTarget
+import com.skplayer.app.playback.SubtitleStyle
+import com.skplayer.app.playback.SubtitleStyleStore
+import com.skplayer.app.playback.SubtitleStyling
+import com.skplayer.app.playback.PlaybackFailureClassifier
+import com.skplayer.app.playback.PlaybackRetry
+import com.skplayer.app.playback.PlaybackSnapshot
+import com.skplayer.app.playback.PlaybackTransition
+import com.skplayer.app.playback.RetryCoordinator
 import com.skplayer.app.formatDuration
 import com.skplayer.app.formatSize
 import kotlinx.coroutines.CancellationException
@@ -260,17 +288,32 @@ fun PlayerScreen(
         activity?.window?.attributes?.screenBrightness ?: -1f
     }
 
-    val player = remember {
-        ExoPlayer.Builder(context.applicationContext).build().apply {
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                    .setUsage(C.USAGE_MEDIA)
-                    .build(),
-                true
-            )
-        }.apply { setSeekParameters(SeekParameters.EXACT) }
+    // 4.0: the engine is created through the PlaybackBackend seam (see
+    // playback/Media3Backend.kt), which enables Media3's documented decoder
+    // fallback and pins the extension renderer mode to OFF (none is packaged).
+    // Subtitle timing: persisted per media under a hashed key and read live by the
+    // decoder wrapper, so a change applies to the next cue without a reload.
+    var subtitleOffsetMs by remember(uri) {
+        mutableStateOf(
+            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE)
+                .getLong(SyncOffsetPolicy.key(uri.toString(), SyncTarget.SUBTITLE), 0L),
+        )
     }
+    var subtitleSyncSheetOpen by remember { mutableStateOf(false) }
+    // Audio timing: a real PCM delay prefix (playback/DelayAudioProcessor.kt).
+    var audioOffsetMs by remember(uri) {
+        mutableStateOf(
+            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE)
+                .getLong(SyncOffsetPolicy.key(uri.toString(), SyncTarget.AUDIO), 0L),
+        )
+    }
+    var audioSyncSheetOpen by remember { mutableStateOf(false) }
+    val backend = remember { Media3Backend(
+            context,
+            subtitleOffsetMs = { subtitleOffsetMs },
+            audioOffsetMs = { audioOffsetMs },
+        ) }
+    val player = remember(backend) { backend.exoPlayer }
 
     val audioManager = remember {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -287,6 +330,55 @@ fun PlayerScreen(
     var buffering by remember { mutableStateOf(false) }
     var prepared by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
+    // Audit item 1: the listener below is registered once, so it must read the
+    // *current* uri/mac id through state, never a value captured at composition.
+    val uriNow by rememberUpdatedState(uri)
+    val currentMediaId = uri.toString()
+    val mediaIdNow by rememberUpdatedState(currentMediaId)
+    // Audit item 2: track ids are only valid once the new timeline exists, so a
+    // re-prepare parks its snapshot here and it is applied in onTracksChanged.
+    var pendingRestore by remember { mutableStateOf<PlaybackSnapshot?>(null) }
+    var pendingRestoreMediaId by remember { mutableStateOf<String?>(null) }
+    // Audit E02: the retry budget is bound to the media it belongs to.
+    val retryCoordinator = remember { RetryCoordinator() }
+    // A-B repeat (P4, audit item 5): the controller owns the loop policy, bounds and
+    // the pending-seek latch; the screen only feeds positions and persists the
+    // segment per media under a hashed key.
+    val abRepeat = remember { AbRepeatController() }
+    // Platform equalizer: one instance per player screen, attached to the live
+    // audio session and released with the player.
+    val equalizer = remember { PlatformEqualizer(context) }
+    // Seek preview thumbnails: extraction runs off the main thread, keyed by the
+    // frame index, so dragging cancels the frames it no longer needs.
+    val thumbnailExtractor = remember { ThumbnailExtractor(context) }
+    // Advanced subtitle styling, applied to Media3's own SubtitleView.
+    val subtitleStyleStore = remember { SubtitleStyleStore(context) }
+    var subtitleStyle by remember { mutableStateOf(subtitleStyleStore.load()) }
+    var subtitleStyleSheetOpen by remember { mutableStateOf(false) }
+    fun commitSubtitleStyle(next: SubtitleStyle) {
+        subtitleStyle = next.clamped()
+        subtitleStyleStore.save(subtitleStyle)
+    }
+    var previewFrame by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var equalizerSheetOpen by remember { mutableStateOf(false) }
+    var equalizerRevision by remember { mutableStateOf(0) }
+    var abLabel by remember(uri) { mutableStateOf("Set A") }
+    var abEnabled by remember(uri) { mutableStateOf(true) }
+    fun abPrefs() = context.getSharedPreferences("sk_player_ab_repeat", Context.MODE_PRIVATE)
+    fun loadAbRepeat(mediaId: String) {
+        abRepeat.restore(
+            AbRepeatKeys.decode(abPrefs().getString(AbRepeatKeys.forMedia(mediaId), null)),
+        )
+        abLabel = abRepeat.state().label()
+    }
+    fun cycleAbRepeat() {
+        val state = abRepeat.cycle(player.currentPosition, player.duration.coerceAtLeast(0L))
+        abLabel = state.label()
+        val store = abPrefs().edit()
+        val key = AbRepeatKeys.forMedia(uriNow.toString())
+        if (state.isActive) store.putString(key, AbRepeatKeys.encode(state)) else store.remove(key)
+        store.apply()
+    }
     var durationMs by remember { mutableStateOf(0L) }
     var positionMs by remember { mutableStateOf(0L) }
     var bufferedMs by remember { mutableStateOf(0L) }
@@ -338,6 +430,41 @@ fun PlayerScreen(
     var videoWidth by remember { mutableStateOf(0) }
     var videoHeight by remember { mutableStateOf(0) }
     var videoFormat by remember { mutableStateOf<Format?>(null) }
+    // 4.0: what this device can actually do with the current stream. Probed off
+    // the main thread once per format; purely informational, so the app never
+    // offers a decoder mode it cannot honour.
+    // Audit item 3: the label follows the engine's real decoder state through the
+    // backend flow, so a decoder change (or a reset on media replacement) is
+    // reflected instead of being read once.
+    val activeDecoderStatus by backend.decoderStatus.collectAsState()
+    var predictedDecoderLabel by remember(uri) { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { runCatching { CodecProbe.prefetch() } }
+    }
+    LaunchedEffect(videoFormat, videoWidth, videoHeight) {
+        val format = videoFormat ?: return@LaunchedEffect
+        val transfer = format.colorInfo?.colorTransfer
+        val request = DecoderRequest(
+            mimeType = format.sampleMimeType,
+            width = videoWidth,
+            height = videoHeight,
+            tenBit = transfer == C.COLOR_TRANSFER_ST2084 || transfer == C.COLOR_TRANSFER_HLG,
+        )
+        predictedDecoderLabel = withContext(Dispatchers.IO) {
+            runCatching {
+                val capabilities = CodecProbe.cachedOrNull().orEmpty()
+                val decision = DecoderPolicy.decide(request, capabilities)
+                DecoderStatusClassifier.available(decision, format.sampleMimeType)?.label()
+            }.getOrNull()
+        }
+    }
+    // An ACTIVE decoder always wins; otherwise the prediction is shown, labelled as
+    // such, and "not reported yet" when neither is known.
+    val decoderLabel: String? = when (activeDecoderStatus.kind) {
+        DecoderStateKind.ACTIVE -> activeDecoderStatus.label()
+        DecoderStateKind.AVAILABLE -> activeDecoderStatus.label()
+        DecoderStateKind.UNKNOWN -> predictedDecoderLabel
+    }
     var audioFormat by remember { mutableStateOf<Format?>(null) }
     var fileSizeBytes by remember { mutableStateOf(0L) }
     var volumeMuted by remember { mutableStateOf(false) }
@@ -508,6 +635,12 @@ fun PlayerScreen(
     }
 
     val playerViewHolder = remember { arrayOfNulls<PlayerView>(1) }
+    LaunchedEffect(subtitleStyle) {
+        playerViewHolder[0]?.subtitleView?.let { view ->
+            SubtitleStyling.apply(view, subtitleStyle)
+        }
+    }
+
 
     fun buildPipParams(autoEnter: Boolean?): PictureInPictureParams {
         val builder = PictureInPictureParams.Builder()
@@ -562,23 +695,64 @@ fun PlayerScreen(
         selectedAudioLabel = label
     }
 
-    fun buildItem(playUri: Uri, subtitle: Uri?): MediaItem {
-        val builder = MediaItem.Builder().setUri(playUri).setMediaId(playUri.toString())
-        if (subtitle != null) {
-            val extension = subtitle.lastPathSegment?.substringAfterLast('.')?.lowercase()
-            val mime = when (extension) {
-                "vtt" -> MimeTypes.TEXT_VTT
-                "ass", "ssa" -> MimeTypes.TEXT_SSA
-                else -> MimeTypes.APPLICATION_SUBRIP
+    /**
+     * The stable id of the currently selected track of [type], or null.
+     * Audit E02: the retry restores by id, so it must read the real selection.
+     */
+    fun selectedTrackId(type: Int): String? = runCatching {
+        player.currentTracks.groups.firstOrNull { group ->
+            group.type == type && group.isSelected && group.length > 0
+        }?.getTrackFormat(0)?.id
+    }.getOrNull()
+
+    /** Re-applies a track selection by id after a re-prepare. Unknown ids are ignored. */
+    fun restoreTrack(type: Int, trackId: String?) {
+        if (trackId == null) {
+            if (type == C.TRACK_TYPE_TEXT) {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
             }
-            val config = MediaItem.SubtitleConfiguration.Builder(subtitle)
-                .setMimeType(mime)
-                .setLanguage("und")
-                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                .build()
-            builder.setSubtitleConfigurations(listOf(config))
+            return
         }
-        return builder.build()
+        runCatching {
+            player.currentTracks.groups.forEach { group ->
+                if (group.type != type) return@forEach
+                for (index in 0 until group.length) {
+                    if (group.getTrackFormat(index).id == trackId) {
+                        player.trackSelectionParameters =
+                            player.trackSelectionParameters.buildUpon()
+                                .clearOverridesOfType(type)
+                                .setTrackTypeDisabled(type, false)
+                                .setOverrideForType(
+                                    TrackSelectionOverride(group.mediaTrackGroup, index),
+                                )
+                                .build()
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * The single media-replacement path (integration review).
+     *
+     * Every replacement - first load, retry, restart, playlist advance - goes
+     * through the backend, so decoder status, the analytics generation and the
+     * pending track restore are reset by exactly one code path.
+     */
+    fun replaceMedia(playUri: Uri, subtitle: Uri?, startMs: Long) {
+        pendingRestore = null
+        pendingRestoreMediaId = null
+        backend.setMedia(
+            MediaRequest(
+                uri = playUri.toString(),
+                startPositionMs = startMs.coerceAtLeast(0L),
+                subtitleUri = subtitle?.toString(),
+            ),
+        )
     }
 
     fun seekBy(deltaMs: Long) {
@@ -755,6 +929,12 @@ fun PlayerScreen(
         )
         if (!sameVideo && startFromBeginning) PlaybackHistory.clear(context, uri)
         lastLoadedUri = key
+        // E02: a new media item resets the retry budget for that item only.
+        retryCoordinator.onMediaStart(key)
+        // A parked restore belongs to the media that failed; a new media must not
+        // receive it (self-review finding).
+        pendingRestore = null
+        loadAbRepeat(key)
         // A new video always starts with its controls visible.
         if (!sameVideo) controlsVisible = true
         if (!sameVideo) {
@@ -794,8 +974,7 @@ fun PlayerScreen(
         playbackError = null
         ended = false
         resumedFromHistory = !sameVideo && !startFromBeginning && start > 0L
-        player.setMediaItem(buildItem(uri, subtitleUri), start.coerceAtLeast(0L))
-        player.prepare()
+        replaceMedia(uri, subtitleUri, start)
         player.playWhenReady = playWhenReadyFor(
             sameVideo = sameVideo,
             wasPlaying = wasPlaying,
@@ -953,8 +1132,43 @@ fun PlayerScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val reprepareCurrent by rememberUpdatedState<() -> Unit> {
+        val snapshot = PlaybackTransition.capture(
+            positionMs = player.currentPosition,
+            playing = player.playWhenReady,
+            speed = speed,
+            audioTrackId = selectedTrackId(C.TRACK_TYPE_AUDIO),
+            textTrackId = selectedTrackId(C.TRACK_TYPE_TEXT),
+            subtitleUri = subtitleUri?.toString(),
+            // Audit item 2: subtitle OFF is preserved as its own state, so the
+            // restore cannot turn an intentional OFF back into auto-selection.
+            subtitlesDisabled = !subtitleEnabled,
+        )
+        val externalSubtitle = snapshot.subtitleUri?.let { Uri.parse(it) }
+        // Audit item 4: never reset a live stream, and do not restart a video that
+        // failed inside its last seconds when the timeline is unknown.
+        val startAt = snapshot.startPosition(
+            durationMs = player.duration,
+            isLive = runCatching { player.isCurrentMediaItemLive }.getOrDefault(false),
+        )
+        // Audit item 2: the ids are re-applied when the new timeline reports its
+        // tracks, not immediately after the asynchronous prepare().
+        pendingRestore = snapshot
+        pendingRestoreMediaId = uri.toString()
+        replaceMedia(uri, externalSubtitle, startAt)
+        player.setPlaybackSpeed(snapshot.speed)
+        player.playWhenReady = snapshot.playing
+    }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                // Media3 reports the real session; the effect is (re)created here,
+                // never guessed, and released when the session goes away.
+                equalizer.attachAudioSession(audioSessionId)
+                equalizerRevision++
+            }
+
             override fun onIsPlayingChanged(value: Boolean) {
                 isPlaying = value
                 if (value) prepared = true
@@ -966,11 +1180,28 @@ fun PlayerScreen(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                // P3-045: never surface URLs, tokens or credentials in errors.
-                playbackError = UriSafety.sanitize(
-                    error.message ?: "This video cannot be played"
-                )
                 buffering = false
+                // 4.0 engine layer: a Media3 error becomes a structured failure, so
+                // a decoder problem, a dead network and a damaged file no longer all
+                // read as one opaque string (audit E06).
+                val failure = PlaybackFailureClassifier.classify(error.errorCode)
+                // E02: the decision is bound to the media it belongs to.
+                val failedMediaId = player.currentMediaItem?.mediaId ?: mediaIdNow
+                val action = retryCoordinator.onFailure(
+                    failedMediaId,
+                    failure,
+                    positionMs = player.currentPosition,
+                )
+                if (action == PlaybackRetry.Action.Retry) {
+                    // One automatic re-prepare per video, restoring the real state.
+                    reprepareCurrent()
+                } else {
+                    // E06: predefined sentence only — never the raw Media3 message,
+                    // which can contain a URL, a file path or a provider name.
+                    playbackError = failure.message(
+                        isNetwork = uriNow.scheme?.startsWith("http") == true,
+                    )
+                }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -993,6 +1224,14 @@ fun PlayerScreen(
                 buffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY) {
                     prepared = true
+                    retryCoordinator.onPlaybackReady(player.currentPosition)
+                    abRepeat.onMediaReady(
+                        durationMs = player.duration.coerceAtLeast(0L),
+                        isLive = player.isCurrentMediaItemLive,
+                        isSeekable = player.isCurrentMediaItemSeekable,
+                    )
+                    abEnabled = abRepeat.canLoop()
+                    abLabel = abRepeat.state().label()
                     durationMs = player.duration.coerceAtLeast(0L)
                     seekable = durationMs > 0L && player.isCurrentMediaItemSeekable &&
                         !player.isCurrentMediaItemLive
@@ -1068,6 +1307,32 @@ fun PlayerScreen(
                 if (selectedAudio != null) {
                     selectedAudioLabel = trackLabel(selectedAudio.getTrackFormat(0), "Audio")
                 }
+
+                // Audit item 2: a re-prepare parks its snapshot here and the track
+                // ids are applied only now, when the new timeline has tracks.
+                // Applying them right after prepare() silently did nothing.
+                pendingRestore?.let { restore ->
+                    // Only the media that parked it may consume it: a late
+                    // onTracksChanged from an older timeline must not rewrite the
+                    // selection of the video we are watching now.
+                    if (player.currentMediaItem?.mediaId != pendingRestoreMediaId) {
+                        pendingRestore = null
+                        pendingRestoreMediaId = null
+                        return@let
+                    }
+                    pendingRestore = null
+                    pendingRestoreMediaId = null
+                    restoreTrack(C.TRACK_TYPE_AUDIO, restore.audioTrackId)
+                    when {
+                        // A real track id wins: it is evidence subtitles were on.
+                        restore.textTrackId != null ->
+                            restoreTrack(C.TRACK_TYPE_TEXT, restore.textTrackId)
+                        // Explicit OFF stays off; it must not become auto-selected.
+                        restore.subtitlesDisabled -> restoreTrack(C.TRACK_TYPE_TEXT, null)
+                        // Neither id nor OFF: leave the player's own selection alone.
+                        else -> Unit
+                    }
+                }
             }
         }
         player.addListener(listener)
@@ -1078,7 +1343,9 @@ fun PlayerScreen(
         onDispose {
             savePosition()
             player.setPlaybackSpeed(1f)
-            player.release()
+            equalizer.release()
+            thumbnailExtractor.release()
+            backend.release()
             val window = activity?.window
             if (window != null) {
                 val attrs = window.attributes
@@ -1124,9 +1391,16 @@ fun PlayerScreen(
     LaunchedEffect(Unit) {
         while (true) {
             if (player.isPlaying) {
-                positionMs = player.currentPosition
+                val now = player.currentPosition
+                positionMs = now
                 durationMs = player.duration.coerceAtLeast(0L)
                 bufferedMs = player.bufferedPosition
+                // Audit item 5: the A-B loop runs off the same position updates the
+                // rest of the UI uses. onPosition returns a target at most once per
+                // boundary, so the seek cannot be issued repeatedly.
+                abRepeat.onPosition(now)?.let { target ->
+                    runCatching { player.seekTo(target) }
+                }
             }
             volumeMuted = runCatching {
                 audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
@@ -1272,7 +1546,9 @@ fun PlayerScreen(
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         // P1-011: subtitles sit above the transport deck instead
                         // of behind it while the controls are visible.
-                        subtitleView?.setBottomPaddingFraction(0.16f)
+                        subtitleView?.let { subtitles ->
+                            SubtitleStyling.apply(subtitles, subtitleStyleStore.load())
+                        }
                     }
                     playerViewHolder[0] = view
                     view
@@ -2113,6 +2389,17 @@ fun PlayerScreen(
                                 },
                                 onPip = { enterPip() },
                                 onAspect = { cycleAspect() },
+                                subtitleStyleLabel = "${subtitleStyle.textSizeSp.toInt()} sp",
+                                onSubtitleStyle = { subtitleStyleSheetOpen = true },
+                                audioSyncLabel = SyncOffset.of(SyncTarget.AUDIO, audioOffsetMs).label(),
+                                onAudioSync = { audioSyncSheetOpen = true },
+                                subtitleSyncLabel = SyncOffset.of(SyncTarget.SUBTITLE, subtitleOffsetMs).label(),
+                                onSubtitleSync = { subtitleSyncSheetOpen = true },
+                                equalizerLabel = equalizer.state().presetName,
+                                onEqualizer = { equalizerSheetOpen = true },
+                                abLabel = abLabel,
+                                abEnabled = abEnabled,
+                                onAbRepeat = { cycleAbRepeat() },
                             )
                         }
                     }
@@ -2182,11 +2469,7 @@ fun PlayerScreen(
                                 val retryPosition = runCatching {
                                     player.currentPosition
                                 }.getOrDefault(0L)
-                                player.setMediaItem(
-                                    buildItem(uri, subtitleUri),
-                                    retryPosition,
-                                )
-                                player.prepare()
+                                replaceMedia(uri, subtitleUri, retryPosition)
                             }
                         ) { Text("Retry", color = Accent) }
                         TextButton(onClick = onBack) {
@@ -2285,6 +2568,26 @@ fun PlayerScreen(
             )
         }
 
+        // Seek preview frame: the LaunchedEffect is keyed by the frame position and
+        // duration, so a fast drag cancels the previous extraction instead of
+        // queueing it. Nothing is extracted for live or unknown timelines.
+        LaunchedEffect(dragging, seekPreview, durationMs, uriKey) {
+            if (!dragging || inPip) {
+                previewFrame = null
+                return@LaunchedEffect
+            }
+            previewFrame = thumbnailExtractor.cached(
+                mediaId = uriKey,
+                positionMs = seekPreview,
+                durationMs = durationMs,
+            ) ?: thumbnailExtractor.thumbnail(
+                mediaId = uriKey,
+                source = uriKey,
+                positionMs = seekPreview,
+                durationMs = durationMs,
+            )
+        }
+
         // Seeking preview.
         if (dragging && !inPip) {
             Column(
@@ -2296,6 +2599,18 @@ fun PlayerScreen(
                     .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
                     .padding(horizontal = 24.dp, vertical = 16.dp),
             ) {
+                previewFrame?.let { frame ->
+                    Image(
+                        bitmap = frame.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .padding(bottom = 10.dp)
+                            .width(160.dp)
+                            .heightIn(max = 96.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                }
                 Text(
                     formatDuration(seekPreview),
                     color = TextPrimary,
@@ -2449,7 +2764,143 @@ fun PlayerScreen(
             }
         }
 
-        if (settingsOpen) {
+        if (subtitleStyleSheetOpen) {
+        SubtleSheet(title = "Subtitle style", onClose = { subtitleStyleSheetOpen = false }) {
+            Text(
+                "Size · ${subtitleStyle.textSizeSp.toInt()} sp",
+                color = TextSecondary,
+                fontSize = 12.sp,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                ActionPill("Smaller") { commitSubtitleStyle(SubtitleStyling.nextSize(subtitleStyle, false)) }
+                ActionPill("Larger") { commitSubtitleStyle(SubtitleStyling.nextSize(subtitleStyle, true)) }
+                ActionPill("Colour") { commitSubtitleStyle(SubtitleStyling.cyclingColor(subtitleStyle)) }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                ActionPill(if (subtitleStyle.bold) "Bold · on" else "Bold · off") {
+                    commitSubtitleStyle(subtitleStyle.copy(bold = !subtitleStyle.bold))
+                }
+                ActionPill(if (subtitleStyle.backgroundEnabled) "Box · on" else "Box · off") {
+                    commitSubtitleStyle(
+                        subtitleStyle.copy(backgroundEnabled = !subtitleStyle.backgroundEnabled),
+                    )
+                }
+                ActionPill(if (subtitleStyle.useEmbeddedStyle) "File style · on" else "File style · off") {
+                    commitSubtitleStyle(
+                        subtitleStyle.copy(useEmbeddedStyle = !subtitleStyle.useEmbeddedStyle),
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                ActionPill("Lower") {
+                    commitSubtitleStyle(subtitleStyle.copy(bottomFraction = subtitleStyle.bottomFraction - 0.04f))
+                }
+                ActionPill("Higher") {
+                    commitSubtitleStyle(subtitleStyle.copy(bottomFraction = subtitleStyle.bottomFraction + 0.04f))
+                }
+                ActionPill("Reset") { commitSubtitleStyle(SubtitleStyle()) }
+            }
+            Text(
+                "File style uses the styling authored in ASS/SSA subtitles; turning it off " +
+                    "applies your choices to every file.",
+                color = TextSecondary.copy(alpha = 0.75f),
+                fontSize = 10.sp,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+    }
+
+    if (audioSyncSheetOpen) {
+        val current = SyncOffset.of(SyncTarget.AUDIO, audioOffsetMs)
+        fun commit(offset: SyncOffset) {
+            audioOffsetMs = offset.offsetMs
+            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit()
+                .putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.AUDIO), offset.offsetMs)
+                .apply()
+        }
+        SubtleSheet(title = "Audio timing", onClose = { audioSyncSheetOpen = false }) {
+            Text(
+                current.label(),
+                color = TextPrimary,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Light,
+            )
+            Text(
+                if (audioOffsetMs < 0L) {
+                    "Delaying audio later is supported; pulling audio earlier is not."
+                } else {
+                    "Adds a short silence so the audio plays this much later than video."
+                },
+                color = TextSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionPill("− 0.1 s") { commit(current.nudged(-2)) }
+                ActionPill("Reset") { commit(current.reset()) }
+                ActionPill("+ 0.1 s") { commit(current.nudged(2)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+                ActionPill("− 0.05 s") { commit(current.nudged(-1)) }
+                ActionPill("+ 0.05 s") { commit(current.nudged(1)) }
+            }
+        }
+    }
+
+    if (subtitleSyncSheetOpen) {
+        val current = SyncOffset.of(SyncTarget.SUBTITLE, subtitleOffsetMs)
+        fun commit(offset: SyncOffset) {
+            subtitleOffsetMs = offset.offsetMs
+            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit()
+                .putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.SUBTITLE), offset.offsetMs)
+                .apply()
+        }
+        SubtleSheet(title = "Subtitle timing", onClose = { subtitleSyncSheetOpen = false }) {
+            Text(
+                current.label(),
+                color = TextPrimary,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Light,
+            )
+            Text(
+                "Shifts every subtitle cue. Positive shows them later.",
+                color = TextSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionPill("− 0.1 s") { commit(current.nudged(-2)) }
+                ActionPill("Reset") { commit(current.reset()) }
+                ActionPill("+ 0.1 s") { commit(current.nudged(2)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+                ActionPill("− 0.05 s") { commit(current.nudged(-1)) }
+                ActionPill("+ 0.05 s") { commit(current.nudged(1)) }
+            }
+        }
+    }
+
+    if (equalizerSheetOpen) {
+        // The sheet reads `equalizerRevision` so a change made here (or by a new
+        // audio session) is reflected without leaving the sheet.
+        EqualizerSheet(
+            equalizer = equalizer,
+            revision = equalizerRevision,
+            onChanged = { equalizerRevision++ },
+            onClose = { equalizerSheetOpen = false },
+        )
+    }
+
+    if (settingsOpen) {
             PlayerSettingsSheet(
                 speed = speed,
                 onSpeed = { speed = it },
@@ -2487,6 +2938,7 @@ fun PlayerScreen(
                 durationMs = durationMs,
                 videoFormat = videoFormat,
                 audioFormat = audioFormat,
+                decoderLabel = decoderLabel,
                 zoomed = zoom > 1.01f || panX != 0f || panY != 0f,
                 onResetZoom = {
                     zoom = 1f
@@ -2670,6 +3122,17 @@ private fun TransportMoreMenu(
     onNext: () -> Unit,
     onPip: () -> Unit,
     onAspect: () -> Unit,
+    subtitleStyleLabel: String,
+    onSubtitleStyle: () -> Unit,
+    audioSyncLabel: String,
+    onAudioSync: () -> Unit,
+    subtitleSyncLabel: String,
+    onSubtitleSync: () -> Unit,
+    equalizerLabel: String,
+    onEqualizer: () -> Unit,
+    abLabel: String,
+    abEnabled: Boolean,
+    onAbRepeat: () -> Unit,
 ) {
     Box {
         PlayerIconButton(
@@ -2715,6 +3178,50 @@ private fun TransportMoreMenu(
                 onClick = {
                     onExpandedChange(false)
                     onAspect()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Subtitle style · $subtitleStyleLabel") },
+                leadingIcon = { Icon(Icons.Filled.FormatSize, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onSubtitleStyle()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Audio timing · $audioSyncLabel") },
+                leadingIcon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onAudioSync()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Subtitle timing · $subtitleSyncLabel") },
+                leadingIcon = { Icon(Icons.Filled.Subtitles, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onSubtitleSync()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Equalizer · $equalizerLabel") },
+                leadingIcon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
+                onClick = {
+                    onExpandedChange(false)
+                    onEqualizer()
+                },
+            )
+            // A-B repeat lives in the existing menu: no new control on the deck.
+            DropdownMenuItem(
+                text = {
+                    Text(if (abEnabled) "A-B repeat · $abLabel" else "A-B repeat · not available")
+                },
+                leadingIcon = { Icon(Icons.Filled.Repeat, contentDescription = null) },
+                enabled = abEnabled,
+                onClick = {
+                    onExpandedChange(false)
+                    onAbRepeat()
                 },
             )
         }
@@ -3112,6 +3619,7 @@ private fun PlayerSettingsSheet(
     durationMs: Long,
     videoFormat: Format?,
     audioFormat: Format?,
+    decoderLabel: String?,
     zoomed: Boolean,
     onResetZoom: () -> Unit,
     onClose: () -> Unit,
@@ -3325,6 +3833,7 @@ private fun PlayerSettingsSheet(
                         if (fileSizeBytes > 0) add("File size" to formatSize(fileSizeBytes))
                         codecLabel(videoFormat)?.let { add("Video codec" to it) }
                         codecLabel(audioFormat)?.let { add("Audio codec" to it) }
+                        decoderLabel?.let { add("Decoder" to it) }
                         videoFormat?.frameRate?.takeIf { it > 0f }?.let {
                             add("Frame rate" to String.format(Locale.US, "%.0f fps", it))
                         }
@@ -3640,5 +4149,158 @@ private fun DialogChoiceRow(label: String, selected: Boolean, onClick: () -> Uni
                 modifier = Modifier.size(18.dp),
             )
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EqualizerSheet(
+    equalizer: PlatformEqualizer,
+    revision: Int,
+    onChanged: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val state = equalizer.state()
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = sheetState,
+        containerColor = Panel,
+        contentColor = TextPrimary,
+        scrimColor = Color(0x99040A14),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { Box(Modifier.padding(top = 10.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(GlassBorder)) },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 6.dp, bottom = 26.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Equalizer", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        equalizer.statusMessage(),
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
+                Switch(
+                    checked = state.enabled,
+                    onCheckedChange = {
+                        equalizer.setEnabled(it)
+                        onChanged()
+                    },
+                    enabled = equalizer.isAttached(),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "PRESETS",
+                color = TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(top = 14.dp, bottom = 8.dp),
+            )
+            // The settings sheet wraps its pills in plain Rows; matching that keeps
+            // this sheet on stable Compose APIs (no experimental layout opt-in).
+            EqualizerModel.PRESETS.chunked(3).forEach { rowPresets ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = 8.dp),
+                ) {
+                    rowPresets.forEach { preset ->
+                        ChoicePill(
+                            label = preset.name,
+                            selected = state.presetName == preset.name,
+                            onClick = {
+                                equalizer.setPreset(preset.name)
+                                onChanged()
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            EqualizerModel.CENTER_FREQUENCIES_HZ.forEachIndexed { index, hz ->
+                val gain = state.gainsDb.getOrElse(index) { 0 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (hz >= 1000) "${hz / 1000}k" else "$hz",
+                        color = TextSecondary,
+                        fontSize = 11.sp,
+                        modifier = Modifier.width(38.dp),
+                    )
+                    Slider(
+                        value = gain.toFloat(),
+                        onValueChange = {
+                            equalizer.setBandGain(index, it.roundToInt())
+                            onChanged()
+                        },
+                        valueRange = EqualizerModel.MIN_GAIN_DB.toFloat()..EqualizerModel.MAX_GAIN_DB.toFloat(),
+                        steps = EqualizerModel.MAX_GAIN_DB * 2 - 1,
+                        modifier = Modifier.weight(1f),
+                        enabled = equalizer.isAttached() && state.enabled,
+                    )
+                    Text(
+                        "${if (gain > 0) "+" else ""}$gain dB",
+                        color = TextPrimary,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.width(52.dp),
+                    )
+                }
+            }
+            Text(
+                "Gains are clamped to ±12 dB and mapped to this device's own bands.",
+                color = TextSecondary.copy(alpha = 0.75f),
+                fontSize = 10.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubtleSheet(
+    title: String,
+    onClose: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = sheetState,
+        containerColor = Panel,
+        contentColor = TextPrimary,
+        scrimColor = Color(0x99040A14),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 4.dp, bottom = 28.dp),
+        ) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ActionPill(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x33FFFFFF))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Text(label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }

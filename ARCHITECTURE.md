@@ -13,14 +13,16 @@
 ```
 com.skplayer.app
 ├── MainActivity                  routing, PiP owner, session restoration
-├── playback/                     ← new in 4.0
-│   ├── PlaybackBackend           interface: prepare/play/pause/seek/state/tracks
-│   ├── Media3Backend             default implementation
+├── playback/                     ← new in 4.0 (P1e implemented)
+│   ├── PlaybackBackend           interface: prepare/play/pause/seek/tracks/release
+│   ├── PlaybackFailure           structured failure + classifier (pure)
 │   ├── DecoderPolicy             hardware → software → fallback decision (pure)
-│   ├── AudioSyncPolicy           delay/offset arithmetic (pure)
-│   ├── AbRepeatState             A-B loop model (pure)
-│   ├── PlaylistQueue             ordered queue + repeat/shuffle (pure)
-│   └── ThumbnailPrefetcher       IO-side seek thumbnails
+│   ├── CodecProbe                MediaCodecList → CodecCapability (thin, Android)
+│   ├── Media3Backend             the Media3 implementation of the contract
+│   ├── AudioSyncPolicy           delay/offset arithmetic (pure)   ← P3, not yet
+│   ├── AbRepeatState             A-B loop model (pure)            ← P4, not yet
+│   ├── PlaylistQueue             ordered queue + repeat/shuffle (pure) ← P4, not yet
+│   └── ThumbnailPrefetcher       IO-side seek thumbnails          ← P4, not yet
 ├── data/                         history, folders, session, repository
 ├── ui/
 │   ├── player/                   chrome, deck layout, gesture surface
@@ -36,41 +38,94 @@ never talks to ExoPlayer directly after the refactor.
 
 ## 3. Playback backend contract
 
+The contract is **implemented** in `app/src/main/java/com/skplayer/app/playback/`.
+It was deliberately designed so the pure parts are testable on the JVM and the
+Android part stays thin:
+
 ```kotlin
 interface PlaybackBackend {
-    val state: StateFlow<BackendState>       // idle/preparing/ready/buffering/ended/error
-    val positionMs: StateFlow<Long>
-    val durationMs: Long
-    val videoSize: VideoSize?
-    val tracks: TrackCatalog
-
-    fun setMedia(uri: Uri, startMs: Long, subtitle: Uri?)
-    fun play(); fun pause(); fun seekTo(ms: Long); fun setSpeed(f: Float)
-    fun selectAudio(id: String?); fun selectText(id: String?)
-    fun setAbRepeat(aMs: Long?, bMs: Long?)
+    val name: String                       // "Media3 1.4.1"
+    fun setMedia(request: MediaRequest)     // uri, start, subtitle, mime/size hint
+    fun play(); fun pause(); fun seekTo(positionMs: Long)
+    fun setSpeed(speed: Float)
+    fun selectAudio(trackId: String?); fun selectText(trackId: String?)
     fun release()
+    fun activeDecoder(): DecoderDecision?
 }
 ```
 
-Rules:
-- All state comes from the backend as flows; the composable observes, never
-  polls the engine object.
-- Policy objects (decoder choice, A-B boundaries, queue advance) are pure and
-  unit-tested.
-- The backend must report `isSeekable` and `isLive` explicitly.
+Rules actually enforced:
+- **No invented decoder modes.** A `DecoderDecision` names a codec that exists in
+  the device's `MediaCodecList`, or it is `Blocked`. There is no"HW+/SW" switch in
+  the UI, and none will be added without a real engine behind it.
+- **Policy is pure.** `PlaybackFailureClassifier`, `DecoderPolicy`,
+  `PlaybackRetry` and `PlaybackTransition` contain no Android imports and are
+  covered by `PlaybackEngineTest` (19 cases).
+- **The Android edge is thin and documented.** `Media3Backend` and `CodecProbe`
+  map framework calls; they are verified by compilation and device tests, not by
+  a JVM test, and that limit is recorded here on purpose.
+- **Transition state is captured explicitly** (`PlaybackSnapshot`), so a decoder
+  re-prepare resumes at the last position, and a position inside the last 3 s
+  restarts from the beginning instead of instantly ending.
 
-## 4. Decoder strategy
+### 3.1 Current binding in the UI (honest status)
+
+`ui/PlayerScreen.kt` creates the engine through `Media3Backend`, releases it through
+`backend.release()`, classifies failures with `PlaybackFailureClassifier`, and
+delegates retry decisions to `RetryCoordinator` (media-bound budget, one automatic
+re-prepare per video, real state restored by `PlaybackTransition`).
+
+**It is still not an engine-independent architecture.** The composable drives the
+`ExoPlayer` handle directly for the PlayerView binding, track selection, and
+position/duration reads. Moving those calls onto the interface is tracked as
+`docs/SK_PLAYER_4.0_CHECKLIST.md` B-11 and is the remaining part of P1e. Until that
+lands, the seam exists and is used for the lifecycle and failure paths only — stated
+plainly rather than claimed as finished.
+
+### 3.2 What a retry is, and is not
+
+- **Is:** a re-prepare of the same `MediaItem`, at the same position, restoring
+  playWhenReady, speed, audio/subtitle track ids and the external subtitle file.
+  Media3 re-runs decoder selection and, with `setEnableDecoderFallback(true)`,
+  tries its next priority decoder when the first fails.
+- **Is not:** an app-chosen software decoder. There is no `MediaCodecSelector`
+  override on that path, so the code never says "software fallback".
+  `DecoderPolicy.selectionOrder()` provides the tested order that such an override
+  would need (B-12).
+
+### 3.3 Decoder reporting
+
+`DecoderStatus` has three states: **ACTIVE** (from
+`AnalyticsListener.onVideoDecoderInitialized`, i.e. a decoder Media3 really
+initialised), **AVAILABLE** (a prediction from `CodecCapability`), **UNKNOWN**.
+The details sheet shows the active decoder when known and otherwise labels the
+prediction as available, because describing a prediction as the decoder in use is
+exactly the kind of false claim this project avoids.
+
+## 4. Decoder strategy (as implemented)
 
 ```
-1. Try hardware decoder for the track's MIME + profile (MediaCodecList query).
-2. If the device reports no support or init fails → Media3 software extension
-   (AV1/VP9/FFmpeg extension if shipped).
-3. If still failing and a fallback backend exists → retry the item there,
-   remembering the decision for this file only.
+1. MediaCodecSelector (platform) picks the primary decoder.
+2. DefaultRenderersFactory.setEnableDecoderFallback(true) → Media3 retries the
+   next lower-priority decoder (normally the platform software decoder) when
+   initialisation fails. This is the only fallback the app performs.
+3. setExtensionRendererMode(OFF) is set explicitly: no Media3 extension decoder
+   is packaged (no FFmpeg/AV1 extension — see LICENSE_COMPATIBILITY §2).
+4. DecoderPolicy.decide(request, capabilities) explains, for the settings sheet
+   and the failure path, whether hardware fits (resolution + 10-bit) or only a
+   platform software decoder does.
+5. PlaybackRetry allows at most ONE automatic re-prepare per video, then gives up
+   with a structured message. No silent looping, no repeated battery burn.
 ```
 
-`DecoderPolicy` is a pure function of `(mime, profile, level, deviceCapabilities,
-user setting)` → `DecoderChoice`. It is tested with synthetic capability tables.
+`DecoderPolicy` is a pure function of `(mime, width, height, tenBit,
+capabilities)` → `Hardware(codec) | Software(codec) | Blocked`, tested with
+synthetic capability tables (`PlaybackEngineTest`).
+
+**Software audio vs software video** are not conflated: the platform software
+decoder of an audio MIME is an audio capability, and no Media3 audio extension is
+shipped, so exotic audio (AC-3/DTS) stays a documented device gap (B-06) instead
+of being "solved" by a second engine.
 
 ## 5. Subtitles
 

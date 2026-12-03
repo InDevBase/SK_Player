@@ -24,3 +24,4 @@ Thumbs.db
 
 # Built APKs are published as release assets, not committed
 artifacts/*.apk
+artifacts/**/*.apk

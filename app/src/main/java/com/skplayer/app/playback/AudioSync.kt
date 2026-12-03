@@ -1,0 +1,187 @@
+package com.skplayer.app.playback
+
+import android.content.Context
+import androidx.media3.common.C
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.AudioProcessorChain
+import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import java.nio.ByteBuffer
+
+/**
+ * Audio synchronisation through a real PCM delay (master plan P3).
+ *
+ * ### The mechanism
+ *
+ * Media3 has no audio-delay parameter, so the offset is introduced in the sink
+ * chain: the processor emits `delayMs` of silence once per stream and once per
+ * flush (i.e. after every seek), which shifts the audio later by exactly that
+ * amount without resampling.
+ *
+ * ### The clock problem the audit pointed at
+ *
+ * Inserting samples changes the **output** timeline, so a naive processor makes
+ * Media3's audio clock disagree with the timeline: the sink sees more frames than
+ * the media contains, the reported position runs ahead, and A/V sync drifts by
+ * precisely the offset — the opposite of the intent. Two explicit pieces fix that:
+ *
+ * 1. [getDurationAfterProcessorApplied] declares the longer output duration for a
+ *    given input duration.
+ * 2. [DelayAudioProcessorChain.getMediaDuration] subtracts the inserted amount
+ *    again, so the sink converts its playback-head position back into media time
+ *    correctly. That mapping — not the silence itself — is what keeps audio and
+ *    video aligned.
+ *
+ * The arithmetic lives in [AudioDelayClock] so it is unit tested independently of
+ * the platform sink. Whether the *rendered* result is in sync is device-only and
+ * stays BLOCKED.
+ */
+@UnstableApi
+class DelayAudioProcessor(
+    /** Delay in milliseconds, read at flush time and for duration accounting. */
+    private val delayMsProvider: () -> Long,
+) : BaseAudioProcessor() {
+
+    private var pendingFrames: Int = 0
+
+    /** True when a negative offset was requested; this mechanism cannot advance audio. */
+    var unsupportedRequest: Boolean = false
+        private set
+
+    /** The currently applied delay in microseconds (0 when disabled). */
+    fun delayUs(): Long = AudioDelayClock.delayUs(delayMsProvider())
+
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
+            // Writing silence into an unknown encoding would corrupt the stream.
+            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        }
+        return inputAudioFormat
+    }
+
+    /**
+     * The sink asks how long the output will be. The silence prefix makes it longer
+     * by exactly the delay, which is what keeps the clock mapping consistent.
+     */
+    override fun getDurationAfterProcessorApplied(inputDurationUs: Long): Long =
+        AudioDelayClock.outputDurationUs(inputDurationUs, delayMsProvider())
+
+    override fun onFlush() {
+        val delayMs = delayMsProvider()
+        unsupportedRequest = delayMs < 0L
+        val sampleRate = inputAudioFormat.sampleRate
+        val channelCount = inputAudioFormat.channelCount
+        pendingFrames = AudioDelayClock.silenceFrames(delayMs, sampleRate, channelCount)
+    }
+
+    override fun onReset() {
+        pendingFrames = 0
+        unsupportedRequest = false
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val channelCount = inputAudioFormat.channelCount.coerceAtLeast(1)
+        val bytesPerFrame = 2 * channelCount
+        val inputBytes = inputBuffer.remaining()
+        if (pendingFrames > 0) {
+            // One output buffer: silence prefix followed by the real samples, so the
+            // ordered stream stays contiguous.
+            val silenceBytes = pendingFrames * bytesPerFrame
+            val out = replaceOutputBuffer(silenceBytes + inputBytes)
+            out.put(ByteArray(silenceBytes))
+            pendingFrames = 0
+            out.put(inputBuffer)
+            out.flip()
+            return
+        }
+        if (hasPendingOutput()) return
+        val out = replaceOutputBuffer(inputBytes)
+        out.put(inputBuffer)
+        out.flip()
+    }
+}
+
+/**
+ * The clock arithmetic of the audio delay, pure and unit tested.
+ *
+ * `output = input + delay` (we insert silence), therefore
+ * `media = output - delay` (what the sink must report as media time).
+ */
+object AudioDelayClock {
+
+    /** Delay microseconds for a millisecond request; negative requests count as 0. */
+    fun delayUs(delayMs: Long): Long = if (delayMs > 0L) delayMs * 1_000L else 0L
+
+    /** Output duration for an input duration, including the inserted silence. */
+    fun outputDurationUs(inputDurationUs: Long, delayMs: Long): Long =
+        inputDurationUs.coerceAtLeast(0L) + delayUs(delayMs)
+
+    /**
+     * Media duration for a playback duration observed at the sink, i.e. the inverse
+     * of [outputDurationUs]. Never negative.
+     */
+    fun mediaDurationUs(playbackDurationUs: Long, delayMs: Long): Long =
+        (playbackDurationUs - delayUs(delayMs)).coerceAtLeast(0L)
+
+    /** Frames of silence for a delay, or 0 when the delay or format is unusable. */
+    fun silenceFrames(delayMs: Long, sampleRate: Int, channelCount: Int): Int {
+        val delay = delayUs(delayMs)
+        if (delay <= 0L || sampleRate <= 0 || channelCount <= 0) return 0
+        val frames = (sampleRate.toLong() * delay) / 1_000_000L
+        return frames.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+    }
+}
+
+/**
+ * Wraps Media3's default chain so the sink's media-time conversion accounts for the
+ * inserted silence. Without this the reported position runs ahead by the offset.
+ */
+@UnstableApi
+class DelayAudioProcessorChain(
+    private val delayMsProvider: () -> Long,
+    private val delegate: DefaultAudioSink.DefaultAudioProcessorChain,
+) : AudioProcessorChain {
+
+    override fun getAudioProcessors(): Array<AudioProcessor> = delegate.audioProcessors
+
+    override fun applyPlaybackParameters(playbackParameters: PlaybackParameters): PlaybackParameters =
+        delegate.applyPlaybackParameters(playbackParameters)
+
+    override fun applySkipSilenceEnabled(skipSilenceEnabled: Boolean): Boolean =
+        delegate.applySkipSilenceEnabled(skipSilenceEnabled)
+
+    override fun getMediaDuration(playbackDurationUs: Long): Long =
+        AudioDelayClock.mediaDurationUs(delegate.getMediaDuration(playbackDurationUs), delayMsProvider())
+
+    override fun getSkippedOutputFrameCount(): Long = delegate.skippedOutputFrameCount
+}
+
+/**
+ * Renderers factory used by [Media3Backend]: subtitle shifting, the audio delay in
+ * the sink chain, the documented decoder fallback and no extension decoders.
+ */
+@UnstableApi
+class SyncAwareRenderersFactory(
+    context: Context,
+    subtitleOffsetUs: () -> Long,
+    private val audioOffsetMs: () -> Long,
+) : SkRenderersFactory(context, subtitleOffsetUs) {
+
+    private val delayProcessor = DelayAudioProcessor(audioOffsetMs)
+
+    override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioTrackPlaybackParams: Boolean,
+    ): AudioSink {
+        val chain = DefaultAudioSink.DefaultAudioProcessorChain(delayProcessor)
+        return DefaultAudioSink.Builder(context)
+            .setAudioProcessorChain(DelayAudioProcessorChain(audioOffsetMs, chain))
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+            .build()
+    }
+}

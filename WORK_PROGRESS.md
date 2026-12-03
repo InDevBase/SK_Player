@@ -1,5 +1,297 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 6 — SK Player 4.0, milestone P1e: playback engine layer
+
+Branch `develop/4.0`, created from `main` @ `2d60862`; the accepted 3.5 build is
+frozen and tagged `3.5-rc3-baseline`. Nothing here touches `main` and nothing is
+released as production.
+
+### Recorded decisions and authorisation
+
+- **The user accepted the 3.5 UI** (`v3.5-mx-polish-rc3`) and **postponed further
+  UI/UX polish**. The player layout, library, branding and the brightness/volume
+  gestures are frozen for this cycle.
+- The user authorised **isolated next-generation development** on `develop/4.0`.
+  This does **not** satisfy the production release gate
+  (`SK_PLAYER_4.0_MASTER_PLAN.md` §4): the 73 BLOCKED verification items, BUG18
+  signing and the missing dependency CVE scan stay open and are not claimed closed.
+- MX Player 2025 remains the only UI reference for any future visual work.
+
+### What was added (P1e)
+
+| File | Role | Verified by |
+|---|---|---|
+| `playback/PlaybackBackend.kt` | engine contract + `MediaRequest` + `PlaybackRetry` + `PlaybackSnapshot`/`PlaybackTransition` | JVM tests |
+| `playback/PlaybackFailure.kt` | 9 failure kinds + `PlaybackFailureClassifier` mapped from Media3 error codes, sanitised messages | JVM tests |
+| `playback/DecoderPolicy.kt` | hardware → software → blocked decision, 10-bit and resolution fitting, `softwareFallback`, `describe()` | JVM tests (8 cases) |
+| `playback/CodecProbe.kt` | `MediaCodecList` → `CodecCapability`, cached, API-29 flags with pre-29 naming fallback | compilation |
+| `playback/Media3Backend.kt` | Media3 1.4.1 implementation; decoder fallback **on**, extension renderer mode **off** | compilation + review |
+
+UI wiring kept deliberately small (UI is frozen): the engine is created and
+released through `Media3Backend`; the error path now classifies the failure and
+performs **at most one** automatic, position-preserving re-prepare; the existing
+details sheet gains one informational `Decoder` line from real capability
+detection. No new control, no mode switch, no redesign.
+
+### Why no second engine was added
+
+`docs/CODEC_COMPATIBILITY_MATRIX.md` §7 records the evaluation: Media3 FFmpeg
+extension, libmpv and libVLC all cost 15–40 MB per ABI plus an NDK/ARM64 build and
+a licence boundary change, and the codec gap that would justify them is **not
+measured** (P0 is BLOCKED for lack of a device). `setEnableDecoderFallback(true)`
+plus the platform software decoder is the honest capability available today.
+No software **audio** decoder is packaged either, so AC-3/DTS remains a documented
+gap rather than a false claim.
+
+### Verified in this session (real output)
+
+- `testDebugUnitTest`: **189 tests, 0 failures** (170 preserved + 19 new
+  `PlaybackEngineTest`).
+- `lintDebug`: **0 errors, 0 warnings** (25 informational).
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+  assembleRelease`: **BUILD SUCCESSFUL** (`verification/4.0-engine-build.log`).
+- APKs: debug 19,614,913 B (`a9012a4f…`) — +32,826 B (+0.17 %) over the frozen 3.5
+  build, which is the engine layer itself; androidTest 1,061,289 B (`2c5c127b…`,
+  unchanged); release unsigned 13,775,526 B (`9aea234d…`). Checksums in
+  `artifacts/4.0/SHA256SUMS.txt`.
+
+### Explicitly NOT claimed
+
+- No device or emulator exists here, so decoder fallback, hardware selection,
+  HDR/10-bit playback and gesture feel remain **BLOCKED**.
+- `Media3Backend` and `CodecProbe` are framework adapters: compiled and reviewed,
+  not JVM-tested, and they are listed as such.
+- Production readiness is unchanged: NOT ready.
+
+## Session 11 — third audit: clock, subtitle path, threading, effect status
+
+### The four audit findings
+
+| # | Finding | Fix | Evidence |
+|---|---|---|---|
+| 1 | PCM silence insertion does not prove A/V sync | `DelayAudioProcessor` now declares its longer output duration (`getDurationAfterProcessorApplied`) and `DelayAudioProcessorChain.getMediaDuration` subtracts the inserted amount, so the sink's playback-head position maps back to the correct media time. Without this the reported position ran ahead by exactly the offset. Arithmetic in `AudioDelayClock`, tested for inverse-consistency | 5 new tests |
+| 2 | Subtitle sync output-buffer flags/EOS/timestamps/seek/flush | The output-buffer wrapper is **gone**. The shift is applied to the **input** buffer time stamp and to `setPositionUs` (both through tested `SyncOffsetPolicy` helpers), so flags, end-of-stream, buffer recycling and seeking stay Media3's own. Also verified in the 1.4.1 jars that `DefaultMediaSourceFactory.setSubtitleParserFactory(SubtitleParser.Factory)` exists — recorded as the alternative path and deliberately not used, to avoid double-shifting | 2 new tests + review |
+| 3 | Thumbnail cancellation/release could block the main thread; full-res allocation | `release()` detaches immediately, evicts the cache and closes the retriever on `Dispatchers.IO`; `getScaledFrameAtTime` (API 27+) decodes straight to preview size so a 4K frame is never allocated, with the old path kept for API 26 and the bitmap recycled | review + policy tests |
+| 4 | Equalizer lifecycle / inaccurate failure reporting | Explicit `EqualizerStatus` (NOT_STARTED / ATTACHED / UNSUPPORTED / CONTROL_LOST / FAILED), `setControlStatusListener` for control loss, and messages derived from the real `AudioEffect` error codes (`EqualizerFailure`) | 1 test (distinct messages) |
+
+### Added this session
+
+- **Advanced subtitle styling** — real Media3 `SubtitleView` control:
+  `setStyle(CaptionStyleCompat)`, `setFixedTextSize`, `setBottomPaddingFraction`,
+  `setApplyEmbeddedStyles`, `setApplyEmbeddedFontSizes`, persisted, reachable from
+  the More menu ("Subtitle style"). Embedded ASS/SSA styling keeps working when the
+  file-style toggle is on.
+- **Audio focus and headphone disconnection** — `setHandleAudioBecomingNoisy(true)`
+  and `setWakeMode(C.WAKE_MODE_LOCAL)` on the engine; focus handling was already
+  enabled through the audio attributes. These are Media3's own behaviours, not a
+  custom implementation.
+
+### Not implemented (stated plainly)
+
+- **Background audio + MediaSessionService, notification and lock-screen controls.**
+  This needs the service to own the player and the UI to talk to it through a
+  `MediaController`; anything less creates two players. That is a rewrite of the
+  player screen's lifecycle and every acceptance criterion is device-only. It is the
+  next architectural milestone, not something to ship half-wired.
+- **Playlist management improvements.** The queue currently lives in the library's
+  next/previous callbacks; a real queue (reorder, shuffle, persisted order) needs a
+  queue model owned across the library and the player, which is a separate
+  milestone. No placeholder was added.
+
+### Verified
+
+- `testDebugUnitTest`: **247 tests, 0 failures** (244 → 247).
+- `lintDebug`: **0 errors, 0 warnings** — 8 `UnsafeOptInUsageError` findings from the
+  new `SubtitleView` calls were fixed by marking the styling object
+  `@UnstableApi`, not by suppressing lint.
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+  assembleRelease`: **BUILD SUCCESSFUL** (`verification/4.0-audit11-build.log`).
+- APKs: debug 19,696,833 B `9026170c…`, release unsigned 13,841,062 B `5ecded9e…`,
+  androidTest unchanged.
+- Security review: no new dependency, no new permission, no new network or file
+  access; the new code touches only the audio session, already-granted media URIs
+  and SharedPreferences with fixed keys. Secret scan clean.
+
+### Still BLOCKED
+
+Lip-sync, thumbnail latency/memory, audible equalizer result and the visual result of
+the subtitle styling need hardware. Decoder fallback and HDR remain device-only.
+
+## Session 10 — second integration review + working features
+
+### Integration defects fixed
+
+| Finding | Fix | Evidence |
+|---|---|---|
+| Media replacement paths diverged | One `replaceMedia()` in `PlayerScreen` calls `backend.setMedia(...)` for the first load, the state-preserving retry and the manual Retry button, so the decoder reset, analytics generation and pending restore are reset by exactly one code path | `SubtitleMime` shared by all paths; compile + review |
+| Analytics used `currentMediaItem`, not the event | The decoder callbacks now resolve the media id from the event's **own** timeline window (`eventTime.timeline.getWindow(eventTime.windowIndex, …).mediaItem.mediaId`) and drop the event when it is absent or does not match the generation | review + policy tests |
+| A-B bounds for short/live/non-seekable media | `AbRepeatPolicy.canLoop(duration, isLive, isSeekable)`; `AbRepeatController.onMediaReady` disarms and clears on live/non-seekable/short media; marks clamp to a *known* duration; the menu item shows "not available" and is disabled | 4 new tests |
+| Pending restore could be consumed by a stale timeline | `pendingRestoreMediaId` binds the parked snapshot to its media; a mismatch drops it | review + coordinator tests |
+
+### Working features (not policy-only)
+
+| Feature | Implementation | Verified by |
+|---|---|---|
+| **Platform equalizer** | `playback/PlatformEqualizer.kt` — real `android.media.audiofx.Equalizer` on the Media3 audio session (`onAudioSessionIdChanged`), effect re-created per session and released on detach/player dispose, every `AudioEffect` call guarded (it throws in normal use), curve persisted; sheet with 6 presets + 5 band sliders reachable from the More menu | compile + preset/band/mapping tests |
+| **Seek-bar thumbnails** | `playback/ThumbnailExtractor.kt` — `MediaMetadataRetriever` on `Dispatchers.IO`, `ensureActive()` cancellation, byte-bounded `LruCache` (16 MB), retriever reuse/release; the scrub preview shows the frame and the `LaunchedEffect` key cancels stale extractions | policy tests + compile |
+| **Subtitle sync** | `playback/SubtitleSync.kt` — Media3-compatible offset through `TextRenderer`'s `SubtitleDecoderFactory`: `ShiftingSubtitleDecoder` + `ShiftedSubtitleOutputBuffer`, installed by `SkRenderersFactory.buildTextRenderers` (both members verified against the 1.4.1 jars). Offset read live per cue; sheet from the More menu; persisted per media | compile + offset/arithmetic tests |
+| **Audio sync** | `playback/AudioSync.kt` — real `DelayAudioProcessor` (`BaseAudioProcessor`) inserting a sample-exact silence prefix, installed via `DefaultAudioSink` with a custom `AudioProcessorChain`. Negative offsets are reported as unsupported, never faked | **5 JVM tests driving the production PCM path** (`AudioSyncTest`) |
+| **Background audio / MediaSession** | **Not implemented** — see below | — |
+
+### Why background playback is still the one open feature
+
+`MediaSessionService` requires the **service to own the player** and the UI to talk
+to it through a `MediaController`; otherwise two players exist. That is a rewrite of
+the player screen's lifecycle — the largest structural change in 4.0 — and every
+acceptance criterion (notification, audio focus, lock-screen, PiP interaction) is
+device-only. Shipping it half-wired, or shipping it and calling it verified, would
+break the project's own rule. It needs its own milestone with device access.
+`docs/4.0_FEATURE_RESEARCH.md` §4 records the exact design and the dependency
+(`androidx.media3:media3-session:1.4.1`, Apache-2.0).
+
+### Verified
+
+- `testDebugUnitTest`: **237 tests, 0 failures** (232 → 237).
+- `lintDebug`: **0 errors, 0 warnings** (27 informational).
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease`:
+  **BUILD SUCCESSFUL** (`verification/4.0-features-build.log`).
+- Debug APK 19,680,449 B `fd8bb3e3…`; release unsigned 13,824,678 B `a990c77e…`;
+  androidTest unchanged.
+
+### Self-audit of this session
+
+- The first `markA` change broke marking without a known duration; caught by the
+  suite (7 failures) and fixed with "refuse only when the duration is *known* and
+  too short".
+- `DelayAudioProcessor.queueInput` was rewritten to emit one contiguous buffer
+  (silence + samples) instead of two `replaceOutputBuffer` calls.
+- `SkRenderersFactory` had a placeholder constructor from scaffolding; removed.
+
+### Still BLOCKED
+
+Audible equalizer result, thumbnail latency/memory, lip-sync, decoder fallback and
+HDR remain device-only. Background playback: not started (structural + device).
+
+## Session 9 — integration review fixes (1–5) + feature foundations
+
+Branch `develop/4.0`; `main` (`2d60862`) and the 3.5 baseline remain untouched.
+
+### The five integration findings, fixed
+
+| # | Finding | Fix | Test |
+|---|---|---|---|
+| 1 | `DisposableEffect(player)` captured the original uri/media id | The listener reads `uriNow`/`mediaIdNow` (`rememberUpdatedState`), and the failure path resolves identity from `player.currentMediaItem?.mediaId`, i.e. the actual media event, so a stale failure can neither re-prepare nor relabel the next video | `theRetryBudgetIsPerVideo…` |
+| 2 | Track restore ran right after the asynchronous `prepare()` | The snapshot is parked in `pendingRestore` and applied in `onTracksChanged`, when the new timeline's tracks exist. Subtitles **OFF** is a separate field (`subtitlesDisabled`), so an intentional OFF cannot become auto-selection — and a real track id always wins over the flag | `aSnapshotKeepsSubtitlesOffSeparate…` |
+| 3 | Decoder status never reset; label read once | Reset on every `setMedia` and on `release`; events are dropped when `player.currentMediaItem.mediaId` is not the current generation; the UI now collects `backend.decoderStatus` (`StateFlow`) so the label reacts to real changes | policy-level (ACTIVE/AVAILABLE/UNKNOWN) |
+| 4 | Retry near end / live / flapping | `startPosition(…, isLive)` never resets a live or unknown-duration stream; `RetryCoordinator` refunds the budget only after **real progress** past the failure point (3 s) and enforces a **hard ceiling of 3** automatic retries per media | `aRetryNearTheEnd…`, `reachingReadyRefunds…OnlyAfterRealProgress`, `theRetryStormCeilingHolds…` |
+| 5 | A-B repeat only existed as a policy | `AbRepeatController` drives the loop from the existing position updates (same 500 ms loop), latches the seek so one loop boundary issues **exactly one** seek, clamps marks to the media duration, persists per media under a **SHA-256** key, and is reachable from the existing More menu ("A-B repeat · Set A / Set B / A-B looping"). No new control on the deck, no redesign | `AbRepeatTest` (16 cases incl. latch, bounds, duration clamp, hashed key) |
+
+Two defects were found by self-review of this work and fixed before commit: a parked
+restore could leak onto the *next* media (now cleared on media start), and an
+explicit track id could be overridden by the OFF flag (now the id wins).
+
+### Feature foundations (verified, device-free)
+
+`docs/4.0_FEATURE_RESEARCH.md` records the practical research for subtitle sync,
+audio sync, equalizer, background playback and seek thumbnails, with the concrete
+Media3 findings (no subtitle/audio delay API in 1.4.1; `Equalizer` needs a live audio
+session; `MediaSessionService` is the documented background pattern and needs
+`media3-session` + foreground-service permissions; `MediaMetadataRetriever` is the
+dependency-free thumbnail route).
+
+Implemented and unit-tested here:
+
+| Module | What it fixes in place | Tests |
+|---|---|---|
+| `playback/SyncOffset.kt` | offset clamped to ±5 s, quantised to 50 ms, `0` = off; `shiftCue`/`isCueVisible` are exactly what a subtitle-decoder wrapper needs; hashed per-media keys | 5 |
+| `playback/EqualizerModel.kt` | five bands, six presets, ±12 dB clamp, "Custom" state, nearest-band mapping to real device bands, `isFlat` so a no-op effect is skipped | 4 |
+| `playback/ThumbnailPolicy.kt` | stable frame grid, ≤120 frames and 16 MB, interval coarsening for long films, refusal on live timelines, hashed keys | 5 |
+
+### Verified
+
+- `testDebugUnitTest`: **227 tests, 0 failures** (204 → 227).
+- `lintDebug`: **0 errors, 0 warnings** (24 informational).
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+  assembleRelease`: **BUILD SUCCESSFUL** (`verification/4.0-integration-build.log`).
+- Debug APK 19,631,297 B `0f55e6e9…`; release unsigned 13,791,910 B `3f3c921b…`;
+  androidTest unchanged 1,061,289 B. `artifacts/4.0/SHA256SUMS.txt`.
+
+### Still BLOCKED / not started
+
+Device-only: subtitle/audio offset application, equalizer effect on a real session,
+thumbnail extraction latency and memory, A-B loop feel, decoder fallback and HDR.
+Background playback + MediaSession is **not started** on purpose: it moves the player
+into a service (largest lifecycle change in 4.0) and its acceptance is device-only.
+
+## Session 8 — next safe milestone: A-B repeat policy (P4 slice)
+
+Chosen over P2 (subtitles) and P3 (audio) **for a reason, not for convenience**:
+
+- **P2 subtitle sync** has no supported Media3 mechanism. Media3 1.4.1 exposes no
+  subtitle-timing offset, so a sync feature needs a custom `SubtitleDecoder`/
+  renderer wrapper — unverifiable here and a real regression risk with no device.
+  ASS/SSA rendering needs libass, i.e. an NDK/ARM64 build this container cannot
+  produce or test. Both stay BLOCKED/PENDING rather than half-wired.
+- **P3** needs MediaSession/audio focus work that only a device can judge.
+- **P4 A-B repeat** is pure, self-contained and device-independent, so it is the
+  next milestone that can be *verified* here.
+
+### What was added
+
+`playback/AbRepeat.kt` (production) + `AbRepeatTest` (11 cases):
+
+- `AbRepeatState.markA/markB/clear`, `loopTarget(positionMs)`, `label()`.
+- Segments shorter than 1 s are refused (a two-frame loop strobes).
+- 120 ms overshoot tolerance so a seek landing a frame past B still loops.
+- A new A mark clears B; backwards B is refused; negative positions clamp.
+- `AbRepeatKeys` stores a segment per media id (`ab:<mediaId>`) and decodes
+  malformed values to "no segment" instead of throwing.
+
+**Not done, deliberately:** the A/B buttons and the loop seek wiring. The UI is
+frozen until device verification is possible, and shipping a control that seeks on
+a device nobody can test would be exactly the unverified claim this project avoids.
+
+### Verified
+
+- `testDebugUnitTest`: **204 tests, 0 failures** (193 → 204).
+- `lintDebug`: **0 errors, 0 warnings** (24 informational).
+- `BUILD SUCCESSFUL` — `verification/4.0-ab-repeat-build.log`.
+- Debug APK 19,645,696 B `b2d2d13d…`; release unsigned 13,791,910 B `c55986b8…`;
+  androidTest unchanged.
+
+## Session 7 — P1e independent audit: E01–E06 fixed
+
+Independent source review of the P1e engine layer found six defects. All six are
+fixed on `develop/4.0`; the 3.5 UI stays frozen and `main` is untouched.
+
+| ID | Finding | Fix | Regression test |
+|---|---|---|---|
+| E01 | `RetryWithSoftware` implied a codec choice that never happened | The action set is now `Retry`/`GiveUp` only. A retry re-prepares the same item and lets Media3 re-run decoder selection (with its own fallback enabled). `DecoderPolicy.selectionOrder()` exists as the **mechanism** for a real `MediaCodecSelector` override, and is documented as not yet wired (B-12). Nothing calls it a software fallback. | `aRetryIsAnOrdinaryMedia3Reprepare…`, `theSoftwareFallbackIsOnlyADescription…` |
+| E02 | Retry captured `playing = true, speed = 1f` | Captures the real `playWhenReady`, `speed`, position, audio track id, subtitle track id and the external subtitle file, then re-applies them after the re-prepare. `RetryCoordinator` binds the budget to the media id, so a stale failure cannot hijack the next queue item. | `aRetryRestoresTheRealPlaybackState…`, `theRetryBudgetIsPerVideo…`, `reachingReadyRefunds…` |
+| E03 | `selectTrack` built an unused override and hardcoded index 0 | Resolves the actual `Tracks.Group` + track index, applies `setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))`; `null` means "default audio" for audio and `setTrackTypeDisabled(TEXT, true)` for subtitles. Verified against the Media3 track-selection docs. | compile + review (framework adapter) |
+| E04 | `CodecProbe` included encoders and applied one MIME's caps to all | Encoders excluded (`info.isEncoder`), one `CodecCapability` **per MIME** with that MIME's own limits and 10-bit profiles, hardware/software flags reconciled so both can never be true. Enumeration now runs off the main thread (`prefetch` on IO, `cachedOrNull()` on the UI). | `perMimeCapabilitiesAreNotConfused` |
+| E05 | The label described a prediction as the active decoder | `DecoderStatus`/`DecoderStatusClassifier`: **ACTIVE** only from `AnalyticsListener.onVideoDecoderInitialized`, **AVAILABLE** for a capability prediction, **UNKNOWN** otherwise. An unknown vendor codec is not called "Hardware" on a hunch. | `theActiveDecoderIsReportedOnlyWhenTheEngineSaysSo`, `aPredictionIsNeverLabelledAsTheActiveDecoder` |
+| E06 | Several failures were misclassified and some were retried pointlessly | `IO_NO_PERMISSION` → PERMISSION (not SERVER); container-unsupported → its own kind (not MALFORMED); malformed, missing file, HTTP status, read-out-of-range → **not retryable**; audio errors → AUDIO_OUTPUT (no video-decoder blame); `TIMEOUT` → retryable OTHER. The UI now shows only the predefined sentence and never raw exception text. | `permanentFailuresAreNeverRetried`, `permissionIsNotClassifiedAsAServerProblem`, `anUnsupportedContainerIsNotReportedAsADamagedFile`, `audioOutputFailuresAreTheirOwnClass…`, `everyKindHasAPredefinedSentence…` |
+
+### Scope honesty (unchanged by these fixes)
+
+`ui/PlayerScreen.kt` still calls the `ExoPlayer` handle directly for PlayerView
+binding, track selection and position/duration reads. The engine-independent
+architecture is therefore **not complete**; `Media3Backend` is used for
+construction, release, failure classification and decoder reporting. Tracked as
+B-11 and stated in `ARCHITECTURE.md` §3.1 — no claim of full independence.
+
+### Verified in this session (real output)
+
+- `testDebugUnitTest`: **193 tests, 0 failures** (P1e 189 → 193).
+- `lintDebug`: **0 errors, 0 warnings** (24 informational). Four `InlinedApi`
+  warnings introduced by the 10-bit profile constants were fixed with an
+  `SDK >= Q` guard rather than suppressed.
+- `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+  assembleRelease`: **BUILD SUCCESSFUL** (`verification/4.0-engine-audit-build.log`).
+- APKs: debug 19,614,913 B `ea08dc8c…`; release unsigned 13,791,910 B `46bf268f…`;
+  androidTest 1,061,289 B (unchanged). `artifacts/4.0/SHA256SUMS.txt`.
+
 ## Session 5 — MX Player 2025 polish (this run)
 
 Reference: the published MX Player 1.99.1 feature list and support docs

@@ -32,7 +32,7 @@ analytics, AI features. Existing HTTP/HTTPS/HLS/DASH/RTSP support is preserved.
 
 ## 4. Gate before implementation
 
-4.0 implementation may start only when the 3.5 stability release has:
+4.0 **production release** may start only when the 3.5 stability release has:
 
 - all 271 checklist items either PASS with evidence or BLOCKED for documented
   device reasons **and** a signed-off device test report;
@@ -41,21 +41,41 @@ analytics, AI features. Existing HTTP/HTTPS/HLS/DASH/RTSP support is preserved.
 - a resolution for the signing identity (BUG18) so upgrades work.
 
 **Current status: gate NOT satisfied** (no device/emulator, no 3.4 signing key).
-Therefore this cycle delivers research, architecture, specs and test plans only;
-no experimental code is added to 3.5.
+Nothing in this document authorises a production release.
+
+### 4.1 Development authorisation (recorded 2026-12-02)
+
+The user accepted the 3.5 UI (MX-2025 polish build `v3.5-mx-polish-rc3`) and
+explicitly postponed further UI/UX polish, and authorised **isolated
+next-generation development** on the branch `develop/4.0`:
+
+- `main` and the released 3.5 artifacts stay frozen; the git tag
+  `3.5-rc3-baseline` marks the accepted baseline (commit `2d60862`).
+- 4.0 work happens only on `develop/4.0` and lands through pull requests; nothing
+  is merged into `main` without review and a device-verified release gate.
+- The 73 BLOCKED verification items, BUG18 signing and the missing dependency
+  CVE scan remain **open**. This authorisation does not close them.
+- The UI is frozen: the player layout, library, branding and brightness/volume
+  gestures are not to be redesigned. MX Player 2025 remains the only reference
+  for future visual work.
 
 ## 5. Phases
 
-| Phase | Deliverable | Depends on | Acceptance |
-|---|---|---|---|
-| P0 | Device baseline + codec gap report | hardware | `DEVICE_CODEC_RESULTS.md` filled; 3.5 fully PASS/BLOCKED clean |
-| P1 | Interaction layer refactor (familiar layout, gesture engine v2) | P0 | gesture regression suite green on device; no control overlap on 320dp |
-| P2 | Subtitle engine v2 (libass, sync, styling) | P0, licence review | ASS styling renders; 20 subtitle samples match reference screenshots |
-| P3 | Audio: equalizer + audio/subtitle sync + MediaSession/background | P1 | background playback and session controls verified on device |
-| P4 | Media: thumbnail previews, playlists, A-B repeat | P1 | seek preview p95 < 150 ms; playlist queue survives rotation |
-| P5 | Decoder fallback (only if P0 proves a gap) | P0, ADR update | fallback engages only for failing files; battery delta < 10 % |
-| P6 | HDR verification + tone mapping checks | P0 | HDR10/HLG verified per device |
-| P7 | Release hardening | P1–P6 | full 13-layer audit, signed release, upgrade from 3.5 |
+Sequencing updated for the user's stated priority: the **playback engine comes
+first**, then professional features in dependency order. UI phases P1 and P6 stay
+frozen/deferred as recorded in §4.1.
+
+| Phase | Deliverable | Depends on | Acceptance | State |
+|---|---|---|---|---|
+| P0 | Device baseline + codec gap report | hardware | `DEVICE_CODEC_RESULTS.md` filled | BLOCKED (no device) |
+| **P1e** | **Playback engine layer**: `PlaybackBackend`, `Media3Backend`, `DecoderPolicy`, capability probe, structured failures, safe fallback, state-preserving transition | nothing | pure policies unit tested; engine settings from documented Media3 behaviour; no fake decoder modes | **implemented on `develop/4.0`** |
+| P1 | Interaction layer refactor | P0 | gesture regression suite green on device | deferred (UI frozen) |
+| P2 | Subtitle engine v2 (libass, sync, styling) | P1e, licence review | ASS styling renders; 20 samples match | not started |
+| P3 | Audio: equalizer, audio/subtitle sync, MediaSession/background | P1e | background playback verified on device | not started |
+| P4 | Media: thumbnail previews, playlists, A-B repeat | P1e | p95 seek preview < 150 ms; queue survives rotation | not started |
+| P5 | Decoder fallback hardening (only if P0 proves a gap) | P1e, P0 | fallback engages only for failing files; battery delta < 10 % | policy done, device check BLOCKED |
+| P6 | HDR verification + tone mapping checks | P0 | HDR10/HLG verified per device | not started |
+| P7 | Release hardening | all | full 13-layer audit, signed release, upgrade from 3.5 | blocked by BUG18 |
 
 ## 6. Acceptance criteria (top level)
 
