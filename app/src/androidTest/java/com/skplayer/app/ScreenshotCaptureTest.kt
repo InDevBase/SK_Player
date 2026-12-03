@@ -12,6 +12,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.io.File
 import java.io.FileOutputStream
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -57,9 +58,75 @@ class ScreenshotCaptureTest {
 
     private fun dir(): File = File(context.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
 
+    /**
+     * V06/V07/V08: a capture is only meaningful if the app is really in front, on the orientation
+     * the file name claims, and on the screen the name claims. These helpers turn those three
+     * assumptions into assertions instead of hopes.
+     */
+    private fun foregroundPackage(): String {
+        val out = instrumentation.uiAutomation.executeShellCommand(
+            "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2",
+        ).use { stream ->
+            java.io.FileInputStream(stream.fileDescriptor).bufferedReader().readText()
+        }
+        return out
+    }
+
+    private fun assertForeground(tag: String) {
+        val focus = foregroundPackage()
+        assertTrue("[$tag] app is not in the foreground: $focus", focus.contains("com.skplayer.app"))
+    }
+
+    private fun orientationIsLandscape(): Boolean = device.displayWidth > device.displayHeight
+
+    private fun assertOrientation(tag: String, landscape: Boolean) {
+        assertEquals(
+            "[$tag] unexpected orientation (w=${device.displayWidth}, h=${device.displayHeight})",
+            landscape,
+            orientationIsLandscape(),
+        )
+    }
+
+    /** Inside a folder the toolbar shows the folder name; at the library root it shows the brand. */
+    private fun atLibraryRoot(): Boolean =
+        device.findObject(androidx.test.uiautomator.By.textContains("SK Player")) != null
+
+    private fun assertLibraryRoot(tag: String) {
+        assertTrue("[$tag] not back at the library root", atLibraryRoot())
+    }
+
     /** Blocks until [selector] is on screen; returns null when it never appears. */
     private fun await(selector: androidx.test.uiautomator.BySelector, timeoutMs: Long = 6_000): UiObject2? =
         device.wait(Until.findObject(selector), timeoutMs)
+
+    /** Clicks a resolved node and settles; false when the control is not on screen. */
+    private fun tap(target: UiObject2?, settleMs: Long = 800): Boolean {
+        if (target == null) return false
+        return runCatching {
+            target.click()
+            device.waitForIdle(settleMs)
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Dismisses whatever is on top with back; returns to the parent screen. */
+    private fun back(settleMs: Long = 700) {
+        runCatching { device.pressBack() }
+        Thread.sleep(settleMs)
+    }
+
+    /**
+     * Runs a guard without aborting the run. A failed guard is recorded as missing evidence and
+     * the caller must not capture the screen the guard was meant to prove.
+     */
+    private fun softCheck(tag: String, block: () -> Unit): Boolean =
+        try {
+            block()
+            true
+        } catch (t: Throwable) {
+            missing += "$tag (${t.message})"
+            false
+        }
 
     /**
      * Captures only when the expected element is present. [guard] is the evidence that the screen
@@ -74,6 +141,15 @@ class ScreenshotCaptureTest {
         if (found == null) {
             missing += name
             shots.appendLine("MISSING\t-\t$name (expected element not found)")
+            return
+        }
+        // A guard failure must never produce an image, but it must also not abort the run:
+        // the remaining screens are still worth capturing, and missing.txt is the evidence.
+        try {
+            assertForeground(name)
+        } catch (t: Throwable) {
+            missing += name
+            shots.appendLine("MISSING\t-\t$name (not in foreground: ${t.message})")
             return
         }
         device.waitForIdle(600)
@@ -128,81 +204,228 @@ class ScreenshotCaptureTest {
             capture("library-home", By.desc("Settings"))
 
             // Folder navigation: fixtures are pushed by CI into Movies, Download and DCIM/Camera.
-            val folder = listOf("Movies", "Download", "Camera")
+            // V09: the owner's defect is specific to Download, so that folder is opened first
+            // and on its own - a successful Movies navigation does not prove it.
+            val download = await(By.textContains("Download"), 6_000)
+            if (download != null) {
+                download.click()
+                device.waitForIdle(1_200)
+                val row = await(By.textContains("fixture-download"), 6_000)
+                capture("folder-Download", By.textContains("fixture-download"))
+                if (row == null) missing += "Download-folder-content"
+                device.pressBack()
+                Thread.sleep(1_000)
+                // Coming back must land on the library root, not stay inside the folder (V06).
+                if (softCheck("library-after-Download") { assertLibraryRoot("after-Download") }) {
+                    capture("library-after-Download", By.desc("Settings"))
+                } else {
+                    missing += "library-after-Download"
+                }
+            } else {
+                missing += "Download-folder-row"
+            }
+
+            val folder = listOf("Movies", "Camera")
                 .firstNotNullOfOrNull { name -> await(By.textContains(name), 3_000) }
             if (folder != null) {
                 val folderName = folder.text ?: "folder"
-                folder.click()
+                tap(folder)
                 device.waitForIdle(1_000)
-                // Inside a folder the settings control is still present, but the header shows a
-                // back affordance; assert a video row instead, which only exists with content.
-                val video = await(By.textContains("fixture-"), 5_000)
+                // Inside a folder the header shows the folder name; a video row only exists
+                // when the folder really has playable content.
+                val video = await(By.textContains("fixture-"), 6_000)
                 capture("folder-$folderName", By.textContains("fixture-"))
                 if (video != null) {
-                    video.click()
-                    device.waitForIdle(2_500)
-                    // Player screen: the transport control is the proof.
-                    val playing = await(By.desc("Play"), 8_000) ?: await(By.desc("Pause"), 8_000)
-                    capture("player-playing", By.desc("Pause"))
-                    if (playing != null) {
-                        // Gesture overlay: a single tap toggles the chrome.
-                        device.click(device.displayWidth / 2, device.displayHeight / 2)
-                        Thread.sleep(800)
-                        capture("player-controls", By.desc("Pause"))
-                        device.pressBack()
-                        Thread.sleep(1_200)
+                    tap(video, 2_500)
+                    // The transport control is the proof that decoding actually started. The
+                    // description is "Play or pause", not "Play" - asserting on the old text
+                    // is why the player screenshots were missing in the previous run.
+                    val deck = await(By.desc("Play or pause"), 10_000)
+                    capture("player-playing", By.desc("Play or pause"))
+                    if (deck != null) {
+                        // 1) chrome visible (tap once to toggle the overlay)
+                        runCatching {
+                            device.click(device.displayWidth / 2, device.displayHeight / 2)
+                            Thread.sleep(900)
+                        }
+                        capture("player-controls", By.desc("Play or pause"))
+
+                        // 2) transport deck: seek buttons and the more menu
+                        capture("player-transport", By.desc("Forward 10 seconds"))
+                        capture("player-lock-button", By.desc("Lock controls"))
+
+                        // 3) quick menu (More options)
+                        if (tap(await(By.desc("More options"), 4_000))) {
+                            capture("player-quick-menu", By.textContains("Playback settings"))
+                            // Playback settings sheet
+                            if (tap(await(By.textContains("Playback settings"), 4_000))) {
+                                capture("player-settings", By.textContains("Playback speed"))
+                                // Speed pill: 1.5x is not the default, so its presence proves the
+                                // control is real and not a label.
+                                if (tap(await(By.text("1.5\u00d7"), 3_000))) {
+                                    Thread.sleep(600)
+                                    capture("player-speed-15x", By.text("1.5\u00d7"))
+                                    // back to 1x so later captures are not sped up
+                                    tap(await(By.text("1\u00d7"), 3_000))
+                                } else {
+                                    missing += "player-speed-pill"
+                                }
+                                tap(await(By.desc("Close settings"), 3_000))
+                                Thread.sleep(600)
+                            } else {
+                                missing += "player-settings-item"
+                            }
+                        } else {
+                            missing += "player-quick-menu-trigger"
+                        }
+
+                        // 4) deep menu (More playback controls): aspect, EQ, sync, A-B repeat
+                        if (tap(await(By.desc("More playback controls"), 4_000))) {
+                            capture("player-more-menu", By.textContains("Aspect \u00b7"))
+                            // Equalizer sheet
+                            if (tap(await(By.textContains("Equalizer \u00b7"), 4_000))) {
+                                capture("player-equalizer", By.text("Equalizer"))
+                                back(900)
+                            } else {
+                                missing += "player-equalizer-item"
+                            }
+                        } else {
+                            missing += "player-more-menu-trigger"
+                        }
+
+                        // 5) Subtitle styling sheet (only when it is real, never a file picker)
+                        if (tap(await(By.desc("More playback controls"), 4_000))) {
+                            if (tap(await(By.textContains("Subtitle style \u00b7"), 4_000))) {
+                                capture("player-subtitle-style", By.textContains("Subtitle"))
+                                back(900)
+                            } else {
+                                missing += "player-subtitle-style-item"
+                            }
+                        }
+
+                        // 6) Audio timing sheet
+                        if (tap(await(By.desc("More playback controls"), 4_000))) {
+                            if (tap(await(By.textContains("Audio timing \u00b7"), 4_000))) {
+                                capture("player-audio-timing", By.textContains("Audio"))
+                                back(900)
+                            } else {
+                                missing += "player-audio-timing-item"
+                            }
+                        }
+
+                        // 7) Locked state
+                        if (tap(await(By.desc("Lock controls"), 4_000))) {
+                            capture("player-locked", By.text("Locked"))
+                            tap(await(By.desc("Unlock screen"), 4_000), 900)
+                            Thread.sleep(600)
+                        } else {
+                            missing += "player-lock"
+                        }
+
+                        // 8) Player in landscape
+                        runCatching {
+                            device.setOrientationLeft()
+                            Thread.sleep(2_500)
+                            assertOrientation("player-landscape", landscape = true)
+                            capture("player-landscape", By.desc("Play or pause"))
+                        }
+                        runCatching {
+                            device.setOrientationNatural()
+                            Thread.sleep(1_800)
+                        }
+                        softCheck("player-restored") { assertOrientation("player-restored", false) }
+
+                        back(1_400)
                     }
                 } else {
                     missing += "folder-content (no fixture row inside $folderName)"
                 }
-                // Back to the library.
-                runCatching { device.pressBack() }
-                Thread.sleep(800)
+                // Back to the library root.
+                back(900)
             } else {
                 missing += "folder-list (Movies/Download/Camera not visible)"
             }
             capture("library-after-folder", By.desc("Settings"))
 
-            // Settings sheet
-            await(By.desc("Settings"))?.click()
-            device.waitForIdle(800)
-            capture("settings-sheet", By.textContains("Sort videos"))
-            // Compact sorting selector (redesigned in P2)
-            await(By.textContains("Sort videos"))?.click()
-            Thread.sleep(900)
-            capture("sort-selector", By.text("Newest first"))
-            runCatching { device.pressBack() }
-            Thread.sleep(600)
-            // Legal
-            runCatching {
-                device.findObject(By.text("Privacy, terms & licences"))?.click()
-                Thread.sleep(900)
-                capture("legal-dialog", By.textContains("Summary"))
-                device.findObject(By.text("Close"))?.click()
-            }
-            Thread.sleep(500)
-            runCatching { device.pressBack() }
-            Thread.sleep(600)
+            // Settings sheet. 4.1 V02/V05 removed the duplicated "Library" block and the
+            // second sorting card, so the sheet now opens on the real library actions.
+            tap(await(By.desc("Settings"), 4_000))
+            capture("settings-sheet", By.text("Refresh library"))
+            capture("settings-actions", By.text("Open video file"))
+            capture("settings-network-row", By.text("Network stream"))
 
-            // Search
-            runCatching {
-                device.findObject(By.desc("Search"))?.click()
-                Thread.sleep(800)
-                capture("search-mode", By.desc("Search"))
-                device.pressBack()
+            // Legal / licences dialog
+            if (tap(await(By.textContains("Privacy, terms"), 3_000), 900)) {
+                capture("legal-dialog", By.textContains("Version 4.1.0"))
+                tap(await(By.text("Close"), 3_000))
+                Thread.sleep(600)
+            } else {
+                missing += "legal-dialog-trigger"
             }
+            back(700)
+
+            // Network stream screen: proves the stream entry screen renders without a link.
+            if (tap(await(By.desc("Settings"), 4_000))) {
+                if (tap(await(By.textContains("Network stream"), 4_000), 900)) {
+                    capture("network-stream", By.desc("Back"))
+                    back(900)
+                } else {
+                    missing += "network-stream-trigger"
+                }
+                back(700)
+            }
+
+            // Sorting lives in the toolbar now: one icon, a compact drop-down.
+            if (tap(await(By.desc("Sort videos"), 4_000))) {
+                capture("sort-selector", By.text("Largest first"))
+                back(600)
+            } else {
+                missing += "sort-toolbar"
+            }
+
+            // Search mode (empty query, then a real query against the fixtures)
+            if (tap(await(By.desc("Search"), 4_000), 900)) {
+                capture("search-empty", By.textContains("Type a file name"))
+                val field = await(By.clazz("android.widget.EditText"), 4_000)
+                if (field != null) {
+                    runCatching {
+                        field.click()
+                        Thread.sleep(400)
+                        field.text = "fixture"
+                        Thread.sleep(1_200)
+                    }
+                    capture("search-results", By.textContains("result"))
+                } else {
+                    missing += "search-field"
+                }
+                back(800)
+            } else {
+                missing += "search-toolbar"
+            }
+
+            capture("library-after-search", By.desc("Settings"))
 
             // Landscape
             runCatching {
                 device.setOrientationLeft()
-                Thread.sleep(2_000)
+                Thread.sleep(2_500)
+                assertOrientation("landscape", landscape = true)
                 capture("library-landscape", By.desc("Settings"))
             }
             runCatching {
                 device.setOrientationNatural()
-                Thread.sleep(1_500)
+                Thread.sleep(1_800)
             }
-            capture("library-restored", By.desc("Settings"))
+            @Suppress("UNUSED_VARIABLE")
+            val restoredOk = softCheck("restored") {
+                assertOrientation("restored", landscape = false)
+                assertLibraryRoot("restored")
+            }
+            if (restoredOk) {
+                capture("library-restored", By.desc("Settings"))
+            } else {
+                missing += "library-restored"
+            }
         }
 
         File(dir(), "manifest.txt").writeText(shots.toString())
