@@ -1620,7 +1620,12 @@ fun PlayerScreen(
     }
 
     DisposableEffect(Unit) {
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        // V06: this block used to force SCREEN_ORIENTATION_SENSOR_LANDSCAPE unconditionally, while
+        // `LaunchedEffect(orientationMode, …)` above writes the orientation the user actually
+        // chose. Two writers with different values meant Portrait could be silently overridden to
+        // landscape, and the window stayed landscape after leaving the player. Orientation now has
+        // exactly one owner (the mode-driven effect), and this block only keeps the screen awake
+        // and the bars hidden.
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val window = activity?.window
         if (window != null) WindowCompat.setDecorFitsSystemWindows(window, false)
