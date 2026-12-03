@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
+import androidx.core.content.edit
 
 /**
  * Advanced subtitle styling (master plan P2).
@@ -111,14 +112,14 @@ class SubtitleStyleStore(private val context: Context) {
     }
 
     fun save(style: SubtitleStyle) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putFloat(KEY_SIZE, style.textSizeSp)
-            .putInt(KEY_COLOR, style.textColor)
-            .putBoolean(KEY_BOLD, style.bold)
-            .putBoolean(KEY_BACKGROUND, style.backgroundEnabled)
-            .putFloat(KEY_BOTTOM, style.bottomFraction)
-            .putBoolean(KEY_EMBEDDED, style.useEmbeddedStyle)
-            .apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putFloat(KEY_SIZE, style.textSizeSp)
+            putInt(KEY_COLOR, style.textColor)
+            putBoolean(KEY_BOLD, style.bold)
+            putBoolean(KEY_BACKGROUND, style.backgroundEnabled)
+            putFloat(KEY_BOTTOM, style.bottomFraction)
+            putBoolean(KEY_EMBEDDED, style.useEmbeddedStyle)
+        }
     }
 
     private companion object {

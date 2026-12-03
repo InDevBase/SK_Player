@@ -3,6 +3,7 @@ package com.skplayer.app.playback
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import androidx.core.graphics.scale
 import android.os.Build
 import android.util.LruCache
 import kotlinx.coroutines.CoroutineScope
@@ -12,6 +13,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
+import androidx.core.net.toUri
 
 /**
  * Seek-bar thumbnails, using the platform `MediaMetadataRetriever`.
@@ -104,8 +106,7 @@ class ThumbnailExtractor(
             if (bitmap.width == targetWidthPx) {
                 bitmap
             } else {
-                Bitmap.createScaledBitmap(
-                    bitmap,
+                bitmap.scale(
                     targetWidthPx,
                     (targetWidthPx * bitmap.height / bitmap.width.coerceAtLeast(1)).coerceAtLeast(1),
                     true,
@@ -122,7 +123,7 @@ class ThumbnailExtractor(
         closeRetriever()
         retrieverSource = source
         retriever = try {
-            MediaMetadataRetriever().apply { setDataSource(context, android.net.Uri.parse(source)) }
+            MediaMetadataRetriever().apply { setDataSource(context, source.toUri()) }
         } catch (error: Exception) {
             retrieverSource = null
             null

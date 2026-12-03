@@ -3,6 +3,7 @@ package com.skplayer.app.ui
 import android.content.Context
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.core.content.edit
 
 /** Aspect modes exposed by the player, in tap-cycle order. */
 enum class AspectMode(val label: String, val shortLabel: String) {
@@ -34,10 +35,9 @@ fun loadAspectMode(context: Context): AspectMode {
 }
 
 fun saveAspectMode(context: Context, mode: AspectMode) {
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        .edit()
-        .putString(KEY_ASPECT, mode.name)
-        .apply()
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+        putString(KEY_ASPECT, mode.name)
+    }
 }
 
 private const val KEY_ORIENTATION = "orientation_mode"
@@ -49,8 +49,7 @@ fun loadOrientationMode(context: Context): OrientationMode {
 }
 
 fun saveOrientationMode(context: Context, mode: OrientationMode) {
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        .edit()
-        .putString(KEY_ORIENTATION, mode.name)
-        .apply()
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+        putString(KEY_ORIENTATION, mode.name)
+    }
 }

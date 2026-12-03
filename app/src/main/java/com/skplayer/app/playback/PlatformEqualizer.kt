@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.Equalizer
 import android.util.Log
+import androidx.core.content.edit
 
 /** Why the equalizer is or is not doing anything (audit: report failures accurately). */
 enum class EqualizerStatus {
@@ -208,11 +209,11 @@ class EqualizerStore(private val context: Context) {
     }
 
     fun save(state: EqualizerState) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_ENABLED, state.enabled)
-            .putString(KEY_PRESET, state.presetName)
-            .putString(KEY_GAINS, state.gainsDb.joinToString(","))
-            .apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putBoolean(KEY_ENABLED, state.enabled)
+            putString(KEY_PRESET, state.presetName)
+            putString(KEY_GAINS, state.gainsDb.joinToString(","))
+        }
     }
 
     private companion object {

@@ -2,6 +2,7 @@ package com.skplayer.app
 
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.skplayer.app.playback.AudioBufferCopy
 import com.skplayer.app.playback.AudioDelayClock
 import com.skplayer.app.playback.DelayAudioProcessor
 import org.junit.Assert.assertEquals
@@ -136,5 +137,66 @@ class AudioSyncTest {
         assertEquals(0, AudioDelayClock.silenceFrames(100L, 0, 2))
         // 5 s is the maximum the UI can ask for.
         assertEquals(240_000, AudioDelayClock.silenceFrames(5_000L, 48_000, 2))
+    }
+
+    /**
+     * V07 regression: the sink may hand the processor a buffer that *is* its own output buffer.
+     * `ByteBuffer.put` on itself throws `IllegalArgumentException: The source buffer is this
+     * buffer`, and ExoPlayer surfaced that as \"Cannot play this video\" - playback failed outright
+     * whenever the delay processor was in the chain, even at offset 0.
+     */
+    @Test
+    fun copyingAPassThroughBufferOntoItselfDoesNotThrow() {
+        val shared = ByteBuffer.allocateDirect(400).order(ByteOrder.nativeOrder())
+        repeat(200) { index -> shared.putShort((index + 1).toShort()) }
+        shared.flip()
+        val readable = shared.remaining()
+
+        // This is the call that used to throw.
+        AudioBufferCopy.passThrough(shared, shared)
+
+        assertEquals("an aliased pass-through must not consume the samples", readable, shared.remaining())
+        assertEquals(1, shared.short.toInt())
+    }
+
+    @Test
+    fun aDistinctPassThroughBufferStillReceivesTheSamples() {
+        val input = pcm(100)
+        val output = ByteBuffer.allocateDirect(400).order(ByteOrder.nativeOrder())
+        AudioBufferCopy.passThrough(output, input)
+        output.flip()
+        assertEquals(400, output.remaining())
+        assertEquals(1, output.short.toInt())
+    }
+
+    @Test
+    fun anAliasedSilencePrefixKeepsTheSamplesIntact() {
+        // Two frames of real audio, then the same buffer is grown for a two-frame prefix - which is
+        // the shape the sink hands an in-place processor.
+        val shared = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder())
+        repeat(2) { index -> shared.putShort((index + 7).toShort()) }
+        shared.flip()
+        val silenceBytes = 8
+        shared.limit(shared.position() + silenceBytes + shared.remaining())
+
+        AudioBufferCopy.withSilencePrefix(shared, shared, silenceBytes, sampleBytes = 4)
+
+        shared.flip()
+        assertEquals(12, shared.remaining())
+        repeat(4) { assertEquals("silence frame $it", 0, shared.short.toInt()) }
+        assertEquals(7, shared.short.toInt())
+        assertEquals(8, shared.short.toInt())
+    }
+
+    @Test
+    fun aDistinctSilencePrefixIsSilenceThenTheSamples() {
+        val input = pcm(2)
+        val output = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder())
+        AudioBufferCopy.withSilencePrefix(output, input, 8, sampleBytes = 8)
+        output.flip()
+        assertEquals(16, output.remaining())
+        repeat(4) { assertEquals(0, output.short.toInt()) }
+        assertEquals(1, output.short.toInt())
+        assertEquals(2, output.short.toInt())
     }
 }

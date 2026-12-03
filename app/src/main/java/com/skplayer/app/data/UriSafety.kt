@@ -1,6 +1,6 @@
 package com.skplayer.app.data
 
-import android.net.Uri
+import androidx.core.net.toUri
 
 /**
  * Everything shown or logged that can contain a URL, a header or a secret goes
@@ -237,7 +237,7 @@ object UriSafety {
 
     /** True when a link carries inline credentials and needs a warning. */
     fun hasCredentials(raw: String): Boolean = runCatching {
-        val parsed = Uri.parse(raw)
+        val parsed = raw.toUri()
         !parsed.userInfo.isNullOrBlank() ||
             schemeUserInfo.containsMatchIn(raw) ||
             bareUserInfo.containsMatchIn(raw)

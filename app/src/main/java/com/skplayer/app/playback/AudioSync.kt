@@ -91,16 +91,61 @@ class DelayAudioProcessor(
             // ordered stream stays contiguous.
             val silenceBytes = pendingFrames * bytesPerFrame
             val out = replaceOutputBuffer(silenceBytes + inputBytes)
-            out.put(ByteArray(silenceBytes))
+            AudioBufferCopy.withSilencePrefix(out, inputBuffer, silenceBytes, inputBytes)
             pendingFrames = 0
-            out.put(inputBuffer)
             out.flip()
             return
         }
         if (hasPendingOutput()) return
         val out = replaceOutputBuffer(inputBytes)
-        out.put(inputBuffer)
+        AudioBufferCopy.passThrough(out, inputBuffer)
         out.flip()
+    }
+}
+
+/**
+ * The byte-copy rules of the delay processor, pure and unit tested.
+ *
+ * Playback died with `IllegalArgumentException: The source buffer is this buffer` inside
+ * `java.nio.ByteBuffer.put`, thrown from [DelayAudioProcessor.queueInput], and ExoPlayer surfaced
+ * it as "Cannot play this video". The sink may hand the processor a buffer that *is* its own
+ * output buffer (pass-through, when no silence is pending), and `put` on itself throws - so the
+ * whole playback failed whenever the delay processor was in the chain, even at offset 0.
+ *
+ * These helpers never write a buffer onto itself, and stage the samples before writing a prefix so
+ * an overlapping move cannot clobber them.
+ */
+internal object AudioBufferCopy {
+
+    /** Pass-through copy; a buffer is never put onto itself. */
+    fun passThrough(output: ByteBuffer, input: ByteBuffer) {
+        // Aliased: the bytes are already in place and the pending size was just declared.
+        if (output === input) return
+        output.put(input)
+    }
+
+    /** [silenceBytes] of silence followed by exactly [sampleBytes] of samples. */
+    fun withSilencePrefix(
+        output: ByteBuffer,
+        input: ByteBuffer,
+        silenceBytes: Int,
+        sampleBytes: Int,
+    ) {
+        if (output === input) {
+            // Stage the samples first: writing the prefix would overwrite them in place. The count
+            // is explicit because a grown aliased buffer's remaining() also covers the new prefix.
+            val samples = ByteArray(sampleBytes)
+            val reader = input.duplicate()
+            reader.limit(reader.position() + sampleBytes)
+            reader.get(samples)
+            output.put(ByteArray(silenceBytes))
+            output.put(samples)
+            return
+        }
+        val reader = input.duplicate()
+        reader.limit(reader.position() + sampleBytes)
+        output.put(ByteArray(silenceBytes))
+        output.put(reader)
     }
 }
 

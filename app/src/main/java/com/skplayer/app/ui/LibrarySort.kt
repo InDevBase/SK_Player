@@ -2,6 +2,7 @@ package com.skplayer.app.ui
 
 import android.content.Context
 import com.skplayer.app.data.VideoItem
+import androidx.core.content.edit
 
 /**
  * Practical sort orders for the library (P3-025). Applied to folder contents
@@ -39,8 +40,7 @@ fun loadSortMode(context: Context): LibrarySort {
 }
 
 fun saveSortMode(context: Context, sort: LibrarySort) {
-    context.getSharedPreferences(SORT_PREFS, Context.MODE_PRIVATE)
-        .edit()
-        .putString(SORT_KEY, sort.name)
-        .apply()
+    context.getSharedPreferences(SORT_PREFS, Context.MODE_PRIVATE).edit {
+        putString(SORT_KEY, sort.name)
+    }
 }

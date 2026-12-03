@@ -55,6 +55,41 @@ Rules: primary touch targets ≥ 48 dp, no text smaller than 9 sp for controls,
 white content only on backgrounds with ≥ 4.5:1 contrast, selection never shown
 by colour alone.
 
+### Resume rail width (4.1 V03)
+
+The rail shipped a fixed 164 dp card. On a 320 dp-wide screen that is more than half the window
+per card, so only about 1.5 cards were visible and the rail read as oversized and half empty; a
+411 dp phone got the same dead space because the number never moved.
+
+`Sizes.railCardWidthDp(screenWidthDp)` derives it instead:
+
+```
+available = screenWidth - 2 × 16 dp edge padding
+ideal     = (available - 8 dp gap) / 2.2 visible cards
+width     = ideal clamped to [96 dp, 148 dp]
+```
+
+The 96 dp floor is deliberate: a 240 dp window (a foldable's cover pane) must still show two
+cards, and a 120 dp floor left it at 1.69. `RailCardWidthTest` holds the function to the
+properties: ≥ 2 cards on every window from 240 to 1024 dp, the 2.2 target within 10 % on
+320/360/411 dp, monotonic non-decreasing, and clamped rather than extrapolated at 200/1200 dp.
+
+### Legibility gate (4.1 P3)
+
+`ui/theme/Contrast.kt` implements WCAG relative luminance, alpha compositing and contrast ratio;
+`ContrastTest` asserts the palette: primary 15.8–18.7:1, secondary (composited from its `0xB3`
+alpha) 6.3–6.9:1, accent 7.3–8.6:1 on background, panel and panelSoft. Anchors on black/white
+(21:1), identical colours (1:1) and the `#767676` AA boundary keep the formula honest.
+
+### One orientation owner (4.1 V06)
+
+`requestedOrientation` had two writers with different values: the mode-driven
+`LaunchedEffect(orientationMode, w, h)` and a `DisposableEffect(Unit)` that unconditionally forced
+`SCREEN_ORIENTATION_SENSOR_LANDSCAPE`. The forced write could win, so Portrait was silently
+overridden to landscape and the window stayed landscape after leaving the player. The
+`DisposableEffect` now only keeps the screen awake and the bars hidden; orientation has exactly one
+owner, and the library's portrait lock is restored on player exit.
+
 ## 5. Architecture
 
 ```

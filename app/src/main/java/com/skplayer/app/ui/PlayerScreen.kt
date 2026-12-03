@@ -3,7 +3,9 @@ package com.skplayer.app.ui
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
+import android.net.Uri
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
@@ -11,7 +13,6 @@ import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.graphics.Rect
 import android.media.AudioManager
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -178,6 +179,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -354,7 +357,8 @@ fun PlayerScreen(
             to = desiredOwner,
             startService = { /* started on READY, see ensureBackgroundService() */ },
             stopService = { ctx ->
-                runCatching { ctx.stopService(Intent(ctx, PlaybackService::class.java)) }
+                val stopIntent = Intent(ctx, PlaybackService::class.java)
+                runCatching { ctx.stopService(stopIntent) }
             },
         )
     }
@@ -459,10 +463,11 @@ fun PlayerScreen(
     fun cycleAbRepeat() {
         val state = abRepeat.cycle(player.currentPosition, player.duration.coerceAtLeast(0L))
         abLabel = state.label()
-        val store = abPrefs().edit()
         val key = AbRepeatKeys.forMedia(uriNow.toString())
-        if (state.isActive) store.putString(key, AbRepeatKeys.encode(state)) else store.remove(key)
-        store.apply()
+        val encoded = if (state.isActive) AbRepeatKeys.encode(state) else null
+        abPrefs().edit {
+            if (encoded != null) putString(key, encoded) else remove(key)
+        }
     }
     var durationMs by remember { mutableStateOf(0L) }
     var positionMs by remember { mutableStateOf(0L) }
@@ -509,7 +514,7 @@ fun PlayerScreen(
     var captureMessage by remember { mutableStateOf<String?>(null) }
     var captureUri by remember { mutableStateOf<Uri?>(null) }
     var subtitleUri by remember(uri) {
-        mutableStateOf(restoreSubtitleUri?.let { runCatching { Uri.parse(it) }.getOrNull() })
+        mutableStateOf(restoreSubtitleUri?.let { runCatching { it.toUri() }.getOrNull() })
     }
     var lastLoadedUri by remember { mutableStateOf<String?>(null) }
     var videoWidth by remember { mutableStateOf(0) }
@@ -931,7 +936,7 @@ fun PlayerScreen(
         // P1-071: allocation failures (low memory, huge surfaces) are reported
         // instead of crashing, and the bitmap is always recycled exactly once.
         val bitmap = runCatching {
-            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            createBitmap(width, height)
         }.getOrNull()
         if (bitmap == null) {
             captureMessage = "Not enough memory to save a screenshot"
@@ -1248,7 +1253,7 @@ fun PlayerScreen(
             // restore cannot turn an intentional OFF back into auto-selection.
             subtitlesDisabled = !subtitleEnabled,
         )
-        val externalSubtitle = snapshot.subtitleUri?.let { Uri.parse(it) }
+        val externalSubtitle = snapshot.subtitleUri?.let { it.toUri() }
         // Audit item 4: never reset a live stream, and do not restart a video that
         // failed inside its last seconds when the timeline is unknown.
         val startAt = snapshot.startPosition(
@@ -3042,9 +3047,9 @@ fun PlayerScreen(
         val current = SyncOffset.of(SyncTarget.AUDIO, audioOffsetMs)
         fun commit(offset: SyncOffset) {
             audioOffsetMs = offset.offsetMs
-            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit()
-                .putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.AUDIO), offset.offsetMs)
-                .apply()
+            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit {
+                putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.AUDIO), offset.offsetMs)
+            }
             // R3-01: with the process-owned engine the processor reads a cached offset,
             // so it must be refreshed here or the change would only apply to the next
             // video.
@@ -3083,9 +3088,9 @@ fun PlayerScreen(
         val current = SyncOffset.of(SyncTarget.SUBTITLE, subtitleOffsetMs)
         fun commit(offset: SyncOffset) {
             subtitleOffsetMs = offset.offsetMs
-            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit()
-                .putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.SUBTITLE), offset.offsetMs)
-                .apply()
+            context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE).edit {
+                putLong(SyncOffsetPolicy.key(uriKey, SyncTarget.SUBTITLE), offset.offsetMs)
+            }
             // R3-01: the subtitle decoder reads the cached value on the renderer thread.
             engineHolder?.refreshOffsets()
         }

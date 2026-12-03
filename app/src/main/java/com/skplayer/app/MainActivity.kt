@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import com.skplayer.app.data.ItemAvailability
 import com.skplayer.app.data.PlaybackSession
@@ -129,8 +130,8 @@ class MainActivity : ComponentActivity() {
         launchedExternally = intent?.action == Intent.ACTION_VIEW
         // P2-014/P2-015: survive process death and Activity recreation.
         savedInstanceState?.let { state ->
-            state.getString(STATE_EXTERNAL)?.let { externalUri = Uri.parse(it) }
-            state.getString(STATE_PICKED)?.let { pickedUri = Uri.parse(it) }
+            state.getString(STATE_EXTERNAL)?.let { externalUri = it.toUri() }
+            state.getString(STATE_PICKED)?.let { pickedUri = it.toUri() }
             state.getString(STATE_STREAM)?.let { streamUrl = it }
             networkInitialUrl = state.getString(STATE_NETWORK_INITIAL)
             networkOpen = state.getBoolean(STATE_NETWORK_OPEN, false)
@@ -214,7 +215,7 @@ class MainActivity : ComponentActivity() {
                     )
 
                     stream != null -> PlayerScreen(
-                        uri = Uri.parse(stream),
+                        uri = stream.toUri(),
                         title = streamTitle(stream),
                         onBack = {
                             streamUrl = null
@@ -558,7 +559,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun probeAvailability(uriString: String): ItemAvailability {
-        val uri = runCatching { Uri.parse(uriString) }.getOrNull()
+        val uri = runCatching { uriString.toUri() }.getOrNull()
             ?: return ItemAvailability.MISSING
         return when (uri.scheme?.lowercase()) {
             "http", "https", "rtsp", "rtmp", "udp" -> ItemAvailability.AVAILABLE
@@ -667,7 +668,7 @@ private fun playerTitle(uri: Uri): String {
 }
 
 private fun streamTitle(url: String): String {
-    val parsed = Uri.parse(url)
+    val parsed = url.toUri()
     val last = parsed.lastPathSegment
         ?.substringBefore('?')
         ?.takeIf { it.isNotBlank() && it != "/" }
@@ -815,7 +816,7 @@ private fun PermissionScreen(
 /** Rebuilds a library item from a durable session record. */
 private fun SessionItem.toVideoItem(): VideoItem = VideoItem(
     id = id,
-    uri = Uri.parse(uri),
+    uri = uri.toUri(),
     name = name,
     durationMs = 0L,
     sizeBytes = 0L,

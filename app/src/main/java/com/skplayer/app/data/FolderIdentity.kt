@@ -1,6 +1,7 @@
 package com.skplayer.app.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Stable folder identity (P3-003 / P3-004).
@@ -128,30 +129,29 @@ object HiddenFoldersStore {
             scannedFolders = videos.map { it.bucketId to it.bucket },
         )
         if (plan.migrated || plan.clearLegacy) {
-            val editor = prefs.edit().putStringSet(KEYS, plan.keys)
-            if (plan.clearLegacy) {
-                editor.remove(LEGACY_NAMES)
-            } else if (plan.unresolved.isNotEmpty()) {
-                // Keep only the names we could not resolve yet.
-                editor.putStringSet(LEGACY_NAMES, plan.unresolved)
+            prefs.edit {
+                putStringSet(KEYS, plan.keys)
+                if (plan.clearLegacy) {
+                    remove(LEGACY_NAMES)
+                } else if (plan.unresolved.isNotEmpty()) {
+                    // Keep only the names we could not resolve yet.
+                    putStringSet(LEGACY_NAMES, plan.unresolved)
+                }
             }
-            editor.apply()
         }
         return plan.keys
     }
 
     fun save(context: Context, keys: Set<String>) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putStringSet(KEYS, keys)
-            .apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putStringSet(KEYS, keys)
+        }
     }
 
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .remove(KEYS)
-            .remove(LEGACY_NAMES)
-            .apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            remove(KEYS)
+            remove(LEGACY_NAMES)
+        }
     }
 }

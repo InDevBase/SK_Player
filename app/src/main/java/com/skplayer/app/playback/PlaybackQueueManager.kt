@@ -3,6 +3,7 @@ package com.skplayer.app.playback
 import android.content.Context
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.core.content.edit
 
 /**
  * Applies the persistent queue to the single engine (P3 queue milestone).
@@ -185,9 +186,9 @@ class QueueStore(private val context: Context) {
     )
 
     fun save(state: QueueState) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY, PlaylistQueuePolicy.encode(state))
-            .apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putString(KEY, PlaylistQueuePolicy.encode(state))
+        }
     }
 
     private companion object {

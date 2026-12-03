@@ -1,10 +1,10 @@
 package com.skplayer.app.playback
 
 import android.content.Context
-import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.core.net.toUri
 
 /**
  * Builds the `MediaItem` for a request, so every path creates identical items
@@ -17,7 +17,7 @@ import androidx.media3.common.MediaMetadata
 object MediaItems {
 
     fun of(request: MediaRequest): MediaItem {
-        val uri = Uri.parse(request.uri)
+        val uri = request.uri.toUri()
         val builder = MediaItem.Builder()
             .setUri(uri)
             .setMediaId(request.uri)
@@ -29,7 +29,7 @@ object MediaItems {
         request.subtitleUri?.let { subtitle ->
             builder.setSubtitleConfigurations(
                 listOf(
-                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle))
+                    MediaItem.SubtitleConfiguration.Builder(subtitle.toUri())
                         .setMimeType(SubtitleMime.of(subtitle))
                         .setLanguage("und")
                         .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)

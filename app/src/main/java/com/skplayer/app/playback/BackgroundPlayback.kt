@@ -1,6 +1,7 @@
 package com.skplayer.app.playback
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Opt-in switch for background audio (P3).
@@ -23,8 +24,8 @@ object BackgroundPlayback {
             .getBoolean(KEY_ENABLED, false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_ENABLED, enabled)
-            .apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putBoolean(KEY_ENABLED, enabled)
+        }
     }
 }
