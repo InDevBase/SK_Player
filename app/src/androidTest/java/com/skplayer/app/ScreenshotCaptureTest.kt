@@ -232,7 +232,19 @@ class ScreenshotCaptureTest {
         return awaitAny(1_000, By.desc("Play or pause"), By.desc("More options")) != null
     }
 
+    /**
+     * Closes a sheet, dialog or drop-down. Never at the library root: the library's BackHandler is
+     * disabled there, so a system back finishes the activity. That exact bug cost a whole run - the
+     * sort drop-down was dismissed with pressBack() and every later step failed with "could not
+     * return to the library root".
+     */
     private fun dismissPopup() {
+        if (atLibraryRoot()) {
+            // At the root a drop-down is closed by tapping empty space, never by a back press.
+            runCatching { device.click(device.displayWidth / 2, (device.displayHeight * 0.92f).toInt()) }
+            device.waitForIdle(500)
+            return
+        }
         runCatching { device.pressBack() }
         device.waitForIdle(600)
     }
@@ -373,10 +385,35 @@ class ScreenshotCaptureTest {
             return
         }
         capture("folder-Movies", By.textContains("fixture-"))
+
+        // The same videos under a different order. The Sort control lives in the toolbar, which only
+        // exists at the library root, so the order is changed there and the folder reopened - a
+        // capture taken at the root itself could never differ, because folders keep a fixed order.
+        backToLibraryRoot("between-sorts")
+        if (setSortOrder("Largest first")) {
+            if (tapText("Movies", 1_200) && await(By.textContains("fixture-"), 5_000) != null) {
+                capture("folder-Movies-sorted", By.textContains("fixture-"))
+            } else {
+                missing += "folder-Movies-sorted (folder did not reopen)"
+            }
+            backToLibraryRoot("after-sorted")
+            setSortOrder("Newest first")
+        } else {
+            missing += "folder-Movies-sorted (sort did not apply)"
+        }
     }
 
-    private fun driveCameraFolder() {
-        backToLibraryRoot("before-Camera")
+    /** Opens the toolbar Sort drop-down and picks [label]; the drop-down closes on success. */
+    private fun setSortOrder(label: String): Boolean {
+        if (!tapDesc("Sort videos", 900)) return false
+        if (await(By.text(label), 3_000) == null) {
+            dismissPopup()
+            return false
+        }
+        return tapText(label, 1_000)
+    }
+
+    private fun driveCameraFolder() {        backToLibraryRoot("before-Camera")
         if (!tapText("Camera", 1_200)) return
         if (await(By.textContains("fixture-camera"), 5_000) == null) {
             backToLibraryRoot("after-Camera")
@@ -397,12 +434,9 @@ class ScreenshotCaptureTest {
             return
         }
         capture("sort-selector", By.text("Largest first"))
-        // Choosing a different order re-orders the list, so the next image is a different state.
-        if (tapText("Largest first", 1_200)) {
-            capture("library-sort-largest", By.desc("Sort videos"))
-        } else {
-            missing += "sort-largest (order did not change)"
-        }
+        // Sorting at the root only reorders folders, and folders have a fixed order, so a capture
+        // here would be byte-identical to library-home (the distinctness gate refused it). The
+        // effect is captured where it is visible: inside a folder, over the videos themselves.
         dismissPopup()
     }
 
