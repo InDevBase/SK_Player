@@ -105,10 +105,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skplayer.app.data.FolderIdentity
@@ -716,7 +718,11 @@ private fun FolderList(
     ) {
         if (continueWatching.isNotEmpty()) {
             item(key = "continue_watching") {
-                ContinueWatchingSection(videos = continueWatching, onOpen = onOpenVideo)
+                ContinueWatchingSection(
+                    videos = continueWatching,
+                    screenWidthDp = LocalConfiguration.current.screenWidthDp,
+                    onOpen = onOpenVideo,
+                )
             }
         }
         items(folders, key = { "folder_${it.key}" }) { entry ->
@@ -747,6 +753,7 @@ private data class FolderEntry(
 @Composable
 private fun ContinueWatchingSection(
     videos: List<VideoItem>,
+    screenWidthDp: Int,
     onOpen: (VideoItem) -> Unit,
 ) {
     Column(Modifier.padding(top = 6.dp, bottom = 10.dp)) {
@@ -758,18 +765,25 @@ private fun ContinueWatchingSection(
             modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
         )
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = Sizes.RAIL_EDGE_PADDING_DP.dp),
+            horizontalArrangement = Arrangement.spacedBy(Sizes.RAIL_GAP_DP.dp),
         ) {
+            // V03: the card width follows the window instead of a fixed 164dp, so a narrow
+            // phone shows ~2.2 cards instead of 1.5 and a tablet stops at the ceiling.
+            val cardWidth = Sizes.railCardWidthDp(screenWidthDp).dp
             items(videos, key = { "resume_${it.id}" }) { video ->
-                ContinueWatchingCard(video = video, onOpen = { onOpen(video) })
+                ContinueWatchingCard(
+                    video = video,
+                    cardWidth = cardWidth,
+                    onOpen = { onOpen(video) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ContinueWatchingCard(video: VideoItem, onOpen: () -> Unit) {
+private fun ContinueWatchingCard(video: VideoItem, cardWidth: Dp, onOpen: () -> Unit) {
     val context = LocalContext.current
     val resume = remember(video.id, video.uri) {
         PlaybackHistory.resumePoint(context, video.uri)
@@ -783,7 +797,7 @@ private fun ContinueWatchingCard(video: VideoItem, onOpen: () -> Unit) {
     }
     Column(
         Modifier
-            .width(Sizes.thumbCard)
+            .width(cardWidth)
             .clip(RoundedCornerShape(Radius.card))
             .clickable(onClickLabel = "Resume ${video.name}", onClick = onOpen),
     ) {

@@ -210,7 +210,40 @@ object Sizes {
     val touchTarget = 48.dp
     val iconSmall = 18.dp
     val iconMedium = 22.dp
+
+    /**
+     * V03: the resume rail used a fixed 164dp card. On the 320dp-wide emulator that is more than
+     * half the screen per card, so barely one and a half cards were visible: the rail read as
+     * oversized and half empty, and on a 411dp phone the same fixed width left the same gap.
+     *
+     * The width is now derived from the screen so a rail always shows at least
+     * [RAIL_VISIBLE_CARDS] cards, inside a floor and a ceiling. The maths is a pure function so
+     * `RailCardWidthTest` can hold it to those properties.
+     */
+    // 96dp is the floor because a 240dp-wide window (a foldable's cover screen or a small
+    // watch-sized pane) must still show two cards: (240 - 32 - 8) / 2.2 = 90.9dp would be
+    // ideal, and a 120dp floor left it at 1.69 cards, which is the very defect V03 describes.
+    const val RAIL_MIN_CARD_DP = 96f
+    const val RAIL_MAX_CARD_DP = 148f
+    const val RAIL_VISIBLE_CARDS = 2.2f
+    const val RAIL_EDGE_PADDING_DP = 16f
+    const val RAIL_GAP_DP = 8f
+
+    /** Kept for call sites that cannot measure the window; the rail itself no longer uses it. */
     val thumbCard = 164.dp
+
+    /** Card width in dp for a resume rail on a [screenWidthDp]-wide window. */
+    fun railCardWidthDp(screenWidthDp: Int): Float {
+        val available = screenWidthDp - 2f * RAIL_EDGE_PADDING_DP
+        val ideal = (available - RAIL_GAP_DP) / RAIL_VISIBLE_CARDS
+        return ideal.coerceIn(RAIL_MIN_CARD_DP, RAIL_MAX_CARD_DP)
+    }
+
+    /** How many full cards fit in [screenWidthDp] at the derived width (overlap counts). */
+    fun railCardsVisible(screenWidthDp: Int): Float {
+        val available = screenWidthDp - 2f * RAIL_EDGE_PADDING_DP
+        return (available + RAIL_GAP_DP) / (railCardWidthDp(screenWidthDp) + RAIL_GAP_DP)
+    }
 }
 
 object Elevation {
