@@ -1,5 +1,84 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 28 — V01/V02/V05 fixed, evidence integrity repaired, the 13 layers defined
+
+Session 28 recovered the interrupted build, corrected the owner-reported UI defects, and then
+found two defects **in the QA harness itself** that would have made every later screenshot claim
+meaningless.
+
+### Product fixes
+
+| ID | Defect | Fix | Verification |
+|---|---|---|---|
+| V01 | The library toolbar title was squeezed to "SK Pl..." on narrow screens because the text column used `weight(1f, fill = false)` beside the logo and three action icons | column owns the remaining width, `titleMedium` | visual row BLOCKED (no image inspection); layout reasoned from the modifier chain, source in `ui/LibraryScreen.kt` |
+| V02 | The Settings sheet opened with a second "Library" heading directly above the real one | duplicate block removed | unit + lint clean, sheet content asserted by the capture guard `Refresh library` |
+| V05 | The Settings sheet repeated the sort order as a full card although the toolbar already owns it | card removed; one home for sorting | `LibrarySort` still reachable from the toolbar (`By.desc("Sort videos")`), persists `sortMode` |
+
+### Harness defects found and fixed
+
+1. **Stale screenshots counted as fresh captures.** `tools/emulator_qa.sh` pulled
+   `/sdcard/Pictures/SKPlayerQA` into `qa/screenshots-4.1` (which already held the seven
+   committed PNGs), the pull failed with `No such file or directory`, and the script then logged
+   `png-count: 7` and uploaded the committed files. Run `47030833548` therefore produced an
+   artefact that *looked* like seven fresh captures while the emulator had captured nothing.
+   The script now empties the directory first, prints `NOTHING PULLED` when the device has no
+   screenshots, and pulls the manifest too.
+2. **The foreground guard never passed.** It piped `dumpsys window | grep ...` through
+   `UiAutomation.executeShellCommand`, which does not run a shell: the pipe became literal
+   `dumpsys` arguments. Every capture failed its guard, which is why run `47030833548` reported
+   all 24 steps missing. Replaced with `UiDevice.currentPackageName`.
+3. **The manifest did not survive the run.** Gradle uninstalls the app after
+   `connectedDebugAndroidTest`, taking the app-private `manifest.txt` with it. The test now
+   publishes `manifest.txt` and `missing.txt` through MediaStore into `Download/SKPlayerQA`.
+
+The seven unverifiable images were deleted rather than kept; `qa/screenshots-4.1/README.md`
+records the provenance rule that now governs the directory.
+
+### The 13 audit layers, finally written down
+
+The missions required "two consecutive clean 13-layer audits" but the thirteen layers were never
+specified, so each round re-decided what to check and the counter could not be reproduced.
+
+- `docs/AUDIT_13_LAYERS.md` — every layer with its command, its machine-readable pass rule and
+  the rule that a device-dependent row is never upgraded by a static check.
+- `tools/audit_13_layers.py` — runs L1–L13 and writes `verification/audit-round-N.md`.
+  New automated checks: secret sweep (L6), licence (L8), doc/version agreement (L10),
+  version-code monotonicity (L11), runtime-evidence integrity (L12).
+- L12 immediately earned its place: it failed the tree for holding 7 screenshots with no manifest.
+
+### P3 started with a measured gate, not an opinion
+
+`ui/theme/Contrast.kt` + `ContrastTest` make the palette checkable: primary, secondary
+(composited from its `0xB3` alpha) and accent text must reach WCAG AA 4.5:1 on `background`,
+`panel` and `panelSoft`, with anchors on black/white (21:1), identical colours (1:1) and the
+`#767676` AA boundary so a broken formula cannot pass silently.
+
+Measured: **primary 15.8–18.7:1, secondary 6.3–6.9:1, accent 7.3–8.6:1** on all three surfaces.
+
+### Verification actually executed
+
+- `testDebugUnitTest`: **309 / 309 PASS** (304 + 5 contrast).
+- `lintDebug`: **0 errors / 35 warnings**.
+- `assembleDebug`, `assembleRelease`, `assembleDebugAndroidTest`: exit 0
+  (`verification/4.1-r4-build.log`).
+- Audit round 1: 11 PASS, L12 FAIL (the stale screenshots, now fixed), L13 BLOCKED (run in flight).
+- CI: run `47029982096` failed on **Maven Central HTTP 429** before compiling anything — an
+  upstream outage, recorded as infrastructure, fixed with a Gradle dependency cache and a
+  three-attempt retry; `develop/4.1` now triggers the workflow.
+
+### Commits
+
+`14fb193` V01/V02/V05 + harness v2 · `c07cb53` contrast gate · `2f483e0` CI cache/retry ·
+`e291b88` 13 layers · `5400ab7` evidence integrity + foreground guard.
+
+### Still open
+
+- 40+ verified screenshots: **0 verified now** by choice (the seven lost their provenance).
+  Run `47033623472` is the first run that can produce manifest-backed evidence.
+- Visual inspection: **BLOCKED** — `look_at_image` returns HTTP 403 in this session.
+- P3 beyond the contrast gate: density/tokens review pending.
+- Two consecutive clean audits: **0/2** (round 1 was legitimately not clean).
+
 ## Session 27 — verified captures only; folder navigation proven on the emulator
 
 Independent audit of session 26 was correct: those eight images were permission dialogs, the
