@@ -7,7 +7,7 @@ name: android-verify
 on:
   workflow_dispatch:
   push:
-    branches: [develop/4.0, 'feat/**']
+    branches: [develop/4.0, develop/4.1, 'feat/**']
   pull_request:
 
 jobs:
@@ -19,13 +19,31 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # Without a dependency cache every run re-downloads the whole AGP tree and Maven
+      # Central rate-limits it (run 47029982096 failed on HTTP 429 alone).
+      - uses: gradle/actions/setup-gradle@v4
       - name: Accept SDK licences and install platform 34
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-34" "build-tools;34.0.0" >/dev/null
       - name: Unit tests, lint and debug APK
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+        # A 429 from Maven Central is an upstream outage, not a defect: retry with backoff
+        # instead of reporting a false red build.
+        run: |
+          for attempt in 1 2 3; do
+            echo "::group::Gradle attempt $attempt"
+            if ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            echo "::endgroup::"
+            if [ "$attempt" = 3 ]; then
+              echo "Gradle failed three times; last run is the real result."
+              exit 1
+            fi
+            sleep $((attempt * 45))
+          done
 
       - name: Verify 16 KB ELF segments and APK packaging alignment
         run: |
