@@ -31,18 +31,21 @@ jobs:
         # A 429 from Maven Central is an upstream outage, not a defect: retry with backoff
         # instead of reporting a false red build.
         run: |
-          for attempt in 1 2 3; do
+          # Four attempts with a longer backoff: a 429 from Maven Central clears in a minute or
+          # two, and a build that gives up after three fast retries reports an upstream outage as if
+          # it were a real result.
+          for attempt in 1 2 3 4; do
             echo "::group::Gradle attempt $attempt"
             if ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug; then
               echo "::endgroup::"
               exit 0
             fi
             echo "::endgroup::"
-            if [ "$attempt" = 3 ]; then
-              echo "Gradle failed three times; last run is the real result."
+            if [ "$attempt" = 4 ]; then
+              echo "Gradle failed four times; last run is the real result."
               exit 1
             fi
-            sleep $((attempt * 45))
+            sleep $((attempt * 60))
           done
 
       - name: Verify 16 KB ELF segments and APK packaging alignment
