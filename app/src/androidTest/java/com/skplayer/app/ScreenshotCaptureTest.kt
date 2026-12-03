@@ -62,19 +62,17 @@ class ScreenshotCaptureTest {
      * V06/V07/V08: a capture is only meaningful if the app is really in front, on the orientation
      * the file name claims, and on the screen the name claims. These helpers turn those three
      * assumptions into assertions instead of hopes.
+     *
+     * The first version of this check piped `dumpsys window | grep ...` through
+     * UiAutomation.executeShellCommand. That API does not run a shell: the pipe and grep were
+     * passed to dumpsys as literal arguments, so every capture failed its guard and a whole run
+     * produced no images. UiDevice reports the current window's package directly.
      */
-    private fun foregroundPackage(): String {
-        val out = instrumentation.uiAutomation.executeShellCommand(
-            "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2",
-        ).use { stream ->
-            java.io.FileInputStream(stream.fileDescriptor).bufferedReader().readText()
-        }
-        return out
-    }
+    private fun foregroundPackage(): String = device.currentPackageName ?: "<unknown>"
 
     private fun assertForeground(tag: String) {
-        val focus = foregroundPackage()
-        assertTrue("[$tag] app is not in the foreground: $focus", focus.contains("com.skplayer.app"))
+        val pkg = foregroundPackage()
+        assertTrue("[$tag] app is not in the foreground: $pkg", pkg.contains("com.skplayer.app"))
     }
 
     private fun orientationIsLandscape(): Boolean = device.displayWidth > device.displayHeight
@@ -165,6 +163,34 @@ class ScreenshotCaptureTest {
         publish(bitmap, fileName)
         runCatching { device.dumpWindowHierarchy(File(dir(), "%02d-%s.xml".format(step, name))) }
         shots.appendLine("$fileName\t${bitmap.width}x${bitmap.height}\t$name")
+    }
+
+    /**
+     * Writes a text artefact the same way as an image: through MediaStore into a public
+     * collection, so it survives the uninstall Gradle performs after the test. The manifest is
+     * the only thing that ties an image to a passed guard, so it must not be lost.
+     */
+    private fun publishText(fileName: String, content: String) {
+        // MediaStore.Downloads exists from API 29; on 26-28 the private copy in dir() is what the
+        // test harness pulls, so there is nothing extra to do.
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
+        runCatching {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/SKPlayerQA")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+            resolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
+            resolver.update(
+                uri,
+                ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+                null,
+                null,
+            )
+        }
     }
 
     private fun publish(bitmap: Bitmap, fileName: String) {
@@ -430,6 +456,8 @@ class ScreenshotCaptureTest {
 
         File(dir(), "manifest.txt").writeText(shots.toString())
         File(dir(), "missing.txt").writeText(missing.joinToString("\n"))
+        publishText("manifest.txt", shots.toString())
+        publishText("missing.txt", missing.joinToString("\n"))
         assertTrue(
             "missing or invalid captures: $missing",
             missing.isEmpty(),

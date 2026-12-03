@@ -79,9 +79,28 @@ echo "== media visible to MediaStore after the run"
 echo "== pulling evidence while the device is still alive"
 # The screenshots are published to the public Pictures collection by the test, because Gradle
 # uninstalls the app right after the run (run-as then reports "unknown package").
-"$ADB" pull /sdcard/Pictures/SKPlayerQA "$OUT" || true
-find "$OUT" -name '*.png' | sort | head -20
+#
+# Evidence-integrity fix (4.1): the local output directory is emptied first. Previously the pull
+# failed (the device had no such directory) and the script then counted the *committed*
+# screenshots from the repository as if they had just been captured, so a run that captured
+# nothing still reported "png-count: 7" and its artefact looked like fresh evidence.
+rm -rf "$OUT"
+mkdir -p "$OUT"
+if "$ADB" pull /sdcard/Pictures/SKPlayerQA/. "$OUT" 2>/dev/null; then
+  echo "pulled from /sdcard/Pictures/SKPlayerQA"
+else
+  echo "NOTHING PULLED: the device has no /sdcard/Pictures/SKPlayerQA"
+fi
+# The test also leaves the per-step manifest and the missing list, published through MediaStore
+# so they survive the uninstall Gradle performs after the run.
+if "$ADB" pull /sdcard/Download/SKPlayerQA/. "$OUT" 2>/dev/null; then
+  echo "pulled manifest/missing from /sdcard/Download/SKPlayerQA"
+fi
+find "$OUT" -name '*.png' | sort | head -60
 echo "png-count: $(find "$OUT" -name '*.png' | wc -l)"
+echo "-- manifest --"; cat "$OUT/manifest.txt" 2>/dev/null || echo "(none)"
+echo "-- missing --"; cat "$OUT/missing.txt" 2>/dev/null || echo "(none)"
+echo "-- end evidence --"
 "$ADB" logcat -d > qa/logcat-4.1.txt || true
 "$ADB" shell dumpsys media_session > qa/dumpsys-media-session.txt || true
 find qa -type f | sort | head -80
