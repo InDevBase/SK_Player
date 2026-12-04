@@ -725,15 +725,47 @@ class ScreenshotCaptureTest {
         // exist at any width; the rows it held are reached through Playback settings now.
         setRotation(portrait = true)
 
-        // The track pickers are the two states this fixture set cannot produce. A clip with no
-        // embedded text track makes Subtitles launch ACTION_OPEN_DOCUMENT, and the picker never
-        // offered the pushed fixture.srt (its tree lists Recent and the roots drawer only), so the
-        // sheet that lists tracks cannot exist here. Recorded as N/A with the reason, never as a
-        // pass and never by opening a picker that would take over the screen and poison the chapter.
-        notApplicable += "player-subtitle-tracks (fixture has no embedded text track; the system " +
-            "picker does not offer the sidecar .srt)"
-        notApplicable += "player-audio-tracks (fixture has a single audio track, so the deck's " +
-            "Audio track control is disabled)"
+        // The track pickers need a file that has tracks. fixture-tracks.mkv carries two audio
+        // tracks and an embedded SubRip subtitle, so both controls open their own sheet instead of
+        // the system picker (tools/make_track_fixture.py).
+        if (!openFixture("fixture-tracks")) {
+            unverified += "player-audio-tracks (fixture-tracks.mkv did not open this run)"
+            unverified += "player-subtitle-tracks (fixture-tracks.mkv did not open this run)"
+            return
+        }
+
+        if (tapDesc("Audio track", 1_500) && awaitAny(5_000, By.textContains("English"), By.text("Auto")) != null) {
+            capture(
+                "player-audio-tracks", By.textContains("English"),
+                duplicateNote = "the audio track sheet was reached but the frame repeated another " +
+                    "capture (a single-track file can look identical)",
+            )
+            closePlayerSheet()
+        } else {
+            unverified += "player-audio-tracks (no audio-track sheet; the file exposed one track)"
+            closePlayerSheet()
+        }
+
+        if (tapDesc("Subtitles", 1_500) && awaitAny(5_000, By.text("Off"), By.textContains("SubRip")) != null) {
+            capture("player-subtitle-tracks", By.text("Off"))
+            // Turning the embedded track on is its own state, guarded on the cue text itself: the
+            // caption only appears on the video when the track really plays.
+            if (tapVisibleText("SubRip", settleMs = 1_200) || tapVisibleText("English", settleMs = 1_200)) {
+                if (awaitAny(6_000, By.textContains("SK Player QA")) != null) {
+                    capture("player-subtitles-on", By.textContains("SK Player QA"))
+                } else {
+                    unverified += "player-subtitles-on (the track was selected but the cue text was " +
+                        "not exposed to the accessibility tree; the picture itself may show it)"
+                }
+            } else {
+                unverified += "player-subtitles-on (no selectable subtitle row in the sheet)"
+            }
+            closePlayerSheet()
+        } else {
+            unverified += "player-subtitle-tracks (no subtitle sheet; the file exposed no text track)"
+            closePlayerSheet()
+        }
+        if (!resetToPlayerDeck()) reopenPlayerFromLibrary()
     }
 
     /** The deck scrolls horizontally on a 320 dp window; a control must be on screen to be tapped. */
@@ -895,6 +927,22 @@ class ScreenshotCaptureTest {
         if (deckVisible()) return true
         // The player was left at an earlier step: reopen the video the library owns.
         return reopenPlayerFromLibrary()
+    }
+
+    /**
+     * Opens the file whose name starts with [name] from Movies. Returns true when the deck is up.
+     * Used by the track chapter, which needs the multi-track fixture rather than the long one.
+     */
+    private fun openFixture(name: String, portrait: Boolean = true): Boolean {
+        if (!atLibraryRoot()) backToLibraryRoot("open-fixture")
+        if (portrait) setRotation(portrait = true)
+        if (!tapText("Movies", 1_500)) return false
+        val row = await(By.textContains(name), 6_000) ?: return false
+        tap(row, 2_500)
+        if (!showChrome(4)) return false
+        runCatching { device.pressKeyCode(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) }
+        device.waitForIdle(700)
+        return deckVisible()
     }
 
     /** Reopens the long fixture from the library - the recovery when the player is gone. */

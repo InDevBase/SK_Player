@@ -133,6 +133,9 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -311,7 +314,7 @@ fun PlayerScreen(
     // Subtitle timing: persisted per media under a hashed key and read live by the
     // decoder wrapper, so a change applies to the next cue without a reload.
     var subtitleOffsetMs by remember(uri) {
-        mutableStateOf(
+        mutableLongStateOf(
             context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE)
                 .getLong(SyncOffsetPolicy.key(uri.toString(), SyncTarget.SUBTITLE), 0L),
         )
@@ -319,7 +322,7 @@ fun PlayerScreen(
     var subtitleSyncSheetOpen by remember { mutableStateOf(false) }
     // Audio timing: a real PCM delay prefix (playback/DelayAudioProcessor.kt).
     var audioOffsetMs by remember(uri) {
-        mutableStateOf(
+        mutableLongStateOf(
             context.getSharedPreferences("sk_player_sync", Context.MODE_PRIVATE)
                 .getLong(SyncOffsetPolicy.key(uri.toString(), SyncTarget.AUDIO), 0L),
         )
@@ -435,7 +438,7 @@ fun PlayerScreen(
     val queueManager = remember {
         engineHolder?.queue ?: PlaybackQueueManager(context, player)
     }
-    var queueRevision by remember { mutableStateOf(0) }
+    var queueRevision by remember { mutableIntStateOf(0) }
     var queueSheetOpen by remember { mutableStateOf(false) }
     // Seek preview thumbnails: extraction runs off the main thread, keyed by the
     // frame index, so dragging cancels the frames it no longer needs.
@@ -450,7 +453,7 @@ fun PlayerScreen(
     }
     var previewFrame by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var equalizerSheetOpen by remember { mutableStateOf(false) }
-    var equalizerRevision by remember { mutableStateOf(0) }
+    var equalizerRevision by remember { mutableIntStateOf(0) }
     var abLabel by remember(uri) { mutableStateOf("Set A") }
     var abEnabled by remember(uri) { mutableStateOf(true) }
     fun abPrefs() = context.getSharedPreferences("sk_player_ab_repeat", Context.MODE_PRIVATE)
@@ -469,9 +472,9 @@ fun PlayerScreen(
             if (encoded != null) putString(key, encoded) else remove(key)
         }
     }
-    var durationMs by remember { mutableStateOf(0L) }
-    var positionMs by remember { mutableStateOf(0L) }
-    var bufferedMs by remember { mutableStateOf(0L) }
+    var durationMs by remember { mutableLongStateOf(0L) }
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var bufferedMs by remember { mutableLongStateOf(0L) }
     var controlsVisible by remember { mutableStateOf(true) }
     val inPip = pipActive
     // The lifecycle observer is registered once, so it must read the *current*
@@ -488,11 +491,11 @@ fun PlayerScreen(
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var moreMenuOpen by remember { mutableStateOf(false) }
     var transportMenuOpen by remember { mutableStateOf(false) }
-    var repeatMode by remember { mutableStateOf(Player.REPEAT_MODE_OFF) }
+    var repeatMode by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
     val currentRepeatMode by rememberUpdatedState(repeatMode)
-    var sleepMinutes by remember { mutableStateOf(0) }
+    var sleepMinutes by remember { mutableIntStateOf(0) }
     var speed by remember {
-        mutableStateOf(restoreSpeed?.let { PlaybackSession.normaliseSpeed(it) } ?: 1f)
+        mutableFloatStateOf(restoreSpeed?.let { PlaybackSession.normaliseSpeed(it) } ?: 1f)
     }
     var aspectMode by remember {
         mutableStateOf(
@@ -508,7 +511,7 @@ fun PlayerScreen(
     }
     var orientationMode by remember { mutableStateOf(loadOrientationMode(context)) }
     var aspectHud by remember { mutableStateOf<String?>(null) }
-    var interactionTick by remember { mutableStateOf(0) }
+    var interactionTick by remember { mutableIntStateOf(0) }
     var showInitHint by remember(uri) { mutableStateOf(false) }
     var immersive by rememberSaveable { mutableStateOf(true) }
     var captureMessage by remember { mutableStateOf<String?>(null) }
@@ -517,8 +520,8 @@ fun PlayerScreen(
         mutableStateOf(restoreSubtitleUri?.let { runCatching { it.toUri() }.getOrNull() })
     }
     var lastLoadedUri by remember { mutableStateOf<String?>(null) }
-    var videoWidth by remember { mutableStateOf(0) }
-    var videoHeight by remember { mutableStateOf(0) }
+    var videoWidth by remember { mutableIntStateOf(0) }
+    var videoHeight by remember { mutableIntStateOf(0) }
     var videoFormat by remember { mutableStateOf<Format?>(null) }
     // 4.0: what this device can actually do with the current stream. Probed off
     // the main thread once per format; purely informational, so the app never
@@ -556,10 +559,10 @@ fun PlayerScreen(
         DecoderStateKind.UNKNOWN -> predictedDecoderLabel
     }
     var audioFormat by remember { mutableStateOf<Format?>(null) }
-    var fileSizeBytes by remember { mutableStateOf(0L) }
+    var fileSizeBytes by remember { mutableLongStateOf(0L) }
     var volumeMuted by remember { mutableStateOf(false) }
     var seekable by remember { mutableStateOf(false) }
-    var sleepRemainingSec by remember { mutableStateOf(0L) }
+    var sleepRemainingSec by remember { mutableLongStateOf(0L) }
 
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current.density
@@ -593,20 +596,20 @@ fun PlayerScreen(
     val effectiveResizeMode = aspectMode.resizeMode()
 
     var dragging by remember { mutableStateOf(false) }
-    var seekPreview by remember { mutableStateOf(0L) }
-    var seekDelta by remember { mutableStateOf(0L) }
+    var seekPreview by remember { mutableLongStateOf(0L) }
+    var seekDelta by remember { mutableLongStateOf(0L) }
 
-    var zoom by remember { mutableStateOf(1f) }
-    var panX by remember { mutableStateOf(0f) }
-    var panY by remember { mutableStateOf(0f) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var panX by remember { mutableFloatStateOf(0f) }
+    var panY by remember { mutableFloatStateOf(0f) }
 
     var locked by rememberSaveable { mutableStateOf(false) }
     var longPressActive by remember { mutableStateOf(false) }
-    var pressState by remember { mutableStateOf(0) }
-    var lastTapTime by remember { mutableStateOf(0L) }
-    var lastTapX by remember { mutableStateOf(0f) }
-    var lastTapY by remember { mutableStateOf(0f) }
-    var lastGestureSeekAt by remember { mutableStateOf(0L) }
+    var pressState by remember { mutableIntStateOf(0) }
+    var lastTapTime by remember { mutableLongStateOf(0L) }
+    var lastTapX by remember { mutableFloatStateOf(0f) }
+    var lastTapY by remember { mutableFloatStateOf(0f) }
+    var lastGestureSeekAt by remember { mutableLongStateOf(0L) }
     var indicator by remember { mutableStateOf<String?>(null) }
     // MX-documented behaviour: tap the elapsed time to switch to remaining.
     var timeLabelMode by rememberSaveable { mutableStateOf(TimeLabelMode.ELAPSED) }
@@ -1226,11 +1229,16 @@ fun PlayerScreen(
 
     // P1-050/P1-051: leaving the app without PiP pauses playback instead of
     // letting audio run on from a closed screen. PiP keeps playing.
+    //
+    // Audit 4.1, session 32: this must not apply when background audio is enabled - that opt-in
+    // exists precisely so playback continues after the screen is gone, and an unconditional pause
+    // here stopped the engine the service had just taken ownership of, so the feature never worked
+    // past the first screen-off. The position is still checkpointed either way.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && !inPipNow) {
-                runCatching { player.pause() }
+            if (event == Lifecycle.Event.ON_STOP) {
+                if (!inPipNow && !useBackgroundEngine) runCatching { player.pause() }
                 savePosition()
             }
             if (event == Lifecycle.Event.ON_PAUSE) {

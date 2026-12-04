@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -91,7 +92,7 @@ class MainActivity : ComponentActivity() {
     private var networkOpen by mutableStateOf(false)
     private var networkInitialUrl by mutableStateOf<String?>(null)
     private var streamUrl by mutableStateOf<String?>(null)
-    private var resumeTick by mutableStateOf(0)
+    private var resumeTick by mutableIntStateOf(0)
     private var playbackActive = false
     private var pipVideoWidth = 0
     private var pipVideoHeight = 0
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
     // the saved instance state and restored after process death.
     private var selectedVideo by mutableStateOf<VideoItem?>(null)
     private var playQueue by mutableStateOf<List<VideoItem>>(emptyList())
-    private var queueIndex by mutableStateOf(-1)
+    private var queueIndex by mutableIntStateOf(-1)
     private var startOverNext by mutableStateOf(false)
 
     // Final release gate (Task 2): everything below is part of the durable

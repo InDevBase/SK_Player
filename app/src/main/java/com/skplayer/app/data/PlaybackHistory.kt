@@ -78,6 +78,16 @@ object PlaybackHistory {
     }
 
     /**
+     * Every resume point at once, loaded from the preference map (audit 4.1, session 32).
+     *
+     * Called off the UI thread by the library; it performs **no** per-URI hashing while reading,
+     * unlike [resumePoint], which the library used to call once per video on the composition
+     * thread.
+     */
+    fun snapshot(context: Context): ResumeLookup =
+        ResumeLookup.fromEntries(prefs(context).all.orEmpty())
+
+    /**
      * R03: a finished video keeps a durable "watched" record instead of being
      * deleted from history. The library needs that record to show the watched
      * mark after a restart, while [shouldResume] still refuses to resume into

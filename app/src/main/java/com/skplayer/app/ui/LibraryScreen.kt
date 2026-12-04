@@ -92,6 +92,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -114,6 +115,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skplayer.app.data.FolderIdentity
+import com.skplayer.app.data.LibraryDerived
 import com.skplayer.app.data.LibraryFailureReason
 import com.skplayer.app.data.LibraryScanException
 import com.skplayer.app.data.HiddenFoldersStore
@@ -170,7 +172,7 @@ fun LibraryScreen(
     var showLegal by remember { mutableStateOf(false) }
     var showClearHistory by remember { mutableStateOf(false) }
     var refreshError by remember { mutableStateOf(false) }
-    var refreshKey by remember { mutableStateOf(0) }
+    var refreshKey by remember { mutableIntStateOf(0) }
     var clipboardLink by remember { mutableStateOf<String?>(null) }
     var clipboardDismissed by rememberSaveable { mutableStateOf(false) }
     // P3-017: list scroll positions survive folder/tab changes.
@@ -296,10 +298,15 @@ fun LibraryScreen(
         }
     }
 
-    val folders = remember(videos) {
-        // One pass over the library: the display name comes from the grouped
-        // bucket, so a 5,000-video library does not rebuild 5,000 keys per folder.
+    // One grouping pass for the whole screen (audit 4.1, session 32). This used to run four
+    // times - folders, previews, new-counts and the open folder's list - which meant four full
+    // passes and four key builds per item on every change of the library.
+    val videosByFolder = remember(videos) {
         videos.groupBy { FolderIdentity.key(it) }
+    }
+
+    val folders = remember(videosByFolder) {
+        videosByFolder
             .map { (key, list) ->
                 val name = list.firstNotNullOfOrNull { video ->
                     video.bucket?.takeIf { it.isNotBlank() }
@@ -317,30 +324,40 @@ fun LibraryScreen(
         folders.firstOrNull { it.key == folder }?.name ?: "Folder"
     }
 
-    val newCutoff = remember { System.currentTimeMillis() - NEW_WINDOW_MS }
-    val newIds = remember(videos, refreshKey) {
-        videos.filter { video ->
-            video.dateAddedMs >= newCutoff &&
-                PlaybackHistory.resumePoint(context, video.uri) == null
-        }.map { it.id }.toSet()
+    // Resume-dependent lists run off the UI thread from a single preference snapshot (audit 4.1,
+    // session 32). The old code called PlaybackHistory.resumePoint() once **per video** inside
+    // remember {}, so a 5,000-video library performed ~10,000 SHA-256 digests and ~15,000
+    // SharedPreferences reads on the composition thread - and the legacy fallback could even write
+    // preferences from there.
+    var derived by remember { mutableStateOf(LibraryDerived(emptySet(), emptyList())) }
+    LaunchedEffect(videos, refreshKey) {
+        derived = withContext(Dispatchers.IO) {
+            LibraryDerived.compute(
+                videos = videos,
+                lookup = PlaybackHistory.snapshot(context),
+                nowMs = System.currentTimeMillis(),
+                newWindowMs = NEW_WINDOW_MS,
+            )
+        }
     }
-    val folderNewCounts = remember(videos, newIds) {
-        videos.filter { it.id in newIds }
-            .groupingBy { FolderIdentity.key(it) }
-            .eachCount()
+    val newIds = derived.newIds
+    val folderNewCounts = remember(videosByFolder, newIds) {
+        if (newIds.isEmpty()) {
+            emptyMap()
+        } else {
+            videosByFolder.mapValues { (_, list) ->
+                list.count { it.id in newIds }
+            }
+        }
     }
 
-    val folderPreviews = remember(videos) {
-        videos.groupBy { FolderIdentity.key(it) }
-            .mapValues { (_, list) -> list.maxByOrNull { it.dateAddedMs } }
+    val folderPreviews = remember(videosByFolder) {
+        videosByFolder.mapValues { (_, list) -> list.maxByOrNull { it.dateAddedMs } }
     }
 
-    val folderVideos = remember(videos, folder, sortMode) {
+    val folderVideos = remember(videosByFolder, folder, sortMode) {
         val selected = folder ?: return@remember emptyList()
-        sortVideos(
-            videos.filter { FolderIdentity.key(it) == selected },
-            sortMode,
-        )
+        sortVideos(videosByFolder[selected].orEmpty(), sortMode)
     }
 
     val searchResults = remember(videos, query, sortMode, hiddenFolders) {
@@ -361,13 +378,12 @@ fun LibraryScreen(
         folders.filter { it.key in hiddenFolders }
     }
 
-    val continueWatching = remember(videos, hiddenFolders, refreshKey) {
+    val continueWatching = remember(derived, hiddenFolders) {
         // BUG10: hidden folders are hidden everywhere, including Continue watching
         // and the playback queue it hands to the player.
-        PlaybackHistory.continueWatching(
-            context,
-            FolderIdentity.visibleVideos(videos, hiddenFolders),
-        )
+        derived.continueWatching.filter { video ->
+            showHidden || FolderIdentity.key(video) !in hiddenFolders
+        }
     }
 
     val showingSearchResults = searchOpen && query.isNotBlank()

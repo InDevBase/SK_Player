@@ -125,8 +125,19 @@ class PlaybackQueueManager(
 
     fun removeAt(index: Int) {
         if (index !in state.items.indices) return
+        val wasCurrent = index == state.index
+        val wasPlaying = runCatching { player.isPlaying }.getOrDefault(false)
         state = PlaylistQueuePolicy.remove(state, index)
         runCatching { player.removeMediaItem(index) }
+        // Removing the item that is playing must not leave a stopped player behind while the queue
+        // says the next item is current. Media3 removes the item without starting its replacement,
+        // so playback is handed over explicitly when it was running.
+        if (wasCurrent && state.items.isNotEmpty()) {
+            runCatching {
+                player.seekTo(state.index, 0L)
+                if (wasPlaying) player.play()
+            }
+        }
         persist()
     }
 
@@ -150,25 +161,46 @@ class PlaybackQueueManager(
         persist()
     }
 
-    /** Next/previous honour the queue policy and the engine's own order. */
-    fun next() {
-        if (player.hasNextMediaItem()) {
-            player.seekToNextMediaItem()
-        } else if (state.repeat == Player.REPEAT_MODE_ALL && player.mediaItemCount > 0) {
-            player.seekTo(0, 0L)
-        }
-        state = PlaylistQueuePolicy.next(state)
-        persist()
-    }
+    /**
+     * Next/previous honour the queue policy and the engine's own order.
+     *
+     * The engine is the single writer of the current index (see [QueueIndexPolicy]): the model is
+     * read back from it after the move. The previous version also ran `PlaylistQueuePolicy.next`,
+     * which advanced the durable index a second time on top of the transition the engine had just
+     * reported - one tap of Next left the saved queue pointing at the item after the one playing.
+     */
+    fun next() = skip(forward = true)
 
-    fun previous() {
-        if (player.hasPreviousMediaItem()) {
-            player.seekToPreviousMediaItem()
-        } else if (state.repeat == Player.REPEAT_MODE_ALL && player.mediaItemCount > 0) {
-            player.seekTo(player.mediaItemCount - 1, 0L)
+    fun previous() = skip(forward = false)
+
+    private fun skip(forward: Boolean) {
+        val index = player.currentMediaItemIndex
+        val size = state.items.size
+        val canMove = QueueIndexPolicy.canMove(
+            repeat = state.repeat,
+            index = index,
+            size = size,
+            hasNextItem = player.hasNextMediaItem(),
+            hasPreviousItem = player.hasPreviousMediaItem(),
+            forward = forward,
+        )
+        if (!canMove) return
+        val moved = runCatching {
+            when {
+                forward && player.hasNextMediaItem() -> player.seekToNextMediaItem()
+                !forward && player.hasPreviousMediaItem() -> player.seekToPreviousMediaItem()
+                else -> player.seekTo(if (forward) 0 else player.mediaItemCount - 1, 0L)
+            }
+            true
+        }.getOrDefault(false)
+        if (!moved) return
+        // Idempotent: if Media3 already reported the transition, this is a no-op; if it has not
+        // dispatched yet, this is what keeps the model equal to what is playing.
+        val after = QueueIndexPolicy.afterMove(state, player.currentMediaItemIndex)
+        if (after != state) {
+            state = after
+            persist()
         }
-        state = PlaylistQueuePolicy.previous(state)
-        persist()
     }
 
     fun saveNow() = persist()

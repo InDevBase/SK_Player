@@ -73,11 +73,20 @@ push_fixture download1.mp4 /sdcard/Download/fixture-download1.mp4
 push_fixture camera1.mp4 /sdcard/DCIM/Camera/fixture-camera1.mp4
 push_fixture broken.mp4 /sdcard/Download/fixture-broken.mp4
 push_fixture fixture.srt /sdcard/Download/fixture.srt
+# Multi-track fixture (Phase 4): two real audio tracks and an embedded SubRip subtitle track, so
+# the deck's Audio track and Subtitles controls open their own sheets instead of the system picker.
+# Generated from ffmpeg's synthetic sources by tools/make_track_fixture.py - no downloaded media.
+if python3 "$(dirname "$0")/make_track_fixture.py" "$TMP/fixture-tracks.mkv" >/dev/null 2>&1; then
+  push_fixture fixture-tracks.mkv /sdcard/Movies/fixture-tracks.mkv
+else
+  echo "  FAILED to generate fixture-tracks.mkv"
+fi
 
 echo "== asking MediaStore to index them"
 for f in /sdcard/Movies/fixture-movie1.mp4 /sdcard/Movies/fixture-movie2.mp4 \
          /sdcard/Movies/fixture-long.mp4 \
-         /sdcard/Download/fixture-download1.mp4 /sdcard/DCIM/Camera/fixture-camera1.mp4; do
+         /sdcard/Download/fixture-download1.mp4 /sdcard/DCIM/Camera/fixture-camera1.mp4 \
+         /sdcard/Movies/fixture-tracks.mkv; do
   "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
     -d "file://$f" >/dev/null 2>&1 || true
 done
