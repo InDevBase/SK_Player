@@ -1,3 +1,1 @@
-player-subtitle-tracks (fixture has no embedded text track; the system picker does not offer the sidecar .srt)
-player-audio-tracks (fixture has a single audio track, so the deck's Audio track control is disabled)
 player-video-clean (deck stayed up during playback; this build keeps its controls visible while a clip is playing)

@@ -63,8 +63,8 @@ Each one was found by publishing the *tree* instead of guessing, and each was fi
 
 | Check | Result |
 |---|---|
-| `testDebugUnitTest` | **319 / 319 PASS** |
-| `lintDebug` | **0 errors / 0 warnings** |
+| `testDebugUnitTest` | **319 / 319 PASS** at the time; **333 / 333** after session 32 |
+| `lintDebug` | **0 errors / 0 warnings** (0 issues of any severity after session 32) |
 | `assembleDebug` / `assembleRelease` / `assembleDebugAndroidTest` | BUILD SUCCESSFUL |
 | CI `android-verify` | run **`47339374350`** on `b0d3f56` → **success** |
 | 16 KB ELF segments | all `PT_LOAD` aligned ≥ 0x4000 |
@@ -82,9 +82,12 @@ animating, a folder order that fits one screen unchanged. Three states are `not-
 reasons (no embedded text track; a single audio track; this build keeps its controls up while
 playing).
 
-**40+ was not reached: 41 was the best single run, 38 is the set delivered with a green build.**
-The difference is not padding: duplicates are refused, and anything that could not be proven is
-named in `unverified.txt` rather than counted as a pass.
+**Session 32 update: 43 verified images** from green run `47403807284` on `026af90` - the 40-image
+target, reached by giving the harness a fixture that actually has tracks
+(`tools/make_track_fixture.py`: two AAC audio tracks and an embedded SubRip track). 47 manifest
+rows, 0 missing, 0 unlisted, 10 unverified with reasons, 1 not-applicable. Earlier rounds stopped
+at 38 with a green build; nothing here is padded, duplicates are refused, and every state that
+could not be proven is named in `unverified.txt` rather than counted as a pass.
 
 ## 13-layer audits
 
@@ -95,19 +98,46 @@ named in `unverified.txt` rather than counted as a pass.
 | 11 | `bbcc24e` | **CLEAN** | 12 PASS + L13 PASS (run `47351269069`) |
 | 12 | `bbcc24e` | **CLEAN** | 12 PASS + L13 PASS (same run) |
 | 13 | `1d13742` | **CLEAN** | 12 PASS + L13 PASS (run `47366579401`, the delivered tree) |
+| 14 | `026af90` | **CLEAN** | 12 PASS + L13 PASS (run `47403807284`) |
+| 15 | `026af90` | **CLEAN** | 12 PASS + L13 PASS (same run) |
 
-**Two consecutive clean rounds: 2/2** — reached twice, on `b0d3f56` (rounds 9–10) and again on
-`bbcc24e` (rounds 11–12), with round 13 repeating it on the delivered tree `1d13742`. Reports: `verification/audit-round-9.md` … `audit-round-12.md`. Earlier
+**Two consecutive clean rounds: 2/2** — reached three times, on `b0d3f56` (rounds 9–10), on
+`bbcc24e` (rounds 11–12), and again on `026af90` (rounds 14–15) after the session-32 fixes. Reports: `verification/audit-round-9.md` … `audit-round-15.md`. Earlier
 rounds (1–8) were not clean and stay on record.
+
+## Session 32 - independent audit of the production sources
+
+Four confirmed defects, each fixed at the cause and pinned by a regression test
+(`QueueIndexPolicyTest`, `LibraryDerivedTest`, 333/333 unit tests):
+
+1. **Q1 (high)** - the durable queue index was advanced twice per skip, because Media3 dispatches
+   `onMediaItemTransition` inside `seekToNextMediaItem()` while the manager also ran
+   `PlaylistQueuePolicy.next()`. One Next tap left the queue one item past what was playing, so a
+   restart or a service reopen resumed the wrong track.
+2. **Q2 (medium)** - removing the playing item moved the model but never started the replacement,
+   leaving a stopped player behind a valid "current" track.
+3. **P1 (high)** - the lifecycle observer paused the engine on `ON_STOP` regardless of the
+   Background audio opt-in, so enabling background audio and leaving the app stopped playback.
+4. **L1 (performance)** - the library did its resume lookups on the composition thread (~2 SHA-256
+   digests and ~3 preference reads per video, with a legacy fallback that could write
+   preferences), and grouped the list four times. One off-thread `ResumeLookup` snapshot and one
+   `LibraryDerived` pass replace it: on 2,000 videos, 90.7 ms of digests became a 17.1 ms snapshot
+   build plus 42.0 ms of lookups, off the main thread, with no preference reads.
+
+Lint's 28 `AutoboxingStateCreation` infos are also gone (the 500 ms ticker and the gesture floats
+used boxed state), so `lintDebug` reports **0 errors, 0 warnings, 0 issues of any severity**.
+
+Audit rounds **14** and **15** are both CLEAN on `026af90` - two consecutive clean rounds on the
+delivered tree.
 
 ## Deliverables
 
 | File | SHA-256 |
 |---|---|
-| `artifacts/4.1/SK-Player-4.1.0-dev-r6-debug.apk` | `3d988a2c2680288c5ff5c1dc012f5600ee67b956bac074c4d313628430866028` |
-| `artifacts/4.1/SK-Player-4.1.0-dev-r6-release-unsigned.apk` | `24acaf223e6630d420a61182941ef5906ea2ae0cad42b0520765c0ebee136961` |
+| `artifacts/4.1/SK-Player-4.1.0-dev-r7-debug.apk` | `b440a76cfbf4e5845154343d16e33bf6252467c241f5c802520bc8ec4c13f507` |
+| `artifacts/4.1/SK-Player-4.1.0-dev-r7-release-unsigned.apk` | `17c388589adf121f1244c6b27b7beac22555303267c32fc1005755bd37f6f23c` |
 
-`artifacts/4.1/SHA256SUMS.txt`, `qa/screenshots-4.1/` (38 PNGs + manifest + unverified + N/A).
+`artifacts/4.1/SHA256SUMS.txt` (verified with `sha256sum -c`), `qa/screenshots-4.1/` (**43** PNGs + manifest + unverified + N/A).
 
 ## Remaining blockers — external, not code
 
@@ -116,9 +146,11 @@ rounds (1–8) were not clean and stay on record.
    install/upgrade over 3.5.1 stay **BLOCKED**.
 2. **Visual inspection is BLOCKED in this environment** (`look_at_image` → HTTP 403). No image is
    ever marked visually PASS; the screenshots are published for the owner to inspect.
-3. **40+ screenshots**: 38 verified with a green build (41 best single run). The remaining states
-   are listed in `unverified.txt` and cannot be reached without a device whose settings sheet fits
-   a 320 dp window and whose fixtures carry embedded subtitle/audio tracks.
+3. **40+ screenshots: reached.** Session 32 produced **43 verified** images with a green build
+   (`47403807284`), after `tools/make_track_fixture.py` gave the harness a file with two audio
+   tracks and an embedded SubRip track. The 10 states still in `unverified.txt` need a device
+   whose settings sheet fits 320 dp, or Media3 exposing a text track for that fixture - it did
+   not on this run, and the subtitle states are recorded rather than padded.
 4. **libass** stays experimental and unpackaged (device rendering + licence review pending).
 5. **BUG18**: no upload keystore for 4.x; the release APK is unsigned on purpose. Owner must back
    up/rotate the 3.5.1 upload key and confirm.

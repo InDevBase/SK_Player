@@ -1,4 +1,4 @@
-# Screenshot evidence — SK Player 4.1
+# Screenshot evidence — SK Player 4.1 (43 verified images)
 
 This directory only holds screenshots that a **real emulator run** produced and that the test
 itself listed in `manifest.txt` after its guard passed.
@@ -35,3 +35,10 @@ kept as unverifiable evidence.
 
 `manifest.txt` (one row per verified capture: file, size, step), `missing.txt` (every step whose
 guard failed), plus the view hierarchies and `qa/logcat-4.1.txt`.
+
+## Counts on the delivered run
+
+Run `47403807284` on `026af90`: **43** verified PNGs in `manifest.txt` (47 rows, one per attempted
+capture), 0 missing, 0 unlisted, 10 unverified with their reasons in `unverified.txt`, 1
+not-applicable in `not-applicable.txt`. The audio-track capture came from the multi-track fixture
+built by `tools/make_track_fixture.py`.

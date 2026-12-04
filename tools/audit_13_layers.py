@@ -46,6 +46,19 @@ def layer_lint() -> None:
         add("L1", "Static analysis (lint)", "FAIL", "no lint report; run lintDebug")
         return
     text = open(path, encoding="utf-8", errors="replace").read()
+    # Lint writes exactly this line when the report is empty, which is the cleanest possible
+    # result and must not read as "unparseable".
+    if "No issues found" in text:
+        issues = 0
+        try:
+            xml = open(os.path.join(ROOT, "app/build/reports/lint-results-debug.xml"),
+                       encoding="utf-8", errors="replace").read()
+            issues = xml.count("<issue ")
+        except OSError:
+            pass
+        add("L1", "Static analysis (lint)", "PASS",
+            f"0 errors, 0 warnings, {issues} issues of any severity")
+        return
     m = re.search(r"(\d+) errors?, (\d+) warnings?", text)
     if not m:
         add("L1", "Static analysis (lint)", "FAIL", "could not parse the lint summary")
