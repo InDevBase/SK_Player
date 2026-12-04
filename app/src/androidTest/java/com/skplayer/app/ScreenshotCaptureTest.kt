@@ -1201,7 +1201,8 @@ class ScreenshotCaptureTest {
             driveCameraFolder()
             driveMoviesFolder()
             backToLibraryRoot("after-library-chapter")
-            driveOrientationLock()
+            // The portrait lock and its restored state belong to their own chapter: the library
+            // chapter must not claim a capture the restored chapter owns.
         }
         writeEvidence()
         assertTrue("library chapter missing or invalid captures: $missing", missing.isEmpty())
