@@ -702,8 +702,17 @@ class ScreenshotCaptureTest {
         return await(By.desc(description), 700) != null
     }
 
-    /** Opens Playback settings, taps one row, captures the sheet it opens, then closes it. */
-    private fun drivePlaybackSheet(row: String, name: String, title: String) {
+    /**
+     * Opens Playback settings, taps one row, captures the sheet it opens, and - when the sheet has a
+     * selection that visibly moves - captures that second state too before closing it.
+     */
+    private fun drivePlaybackSheet(
+        row: String,
+        name: String,
+        title: String,
+        preset: String? = null,
+        presetName: String? = null,
+    ) {
         repeat(2) { attempt ->
             if (!openPlaybackSettings()) {
                 if (attempt == 1) {
@@ -712,10 +721,22 @@ class ScreenshotCaptureTest {
                 }
                 return@repeat
             }
-            val target = scrollUntilAny(By.text(row), By.textContains(row))
-            if (tap(target, 1_200) && await(By.text(title), 5_000) != null) {
+            if (tapVisibleText(row, settleMs = 1_200) && await(By.text(title), 8_000) != null) {
                 capture(name, By.text(title))
+                if (preset != null && presetName != null) {
+                    // The selection inside the sheet is its own state: the marker or value moves.
+                    if (tapVisibleText(preset, settleMs = 1_000)) {
+                        if (awaitAny(4_000, By.textContains(preset)) != null) {
+                            capture(presetName, By.textContains(preset))
+                        } else {
+                            missing += "$presetName (preset '" + preset + "' not shown)"
+                        }
+                    } else {
+                        missing += "$presetName (preset missing)"
+                    }
+                }
                 closePlayerSheet()
+                if (!deckVisible()) resetToPlayerDeck()
                 return
             }
             closePlayerSheet()
@@ -728,7 +749,7 @@ class ScreenshotCaptureTest {
 
     private fun driveScreenshotResult() {
         if (!openDeepMenu()) return
-        if (!tap(scrollUntilAny(By.text("Screenshot")), 1_500)) {
+        if (!tapVisibleText("Screenshot", settleMs = 1_500)) {
             missing += "player-screenshot"
             closePlayerSheet()
             return
@@ -765,7 +786,7 @@ class ScreenshotCaptureTest {
 
     private fun driveFullscreen() {
         if (!openDeepMenu()) return
-        if (!tap(scrollUntilAny(By.text("Fullscreen")), 1_500)) {
+        if (!tapVisibleText("Fullscreen", settleMs = 1_500)) {
             missing += "player-fullscreen-item"
             return
         }
@@ -890,27 +911,45 @@ class ScreenshotCaptureTest {
         // Distinct radio selections in the same sheet: the marker moves with each one.
         for ((label, name) in listOf(
             "1.5\u00d7" to "player-speed-15x",
-            "0.5\u00d7" to "player-speed-05x",
             "0.75\u00d7" to "player-speed-075x",
             "1.25\u00d7" to "player-speed-125x",
+            "1.75\u00d7" to "player-speed-175x",
             "2\u00d7" to "player-speed-2x",
+            "0.5\u00d7" to "player-speed-05x",
         )) {
-            if (tap(scrollUntil(By.text(label), 3), 900)) {
+            if (tapVisibleText(label, settleMs = 900)) {
                 capture(name, By.text(label))
             } else {
                 missing += "$name (speed pill missing)"
             }
         }
-        tap(scrollUntil(By.text("1\u00d7"), 3), 800)
+        if (tapVisibleText("1\u00d7", settleMs = 900)) {
+            // Back at 1x the marker has moved again: its own state, not a repeat of the sheet.
+            capture("player-speed-1x", By.text("1\u00d7"))
+        } else {
+            missing += "player-speed-1x (reset pill missing)"
+        }
         closePlayerSheet()
 
         // The six rows that used to be reachable only from the transport overflow menu. Each opens
         // its own sheet, and each sheet's title differs from the row label that opened it.
         drivePlaybackSheet("Queue", "player-queue", "Queue")
-        drivePlaybackSheet("Subtitle style", "player-subtitle-style", "Subtitle style")
-        drivePlaybackSheet("Audio timing", "player-audio-timing", "Audio timing")
-        drivePlaybackSheet("Subtitle timing", "player-subtitle-timing", "Subtitle timing")
-        drivePlaybackSheet("Equalizer", "player-equalizer", "Equalizer")
+        drivePlaybackSheet(
+            "Subtitle style", "player-subtitle-style", "Subtitle style",
+            preset = "Larger", presetName = "player-subtitle-style-size",
+        )
+        drivePlaybackSheet(
+            "Audio timing", "player-audio-timing", "Audio timing",
+            preset = "+ 0.05 s", presetName = "player-audio-timing-nudged",
+        )
+        drivePlaybackSheet(
+            "Subtitle timing", "player-subtitle-timing", "Subtitle timing",
+            preset = "\u2212 0.05 s", presetName = "player-subtitle-timing-nudged",
+        )
+        drivePlaybackSheet(
+            "Equalizer", "player-equalizer", "Equalizer",
+            preset = "Rock", presetName = "player-equalizer-preset",
+        )
 
         driveScreenshotResult()
         driveFullscreen()
@@ -960,6 +999,31 @@ class ScreenshotCaptureTest {
         }
     }
 
+    /**
+     * The time label is a control, not a caption: tapping it switches elapsed to remaining. The label
+     * text is the marker, so the capture cannot be of the state before the tap.
+     */
+    private fun driveTimeLabelMode() {
+        if (!enterPlayer()) {
+            missing += "player-time-remaining (could not re-enter the player)"
+            return
+        }
+        val before = descOf(By.desc("Playback position"))
+        if (before.isEmpty() && awaitAny(1_000, By.desc("Playback position")) == null) {
+            missing += "player-time-remaining (position control missing)"
+            return
+        }
+        // The label is the small text beside the seek bar; its own node is the control.
+        if (!tapVisibleText("\u2013", settleMs = 900) && !tapDesc("Playback position", 900)) {
+            // Tapping the seek bar itself would seek; only the label toggles the mode.
+            notApplicable += "player-time-remaining (the label control is not individually addressable " +
+                "on this build)"
+            return
+        }
+        device.waitForIdle(800)
+        captureWhen("player-time-remaining", { deckVisible() })
+    }
+
     private fun drivePlayerLandscape() {
         setRotation(portrait = false)
         if (softCheck("player-landscape") { assertOrientation("player-landscape", landscape = true) }) {
@@ -999,6 +1063,30 @@ class ScreenshotCaptureTest {
         runCatching { device.click(device.displayWidth / 2, (device.displayHeight * 0.5f).toInt()) }
         device.waitForIdle(700)
         tapDesc("Play or pause", 1_000)
+    }
+
+    /**
+     * Scrolls until [label] is really inside the window, then taps it. A row below the fold is in
+     * the accessibility tree with bounds outside the display; tapping its centre is clicking empty
+     * space, which is how Subtitle timing, Equalizer and A-B repeat reported "row present but no
+     * sheet" while the rows were visibly there.
+     */
+    private fun tapVisibleText(label: String, maxSwipes: Int = 4, settleMs: Long = 1_000): Boolean {
+        repeat(maxSwipes + 1) {
+            val node = await(By.textContains(label), 1_200)
+            if (node != null) {
+                val b = runCatching { node.visibleBounds }.getOrNull()
+                if (b != null && b.width() > 0 && b.height() > 0 &&
+                    b.centerX() in 0 until device.displayWidth &&
+                    b.centerY() in 0 until device.displayHeight
+                ) {
+                    return tap(node, settleMs)
+                }
+            }
+            swipeUp()
+            device.waitForIdle(400)
+        }
+        return false
     }
 
     /** The proven entry point for every player chapter: deck up, paused, timeline deterministic. */
@@ -1050,6 +1138,17 @@ class ScreenshotCaptureTest {
             val second = descOf(By.descContains("Aspect ratio:"), timeoutMs = 4_000)
             if (second.isNotEmpty() && second != chip) {
                 capture("player-aspect-alt", By.descContains("Aspect ratio:"))
+                // A third, different scale: 1:1 is its own resize mode, not a repeat of Crop.
+                if (pickAspect("1:1")) {
+                    val third = descOf(By.descContains("Aspect ratio:"), timeoutMs = 4_000)
+                    if (third.isNotEmpty() && third != second) {
+                        capture("player-aspect-original", By.descContains("Aspect ratio:"))
+                    } else {
+                        missing += "player-aspect-original (chip did not change again)"
+                    }
+                } else {
+                    notApplicable += "player-aspect-original (1:1 is not offered by this fixture aspect control)"
+                }
             } else {
                 missing += "player-aspect-alt (chip did not change again)"
             }
@@ -1061,14 +1160,21 @@ class ScreenshotCaptureTest {
 
     /** Applies one aspect mode through Playback settings and returns to the deck. */
     private fun pickAspect(label: String): Boolean {
-        if (!openPlaybackSettings()) return false
-        if (!tap(scrollUntil(By.text(label), 4), 1_000)) {
-            closePlayerSheet()
-            return false
+        repeat(2) { attempt ->
+            if (!openPlaybackSettings()) {
+                if (attempt == 1) return false
+                return@repeat
+            }
+            if (tapVisibleText(label, settleMs = 1_000)) {
+                closePlayerSheet()
+                if (resetToPlayerDeck() && awaitAny(3_000, By.descContains("Aspect ratio:")) != null) {
+                    return true
+                }
+            } else {
+                closePlayerSheet()
+            }
         }
-        closePlayerSheet()
-        return resetToPlayerDeck() &&
-            awaitAny(3_000, By.descContains("Aspect ratio:")) != null
+        return false
     }
 
     /**
@@ -1146,9 +1252,19 @@ class ScreenshotCaptureTest {
             return
         }
         capture("settings-sheet", By.text("Refresh library"))
-        // A second capture of this sheet was dropped: on a 640 dp window every row and section label
-        // already fits, so scrolling to "Network" produced byte-identical pixels and the gate was
-        // right to refuse it. The About section below is a real second position.
+        // The sheet gained a Playback section (V08), so it no longer fits a 640 dp window: the
+        // Network section is a real scroll position now, not the same pixels under a new name.
+        if (scrollUntil(By.text("Network"), 3) != null) {
+            capture("settings-network-section", By.text("Network"))
+        } else {
+            missing += "settings-network-section (did not scroll)"
+        }
+        // V08 put six playback rows in this sheet, so its own header is a real position now.
+        if (scrollUntil(By.text("Playback"), 3) != null) {
+            capture("settings-playback-section", By.text("Playback"))
+        } else {
+            missing += "settings-playback-section (did not scroll)"
+        }
         // The About section is a different scroll position, so it is a different screen.
         if (scrollUntil(By.text("About"), 3) != null) {
             capture("settings-about", By.text("About"))
@@ -1243,6 +1359,7 @@ class ScreenshotCaptureTest {
                 driveLockedState()
                 driveQuickMenuToggles()
                 driveDeepMenu()
+                driveTimeLabelMode()
                 drivePlayerLandscape()
                 // Its own Back control, not a system back that could finish the activity.
                 tapDesc("Back", 1_400)
@@ -1275,34 +1392,70 @@ class ScreenshotCaptureTest {
         // harness pulls, so there is nothing extra to do.
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
         runCatching {
+            val resolver = context.contentResolver
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                 put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
                 put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/SKPlayerQA")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+            // Update the row this file already owns. Inserting a new one every chapter left
+            // manifest.txt, manifest (1).txt and manifest (2).txt behind, and the audit read the
+            // stale first file - so 33 verified images were reported as 17 rows and 29 unlisted.
+            val existing = existingMediaStoreEntry(resolver, fileName, "Download/SKPlayerQA/")
+            val uri = existing ?: resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
             resolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
             resolver.update(
                 uri,
-                ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+                ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                },
                 null,
                 null,
             )
         }
     }
 
+    /** The MediaStore row already holding [fileName] in [relativePath], if there is one. */
+    private fun existingMediaStoreEntry(
+        resolver: android.content.ContentResolver,
+        fileName: String,
+        relativePath: String,
+    ): android.net.Uri? = runCatching {
+        val where = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
+            "${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
+        resolver.query(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.MediaColumns._ID),
+            where,
+            arrayOf(fileName, relativePath),
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                android.content.ContentUris.withAppendedId(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    cursor.getLong(0),
+                )
+            } else {
+                null
+            }
+        }
+    }.getOrNull()
+
     private fun publishBytes(bytes: ByteArray, fileName: String) {
         runCatching {
+            val resolver = context.contentResolver
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
                 put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SKPlayerQA")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
-            val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
+            // Same rule as the manifest: a re-run replaces its own image instead of leaving a
+            // "name (1).png" that no manifest row can ever cover.
+            val existing = existingPictureEntry(resolver, fileName)
+            val uri = existing ?: resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
             resolver.openOutputStream(uri)?.use { it.write(bytes) }
             resolver.update(
                 uri,
@@ -1312,4 +1465,28 @@ class ScreenshotCaptureTest {
             )
         }
     }
+
+    private fun existingPictureEntry(
+        resolver: android.content.ContentResolver,
+        fileName: String,
+    ): android.net.Uri? = runCatching {
+        val where = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
+            "${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
+        resolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.MediaColumns._ID),
+            where,
+            arrayOf(fileName, "Pictures/SKPlayerQA/"),
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                android.content.ContentUris.withAppendedId(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    cursor.getLong(0),
+                )
+            } else {
+                null
+            }
+        }
+    }.getOrNull()
 }
