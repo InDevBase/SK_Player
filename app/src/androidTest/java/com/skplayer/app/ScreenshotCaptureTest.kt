@@ -734,7 +734,11 @@ class ScreenshotCaptureTest {
             return
         }
 
-        if (tapDesc("Audio track", 1_500) && awaitAny(5_000, By.textContains("English"), By.text("Auto")) != null) {
+        // The deck names the control "Audio tracks (2)" when a file really has two - matching the
+        // exact string would fail on the very fixture this chapter exists for.
+        if (tap(await(By.descContains("Audio track"), 4_000), 1_500) &&
+            awaitAny(5_000, By.textContains("English"), By.text("Auto"), By.textContains("Tamil")) != null
+        ) {
             capture(
                 "player-audio-tracks", By.textContains("English"),
                 duplicateNote = "the audio track sheet was reached but the frame repeated another " +
