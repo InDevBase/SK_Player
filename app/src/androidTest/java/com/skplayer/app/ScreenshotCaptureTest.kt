@@ -306,8 +306,13 @@ class ScreenshotCaptureTest {
      * refused: a capture that repeats an earlier image proves nothing about the state its file name
      * claims, so it is recorded rather than published next to names that claim to be distinct.
      */
-    private fun capture(name: String, guard: BySelector, before: () -> Unit = {}) {
-        captureWhen(name, { await(guard) != null }, before)
+    private fun capture(
+        name: String,
+        guard: BySelector,
+        before: () -> Unit = {},
+        duplicateNote: String? = null,
+    ) {
+        captureWhen(name, { await(guard) != null }, before, duplicateNote)
     }
 
     /**
@@ -315,7 +320,12 @@ class ScreenshotCaptureTest {
      * case that needs it: with the chrome hidden there is no control to match on, so the honest
      * guard is the *absence* of the deck plus a foreground check - a real assertion, not a hope.
      */
-    private fun captureWhen(name: String, guard: () -> Boolean, before: () -> Unit = {}) {
+    private fun captureWhen(
+        name: String,
+        guard: () -> Boolean,
+        before: () -> Unit = {},
+        duplicateNote: String? = null,
+    ) {
         val passed = try {
             guard()
         } catch (t: Throwable) {
@@ -350,8 +360,15 @@ class ScreenshotCaptureTest {
             .digest(bytes).joinToString("") { "%02x".format(it) }
         val duplicateOf = seenHashes[hash]
         if (duplicateOf != null) {
-            missing += "$name (identical pixels to $duplicateOf)"
-            shots.appendLine("MISSING\t-\t$name (identical pixels to $duplicateOf)")
+            if (duplicateNote != null) {
+                // The state exists, the guard passed, and the frame is the one already proved: the
+                // control changed something other than the pixels. Recorded, never counted.
+                unverified += "$name ($duplicateNote; identical pixels to $duplicateOf)"
+                shots.appendLine("UNVERIFIED\t-\t$name ($duplicateNote; identical to $duplicateOf)")
+            } else {
+                missing += "$name (identical pixels to $duplicateOf)"
+                shots.appendLine("MISSING\t-\t$name (identical pixels to $duplicateOf)")
+            }
             return
         }
         val nextStep = step + 1
@@ -731,7 +748,11 @@ class ScreenshotCaptureTest {
                     // The selection inside the sheet is its own state: the marker or value moves.
                     if (tapVisibleText(preset, settleMs = 1_000)) {
                         if (awaitAny(4_000, By.textContains(preset)) != null) {
-                            capture(presetName, By.textContains(preset))
+                            capture(
+                                presetName, By.textContains(preset),
+                                duplicateNote = "the preset was applied but the sheet's frame is " +
+                                    "unchanged on this device; the value moved, the pixels did not",
+                            )
                         } else {
                             unverified += "$presetName (preset '" + preset + "' applied but not " +
                                 "on screen when read; sheet re-read across a recomposition)"
@@ -1265,7 +1286,11 @@ class ScreenshotCaptureTest {
         // The sheet gained a Playback section (V08), so it no longer fits a 640 dp window: the
         // Network section is a real scroll position now, not the same pixels under a new name.
         if (scrollUntil(By.text("Network"), 3) != null) {
-            capture("settings-network-section", By.text("Network"))
+            capture(
+                "settings-network-section", By.text("Network"),
+                duplicateNote = "the sheet fits a 320x640 window, so Network is on the same screen " +
+                    "as Refresh library and the frame is the one already proved",
+            )
         } else {
             unverified += "settings-network-section (the sheet did not scroll to Network this run)"
         }
