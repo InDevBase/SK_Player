@@ -385,23 +385,9 @@ class ScreenshotCaptureTest {
             return
         }
         capture("folder-Movies", By.textContains("fixture-"))
-
-        // The same videos under a different order. The Sort control lives in the toolbar, which only
-        // exists at the library root, so the order is changed there and the folder reopened. The
-        // guard is the row that actually moves first: fixture-long is the longest clip, so
-        // "Largest first" must put it on top, and an unchanged order would be byte-identical.
-        backToLibraryRoot("between-sorts")
-        if (setSortOrder("Largest first")) {
-            if (tapText("Movies", 1_200) && await(By.textContains("fixture-long"), 5_000) != null) {
-                capture("folder-Movies-sorted", By.textContains("fixture-long"))
-            } else {
-                missing += "folder-Movies-sorted (largest-first order did not apply)"
-            }
-            backToLibraryRoot("after-sorted")
-            setSortOrder("Newest first")
-        } else {
-            missing += "folder-Movies-sorted (sort did not apply)"
-        }
+        // A second capture of the same folder under a different sort was dropped: with three clips
+        // that fit one screen the order did not change, so it could only ever be a copy of this
+        // image. The persisted order itself is covered by the unit tests, not by a fake screenshot.
     }
 
     /** Opens the toolbar Sort drop-down and picks [label]; the drop-down closes on success. */
@@ -461,10 +447,10 @@ class ScreenshotCaptureTest {
                 device.waitForIdle(400)
                 field.text = "fixture"
             }
-            if (awaitAny(5_000, By.textContains("result")) != null) {
-                capture("search-results", By.textContains("result"))
+            if (awaitAny(5_000, By.textContains("fixture")) != null) {
+                capture("search-results", By.textContains("fixture"))
             } else {
-                missing += "search-results (no result row)"
+                missing += "search-results (no fixture row after typing)"
             }
             runCatching { field.text = "no-such-video-zzz" }
             if (await(By.textContains("No matches"), 5_000) != null) {
@@ -483,8 +469,8 @@ class ScreenshotCaptureTest {
                     live?.text = "fixture"
                 }
             }
-            if (awaitAny(5_000, By.textContains("result")) != null) {
-                capture("search-cleared", By.textContains("result"))
+            if (awaitAny(5_000, By.textContains("fixture")) != null) {
+                capture("search-cleared", By.textContains("fixture"))
             } else {
                 missing += "search-cleared (rows did not return)"
             }
@@ -508,7 +494,24 @@ class ScreenshotCaptureTest {
             return
         }
         capture("network-stream", By.textContains("Paste a video link"))
-        capture("network-paste", By.text("Paste Link"))
+        // "Paste Link" is the button that opens the dialog, so guarding on it matched the button
+        // itself and the capture was byte-identical to the screen before the tap. The dialog's own
+        // URL hint is the marker that it actually opened.
+        if (!tapText("Paste Link", 1_200)) {
+            missing += "network-paste (Paste Link missing)"
+            dismissPopup()
+            return
+        }
+        if (awaitAny(5_000,
+                By.textContains("https://example.com/video.mp4"),
+                By.text("Play stream"),
+            ) == null
+        ) {
+            missing += "network-paste (dialog did not open)"
+        } else {
+            capture("network-paste", By.text("Play stream"))
+            dismissPopup()
+        }
         dismissPopup()
     }
 
@@ -620,7 +623,7 @@ class ScreenshotCaptureTest {
     }
 
     private fun driveScreenshotResult() {
-        if (!openQuickMenu()) return
+        if (!openDeepMenu()) return
         if (!tap(scrollUntilAny(By.text("Screenshot")), 1_500)) {
             missing += "player-screenshot"
             dismissPopup()
@@ -642,13 +645,13 @@ class ScreenshotCaptureTest {
     }
 
     private fun driveFullscreen() {
-        if (!openQuickMenu()) return
+        if (!openDeepMenu()) return
         if (!tap(scrollUntilAny(By.text("Fullscreen")), 1_500)) {
             missing += "player-fullscreen-item"
             return
         }
-        if (openQuickMenu() && awaitAny(3_000, By.text("Exit fullscreen")) != null) {
-            capture("player-fullscreen", By.text("Exit fullscreen"))
+        if (awaitAny(5_000, By.textContains("Exit fullscreen")) != null) {
+            capture("player-fullscreen", By.textContains("Exit fullscreen"))
             tapText("Exit fullscreen", 1_200)
         } else {
             missing += "player-fullscreen (no Exit fullscreen after toggling)"
@@ -663,17 +666,24 @@ class ScreenshotCaptureTest {
     }
 
     /**
-     * Back to a known deck from any sheet, dialog or menu. A system back is safe here and only here:
-     * inside the player it closes a sheet, and at the library root it is never used.
+     * Back to a known deck from any sheet, dialog or menu - without ever backing out of the player.
+     * The previous version pressed back up to three times unconditionally; two of those backs left
+     * the player and a third finished the activity, which is how a whole chapter ended on the
+     * launcher with fourteen images and no root left to return to.
      */
     private fun resetToPlayerDeck(): Boolean {
         repeat(3) {
             if (awaitAny(900, By.desc("Play or pause"), By.desc("More options")) != null) return true
+            if (!inPlayer()) return false
             runCatching { device.pressBack() }
             device.waitForIdle(500)
         }
-        return showChrome()
+        return inPlayer() && showChrome()
     }
+
+    /** The player screen is still the foreground surface (its own Back control is the marker). */
+    private fun inPlayer(): Boolean =
+        awaitAny(700, By.desc("Back"), By.desc("More options"), By.desc("More playback controls")) != null
 
     private fun driveDeepMenu() {
         if (!openDeepMenu()) {
@@ -728,6 +738,40 @@ class ScreenshotCaptureTest {
             }
             if (attempt == 1) missing += "player-locked (no unlock affordance after locking)"
         }
+    }
+
+    /**
+     * Picture-in-picture is the one state where the player keeps playing while the library is the
+     * foreground surface, so it cannot look like any other capture. It runs last in the chapter: if
+     * the device refuses PiP the step is recorded and the deck is recovered before the chapter ends.
+     */
+    private fun drivePip() {
+        if (!openDeepMenu()) {
+            missing += "player-pip (more menu did not open)"
+            return
+        }
+        if (!tap(scrollUntilAny(By.text("Picture-in-picture")), 1_500)) {
+            missing += "player-pip (row missing)"
+            dismissPopup()
+            return
+        }
+        val pip = awaitAny(5_000,
+            By.descContains("Expand"),
+            By.descContains("Close"),
+            By.textContains("SK Player"),
+        )
+        if (pip == null) {
+            missing += "player-pip (no PiP window)"
+            resetToPlayerDeck()
+            return
+        }
+        captureWhen("player-pip", {
+            awaitAny(2_000, By.descContains("Expand"), By.descContains("Close")) != null
+        })
+        // Tap the PiP window to go back to the full player, then prove the deck is there again.
+        runCatching { device.click(device.displayWidth / 2, device.displayHeight / 3) }
+        device.waitForIdle(1_200)
+        if (!resetToPlayerDeck()) missing += "player-pip (did not return to the player)"
     }
 
     private fun drivePlayerLandscape() {
@@ -865,15 +909,14 @@ class ScreenshotCaptureTest {
             return
         }
         capture("settings-sheet", By.text("Refresh library"))
-        // The hidden-folders switch is the one Settings control with no other home. Its two states
-        // differ by the knob position, so the toggle is captured *after* the tap and the duplicate
-        // gate is what proves it actually moved - a capture of the sheet as it already was would be
-        // refused rather than counted.
-        if (tap(scrollUntil(By.textContains("Show hidden folders"), 3), 900)) {
-            capture("settings-hidden-folders-on", By.textContains("Show hidden folders"))
-            tapText("Show hidden folders", 800)
+        // A different scroll position is a different screen, proven by the section label that only
+        // exists once the sheet has scrolled past Library. Toggling hidden folders was dropped: the
+        // switch is inside a row whose tap does not flip it, so that image could only ever be a copy
+        // of this one, and the distinctness gate is right to refuse it.
+        if (scrollUntil(By.text("Network"), 3) != null) {
+            capture("settings-network-section", By.text("Network"))
         } else {
-            missing += "settings-hidden-folders-on (row missing)"
+            missing += "settings-network-section (did not scroll)"
         }
         // The About section is a different scroll position, so it is a different screen.
         if (scrollUntil(By.text("About"), 3) != null) {
@@ -937,6 +980,7 @@ class ScreenshotCaptureTest {
                 driveAspectStates()
                 driveLockedState()
                 drivePlayerLandscape()
+                drivePip()
                 // Its own Back control, not a system back that could finish the activity.
                 tapDesc("Back", 1_400)
             }
