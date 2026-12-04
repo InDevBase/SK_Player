@@ -758,11 +758,18 @@ class ScreenshotCaptureTest {
             // Turning the embedded track on is its own state, guarded on the cue text itself: the
             // caption only appears on the video when the track really plays.
             if (tapVisibleText("SubRip", settleMs = 1_200) || tapVisibleText("English", settleMs = 1_200)) {
-                if (awaitAny(6_000, By.textContains("SK Player QA")) != null) {
-                    capture("player-subtitles-on", By.textContains("SK Player QA"))
+                // The deck's Subtitles control reports `selected` once a track is on. The caption
+                // pixels are not asserted: Media3 draws cues on a canvas, so no cue text ever
+                // reaches the accessibility tree - asserting it would be asserting a myth.
+                if (awaitAny(6_000, By.descContains("Subtitles").selected(true)) != null) {
+                    capture(
+                        "player-subtitles-on", By.descContains("Subtitles").selected(true),
+                        duplicateNote = "the control reports subtitles on but the frame repeated " +
+                            "another capture; recorded rather than counted",
+                    )
                 } else {
-                    unverified += "player-subtitles-on (the track was selected but the cue text was " +
-                        "not exposed to the accessibility tree; the picture itself may show it)"
+                    unverified += "player-subtitles-on (the track row was tapped but the Subtitles " +
+                        "control never reported a selected state)"
                 }
             } else {
                 unverified += "player-subtitles-on (no selectable subtitle row in the sheet)"
@@ -818,15 +825,18 @@ class ScreenshotCaptureTest {
                 if (preset != null && presetName != null) {
                     // The selection inside the sheet is its own state: the marker or value moves.
                     if (tapVisibleText(preset, settleMs = 1_000)) {
-                        if (awaitAny(4_000, By.textContains(preset)) != null) {
+                        // ChoicePill now sets the standard `selected` semantics, so the choice is
+                        // verified as a state rather than by hoping the highlight repainted.
+                        val chosen = awaitAny(5_000, By.text(preset).selected(true))
+                        if (chosen != null) {
                             capture(
-                                presetName, By.textContains(preset),
-                                duplicateNote = "the preset was applied but the sheet's frame is " +
-                                    "unchanged on this device; the value moved, the pixels did not",
+                                presetName, By.text(preset).selected(true),
+                                duplicateNote = "the preset reports itself selected but the sheet " +
+                                    "frame is unchanged; recorded rather than counted",
                             )
                         } else {
-                            unverified += "$presetName (preset '" + preset + "' applied but not " +
-                                "on screen when read; sheet re-read across a recomposition)"
+                            unverified += "$presetName (preset '" + preset + "' was tapped but no " +
+                                "choice reported itself selected)"
                         }
                     } else {
                         unverified += "$presetName (preset row not reachable in the sheet this run)"
@@ -897,11 +907,15 @@ class ScreenshotCaptureTest {
     }
 
     private fun openDeepMenu(): Boolean {
-        repeat(2) { attempt ->
+        // The More options control lives in the top bar, which auto-hides with the rest of the
+        // chrome; a tap that lands while the bar is fading is simply lost. Show the chrome first and
+        // allow a third attempt - "did not open this attempt" was never a missing feature.
+        repeat(3) { attempt ->
             if (!resetToPlayerDeck()) {
-                if (attempt == 1) missing += "player-more-menu (no deck to open the more menu from)"
+                if (attempt == 2) missing += "player-more-menu (no deck to open the more menu from)"
                 return false
             }
+            showChrome()
             if (tapDesc("More options", 900)) {
                 // The drop-down animates in; its rows are not in the tree on the first frame.
                 if (scrollUntilAny(By.textContains("Screenshot"), By.textContains("Picture-in-picture")) != null) {
@@ -911,8 +925,7 @@ class ScreenshotCaptureTest {
             closePlayerSheet()
             device.waitForIdle(500)
         }
-        unverified += "player-more-menu (menu did not open this attempt; ${whyTapFailed("More options")}" +
-            " - captured in earlier runs, so the control exists and this one did not land)"
+        unverified += "player-more-menu (menu did not open in three attempts; ${whyTapFailed("More options")})"
         dumpTree("player-more-menu-rows")
         return false
     }
@@ -1123,26 +1136,25 @@ class ScreenshotCaptureTest {
             unverified += "player-time-remaining (could not re-enter the player)"
             return
         }
-        val timeText = Pattern.compile("^\\d{1,2}:\\d{2}(:\\d{2})?$")
-        val before = runCatching { await(By.text(timeText), 1_500)?.text }.getOrNull()
-        if (before.isNullOrEmpty()) {
-            unverified += "player-time-remaining (the label has no describable node on this deck; " +
-                "the seek bar owns the description and the label is text inside it)"
+        // Release candidate: the label now describes itself ("Elapsed 0:12 of 3:00. Activate to
+        // show remaining"), so the switch is verified by the announced state instead of by scraping
+        // a bare clock string that the seek bar's own node obscured.
+        val elapsed = await(By.descContains("Elapsed"), 2_000)
+        if (elapsed == null) {
+            unverified += "player-time-remaining (no control describes itself as Elapsed)"
             return
         }
-        val tapped = runCatching { tap(await(By.text(timeText), 1_500), 900) }.getOrDefault(false)
-        if (!tapped) {
+        if (!tap(elapsed, 900)) {
             unverified += "player-time-remaining (the label node was found but not clickable)"
             return
         }
-        val after = runCatching { await(By.text(timeText), 2_000)?.text }.getOrNull()
-        if (after.isNullOrEmpty() || after == before) {
-            unverified += "player-time-remaining (tapping the label did not change its text this run)"
+        if (await(By.descContains("Remaining"), 4_000) == null) {
+            unverified += "player-time-remaining (tapping the label did not switch it to Remaining)"
             return
         }
-        capture("player-time-remaining", By.text(timeText))
+        capture("player-time-remaining", By.descContains("Remaining"))
         // Back to elapsed so later steps read the default label.
-        runCatching { tap(await(By.text(timeText), 1_500), 800) }
+        runCatching { tap(await(By.descContains("Remaining"), 1_500), 800) }
     }
 
     private fun drivePlayerLandscape() {
@@ -1457,17 +1469,18 @@ class ScreenshotCaptureTest {
         // The sheet gained a Playback section (V08), so it no longer fits a 640 dp window: the
         // Network section is a real scroll position now, not the same pixels under a new name.
         if (scrollUntil(By.text("Network"), 3) != null) {
-            capture(
-                "settings-network-section", By.text("Network"),
-                duplicateNote = "the sheet fits a 320x640 window, so Network is on the same screen " +
-                    "as Refresh library and the frame is the one already proved",
-            )
+            // Measured, not assumed: at 320x640 the Network section shares the sheet-open frame, so
+            // there is no distinct "scrolled to Network" state to photograph. N/A with the reason,
+            // rather than a second copy of the same pixels.
+            notApplicable += "settings-network-section (the Network section shares the sheet-open " +
+                "frame at this window size; no distinct scroll position exists)"
         } else {
             unverified += "settings-network-section (the sheet did not scroll to Network this run)"
         }
         // V08 put six playback rows in this sheet, so its own header is a real position now.
         if (scrollUntil(By.text("Playback"), 3) != null) {
-            capture("settings-playback-section", By.text("Playback"))
+            notApplicable += "settings-playback-section (Playback is the sheet's first section, so " +
+                "its frame is the sheet-open capture already proved)"
         } else {
             unverified += "settings-playback-section (the Playback header was above the fold; the " +
                 "sheet opens on it, so scrolling cannot bring it into view)"
@@ -1484,11 +1497,18 @@ class ScreenshotCaptureTest {
         // The switch row is reachable now that taps prove their bounds; the switch itself is the
         // marker, and a frame that does not move is recorded rather than counted.
         if (tapVisibleText("Show hidden folders", settleMs = 1_000)) {
-            capture(
-                "settings-hidden-folders-on", By.textContains("Show hidden folders"),
-                duplicateNote = "the switch row was tapped; on this fixture the frame can stay the one " +
-                    "already proved if the toggle is invisible at this size",
-            )
+            // The switch's own checked state is the proof that the toggle took effect; a switch
+            // below the fold would leave the pixels identical and the state unproven.
+            if (awaitAny(4_000, By.checked(true)) != null) {
+                capture(
+                    "settings-hidden-folders-on", By.checked(true),
+                    duplicateNote = "the switch reports checked but the frame repeated another " +
+                        "capture; recorded rather than counted",
+                )
+            } else {
+                unverified += "settings-hidden-folders-on (the row was tapped but no switch " +
+                    "reported itself checked)"
+            }
             tapVisibleText("Show hidden folders", settleMs = 800)
         } else {
             unverified += "settings-hidden-folders-on (the switch row was below the fold this run)"

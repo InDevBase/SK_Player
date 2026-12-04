@@ -9,6 +9,7 @@ import com.skplayer.app.ui.showsCentrePlay
 import com.skplayer.app.ui.TimeLabelMode
 import com.skplayer.app.ui.codecShortName
 import com.skplayer.app.ui.formatTimeLabel
+import com.skplayer.app.ui.timeLabelDescription
 import com.skplayer.app.ui.nextRepeatIndex
 import com.skplayer.app.ui.pipRatio
 import com.skplayer.app.ui.playWhenReadyFor
@@ -247,5 +248,31 @@ class PlaybackPolicyTest {
         assertEquals("00:42", formatTimeLabel(TimeLabelMode.REMAINING, 42_000L, 0L))
         // Negative or garbage positions are clamped.
         assertEquals("00:00", formatTimeLabel(TimeLabelMode.ELAPSED, -5_000L, 600_000L))
+    }
+
+    // ---- release candidate: the label describes itself to a screen reader ----
+
+    @Test
+    fun theTimeLabelDescribesItsModeAndWhatActivatingItDoes() {
+        assertEquals(
+            "Elapsed 05:00 of 10:00. Activate to show remaining",
+            timeLabelDescription(TimeLabelMode.ELAPSED, 300_000L, 600_000L),
+        )
+        assertEquals(
+            "Remaining 05:00 of 10:00. Activate to show elapsed",
+            timeLabelDescription(TimeLabelMode.REMAINING, 300_000L, 600_000L),
+        )
+    }
+
+    @Test
+    fun theDescriptionStaysHonestWhenTheLengthIsUnknown() {
+        assertEquals(
+            "Elapsed 00:42. Playback length unknown",
+            timeLabelDescription(TimeLabelMode.REMAINING, 42_000L, 0L),
+        )
+        assertEquals(
+            "Remaining 00:00 of 10:00. Activate to show elapsed",
+            timeLabelDescription(TimeLabelMode.REMAINING, 700_000L, 600_000L),
+        )
     }
 }

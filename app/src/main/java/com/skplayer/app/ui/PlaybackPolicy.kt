@@ -19,6 +19,29 @@ fun formatTimeLabel(mode: TimeLabelMode, positionMs: Long, durationMs: Long): St
 
 
 /**
+ * The spoken form of the time label (release candidate, session 33).
+ *
+ * The label is a control: a tap switches elapsed to remaining. A screen reader that only heard
+ * "0:12" had no way to know that, and neither could the QA run, so the label now describes both
+ * the state it is in and what activating it does.
+ */
+fun timeLabelDescription(
+    mode: TimeLabelMode,
+    positionMs: Long,
+    durationMs: Long,
+): String {
+    val elapsed = formatDuration(positionMs.coerceAtLeast(0L))
+    if (durationMs <= 0L) return "Elapsed $elapsed. Playback length unknown"
+    val total = formatDuration(durationMs)
+    return if (mode == TimeLabelMode.REMAINING) {
+        val remaining = formatDuration((durationMs - positionMs.coerceAtLeast(0L)).coerceAtLeast(0L))
+        "Remaining $remaining of $total. Activate to show elapsed"
+    } else {
+        "Elapsed $elapsed of $total. Activate to show remaining"
+    }
+}
+
+/**
  * Short, human codec name for the header chip (P2: "decoder indicator where
  * supported"). Returns null when there is nothing useful to show, so the chip
  * never appears empty.

@@ -168,6 +168,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -2347,10 +2348,18 @@ fun PlayerScreen(
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum",
                         ),
-                        // A 48dp-tall hit area around a small label.
+                        // A 48dp-tall hit area around a small label. The label is a control, so
+                        // it also says what it is and what activating it does (release candidate).
                         modifier = Modifier
                             .width(64.dp)
                             .heightIn(min = 48.dp)
+                            .semantics {
+                                contentDescription = timeLabelDescription(
+                                    timeLabelMode,
+                                    shownMs,
+                                    durationMs,
+                                )
+                            }
                             .clickable(role = Role.Button) {
                                 timeLabelMode =
                                     if (timeLabelMode == TimeLabelMode.ELAPSED) {
@@ -3341,6 +3350,9 @@ private fun PlayerIconButton(
             .background(if (active) AccentDeep else Color(0x400B1626))
             .semantics {
                 // P2-030: expose active/disabled state, never colour alone.
+                // Release candidate: `selected` is the standard semantics for a toggle, and it is
+                // the only form an accessibility client (or the QA harness) can read back.
+                this.selected = active
                 if (active) stateDescription = "On"
                 if (!enabled) disabled()
             }
@@ -4295,7 +4307,10 @@ private fun ChoicePill(
                 if (selected) Color.Transparent else GlassBorder,
                 RoundedCornerShape(50),
             )
-            .semantics { stateDescription = if (selected) "Selected" else "Not selected" }
+            .semantics {
+                this.selected = selected
+                stateDescription = if (selected) "Selected" else "Not selected"
+            }
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
