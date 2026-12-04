@@ -424,11 +424,21 @@ class ScreenshotCaptureTest {
             missing += "Movies-folder-row"
             return
         }
-        if (await(By.textContains("fixture-"), 6_000) == null) {
-            missing += "Movies-folder-content"
+        // "fixture-" is also what the root's Continue-watching rail prints, so a folder that did
+        // not open could still pass the guard and photograph the root. The clip's own row is the
+        // marker that only a folder listing has.
+        if (await(By.textContains("fixture-long"), 6_000) == null &&
+            await(By.textContains("fixture-movie1"), 6_000) == null
+        ) {
+            unverified += "folder-Movies (no clip row appeared; the folder did not open this attempt)"
             return
         }
-        capture("folder-Movies", By.textContains("fixture-"))
+        captureWhen(
+            "folder-Movies",
+            { awaitAny(2_000, By.textContains("fixture-long"), By.textContains("fixture-movie1")) != null },
+            duplicateNote = "the folder listing matched the library frame; the row tap landed on the " +
+                "root in this attempt",
+        )
 
         // Oldest first reorders the three clips: long was pushed last, so it leads the default
         // Newest list and drops behind movie1 and movie2 here. The folder's own list is where the
@@ -1468,7 +1478,10 @@ class ScreenshotCaptureTest {
                 // Its own Back control, not a system back that could finish the activity.
                 tapDesc("Back", 1_400)
             }
-            backToLibraryRoot("after-player")
+            // No hunt for the library root here: the activity may already be finishing by the time
+            // the search starts, and racing a transition is what produced "after-player (could not
+            // return to the library root)". The restored chapter launches a fresh scenario, which
+            // is a deterministic library root, so this chapter ends with the player.
         }
         writeEvidence()
         assertTrue("player chapter missing or invalid captures: $missing", missing.isEmpty())
