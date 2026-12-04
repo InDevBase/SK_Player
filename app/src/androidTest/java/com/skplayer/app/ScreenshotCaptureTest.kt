@@ -262,6 +262,14 @@ class ScreenshotCaptureTest {
     }
 
     /**
+     * Reads a control's description as a value, never a node: a check that passes before a
+     * recomposition and reads after it throws StaleObjectException instead of comparing. An
+     * unreadable description comes back as "" and the caller reports the state as unproven.
+     */
+    private fun descOf(vararg selectors: BySelector, timeoutMs: Long = 1_500): String =
+        runCatching { awaitAny(timeoutMs, *selectors)?.contentDescription }.getOrNull() ?: ""
+
+    /**
      * A codec or pipeline failure is a real state, not something to hide: it is captured as
      * evidence, recorded as a missing step, and dismissed so the rest of the run continues.
      * Without this the error dialog swallowed every later tap and nine captures vanished with no
@@ -945,17 +953,21 @@ class ScreenshotCaptureTest {
      * description. Aspect · used to be a menu A row, and menu A does not exist on this device.
      */
     private fun driveAspectStates() {
-        val before = awaitAny(1_000, By.descContains("Aspect ratio:"))?.contentDescription ?: ""
+        val before = descOf(By.descContains("Aspect ratio:"))
+        if (before.isEmpty()) {
+            missing += "player-aspect (aspect chip not readable before the change)"
+            return
+        }
         if (!pickAspect("Fill")) {
             missing += "player-aspect (Fill not applied)"
             return
         }
-        val chip = await(By.descContains("Aspect ratio:"), 4_000)
-        if (chip == null) {
+        val chip = descOf(By.descContains("Aspect ratio:"), timeoutMs = 4_000)
+        if (chip.isEmpty()) {
             missing += "player-aspect (chip missing)"
             return
         }
-        if (chip.contentDescription == before) {
+        if (chip == before) {
             missing += "player-aspect (mode did not change)"
             return
         }
@@ -964,8 +976,8 @@ class ScreenshotCaptureTest {
 
         // A second, different scale - and then back to Fit so later steps see the default frame.
         if (pickAspect("Crop")) {
-            val second = awaitAny(4_000, By.descContains("Aspect ratio:"))
-            if (second != null && second.contentDescription != chip.contentDescription) {
+            val second = descOf(By.descContains("Aspect ratio:"), timeoutMs = 4_000)
+            if (second.isNotEmpty() && second != chip) {
                 capture("player-aspect-alt", By.descContains("Aspect ratio:"))
             } else {
                 missing += "player-aspect-alt (chip did not change again)"
