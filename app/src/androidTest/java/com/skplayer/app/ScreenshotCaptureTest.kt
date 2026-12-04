@@ -660,10 +660,20 @@ class ScreenshotCaptureTest {
     }
 
     private fun driveQuickMenu() {
+        // The playback menu lives in the transport's MORE slot, and that slot only exists when the
+        // deck is too narrow for all five controls. On the 320 dp portrait deck PREV/REWIND/PLAY/
+        // FORWARD/NEXT all fit, so there is no MORE button at all - the tree dump proved it: six
+        // steps failed "trigger not in the tree" while the menu was simply not there to open. The
+        // landscape deck is the compact one (PLAY + MORE), so the chapter rotates for it and back.
+        setRotation(portrait = false)
         if (!openQuickMenu()) {
-            if (settlePlaybackError("player-quick-menu")) return
+            if (settlePlaybackError("player-quick-menu")) {
+                setRotation(portrait = true)
+                return
+            }
             missing += "player-quick-menu (playback menu did not open)"
             dismissPopup()
+            setRotation(portrait = true)
             return
         }
         capture("player-quick-menu", By.textContains("Subtitle style \u00b7"))
@@ -697,6 +707,7 @@ class ScreenshotCaptureTest {
             missing += "player-audio-tracks (track sheet did not open)"
             dismissPopup()
         }
+        setRotation(portrait = true)
     }
 
     /** The deck scrolls horizontally on a 320 dp window; a control must be on screen to be tapped. */
@@ -753,7 +764,22 @@ class ScreenshotCaptureTest {
             missing += "player-screenshot-result (no result pill)"
         } else {
             capture("player-screenshot-result", By.textContains(pill.text ?: ""))
+            // The result banner carries its own Close. Leaving it up covers the next menu and every
+            // later step reads "row not in the tree" while the row is merely behind a banner.
+            if (tapDesc("Close", 900)) {
+                awaitGone(By.textContains("Saved to Pictures"), By.textContains("SK Player Captures"), timeoutMs = 4_000)
+            }
         }
+    }
+
+    /** Waits until none of [selectors] is on screen - the difference between "dismissed" and "gone". */
+    private fun awaitGone(vararg selectors: BySelector, timeoutMs: Long = 4_000): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (awaitAny(400, *selectors) == null) return true
+            device.waitForIdle(200)
+        }
+        return awaitAny(400, *selectors) == null
     }
 
     private fun driveFullscreen() {
@@ -920,8 +946,11 @@ class ScreenshotCaptureTest {
 
     /** Cycles the aspect ratio and proves the change through the chip's own description. */
     private fun driveAspectStates() {
+        // Aspect · is another row of the playback menu, so this too needs the compact landscape deck.
+        setRotation(portrait = false)
         if (!openQuickMenu()) {
             missing += "player-aspect (playback menu did not open)"
+            setRotation(portrait = true)
             return
         }
         val before = awaitAny(1_000, By.descContains("Aspect ratio:"))?.contentDescription ?: ""
@@ -953,6 +982,7 @@ class ScreenshotCaptureTest {
                 capture("player-aspect-alt", By.descContains("Aspect ratio:"))
             }
         }
+        setRotation(portrait = true)
     }
 
     /**
@@ -1084,12 +1114,17 @@ class ScreenshotCaptureTest {
 
             val inPlayer = drivePlayer()
             if (inPlayer) {
-                driveCleanFrame()
+                // Menu A ("More playback controls" -> Queue, Subtitle style, Audio timing, Subtitle
+                // timing, Equalizer, Aspect) only exists on the compact landscape deck; menu B
+                // ("More options" -> Screenshot, Playback settings, Mute, Orientation, Fullscreen)
+                // only exists where the portrait top bar fits. Each chapter rotates for what it
+                // needs and puts the window back, so neither is driven off the display.
                 driveQuickMenu()
+                driveAspectStates()
+                driveCleanFrame()
+                driveLockedState()
                 driveQuickMenuToggles()
                 driveDeepMenu()
-                driveAspectStates()
-                driveLockedState()
                 drivePlayerLandscape()
                 // Its own Back control, not a system back that could finish the activity.
                 tapDesc("Back", 1_400)
