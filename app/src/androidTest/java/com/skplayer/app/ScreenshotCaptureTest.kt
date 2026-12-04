@@ -522,6 +522,32 @@ class ScreenshotCaptureTest {
             missing += "network-paste (dialog did not open)"
         } else {
             capture("network-paste", By.text("Play stream"))
+            // An unsupported scheme is a real, typed error state, not a dead end: StreamLinks says
+            // which links are accepted and the dialog stays open, so the message is on screen to be
+            // proven instead of being described in prose.
+            val urlField = await(By.clazz("android.widget.EditText"), 3_000)
+            if (urlField == null) {
+                missing += "network-stream-invalid (URL field missing)"
+            } else {
+                runCatching {
+                    urlField.click()
+                    device.waitForIdle(300)
+                    urlField.text = "magnet:?xt=urn:btih:0123456789abcdef"
+                }
+                val invalid = if (tapText("Play stream", 1_200)) {
+                    awaitAny(5_000,
+                        By.textContains("aren't supported"),
+                        By.textContains("Only http, https and rtsp"),
+                    )
+                } else null
+                if (invalid == null) {
+                    missing += "network-stream-invalid (no validation message)"
+                } else {
+                    capture("network-stream-invalid",
+                        By.textContains("aren't supported"),
+                        By.textContains("Only http, https and rtsp"))
+                }
+            }
             dismissPopup()
         }
         dismissPopup()
