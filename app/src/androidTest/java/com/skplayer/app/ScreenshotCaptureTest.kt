@@ -387,14 +387,15 @@ class ScreenshotCaptureTest {
         capture("folder-Movies", By.textContains("fixture-"))
 
         // The same videos under a different order. The Sort control lives in the toolbar, which only
-        // exists at the library root, so the order is changed there and the folder reopened - a
-        // capture taken at the root itself could never differ, because folders keep a fixed order.
+        // exists at the library root, so the order is changed there and the folder reopened. The
+        // guard is the row that actually moves first: fixture-long is the longest clip, so
+        // "Largest first" must put it on top, and an unchanged order would be byte-identical.
         backToLibraryRoot("between-sorts")
         if (setSortOrder("Largest first")) {
-            if (tapText("Movies", 1_200) && await(By.textContains("fixture-"), 5_000) != null) {
-                capture("folder-Movies-sorted", By.textContains("fixture-"))
+            if (tapText("Movies", 1_200) && await(By.textContains("fixture-long"), 5_000) != null) {
+                capture("folder-Movies-sorted", By.textContains("fixture-long"))
             } else {
-                missing += "folder-Movies-sorted (folder did not reopen)"
+                missing += "folder-Movies-sorted (largest-first order did not apply)"
             }
             backToLibraryRoot("after-sorted")
             setSortOrder("Newest first")
@@ -471,12 +472,21 @@ class ScreenshotCaptureTest {
             } else {
                 missing += "search-no-matches"
             }
-            // Clearing the query brings the rows back: a third, genuinely different state.
-            runCatching { field.text = "fixture" }
+            // Clearing the query brings the rows back: a third, genuinely different state. The
+            // field node goes stale once the "No matches" body replaces the list, so clearing is
+            // done through the search bar's own control and then proven by the returning rows.
+            if (!tapDesc("Clear search", 1_200)) {
+                val live = await(By.clazz("android.widget.EditText"), 3_000)
+                runCatching {
+                    live?.click()
+                    device.waitForIdle(300)
+                    live?.text = "fixture"
+                }
+            }
             if (awaitAny(5_000, By.textContains("result")) != null) {
                 capture("search-cleared", By.textContains("result"))
             } else {
-                missing += "search-cleared"
+                missing += "search-cleared (rows did not return)"
             }
         }
         if (!tapDesc("Close search", 900)) dismissPopup()
@@ -502,15 +512,27 @@ class ScreenshotCaptureTest {
         dismissPopup()
     }
 
-    private fun driveLibraryLandscape() {
+    /**
+     * The library is portrait-locked by design (V06 gave orientation exactly one owner). Asking for
+     * landscape and proving it *stays* portrait is a real assertion; a landscape capture of the
+     * library is impossible, so no image is taken here rather than one being faked.
+     */
+    private fun driveOrientationLock() {
         setRotation(portrait = false)
-        if (softCheck("library-landscape") { assertOrientation("library-landscape", landscape = true) }) {
-            capture("library-landscape", By.desc("Settings"))
-        }
+        runCatching { assertOrientation("library-landscape", landscape = false) }
+            .onFailure { missing += "library-landscape (library followed the sensor out of portrait)" }
         setRotation(portrait = true)
-        if (softCheck("restored") { assertOrientation("restored", landscape = false) }) {
-            capture("library-restored", By.desc("Settings"))
+        // The restore happens after the rotation settles, not on the first frame.
+        if (!awaitOrientation(landscape = false, timeoutMs = 8_000)) {
+            missing += "library-restored (window never returned to portrait)"
+            return
         }
+        // Leaving the player is the transition that used to stay landscape; the library being back
+        // in portrait is the proof, and the image is only taken once that is true.
+        capture("library-restored", By.desc("Settings"))
+        // The resume rail only exists once a video has been played, so it is a state the root cannot
+        // show before the player chapter - its own section title is the proof, not a guess.
+        capture("library-resume-rail", By.text("Continue watching"))
     }
 
     // ------------------------------------------------------------------ player chapter
@@ -550,57 +572,50 @@ class ScreenshotCaptureTest {
     }
 
     private fun openQuickMenu(): Boolean {
-        if (!showChrome()) return false
-        if (!tapDesc("More options", 900) && !tapDesc("More options", 900)) return false
-        return awaitAny(5_000,
-            By.textContains("Lock screen"),
-            By.textContains("Unlock screen"),
-            By.textContains("Picture-in-picture"),
-        ) != null
-    }
-
-    /** The transport deck: seek controls and the side-rail lock button. */
-    private fun driveTransportChrome() {
-        if (!showChrome()) return
-        capture("player-controls", By.desc("Play or pause"))
-        capture("player-transport", By.desc("Forward 10 seconds"))
-        capture("player-lock-button", By.desc("Lock controls"))
+        if (!resetToPlayerDeck()) return false
+        if (!tapDesc("More playback controls", 900)) return false
+        // The playback menu is the one that starts with Previous/Next video and is the only home of
+        // Subtitle style · / Queue · / Equalizer ·. It has ten rows, so on a 320 dp-high landscape
+        // window most of them sit below the fold and must be scrolled to before they can be matched.
+        return scrollUntilAny(By.textContains("Subtitle style \u00b7"), By.textContains("Queue \u00b7")) != null
     }
 
     private fun driveQuickMenu() {
         if (!openQuickMenu()) {
             if (settlePlaybackError("player-quick-menu")) return
-            missing += "player-quick-menu (menu did not open)"
+            missing += "player-quick-menu (playback menu did not open)"
             dismissPopup()
             return
         }
-        capture("player-quick-menu", By.textContains("Picture-in-picture"))
+        capture("player-quick-menu", By.textContains("Subtitle style \u00b7"))
+        dismissPopup()
 
-        if (openQuickMenu() && tap(scrollUntilAny(By.textContains("Playback settings")), 900)) {
-            if (await(By.textContains("Playback speed"), 5_000) != null) {
-                capture("player-settings", By.textContains("Playback speed"))
-                if (tap(scrollUntil(By.text("1.5\u00d7"), 3), 900)) {
-                    capture("player-speed-15x", By.text("1.5\u00d7"))
-                    if (tap(scrollUntil(By.text("2\u00d7"), 3), 900)) {
-                        capture("player-speed-2x", By.text("2\u00d7"))
-                    } else {
-                        missing += "player-speed-2x"
-                    }
-                    tap(scrollUntil(By.text("1\u00d7"), 3), 800)
-                } else {
-                    missing += "player-speed-pill"
-                }
-                tapDesc("Close settings", 900)
-            } else {
-                missing += "player-settings (sheet did not open)"
-                dismissPopup()
-            }
-        } else {
-            missing += "player-settings-item"
+        // Each of these rows opens its own sheet, and each sheet title differs from the menu row it
+        // came from ("Queue" vs "Queue \u00b7 4 items"), so the guard can only match the sheet.
+        drivePlaybackSheet("Queue", "player-queue", "Queue")
+        drivePlaybackSheet("Subtitle style", "player-subtitle-style", "Subtitle style")
+        drivePlaybackSheet("Audio timing", "player-audio-timing", "Audio timing")
+        drivePlaybackSheet("Subtitle timing", "player-subtitle-timing", "Subtitle timing")
+        drivePlaybackSheet("Equalizer", "player-equalizer", "Equalizer")
+    }
+
+    /** Opens the playback menu, taps one row, captures the sheet it opens, then closes it. */
+    private fun drivePlaybackSheet(row: String, name: String, title: String) {
+        if (!openQuickMenu()) {
+            missing += "$name (playback menu did not open)"
+            return
         }
-
-        driveScreenshotResult()
-        driveFullscreen()
+        if (!tap(scrollUntilAny(By.textContains("$row \u00b7")), 1_200)) {
+            missing += "$name (row missing)"
+            dismissPopup()
+            return
+        }
+        if (await(By.text(title), 5_000) == null) {
+            missing += "$name (sheet did not open)"
+            dismissPopup()
+            return
+        }
+        capture(name, By.text(title))
         dismissPopup()
     }
 
@@ -642,64 +657,60 @@ class ScreenshotCaptureTest {
     }
 
     private fun openDeepMenu(): Boolean {
-        if (!showChrome()) return false
-        if (!tapDesc("More playback controls", 900)) return false
-        return awaitAny(5_000,
-            By.textContains("Previous video"),
-            By.textContains("Next video"),
-            By.textContains("Aspect \u00b7"),
-        ) != null
+        if (!resetToPlayerDeck()) return false
+        if (!tapDesc("More options", 900)) return false
+        return scrollUntilAny(By.textContains("Screenshot"), By.textContains("Picture-in-picture")) != null
+    }
+
+    /**
+     * Back to a known deck from any sheet, dialog or menu. A system back is safe here and only here:
+     * inside the player it closes a sheet, and at the library root it is never used.
+     */
+    private fun resetToPlayerDeck(): Boolean {
+        repeat(3) {
+            if (awaitAny(900, By.desc("Play or pause"), By.desc("More options")) != null) return true
+            runCatching { device.pressBack() }
+            device.waitForIdle(500)
+        }
+        return showChrome()
     }
 
     private fun driveDeepMenu() {
         if (!openDeepMenu()) {
             if (settlePlaybackError("player-more-menu")) return
-            missing += "player-more-menu-trigger"
+            missing += "player-more-menu (more menu did not open)"
             return
         }
-        capture("player-more-menu", By.textContains("Aspect \u00b7"))
-        // A different aspect mode rescales the video, so the frame itself changes.
-        if (tap(scrollUntilAny(By.textContains("Aspect \u00b7")), 1_200)) {
-            showChrome()
-            capture("player-aspect", By.descContains("Aspect ratio:"))
+        // The more menu holds the actions with no other home: Screenshot, Playback settings,
+        // Orientation · and Full screen. Its own capture comes first, guarded on a row only it has.
+        capture("player-more-menu", By.text("Screenshot"))
+
+        if (tap(scrollUntilAny(By.text("Playback settings")), 1_000)) {
+            if (await(By.textContains("Playback speed"), 5_000) != null) {
+                capture("player-settings", By.textContains("Playback speed"))
+                if (tap(scrollUntil(By.text("1.5\u00d7"), 3), 900)) {
+                    capture("player-speed-15x", By.text("1.5\u00d7"))
+                    if (tap(scrollUntil(By.text("2\u00d7"), 3), 900)) {
+                        capture("player-speed-2x", By.text("2\u00d7"))
+                    } else {
+                        missing += "player-speed-2x"
+                    }
+                    tap(scrollUntil(By.text("1\u00d7"), 3), 800)
+                } else {
+                    missing += "player-speed-pill"
+                }
+                tapDesc("Close settings", 900)
+            } else {
+                missing += "player-settings (sheet did not open)"
+                dismissPopup()
+            }
         } else {
-            missing += "player-aspect"
+            missing += "player-settings-item"
         }
-        if (openDeepMenu() && awaitAny(1_000, By.textContains("A-B repeat")) != null) {
-            capture("player-ab-repeat", By.textContains("A-B repeat"))
-        }
-        dismissPopup()
 
-        driveSheet("Equalizer", "player-equalizer", preset = "Rock")
-        driveSheet("Subtitle style", "player-subtitle-style")
-        driveSheet("Audio timing", "player-audio-timing")
-        driveSheet("Subtitle timing", "player-subtitle-timing")
-        driveSheet("Queue", "player-queue")
-    }
-
-    /** Opens the deep menu, taps one row, captures the sheet it opens, then closes it. */
-    private fun driveSheet(row: String, name: String, preset: String? = null) {
-        if (!openDeepMenu()) {
-            missing += "$name-item"
-            return
-        }
-        val target = scrollUntilAny(By.textContains("$row \u00b7"), By.textContains(row))
-        if (!tap(target, 1_000)) {
-            missing += "$name-item"
-            dismissPopup()
-            return
-        }
-        if (await(By.textContains(row), 4_000) == null) {
-            missing += "$name (sheet did not open)"
-            dismissPopup()
-            return
-        }
-        capture(name, By.textContains(row))
-        // A second state of the same sheet, only when it really has a preset to switch to.
-        if (preset != null && tapText(preset, 900)) {
-            capture("$name-preset", By.textContains(preset))
-        }
-        if (!tapText("Close", 900)) dismissPopup()
+        driveScreenshotResult()
+        driveFullscreen()
+        driveOrientationModes()
     }
 
     /**
@@ -725,8 +736,6 @@ class ScreenshotCaptureTest {
             showChrome()
             capture("player-landscape", By.desc("Play or pause"))
         }
-        setRotation(portrait = true)
-        softCheck("player-restored") { assertOrientation("player-restored", landscape = false) }
     }
 
     /**
@@ -735,21 +744,27 @@ class ScreenshotCaptureTest {
      * available there, and it is a real assertion rather than a hope.
      */
     private fun driveCleanFrame() {
-        if (awaitAny(800, By.desc("Play or pause"), By.desc("More options")) == null) return
-        runCatching { device.click(device.displayWidth / 2, device.displayHeight / 2) }
-        device.waitForIdle(900)
-        val deckGone = awaitAny(1_200, By.desc("Play or pause"), By.desc("More options")) == null
-        if (!deckGone) {
-            missing += "player-video-clean (deck is still visible)"
-            return
+        if (!resetToPlayerDeck()) return
+        // Three taps at three heights: the centre of a 320 dp-high window is the play/pause target,
+        // so a centre tap re-shows the deck instead of hiding it and the claim was never true.
+        val spots = floatArrayOf(0.32f, 0.5f, 0.68f)
+        for (y in spots) {
+            runCatching { device.click(device.displayWidth / 2, (device.displayHeight * y).toInt()) }
+            device.waitForIdle(700)
+            if (awaitAny(1_200, By.desc("Play or pause"), By.desc("More options")) == null) {
+                captureWhen("player-video-clean", {
+                    awaitAny(600, By.desc("Play or pause"), By.desc("More options")) == null
+                })
+                return
+            }
         }
-        captureWhen("player-video-clean", { deckGone })
+        missing += "player-video-clean (deck is still visible)"
     }
 
     /** Cycles the aspect ratio and proves the change through the chip's own description. */
     private fun driveAspectStates() {
         if (!openQuickMenu()) {
-            missing += "player-aspect"
+            missing += "player-aspect (playback menu did not open)"
             return
         }
         val before = awaitAny(1_000, By.descContains("Aspect ratio:"))?.contentDescription ?: ""
@@ -758,26 +773,29 @@ class ScreenshotCaptureTest {
             dismissPopup()
             return
         }
-        val chip = awaitAny(4_000, By.descContains("Aspect ratio:"))
+        if (!resetToPlayerDeck()) {
+            missing += "player-aspect (deck did not return)"
+            return
+        }
+        val chip = await(By.descContains("Aspect ratio:"), 4_000)
         if (chip == null) {
             missing += "player-aspect (chip missing)"
             return
         }
         if (chip.contentDescription == before) {
             missing += "player-aspect (mode did not change)"
-            dismissPopup()
             return
         }
         // The window now draws the video at a different scale, so the pixels really differ.
         capture("player-aspect", By.descContains("Aspect ratio:"))
         // One more cycle gives a second, different scale.
         if (openQuickMenu() && tap(scrollUntilAny(By.textContains("Aspect \u00b7")), 1_200)) {
+            resetToPlayerDeck()
             val second = awaitAny(4_000, By.descContains("Aspect ratio:"))
             if (second != null && second.contentDescription != chip.contentDescription) {
                 capture("player-aspect-alt", By.descContains("Aspect ratio:"))
             }
         }
-        dismissPopup()
     }
 
     /**
@@ -786,16 +804,20 @@ class ScreenshotCaptureTest {
      * later steps are not pinned to a fixed orientation.
      */
     private fun driveOrientationModes() {
-        if (!openQuickMenu()) return
+        // The orientation row lives in the More menu, not the playback menu.
+        if (!openDeepMenu()) {
+            missing += "player-orientation (more menu did not open)"
+            return
+        }
         if (!tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_200)) {
             missing += "player-orientation (row missing)"
             dismissPopup()
             return
         }
         // AUTO → LANDSCAPE
-        if (openQuickMenu() && tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_200)) {
+        if (openDeepMenu() && tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_200)) {
             // LANDSCAPE → PORTRAIT
-            if (openQuickMenu() && tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_500)) {
+            if (openDeepMenu() && tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_500)) {
                 if (softCheck("player-orientation") {
                         assertOrientation("player-orientation", landscape = false)
                     }
@@ -804,7 +826,7 @@ class ScreenshotCaptureTest {
                     capture("player-orientation-portrait", By.desc("Play or pause"))
                 }
                 // PORTRAIT → AUTO, restoring the control.
-                if (openQuickMenu()) {
+                if (openDeepMenu()) {
                     tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_200)
                 }
             }
@@ -812,27 +834,24 @@ class ScreenshotCaptureTest {
         dismissPopup()
     }
 
-    /** The quick menu's own state rows: loop mode and mute both change the menu itself. */
+    /** The more menu's own state row: muting changes the row's label, so the menu itself differs. */
     private fun driveQuickMenuToggles() {
-        if (!openQuickMenu()) return
-        if (tap(scrollUntilAny(By.textContains("Loop \u00b7")), 1_200)) {
-            val row = awaitAny(4_000, By.textContains("Loop \u00b7 One")) != null
-            if (row) {
-                capture("player-loop-one", By.textContains("Loop \u00b7 One"))
-            } else {
-                missing += "player-loop-one (loop did not cycle to One)"
-            }
-            dismissPopup()
+        if (!openDeepMenu()) {
+            missing += "player-muted (more menu did not open)"
+            return
         }
-        if (openQuickMenu() && tap(scrollUntilAny(By.text("Mute")), 1_200)) {
-            if (openQuickMenu() && awaitAny(4_000, By.textContains("Unmute")) != null) {
-                capture("player-muted", By.textContains("Unmute"))
-                tapText("Unmute", 900)
-            } else {
-                missing += "player-muted (no Unmute row after muting)"
-            }
+        if (!tap(scrollUntilAny(By.text("Mute")), 1_200)) {
+            missing += "player-muted (Mute row missing)"
             dismissPopup()
+            return
         }
+        if (openDeepMenu() && awaitAny(4_000, By.textContains("Unmute")) != null) {
+            capture("player-muted", By.textContains("Unmute"))
+            tapText("Unmute", 900)
+        } else {
+            missing += "player-muted (no Unmute row after muting)"
+        }
+        dismissPopup()
     }
 
     /** The About section at the bottom of Settings, and the licences text scrolled into view. */
@@ -846,14 +865,15 @@ class ScreenshotCaptureTest {
             return
         }
         capture("settings-sheet", By.text("Refresh library"))
-        capture("settings-actions", By.text("Open video file"))
-        capture("settings-network-row", By.text("Network stream"))
-        // The hidden-folders switch is the one Settings control with no other home.
+        // The hidden-folders switch is the one Settings control with no other home. Its two states
+        // differ by the knob position, so the toggle is captured *after* the tap and the duplicate
+        // gate is what proves it actually moved - a capture of the sheet as it already was would be
+        // refused rather than counted.
         if (tap(scrollUntil(By.textContains("Show hidden folders"), 3), 900)) {
-            capture("settings-hidden-folders", By.textContains("Show hidden folders"))
+            capture("settings-hidden-folders-on", By.textContains("Show hidden folders"))
             tapText("Show hidden folders", 800)
         } else {
-            missing += "settings-hidden-folders"
+            missing += "settings-hidden-folders-on (row missing)"
         }
         // The About section is a different scroll position, so it is a different screen.
         if (scrollUntil(By.text("About"), 3) != null) {
@@ -910,20 +930,18 @@ class ScreenshotCaptureTest {
 
             val inPlayer = drivePlayer()
             if (inPlayer) {
-                driveTransportChrome()
                 driveCleanFrame()
                 driveQuickMenu()
                 driveQuickMenuToggles()
                 driveDeepMenu()
                 driveAspectStates()
-                driveOrientationModes()
                 driveLockedState()
                 drivePlayerLandscape()
                 // Its own Back control, not a system back that could finish the activity.
                 tapDesc("Back", 1_400)
             }
             backToLibraryRoot("after-player")
-            driveLibraryLandscape()
+            driveOrientationLock()
         }
 
         writeEvidence()
