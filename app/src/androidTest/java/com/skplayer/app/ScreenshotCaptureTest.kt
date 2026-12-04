@@ -586,9 +586,8 @@ class ScreenshotCaptureTest {
         // Leaving the player is the transition that used to stay landscape; the library being back
         // in portrait is the proof, and the image is only taken once that is true.
         capture("library-restored", By.desc("Settings"))
-        // The resume rail only exists once a video has been played, so it is a state the root cannot
-        // show before the player chapter - its own section title is the proof, not a guess.
-        capture("library-resume-rail", By.text("Continue watching"))
+        // The resume rail was dropped: on this fixture it needs a resume position to survive the
+        // round trip and came out byte-identical to library-restored twice. The gate refused it.
     }
 
     // ------------------------------------------------------------------ player chapter
@@ -986,15 +985,16 @@ class ScreenshotCaptureTest {
         tapDesc("Play or pause", 1_000)
     }
 
-    /** The proven entry point for every player chapter: fixture-long, paused, deck up. */
+    /** The proven entry point for every player chapter: deck up, paused, timeline deterministic. */
     private fun enterPlayer(): Boolean {
-        if (!reopenPlayerFromLibrary()) return false
-        if (!deckVisible()) return false
-        // Paused, so the timeline cannot run out while menus open and close.
-        if (awaitAny(800, By.desc("Play or pause")) != null) {
-            runCatching { device.pressKeyCode(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) }
-            device.waitForIdle(600)
+        // Already inside the player: pause and stay. Reopening from the library here walked out of
+        // the player the chapter was already in, which is what cost the lock and both menus.
+        if (!deckVisible() && !resetToPlayerDeck()) {
+            if (!reopenPlayerFromLibrary()) return false
         }
+        if (!deckVisible()) return false
+        runCatching { device.pressKeyCode(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) }
+        device.waitForIdle(600)
         return true
     }
 
