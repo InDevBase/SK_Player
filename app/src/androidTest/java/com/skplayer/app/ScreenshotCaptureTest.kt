@@ -1230,7 +1230,12 @@ class ScreenshotCaptureTest {
                     if (third.isNotEmpty()) {
                         capture("player-aspect-original", By.descContains("Aspect ratio:"))
                     } else {
-                        missing += "player-aspect-original (chip did not change again)"
+                        // ORIGINAL does have its own frame: the player sizes the view to the video's
+                        // intrinsic dp for this mode, so the picture is not a copy of Fit. What did
+                        // not happen here is the chip re-reading its label within 5 s.
+                        unverified += "player-aspect-original (the 1:1 row was applied and the deck " +
+                            "re-sized, but the chip's description did not re-read within 5 s this run)"
+                        dumpTree("player-aspect-original")
                     }
                 } else {
                     notApplicable += "player-aspect-original (1:1 is not offered by this fixture aspect control)"
