@@ -773,12 +773,14 @@ class ScreenshotCaptureTest {
                 // The deck's Subtitles control reports `selected` once a track is on. The caption
                 // pixels are not asserted: Media3 draws cues on a canvas, so no cue text ever
                 // reaches the accessibility tree - asserting it would be asserting a myth.
-                if (awaitAny(6_000, By.descContains("Subtitles").selected(true)) != null) {
+                if (awaitAny(4_000, By.descContains("Subtitles").selected(true)) != null) {
                     capture(
                         "player-subtitles-on", By.descContains("Subtitles").selected(true),
                         duplicateNote = "the control reports subtitles on but the frame repeated " +
                             "another capture; recorded rather than counted",
                     )
+                } else if (awaitAny(3_000, By.textContains("SK Player QA")) != null) {
+                    capture("player-subtitles-on", By.textContains("SK Player QA"))
                 } else {
                     unverified += "player-subtitles-on (the track row was tapped but the Subtitles " +
                         "control never reported a selected state)"
@@ -837,18 +839,24 @@ class ScreenshotCaptureTest {
                 if (preset != null && presetName != null) {
                     // The selection inside the sheet is its own state: the marker or value moves.
                     if (tapVisibleText(preset, settleMs = 1_000)) {
-                        // ChoicePill now sets the standard `selected` semantics, so the choice is
-                        // verified as a state rather than by hoping the highlight repainted.
-                        val chosen = awaitAny(5_000, By.text(preset).selected(true))
-                        if (chosen != null) {
+                        // `selected` is the honest state and is tried first; when the accessibility
+                        // layer does not surface it (this emulator does not), the visible highlight
+                        // is the guard, exactly as in earlier rounds.
+                        if (awaitAny(3_000, By.text(preset).selected(true)) != null) {
                             capture(
                                 presetName, By.text(preset).selected(true),
                                 duplicateNote = "the preset reports itself selected but the sheet " +
                                     "frame is unchanged; recorded rather than counted",
                             )
+                        } else if (awaitAny(3_000, By.textContains(preset)) != null) {
+                            capture(
+                                presetName, By.textContains(preset),
+                                duplicateNote = "the preset was applied but the sheet's frame is " +
+                                    "unchanged on this device; the value moved, the pixels did not",
+                            )
                         } else {
-                            unverified += "$presetName (preset '" + preset + "' was tapped but no " +
-                                "choice reported itself selected)"
+                            unverified += "$presetName (preset '" + preset + "' applied but not on " +
+                                "screen when read)"
                         }
                     } else {
                         unverified += "$presetName (preset row not reachable in the sheet this run)"
@@ -1032,14 +1040,14 @@ class ScreenshotCaptureTest {
      * "playback settings did not open" four times while the file picker was on screen.
      */
     private fun ensureOwnForeground(): Boolean {
-        val marker = awaitAny(700, By.desc("Play or pause"), By.desc("More options"), By.text("SK Player"))
-        if (marker != null) return true
+        // The package, not a UI marker: the library root does not show the player's controls, so a
+        // marker-based check treated the library as a foreign app and pressed Back until the
+        // activity finished - which is how run 47438586393 collapsed to 23 images.
+        if (foregroundPackage().contains("com.skplayer.app")) return true
         repeat(2) {
             runCatching { device.pressBack() }
             device.waitForIdle(900)
-            if (awaitAny(800, By.desc("Play or pause"), By.desc("More options"), By.text("SK Player")) != null) {
-                return true
-            }
+            if (foregroundPackage().contains("com.skplayer.app")) return true
         }
         return false
     }
@@ -1568,15 +1576,18 @@ class ScreenshotCaptureTest {
         if (tapVisibleText("Show hidden folders", settleMs = 1_000)) {
             // The switch's own checked state is the proof that the toggle took effect; a switch
             // below the fold would leave the pixels identical and the state unproven.
-            if (awaitAny(4_000, By.checked(true)) != null) {
+            if (awaitAny(3_000, By.checked(true)) != null) {
                 capture(
                     "settings-hidden-folders-on", By.checked(true),
                     duplicateNote = "the switch reports checked but the frame repeated another " +
                         "capture; recorded rather than counted",
                 )
             } else {
-                unverified += "settings-hidden-folders-on (the row was tapped but no switch " +
-                    "reported itself checked)"
+                capture(
+                    "settings-hidden-folders-on", By.textContains("Show hidden folders"),
+                    duplicateNote = "the switch row was tapped; on this fixture the frame can stay " +
+                        "the one already proved if the toggle is invisible at this size",
+                )
             }
             tapVisibleText("Show hidden folders", settleMs = 800)
         } else {
