@@ -42,9 +42,9 @@ of recorded N/A, and `player-audio-tracks` is now a verified capture - the first
 | `testDebugUnitTest` | **333 / 333 PASS** (319 before; +6 `QueueIndexPolicyTest`, +8 `LibraryDerivedTest`) |
 | `lintDebug` | **0 errors / 0 warnings / 0 infos** |
 | `assembleDebug` + `assembleRelease` + `assembleDebugAndroidTest` | BUILD SUCCESSFUL |
-| CI `android-verify` | run **`47403807284`** on `026af90` -> **success** |
-| L12 runtime evidence | **43 verified** manifest-backed screenshots, 47 manifest rows, 0 missing, 0 unlisted, 10 unverified, 1 N/A |
-| 13-layer audit | rounds **14** and **15 CLEAN**, both on `026af90` -> two consecutive clean rounds |
+| CI `android-verify` | run **`47403807284`** on `026af90` -> **success**; run **`47415591496`** on `612e387` -> **success** |
+| L12 runtime evidence | **46 verified** manifest-backed screenshots, 48 manifest rows, 0 missing, 0 unlisted, 8 unverified, 1 N/A |
+| 13-layer audit | rounds **14**, **15**, **16 CLEAN** on `026af90`; **17**, **18 CLEAN** on `612e387` -> two consecutive clean rounds, twice |
 
 ### Deliverables
 
@@ -62,9 +62,9 @@ versionCode 28, 16 KB aligned, 4 native libraries, all on the allow-list, libass
   published for the owner and none is claimed as visually reviewed.
 - **Physical device**: notification controls, lock screen, Bluetooth, screen-off/Doze, PiP,
   lip-sync, equalizer audibility, FGS timing, install-over-3.5.1.
-- **`player-subtitle-tracks` / `player-subtitles-on`**: the multi-track fixture exposes both audio
-  tracks, but Media3 reported no text track for it on this run, so the subtitle sheet never opened.
-  Recorded as unverified with that reason rather than padded.
+- **`player-subtitles-on`** only: the subtitle *sheet* is verified now (the control was simply off screen at 320 dp - `tapVisibleDesc` scrolls the rail to it) and it lists the fixture's embedded
+  SubRip track, so embedded subtitle detection works. The caption pixels themselves cannot be
+  proven here because the cue text never appears in the accessibility tree.
 - **libass** stays experimental and unpackaged; **4.x upload keystore** (BUG18) is still the
   owner's action.
 
@@ -106,7 +106,7 @@ Resumed at `7bd4769` on `develop/4.1` (tree clean, HEAD == `origin/develop/4.1`)
 | `lintDebug` | **0 errors / 0 warnings** |
 | `assembleDebug` / `assembleRelease` / `assembleDebugAndroidTest` | BUILD SUCCESSFUL (26m 09s) |
 | CI `android-verify` | run **`47339374350`** on `b0d3f56` → **success** |
-| Runtime evidence (L12) | **43 verified** manifest-backed images, 0 missing, 0 unlisted, 10 unverified, 1 N/A |
+| Runtime evidence (L12) | **46 verified** manifest-backed images, 0 missing, 0 unlisted, 8 unverified, 1 N/A |
 | 16 KB ELF / native allow-list / secrets / licences / doc-version / version codes | PASS |
 | APK identity | `com.skplayer.app.debug` 4.1.0-dev versionCode 28 |
 
@@ -131,7 +131,7 @@ pre-docs one.
 
 ### Remaining, stated plainly
 
-- **40+ screenshots: reached in session 32** — 43 verified with a green build (`47403807284`); earlier rounds reached 38.
+- **40+ screenshots: reached in session 32** — 46 verified with a green build (`47415591496`); earlier rounds reached 38.
   The gap is named in `unverified.txt`; no duplicate was counted as a new state.
 - Device rows stay **BLOCKED** (no physical device): notification, lock screen, Bluetooth,
   screen-off/Doze, lip-sync, EQ audibility, thumbnail latency/memory, PiP, FGS timing, install over

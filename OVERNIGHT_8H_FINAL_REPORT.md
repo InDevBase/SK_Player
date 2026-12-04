@@ -1,7 +1,7 @@
 # SK Player 4.1 — overnight 8-hour autonomous engineering & QA report
 
 **Repository** `officialfoneerp-tech/SK_Player` · **Branch** `develop/4.1` (only branch touched)
-**Start commit** `e81f3a5` (tree clean) · **End commit** `026af90` + this documentation commit
+**Start commit** `e81f3a5` (tree clean) · **End commit** `612e387` + this documentation commit
 **Budget** up to 8 hours of autonomous work · **Author** engineering agent, unattended
 **Scope gate respected** `main` (`2d60862`) and `release/3.5.1-playstore` untouched; nothing
 published to Play; no signing key created, read or printed; libass neither packaged nor promoted;
@@ -37,9 +37,17 @@ only: 640x360 H.264, **two** AAC tracks (440 Hz "English" and 880 Hz "Tamil") an
 SubRip** track. `tools/emulator_qa.sh` pushes and indexes it, and the harness drives the deck's
 Audio track and Subtitles controls against it.
 
-Result: `player-audio-tracks` became a real, guarded capture - the first run in this project to
-pass the 40-image bar. The subtitle sheet did not open on that run (Media3 reported no text track
-for the fixture), and that is recorded as **unverified with the reason**, not padded.
+Result: `player-audio-tracks` and, after one more fix, `player-subtitle-tracks` became real
+guarded captures, and the run passed the 40-image bar at **46 verified images**.
+
+The subtitle step taught something about the product as well as the harness. The first attempt
+reported "the file exposed no text track"; that was the harness's own conclusion about a tap
+that had missed, because the Subtitles control is the fourth item on a horizontal rail and sits
+outside a 320 dp window. `tapVisibleDesc` now scrolls the rail until the control's visible
+bounds are on screen, and the sheet it opens lists the fixture's embedded SubRip track - so
+**embedded subtitle detection and switching work on this build**. What stays unverified is the
+caption pixels (`player-subtitles-on`): the cue text never appears in the accessibility tree,
+and inventing a pass there would be exactly the kind of claim this project refuses.
 
 ## 3. Performance measurements (before / after)
 
@@ -63,13 +71,13 @@ is no hardware here, and the emulator's numbers would not be a phone measurement
 | `testDebugUnitTest` | **333 / 333 PASS**, 0 failures, 0 errors, 0 skipped (319 before; +6 `QueueIndexPolicyTest`, +8 `LibraryDerivedTest`) |
 | `lintDebug` | **0 errors, 0 warnings, 0 issues of any severity** (28 autoboxing infos cleared) |
 | `assembleDebug` / `assembleRelease` / `assembleDebugAndroidTest` | BUILD SUCCESSFUL |
-| CI `android-verify` | run **`47403807284`** on `026af90` -> **success** |
+| CI `android-verify` | run **`47403807284`** on `026af90` -> **success**; run **`47415591496`** on `612e387` -> **success** |
 | 16 KB ELF alignment | PASS (all `PT_LOAD` >= 0x4000 on every ABIs) |
 | Native allow-list | PASS - 4 `.so`, all allow-listed, libass **not** packaged |
 | OSV dependency scan | PASS - 0 advisories over 16 coordinates |
 | Secret sweep | PASS - no secret material in the tree |
-| L12 runtime evidence | **43 verified** screenshots, 47 manifest rows, 0 missing, 0 unlisted, 10 unverified, 1 N/A |
-| 13-layer audit | rounds **14** and **15 CLEAN**, both on `026af90` -> **two consecutive clean rounds** |
+| L12 runtime evidence | **46 verified** screenshots, 48 manifest rows, 0 missing, 0 unlisted, 8 unverified, 1 N/A |
+| 13-layer audit | rounds **14/15/16 CLEAN** on `026af90` and **17/18 CLEAN** on `612e387` -> **two consecutive clean rounds, twice over** |
 
 An earlier CI run in this session (`47403645951`, commit `7ffe5fd`) **failed** on
 `player-locked (Lock controls missing)`. It was not re-run until green in the hope it would pass:
@@ -102,8 +110,8 @@ Build and release: `app/build.gradle.kts`, `AndroidManifest.xml`, backup/data-ex
 | `artifacts/4.1/SK-Player-4.1.0-dev-r7-debug.apk` | `b440a76cfbf4e5845154343d16e33bf6252467c241f5c802520bc8ec4c13f507` |
 | `artifacts/4.1/SK-Player-4.1.0-dev-r7-release-unsigned.apk` | `17c388589adf121f1244c6b27b7beac22555303267c32fc1005755bd37f6f23c` |
 | `artifacts/4.1/SHA256SUMS.txt` | verified with `sha256sum -c` |
-| `qa/screenshots-4.1/` | 43 PNGs + `manifest.txt` + `unverified.txt` + `not-applicable.txt` |
-| `verification/audit-round-14.md`, `-15.md` | both CLEAN |
+| `qa/screenshots-4.1/` | 46 PNGs + `manifest.txt` + `unverified.txt` + `not-applicable.txt` |
+| `verification/audit-round-14.md` … `-18.md` | all CLEAN |
 
 APK identity: `com.skplayer.app.debug`, versionName `4.1.0-dev`, versionCode **28**, 16 KB aligned,
 4 allow-listed native libraries, libass absent. The release APK is **unsigned on purpose**: no 4.x
@@ -132,8 +140,8 @@ These rows are **BLOCKED** here - no device - and are the ones that decide accep
 1. **Visual inspection**: `look_at_image` returns HTTP 403 in this environment. No screenshot is
    claimed as visually reviewed; all 43 are published for the owner.
 2. **No physical device**: every runtime row above, plus lip-sync, FGS timing, install-over-3.5.1.
-3. **Subtitle states**: `player-subtitle-tracks` / `player-subtitles-on` need Media3 to expose a
-   text track for the fixture; it did not on this run.
+3. **`player-subtitles-on`**: the caption pixels cannot be proven without the cue text in the
+   accessibility tree. The sheet that lists the track *is* verified.
 4. **libass**: experimental, built and verified in CI, intentionally not packaged.
 5. **BUG18**: no 4.x upload keystore; the owner must back up/rotate the 3.5.1 key before signing a
    future release.

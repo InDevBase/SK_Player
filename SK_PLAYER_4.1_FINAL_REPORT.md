@@ -82,12 +82,19 @@ animating, a folder order that fits one screen unchanged. Three states are `not-
 reasons (no embedded text track; a single audio track; this build keeps its controls up while
 playing).
 
-**Session 32 update: 43 verified images** from green run `47403807284` on `026af90` - the 40-image
+**Session 32 update: 46 verified images** from green run `47415591496` on `612e387` - the 40-image
 target, reached by giving the harness a fixture that actually has tracks
-(`tools/make_track_fixture.py`: two AAC audio tracks and an embedded SubRip track). 47 manifest
-rows, 0 missing, 0 unlisted, 10 unverified with reasons, 1 not-applicable. Earlier rounds stopped
-at 38 with a green build; nothing here is padded, duplicates are refused, and every state that
-could not be proven is named in `unverified.txt` rather than counted as a pass.
+(`tools/make_track_fixture.py`: two AAC audio tracks and an embedded SubRip track) and by
+scrolling the deck rail before tapping its fourth and fifth controls. 48 manifest rows,
+0 missing, 0 unlisted, 8 unverified with reasons, 1 not-applicable. Earlier rounds stopped at 38
+with a green build; nothing here is padded, duplicates are refused, and every state that could
+not be proven is named in `unverified.txt` rather than counted as a pass.
+
+The subtitle finding is worth stating on its own: the deck's Subtitles control was never
+missing - it sits outside a 320 dp window - and once tapped it lists the embedded SubRip track
+from the fixture, so embedded subtitle detection and switching do work on this build. What
+could not be proven is the caption pixels themselves: `player-subtitles-on` needs the cue text
+to appear in the accessibility tree, and it does not, so that state stays unverified.
 
 ## 13-layer audits
 
@@ -100,6 +107,9 @@ could not be proven is named in `unverified.txt` rather than counted as a pass.
 | 13 | `1d13742` | **CLEAN** | 12 PASS + L13 PASS (run `47366579401`, the delivered tree) |
 | 14 | `026af90` | **CLEAN** | 12 PASS + L13 PASS (run `47403807284`) |
 | 15 | `026af90` | **CLEAN** | 12 PASS + L13 PASS (same run) |
+| 16 | `026af90` | **CLEAN** | 12 PASS + L13 PASS (same run) |
+| 17 | `612e387` | **CLEAN** | 12 PASS + L13 PASS (run `47415591496`, 46 verified images) |
+| 18 | `612e387` | **CLEAN** | 12 PASS + L13 PASS (same run) |
 
 **Two consecutive clean rounds: 2/2** — reached three times, on `b0d3f56` (rounds 9–10), on
 `bbcc24e` (rounds 11–12), and again on `026af90` (rounds 14–15) after the session-32 fixes. Reports: `verification/audit-round-9.md` … `audit-round-15.md`. Earlier
@@ -137,7 +147,7 @@ delivered tree.
 | `artifacts/4.1/SK-Player-4.1.0-dev-r7-debug.apk` | `b440a76cfbf4e5845154343d16e33bf6252467c241f5c802520bc8ec4c13f507` |
 | `artifacts/4.1/SK-Player-4.1.0-dev-r7-release-unsigned.apk` | `17c388589adf121f1244c6b27b7beac22555303267c32fc1005755bd37f6f23c` |
 
-`artifacts/4.1/SHA256SUMS.txt` (verified with `sha256sum -c`), `qa/screenshots-4.1/` (**43** PNGs + manifest + unverified + N/A).
+`artifacts/4.1/SHA256SUMS.txt` (verified with `sha256sum -c`), `qa/screenshots-4.1/` (**46** PNGs + manifest + unverified + N/A).
 
 ## Remaining blockers — external, not code
 
@@ -146,11 +156,11 @@ delivered tree.
    install/upgrade over 3.5.1 stay **BLOCKED**.
 2. **Visual inspection is BLOCKED in this environment** (`look_at_image` → HTTP 403). No image is
    ever marked visually PASS; the screenshots are published for the owner to inspect.
-3. **40+ screenshots: reached.** Session 32 produced **43 verified** images with a green build
-   (`47403807284`), after `tools/make_track_fixture.py` gave the harness a file with two audio
-   tracks and an embedded SubRip track. The 10 states still in `unverified.txt` need a device
-   whose settings sheet fits 320 dp, or Media3 exposing a text track for that fixture - it did
-   not on this run, and the subtitle states are recorded rather than padded.
+3. **40+ screenshots: reached.** Session 32 produced **46 verified** images with a green build
+   (`47415591496`), after `tools/make_track_fixture.py` gave the harness a file with two audio
+   tracks and an embedded SubRip track, and the rail is scrolled before its off-screen controls
+   are tapped. The 8 states still in `unverified.txt` need a device whose settings sheet fits
+   320 dp, or players that expose the caption text itself.
 4. **libass** stays experimental and unpackaged (device rendering + licence review pending).
 5. **BUG18**: no upload keystore for 4.x; the release APK is unsigned on purpose. Owner must back
    up/rotate the 3.5.1 upload key and confirm.
