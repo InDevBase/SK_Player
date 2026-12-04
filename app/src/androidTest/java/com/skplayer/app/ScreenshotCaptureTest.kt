@@ -543,9 +543,12 @@ class ScreenshotCaptureTest {
                 if (invalid == null) {
                     missing += "network-stream-invalid (no validation message)"
                 } else {
-                    capture("network-stream-invalid",
-                        By.textContains("aren't supported"),
-                        By.textContains("Only http, https and rtsp"))
+                    captureWhen("network-stream-invalid", {
+                        awaitAny(2_000,
+                            By.textContains("aren't supported"),
+                            By.textContains("Only http, https and rtsp"),
+                        ) != null
+                    })
                 }
             }
             dismissPopup()
