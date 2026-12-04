@@ -1,15 +1,15 @@
 # Audit round 3 — SK Player 4.1
 
-- Commit: `e880a02406854e13a18c49591c720a269a0f6d56`
+- Commit: `94590f42d89fff683c2d2303b94ac997cfa66de4`
 - Layers defined in: `docs/AUDIT_13_LAYERS.md`
 - Verdict: **NOT CLEAN**
-- PASS 11 · FAIL 1 · BLOCKED 1 · N/A 0
+- PASS 12 · FAIL 1 · BLOCKED 0 · N/A 0
 
 | Layer | Check | Verdict | Evidence |
 |---|---|---|---|
 | L1 | Static analysis (lint) | **PASS** | 0 errors, 0 warnings |
 | L2 | Unit tests | **PASS** | 319 tests, 0 failures, 0 errors, 0 skipped |
-| L3 | Build (debug/release/androidTest) | **PASS** | reused existing artefacts (--skip-build) |
+| L3 | Build (debug/release/androidTest) | **PASS** | gradle exit 0: 109 actionable tasks: 1 executed, 108 up-to-date |
 | L4 | 16 KB page alignment | **PASS** |   OK   lib/x86_64/libandroidx.graphics.path.so (all PT_LOAD aligned to >= 0x4000) |
 | L5 | No experimental native code | **PASS** | OK: 4 native library/libraries packaged, all on the allow-list |
 | L6 | Secret sweep | **PASS** | no secret material in the tree |
@@ -18,7 +18,7 @@
 | L9 | APK identity and integrity | **PASS** | com.skplayer.app.debug versionCode 28 4.1.0-dev; 16 KB aligned=True |
 | L10 | Documentation consistency | **PASS** | versionName 4.1.0 vs AboutLegal.VERSION 4.1.0 |
 | L11 | Version-code monotonicity | **PASS** | 4.1 build has versionCode 28; 3.5.1=26 < 4.0=27 < 4.1=28 holds |
-| L12 | Runtime evidence | **FAIL** | 0 images but no manifest.txt: cannot prove the captures were guarded |
-| L13 | CI (android-verify) | **BLOCKED** | run 47174935553 still in_progress |
+| L12 | Runtime evidence | **PASS** | 28 verified screenshots, 29 manifest rows, 0 missing steps, 0 unlisted images |
+| L13 | CI (android-verify) | **FAIL** | run 47302447041 on 94590f4 (current) -> failure |
 
 A round is clean only when no layer is FAIL or BLOCKED (see the rules in `docs/AUDIT_13_LAYERS.md`).

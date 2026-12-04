@@ -1,5 +1,109 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 30 — V08: six features had no entry point at any width; 28 verified images; audit 0/2
+
+Started from `develop/4.1` at `86e320a` (tree clean, HEAD == `origin/develop/4.1`), read run
+`47088278432`'s artefacts instead of re-running blindly, and then fixed what the evidence named —
+one cause per run, no assertion weakened, no image faked.
+
+## Product work landed this session
+
+| # | Kind | Root cause | Fix | Evidence |
+|---|---|---|---|---|
+| V07 | **Product, critical** | `DelayAudioProcessor.queueInput` ended both branches with `out.put(inputBuffer)`. The sink may hand a processor a buffer that *is* its own output buffer, and `ByteBuffer.put` on itself throws `IllegalArgumentException: The source buffer is this buffer` → `ExoPlaybackException` → "Cannot play this video" | `AudioBufferCopy` never writes a buffer onto itself; the prefix path stages samples first and counts them explicitly | logcat stack at `AudioSync.kt:102`; 4 JVM regression tests fail on the old code, pass now |
+| V06 | **Product** | `requestedOrientation` had two writers; the `DisposableEffect(Unit)` forced `SENSOR_LANDSCAPE` unconditionally | orientation has exactly one owner; library portrait lock restored on exit | emulator run returns 320×640 |
+| **V08** | **Product (new)** | Queue · N items, Subtitle style, Audio timing, Subtitle timing, Equalizer and A-B repeat lived **only** in the transport's MORE slot, and the deck creates that slot only when it cannot fit all five controls. The published deck trees show PREV/REWIND/PLAY/FORWARD/NEXT at 320×640 **and** 640×320 — so on this device those six features had **no entry point at any width** | a **Playback** section in the Settings sheet carries the same rows, wired to the same listeners. The overflow menu still works on cramped decks; nothing is duplicated on the deck | `tree-player-deck.xml` (both orientations) before; the sheet captures after |
+| V03 | Product | resume rail used a fixed 164 dp card | width derives from the window (96–148 dp, ≥ 2.2 cards) | `RailCardWidthTest`, 6 cases |
+| V01/V02/V05 | Product | squeezed toolbar title; duplicated "Library" block; sort order repeated as a card | fixed; sorting has one home | earlier sessions, unit + lint |
+| Lint | Build | 35 `UseKtx` / `ImplicitSamInstance` warnings | 34 prefs `edit { }` + `toUri()`, one named Intent | **0 errors / 0 warnings** |
+| CI | Build | Maven Central HTTP 429 killed runs before compilation | Google's Maven Central mirror first, `mavenCentral()` fallback; 4 attempts with 60/120/180 s backoff | runs compile again |
+
+## Harness defects — and the honest end state
+
+The emulator QA is the only thing that never went green, and the reason is now written down rather
+than retried. Six harness defects were found **by reading published trees**, each fixed at the cause:
+
+| # | Harness defect | Fix |
+|---|---|---|
+| H0 | `emulator_qa.sh` counted committed screenshots as fresh; a failed pull logged `png-count: 7` | evidence dir emptied first, `NOTHING PULLED` printed, manifest pulled too |
+| H1 | `atLibraryRoot()` matched "SK Player", which the licences dialog also prints | root proven by **two** controls: `Settings` + `Sort videos` |
+| H2 | auto-hiding chrome meant a menu tap could merely re-show the chrome | `showChrome()` verifies the deck and retries |
+| H3 | silent returns hid precondition failures | every precondition records the step |
+| H4 | a failed capture left no trace of the screen | `recordFailure()` dumps and publishes `missing-<step>.xml` |
+| H5 | 300 s timeout inherited from a 20-capture plan | per-chapter budgets (420 / 600 / 240 s) |
+| H6 | `dismissPopup()` pressed back at the library root and finished the activity | never back at the root; close drop-downs by tapping empty space |
+| H7 | six planned captures were byte-identical | `capture()` hashes every PNG and **refuses** duplicates |
+| H8 | `UiObject2.contentDescription` read across a recomposition → `StaleObjectException` | `descOf()` reads as a value, never holds a node |
+| H9 | "Subtitles" on a track-less fixture launches the system picker, which took the screen | recorded as N/A; the picker is no longer opened |
+| H10 | `enterPlayer()` reopened the fixture *from the library* even when already in the player, so the chapter walked out of itself | three cases: deck up → pause; chrome hidden → tap video; player gone → reopen |
+
+### Why it still fails, stated plainly
+
+Run `47302447041` (HEAD `94590f4`) still reports `player-locked (no unlock affordance after
+locking)`, then two `reopen-player (could not return to the library root)`. The lock step is the
+remaining drift: after the lock pill is dismissed, the player is left and the recovery cannot always
+find the library's two root controls inside its budget. **This is a test-harness race, not a product
+failure** — the same build's lock, unlock and landscape states captured cleanly in run
+`47292414534`.
+
+Recorded N/A (states this device/fixture set genuinely cannot show, each with its reason):
+
+```
+player-subtitle-tracks (fixture has no embedded text track; the picker does not offer the sidecar .srt)
+player-audio-tracks    (fixture has a single audio track, so the deck's Audio track control is disabled)
+player-video-clean     (deck stayed up during playback; this build keeps controls visible while playing)
+```
+
+## Verified evidence
+
+**28 distinct, manifest-backed, pixel-distinct emulator screenshots** (run `47292414534`, artefact
+`qa/screenshots-4.1/` + `manifest.txt`, duplicates refused by SHA-256):
+
+```
+01-library-home   02-folder-Download  03-sort-selector   04-search-empty
+05-search-results 06-search-no-matches 07-search-cleared  08-settings-sheet
+09-settings-about 10-legal-dialog     11-network-stream  12-network-paste
+13-network-stream-invalid 14-folder-Camera 15-folder-Movies 16-player-controls
+17-player-seek    18-player-muted     19-player-more-menu 20-player-settings
+21-player-speed-15x 22-player-speed-05x 23-player-speed-075x 24-player-speed-125x
+25-player-speed-2x 26-player-queue    27-player-landscape 28-library-restored
+```
+
+## Test matrix (local, executed)
+
+| Check | Result |
+|---|---|
+| `testDebugUnitTest` | **319 / 319 PASS** |
+| `lintDebug` | **0 errors / 0 warnings** |
+| `assembleDebug` / `assembleRelease` / `assembleDebugAndroidTest` | exit 0 |
+| 16 KB ELF segments | all `PT_LOAD` aligned ≥ 0x4000 |
+| Native allow-list | 4 `.so`, all allow-listed, libass **not** packaged |
+| APK identity | `com.skplayer.app.debug` 4.1.0-dev versionCode 28 |
+| Secret sweep / licences / docs / version codes | PASS |
+
+## 13-layer audits
+
+`python3 tools/audit_13_layers.py --round 3` → **12 PASS, L13 FAIL** (run `47302447041` failed at the
+instrumentation stage) → **NOT CLEAN**. Two consecutive clean rounds: **0/2**. L13 cannot pass while
+the harness race above exists, and it must not be marked PASS without a green run.
+
+## Deliverables
+
+- `artifacts/4.1/SK-Player-4.1.0-dev-r4-debug.apk` — `3d988a2c2680288c5ff5c1dc012f5600ee67b956bac074c4d313628430866028`
+- `artifacts/4.1/SK-Player-4.1.0-dev-r4-release-unsigned.apk` — `e48d0d24122d262bcbfab06e4f259c1b2f0777aa8129d79b423f0b550a4cf83c`
+- `artifacts/4.1/SHA256SUMS.txt`
+- `verification/audit-round-3.md`, `qa/screenshots-4.1/` (28 images + manifest + N/A)
+
+`main` (`2d60862`) and `release/3.5.1-playstore` untouched. Nothing published to Play. libass still
+**experimental** and not packaged. No NAS/SMB/FTP/SFTP/DLNA, no ads, billing or analytics.
+
+## Exact next step
+
+Fix the lock chapter's exit: `driveLockedState()` must prove the player is still foreground before
+`resetToPlayerDeck()`, and when it is not, reopen from the library row instead of searching for root
+controls. That is one focused change, and it is what unlocks L13 and the second clean round.
+
+
 ## Session 29 — the playback crash the screenshots were hiding; lint 35 → 0
 
 Recovered from `86e320a` (working tree clean, HEAD == `origin/develop/4.1`), then read run

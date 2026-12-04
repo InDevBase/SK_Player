@@ -1,1 +1,2 @@
-50f320ad12441043efcae1125e040a0c14320e8d35145c576e8b32218de91cfa  SK-Player-4.1.0-dev-debug.apk
+3d988a2c2680288c5ff5c1dc012f5600ee67b956bac074c4d313628430866028  SK-Player-4.1.0-dev-r4-debug.apk
+e48d0d24122d262bcbfab06e4f259c1b2f0777aa8129d79b423f0b550a4cf83c  SK-Player-4.1.0-dev-r4-release-unsigned.apk

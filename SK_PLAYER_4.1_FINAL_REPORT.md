@@ -26,8 +26,8 @@ green the build is.
 | **P1 — Download-folder access blocker** | **FIXED at source** (D-01…D-05), regression-tested, folder navigation captured on the emulator |
 | **P2 — sorting/settings redesign** | **DONE** — one toolbar Sort control + compact drop-down replaced five permanent Settings rows; the duplicated "Library" block and the second sorting card are gone |
 | **P3 — premium UI/UX + performance** | **DONE for what is measurable without a screen**: window-derived rail sizing (V03), a measured WCAG legibility gate, one orientation owner (V06), lint 35 → **0 warnings** |
-| **P4 — emulator QA + screenshots** | **IN PROGRESS** — manifest-backed, guard-verified, pixel-distinct captures; count reported in the run below |
-| 13-layer audits | layer definitions written down and automated; two consecutive clean rounds **not yet reached** |
+| **P4 — emulator QA + screenshots** | **PARTIAL — 28** manifest-backed, guard-verified, pixel-distinct captures (run `47292414534`); 3 states recorded N/A with reasons. **Not 40+** |
+| 13-layer audits | **12 PASS, L13 FAIL** in rounds 1–3 — **0/2 clean rounds**. L13 needs a green CI run and the emulator harness still races at the lock chapter |
 
 ## Defects found and fixed
 
