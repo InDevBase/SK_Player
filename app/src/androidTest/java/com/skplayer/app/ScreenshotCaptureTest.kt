@@ -812,6 +812,7 @@ class ScreenshotCaptureTest {
      * launcher with fourteen images and no root left to return to.
      */
     private fun resetToPlayerDeck(): Boolean {
+        closeAnySheet()
         repeat(3) {
             if (deckVisible()) return true
             if (inPlayer()) {
@@ -826,6 +827,35 @@ class ScreenshotCaptureTest {
             device.waitForIdle(600)
         }
         return deckVisible()
+    }
+
+    /** Sheet titles that own the screen while they are up: the deck is under them, not gone. */
+    private val sheetTitles = arrayOf(
+        By.text("Playback settings"),
+        By.textContains("Playback speed"),
+        By.text("Queue"),
+        By.text("Subtitle style"),
+        By.text("Audio timing"),
+        By.text("Subtitle timing"),
+        By.text("Equalizer"),
+        By.text("Screenshot"),
+    )
+
+    /**
+     * Closes a sheet that is still covering the deck. A node with no visible bounds is covered, not
+     * missing, and the sheet's own Close control is the only exit that cannot leave the player.
+     */
+    private fun closeAnySheet(): Boolean {
+        var closed = false
+        repeat(3) {
+            if (awaitAny(500, *sheetTitles) == null) return closed
+            if (!tapDesc("Close", 700)) {
+                runCatching { device.pressBack() }
+                device.waitForIdle(500)
+            }
+            closed = true
+        }
+        return closed
     }
 
     private fun deckVisible(): Boolean =
