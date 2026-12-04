@@ -48,6 +48,8 @@ Round 9 → `verification/audit-round-9.md` **CLEAN** (12 PASS + L13 PASS on `47
 Round 10 → `verification/audit-round-10.md` **CLEAN**.
 Round 11 → `verification/audit-round-11.md` **CLEAN** (12 PASS + L13 PASS on `47351269069`, commit `bbcc24e`).
 Round 12 → `verification/audit-round-12.md` **CLEAN**.
+Round 13 → `verification/audit-round-13.md` **CLEAN** (12 PASS + L13 PASS on `47366579401`, the
+delivered tree `1d13742`).
 
 Consecutive clean rounds: **2 of 2**, reached twice — on `b0d3f56` (rounds 9–10) and again on
 `bbcc24e` (rounds 11–12), so the clean pair holds on the delivered commit and not only on a

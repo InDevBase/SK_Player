@@ -94,9 +94,10 @@ named in `unverified.txt` rather than counted as a pass.
 | 10 | `b0d3f56` | **CLEAN** | 12 PASS + L13 PASS (same run) |
 | 11 | `bbcc24e` | **CLEAN** | 12 PASS + L13 PASS (run `47351269069`) |
 | 12 | `bbcc24e` | **CLEAN** | 12 PASS + L13 PASS (same run) |
+| 13 | `1d13742` | **CLEAN** | 12 PASS + L13 PASS (run `47366579401`, the delivered tree) |
 
 **Two consecutive clean rounds: 2/2** — reached twice, on `b0d3f56` (rounds 9–10) and again on
-`bbcc24e` (rounds 11–12). Reports: `verification/audit-round-9.md` … `audit-round-12.md`. Earlier
+`bbcc24e` (rounds 11–12), with round 13 repeating it on the delivered tree `1d13742`. Reports: `verification/audit-round-9.md` … `audit-round-12.md`. Earlier
 rounds (1–8) were not clean and stay on record.
 
 ## Deliverables
