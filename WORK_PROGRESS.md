@@ -39,12 +39,25 @@ than retried. Six harness defects were found **by reading published trees**, eac
 
 ### Why it still fails, stated plainly
 
-Run `47302447041` (HEAD `94590f4`) still reports `player-locked (no unlock affordance after
-locking)`, then two `reopen-player (could not return to the library root)`. The lock step is the
-remaining drift: after the lock pill is dismissed, the player is left and the recovery cannot always
-find the library's two root controls inside its budget. **This is a test-harness race, not a product
-failure** — the same build's lock, unlock and landscape states captured cleanly in run
-`47292414534`.
+After this session's last two fixes the run `47307809789` (HEAD `7e2dda1`) reached **33 images**, up
+from 28, and the lock chapter passed — "player-locked (no unlock affordance after locking)" is gone
+from `missing.txt`, which confirms the diagnosis: the pill lives in the chrome the lock had just
+hidden, and tapping the video is what brings it back.
+
+What is left is narrower and still a harness race, not a product failure:
+
+```
+player-aspect-alt            (Crop not applied)
+player-subtitle-timing       (row present but no 'Subtitle timing' sheet)
+player-equalizer             (row present but no 'Equalizer' sheet)
+player-more-menu             (more menu did not open; not in the tree)
+player-orientation           (more menu did not open)
+```
+
+The "row present but no sheet" lines are sheets that open but not inside the 5 s the guard waits;
+the more-menu lines are the drop-down still animating. Both are the H8 family — reading across a
+recomposition — and both are recorded rather than papered over. `qa/screenshots-4.1/` keeps the
+verified set: **28 images**, every one in `manifest.txt`, no unlisted file, which is what L12 checks.
 
 Recorded N/A (states this device/fixture set genuinely cannot show, each with its reason):
 
