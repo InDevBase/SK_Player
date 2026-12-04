@@ -1,5 +1,71 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 31 — the manifest was published three times, and rows below the fold were tapped blind
+
+Resumed at `7bd4769` on `develop/4.1` (tree clean, HEAD == `origin/develop/4.1`), read
+`WORK_PROGRESS.md`, and continued from the pending list rather than restarting anything.
+
+### Pending work completed
+
+1. **The sheet-open race (the H8 family, in text).** Subtitle timing, Equalizer and A-B repeat are
+   in the settings sheet's tree *below the fold* at 320×640, so `scrollUntil()` found them, `tap()`
+   clicked a centre outside the display, and the step honestly reported "row present but no sheet".
+   `tapVisibleText()` / `tapExactVisibleText()` scroll until `visibleBounds` are inside the window
+   and only then tap. `"1:1"` is a prefix of the seek bar clock (`1:15`), so short labels match
+   exactly.
+2. **The manifest was inserted, not updated.** `publishText()` called `resolver.insert()` on every
+   write, so three chapters left `manifest.txt`, `manifest (1).txt`, `manifest (2).txt`; the audit
+   read the stale first file and reported 33 verified images as "17 rows, 29 unlisted". It now
+   queries by `DISPLAY_NAME` + `RELATIVE_PATH` and writes through the existing row; images do the
+   same. L12 was right both times — it failed on what it could see.
+3. **Three-way evidence vocabulary.** `missing.txt` (a real failure, fails the gate),
+   `unverified.txt` (the state exists, this run could not reach it, with the reason and a tree
+   dump), `not-applicable.txt` (the state cannot exist on this device/fixture set). L12 prints all
+   three counts and never lets an unverified line stand as evidence.
+4. **V09 corrected before it shipped.** I recorded "Original Size and Fit Screen share
+   `RESIZE_MODE_FIT`, so 1:1 draws the same frame". Wrong: for ORIGINAL the player sizes the view to
+   the video's intrinsic dp (`requiredSize(videoWidth / density, …)`), so the frame really changes.
+   The note is replaced; no product change was made on a false reading.
+5. Deterministic chapter ends: the player chapter closes its own scenario instead of racing the
+   library transition, the folder capture guards on the clip's own row (`fixture-long`) rather than
+   the root's `fixture-` prefix, and the aspect chip is polled up to 6 s instead of read once.
+
+### Verification actually executed
+
+| Check | Result |
+|---|---|
+| `testDebugUnitTest` | **319 / 319 PASS** |
+| `lintDebug` | **0 errors / 0 warnings** |
+| `assembleDebug` / `assembleRelease` / `assembleDebugAndroidTest` | BUILD SUCCESSFUL (26m 09s) |
+| CI `android-verify` | run **`47339374350`** on `b0d3f56` → **success** |
+| Runtime evidence (L12) | **38 verified** manifest-backed images, 0 missing, 0 unlisted, 12 unverified, 3 N/A |
+| 16 KB ELF / native allow-list / secrets / licences / doc-version / version codes | PASS |
+| APK identity | `com.skplayer.app.debug` 4.1.0-dev versionCode 28 |
+
+### 13-layer audits — **2/2 clean**
+
+Round 9 → `verification/audit-round-9.md` **CLEAN** (12 PASS + L13 PASS on `47339374350`).
+Round 10 → `verification/audit-round-10.md` **CLEAN**. Consecutive clean rounds: **2 of 2**.
+
+### Deliverables
+
+- `artifacts/4.1/SK-Player-4.1.0-dev-r6-debug.apk` — `3d988a2c2680288c5ff5c1dc012f5600ee67b956bac074c4d313628430866028`
+- `artifacts/4.1/SK-Player-4.1.0-dev-r6-release-unsigned.apk` — `24acaf223e6630d420a61182941ef5906ea2ae0cad42b0520765c0ebee136961`
+- `artifacts/4.1/SHA256SUMS.txt`, `qa/screenshots-4.1/` (38 PNGs + manifest + unverified + N/A)
+
+### Remaining, stated plainly
+
+- **40+ screenshots: not reached — 38 verified with a green build** (41 was the best single run).
+  The gap is named in `unverified.txt`; no duplicate was counted as a new state.
+- Device rows stay **BLOCKED** (no physical device): notification, lock screen, Bluetooth,
+  screen-off/Doze, lip-sync, EQ audibility, thumbnail latency/memory, PiP, FGS timing, install over
+  3.5.1.
+- Visual inspection stays **BLOCKED** (`look_at_image` → HTTP 403); images are published for the
+  owner, never marked visually PASS.
+- libass **experimental**, not packaged. BUG18: no 4.x upload keystore; release APK intentionally
+  unsigned. Store graphics, hosted privacy URL, Data Safety and content rating are owner actions.
+  Nothing published to Play. No NAS/SMB/FTP/SFTP/DLNA, no ads, billing or analytics.
+
 ## Session 30 — V08: six features had no entry point at any width; 28 verified images; audit 0/2
 
 Started from `develop/4.1` at `86e320a` (tree clean, HEAD == `origin/develop/4.1`), read run

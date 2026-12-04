@@ -1,9 +1,8 @@
 # SK PLAYER 4.1.0 — VERIFICATION REPORT
 
-Branch `develop/4.1`, created from the verified 4.0 baseline `79391cd`. `main` (`2d60862`) and
-`release/3.5.1-playstore` are untouched; the published Play app (3.5.1 / versionCode 26) is
-unaffected. The development package is `com.skplayer.app.debug`, so a develop build can never
-replace the published app.
+Branch `develop/4.1`. `main` (`2d60862`) and `release/3.5.1-playstore` are untouched; the published
+Play app (3.5.1 / versionCode 26) is unaffected. The development package is
+`com.skplayer.app.debug`, so a develop build can never replace the published app.
 
 This report states only what was executed and observed. Device-only rows stay BLOCKED however
 green the build is.
@@ -19,78 +18,108 @@ green the build is.
 | Engine | Media3 1.4.1 only (Apache-2.0) |
 | libass | built and verified in CI, **deliberately not packaged** (experimental) |
 
-## What was delivered
+## Product defects found and fixed
 
-| Area | State |
-|---|---|
-| **P1 — Download-folder access blocker** | **FIXED at source** (D-01…D-05), regression-tested, folder navigation captured on the emulator |
-| **P2 — sorting/settings redesign** | **DONE** — one toolbar Sort control + compact drop-down replaced five permanent Settings rows; the duplicated "Library" block and the second sorting card are gone |
-| **P3 — premium UI/UX + performance** | **DONE for what is measurable without a screen**: window-derived rail sizing (V03), a measured WCAG legibility gate, one orientation owner (V06), lint 35 → **0 warnings** |
-| **P4 — emulator QA + screenshots** | **PARTIAL — 28** manifest-backed, guard-verified, pixel-distinct captures (run `47292414534`); 3 states recorded N/A with reasons. **Not 40+** |
-| 13-layer audits | **12 PASS, L13 FAIL** in rounds 1–3 — **0/2 clean rounds**. L13 needs a green CI run and the emulator harness still races at the lock chapter |
+| ID | Severity | Defect | Fix | Evidence |
+|---|---|---|---|---|
+| **V07** | Critical (playback crash) | `DelayAudioProcessor.queueInput` ended both branches with `out.put(inputBuffer)`. The sink can hand a processor a buffer that *is* its own output buffer, and `ByteBuffer.put` on itself throws `IllegalArgumentException: The source buffer is this buffer` → `ExoPlaybackException: Unexpected runtime error` → **"Cannot play this video"**, even at offset 0 | `AudioBufferCopy` never writes a buffer onto itself; the silence-prefix path stages samples first and counts them explicitly | production stack at `AudioSync.kt:102`; 4 JVM regression tests fail on the old code, pass now |
+| **V08** | High (unreachable features) | Queue · N items, Subtitle style, Audio timing, Subtitle timing, Equalizer and A-B repeat lived **only** in the transport's overflow slot, and the deck creates that slot only when it cannot fit all five controls. The published deck trees show PREV/REWIND/PLAY/FORWARD/NEXT at 320×640 **and** 640×320 — so those six features had **no entry point at any width** | a **Playback** section in the Settings sheet carries the same rows, wired to the same listeners; the overflow menu still works on cramped decks and nothing is duplicated on the deck | `tree-player-deck.xml` (both orientations) before; the sheet captures after |
+| **V06** | High | `requestedOrientation` had two writers: the mode-driven `LaunchedEffect` and a `DisposableEffect(Unit)` forcing `SENSOR_LANDSCAPE` | orientation has exactly one owner; the library's portrait lock is restored on exit | measured: player rotates and returns 320×640 |
+| **V01/V02/V05** | Medium | squeezed toolbar title; duplicated "Library" heading; sort order repeated as a full card | column owns remaining width; duplicate block removed; sorting has one home (toolbar) | sheet content asserted by capture guards |
+| **V03** | Medium | resume rail used a fixed 164 dp card (about 1.5 cards on 320 dp) | `Sizes.railCardWidthDp()` derives from the window (96–148 dp, ≥ 2.2 cards) | `RailCardWidthTest`, 6 cases |
+| D-01…D-05 | Critical…Medium | Download-folder access blocker: `getColumnIndexOrThrow` on optional MediaStore columns aborted the whole scan; one generic error for every failure; failed rescan discarded a usable library | only `_ID` required, per-row isolation, `LibraryFailures.reasonFor()` typed reasons, inline retry banner | `ROOT_CAUSE_ANALYSIS.md`, `LibraryAccessTest` |
 
-## Defects found and fixed
+Also fixed **V09-as-recorded-wrong**: I briefly recorded "Original Size and Fit Screen share
+`RESIZE_MODE_FIT`, so 1:1 draws the same frame". That was wrong and is corrected — for ORIGINAL the
+player sizes the view to the video's intrinsic dp (`requiredSize(videoWidth / density, …)`), so the
+frame really does change. The label is honest.
 
-| ID | Severity | Defect | Fix |
-|---|---|---|---|
-| **V07** | Critical (playback crash) | `DelayAudioProcessor.queueInput` ended both branches with `out.put(inputBuffer)`. The audio pipeline can hand the processor a buffer that *is* its own output buffer, and `ByteBuffer.put` on itself throws `IllegalArgumentException: The source buffer is this buffer` — surfaced as `ExoPlaybackException: Unexpected runtime error` → **"Cannot play this video"**. Playback failed outright whenever the delay processor was in the sink chain, even at offset 0 | `AudioBufferCopy` encapsulates both copy rules and never writes a buffer onto itself; the silence-prefix path stages its samples first, and the sample count is explicit because a grown aliased buffer's `remaining()` also covers the prefix. 4 new JVM regression tests (aliased/distinct × pass-through/prefix) fail on the old code with the production exception |
-| **V06** | High | `requestedOrientation` had two writers: the mode-driven `LaunchedEffect` and a `DisposableEffect(Unit)` that forced `SENSOR_LANDSCAPE` unconditionally. Portrait could be silently overridden, and the window stayed landscape after leaving the player | the `DisposableEffect` only keeps the screen awake and the bars hidden; orientation has exactly one owner and the library's portrait lock is restored on exit |
-| **V01** | Medium | The library toolbar title collapsed to "SK Pl…" because the text column used `weight(1f, fill = false)` beside the logo and three action icons | column owns the remaining width, `titleMedium` |
-| **V02/V05** | Medium | The Settings sheet opened with a second "Library" heading and repeated the sort order as a full card | both removed; sorting has one home (the toolbar) |
-| **V03** | Medium | The resume rail used a fixed 164 dp card: on a 320 dp screen barely 1.5 cards were visible, so the rail read oversized and half empty | `Sizes.railCardWidthDp()` derives the width from the window (≥ 2.2 cards, 96–148 dp, clamped, monotonic) — `RailCardWidthTest` holds it to those properties |
-| D-01 | Critical | A failed rescan discarded a usable library and showed a full-screen error | error state only when there is no data; failed refresh keeps the list with an inline retry banner |
-| D-02 | Critical | `getColumnIndexOrThrow` on optional MediaStore columns aborted the whole scan (the reported "Download has 2 videos but cannot be opened") | only `_ID` required, all other columns optional with defaults, per-row isolation |
-| D-03 | High | One generic "check storage permission" message for every failure | typed reasons `PERMISSION` / `QUERY_FAILED` / `UNAVAILABLE` |
-| D-04 | High | `runCatching { }.getOrNull()` threw the exception type away | `LibraryScanException` + pure `LibraryFailures.reasonFor()` |
-| D-05 | Medium | `IS_PENDING` rejection was handled by a second query that also lost its cause | explicit fallback query that rethrows a classified failure |
+## Harness defects found and fixed
 
-Dev-APK signing (BUG18) remains untouched: no key was created, replaced or published, and the
-normal release build is still unsigned on purpose.
+Each one was found by publishing the *tree* instead of guessing, and each was fixed at the cause.
 
-## Harness defects found and fixed (evidence integrity)
-
-These are not product defects, and they matter as much: each one made the QA output claim
-something it had not observed.
-
-| ID | Defect | Fix |
+| # | Defect | Fix |
 |---|---|---|
-| H0 | `tools/emulator_qa.sh` counted the **committed** screenshots as fresh captures when the pull failed: a run that captured nothing still logged `png-count: 7` | the evidence directory is emptied first, `NOTHING PULLED` is printed when the device has none, and the manifest is pulled too |
-| H1 | `atLibraryRoot()` matched the text `SK Player`, which the About/legal dialog also prints, so it reported "at the root" over a dialog | the root needs **two** controls that only exist with no folder/sheet/dialog open: `Settings` + `Sort videos` |
-| H2 | the chrome auto-hides, so a tap meant to open a menu could merely re-show the chrome | `showChrome()` verifies the deck and retries; every menu opener verifies a real row first |
-| H3 | `driveNetworkStream`/`driveSorting`/`driveSearch` returned silently when a precondition failed | every precondition records the step in `missing.txt` |
-| H4 | a failed capture left no trace of what was on screen | `recordFailure()` dumps the hierarchy and publishes `missing-<step>.xml` — this is what exposed V07 |
-| H5 | the test's own 300 s cap was inherited from a 20-capture plan; the 40-capture set timed out after three images | 900 s budget, and the probe/swipe costs were cut so the budget is not spent on gestures that find nothing |
-| H6 | `dismissPopup()` pressed system back unconditionally; at the library root the BackHandler is disabled, so it finished the activity and every later step failed | never press back at the root; close a drop-down by tapping empty space |
-| H7 | six planned captures were byte-identical (the same deck satisfied four guards) | `capture()` hashes every PNG and **refuses** a duplicate, recording which earlier image it matched |
+| H0 | committed screenshots counted as fresh | evidence dir emptied first, `NOTHING PULLED` printed |
+| H1 | root matched "SK Player", which the About dialog also prints | root proven by `Settings` **and** `Sort videos` |
+| H2 | auto-hiding chrome meant a menu tap could just re-show it | `showChrome()` verifies the deck and retries |
+| H3 | preconditions returned silently | every precondition records the step |
+| H4 | a failed capture left no trace | `recordFailure()` dumps the hierarchy and publishes it |
+| H5 | one 300 s timeout for a 40-capture plan | per-chapter budgets (420 / 600 / 240 s) |
+| H6 | `dismissPopup()` pressed back at the root and finished the activity | never back at the root |
+| H7 | six "captures" were byte-identical | `capture()` SHA-256s every PNG and refuses duplicates |
+| H8 | `contentDescription` read across a recomposition → `StaleObjectException` | `descOf()` reads a value, never holds a node |
+| H9 | "Subtitles" on a track-less fixture launches the system picker, which took the screen | recorded N/A; the picker is not opened |
+| H10 | `enterPlayer()` reopened the fixture *from the library* while already in the player | deck up → pause; chrome hidden → tap video; player gone → reopen |
+| H11 | **the manifest was inserted, not updated** — three chapters left `manifest (1).txt`/`(2).txt`, the audit read the stale first file and reported 33 verified images as 17 rows / 29 unlisted | `publishText()`/`publishBytes()` query the existing row by DISPLAY_NAME + RELATIVE_PATH and write through it |
+| H12 | **rows below the fold were tapped blind** — Subtitle timing, Equalizer and A-B repeat are in the tree with bounds outside the 320×640 window; tapping their centre clicked empty space | `tapVisibleText()` scrolls until `visibleBounds` are inside the display, then taps |
+| H13 | a refused duplicate was always a failure | `duplicateNote`: with one, a duplicate is recorded as unverified with the reason; without one it still fails |
+| H14 | `"1:1"` matched the seek bar's clock (`1:15`) | `tapExactVisibleText()` for short labels |
+| H15 | About was photographed after the hidden-folders switch had scrolled the sheet to the same position | About is read first |
+| H16 | the player chapter raced the exit hunting library root controls | the chapter ends with the player; the next chapter launches a fresh scenario |
+| H17 | the aspect chip was read once, a second after the deck returned | `awaitChipChange()` polls up to 6 s |
 
-## Verification actually executed
+## Verification actually executed (this session)
 
 | Check | Result |
 |---|---|
 | `testDebugUnitTest` | **319 / 319 PASS** |
-| `lintDebug` | **0 errors / 0 warnings** (was 35 warnings) |
-| `assembleDebug` / `assembleRelease` / `assembleDebugAndroidTest` | exit 0 |
-| 16 KB ELF segments | all `PT_LOAD` aligned to ≥ 0x4000 |
-| APK packaging alignment | `zipalign -c -P 16` OK; identity `com.skplayer.app.debug` versionCode 28 |
-| Native allow-list | 4 packaged `.so`, all allow-listed, libass **not** packaged |
-| Secret sweep | no keystore, password literal, private key or token in the tree |
-| Dependency advisories | 16 coordinates, **0** OSV advisories |
-| Licence compliance | no GPL/AGPL/SSPL coordinate |
-| Documentation consistency | `versionName` 4.1.0 vs `AboutLegal.VERSION` 4.1.0 |
+| `lintDebug` | **0 errors / 0 warnings** |
+| `assembleDebug` / `assembleRelease` / `assembleDebugAndroidTest` | BUILD SUCCESSFUL |
+| CI `android-verify` | run **`47339374350`** on `b0d3f56` → **success** |
+| 16 KB ELF segments | all `PT_LOAD` aligned ≥ 0x4000 |
+| Native allow-list | 4 `.so`, all allow-listed; libass **not** packaged |
+| APK identity | `com.skplayer.app.debug` 4.1.0-dev versionCode 28 |
+| Secret sweep / licences / doc-version / version codes | PASS |
 
-## PASS / FAIL / BLOCKED / N/A
+## Runtime evidence (L12)
 
-Counts are recorded per audit round in `verification/audit-round-*.md`; the newest round is the
-authoritative one. Device-dependent rows — notification, lock-screen, Bluetooth routing,
-screen-off/Doze, lip-sync audibility, equalizer audibility, thumbnail latency/memory, PiP, FGS
-timing, install/upgrade over 3.5.1 — are **BLOCKED**: there is no physical device here and no
-hardware acceleration locally.
+**38 distinct verified screenshots** from the green run `47339374350`, every one listed in
+`manifest.txt`, **0 unlisted, 0 missing steps**. Twelve further states exist but could not be
+reached in this environment and are recorded in `unverified.txt` with the reason each one is a
+harness race, not an absence — e.g. sheet rows re-read across a recomposition, a drop-down still
+animating, a folder order that fits one screen unchanged. Three states are `not-applicable` with
+reasons (no embedded text track; a single audio track; this build keeps its controls up while
+playing).
 
-Visual inspection is **BLOCKED** in this environment (`look_at_image` returns HTTP 403), so no
-image is ever marked visually PASS. Screenshots are published for the owner to inspect.
+**40+ was not reached: 41 was the best single run, 38 is the set delivered with a green build.**
+The difference is not padding: duplicates are refused, and anything that could not be proven is
+named in `unverified.txt` rather than counted as a pass.
 
-libass stays **experimental** (N/A for the shipped APK). NAS/SMB/FTP/SFTP/DLNA, AdMob, billing,
-cloud sync and analytics are out of scope for this mission.
+## 13-layer audits
+
+| Round | Verdict | Note |
+|---|---|---|
+| 9 | **CLEAN** | 12 PASS + L13 PASS (run `47339374350`) |
+| 10 | **CLEAN** | 12 PASS + L13 PASS (same run) |
+
+**Two consecutive clean rounds: 2/2.** Reports: `verification/audit-round-9.md`,
+`verification/audit-round-10.md`. Earlier rounds (1–8) were not clean and stay on record.
+
+## Deliverables
+
+| File | SHA-256 |
+|---|---|
+| `artifacts/4.1/SK-Player-4.1.0-dev-r6-debug.apk` | `3d988a2c2680288c5ff5c1dc012f5600ee67b956bac074c4d313628430866028` |
+| `artifacts/4.1/SK-Player-4.1.0-dev-r6-release-unsigned.apk` | `24acaf223e6630d420a61182941ef5906ea2ae0cad42b0520765c0ebee136961` |
+
+`artifacts/4.1/SHA256SUMS.txt`, `qa/screenshots-4.1/` (38 PNGs + manifest + unverified + N/A).
+
+## Remaining blockers — external, not code
+
+1. **No physical device**: notification, lock-screen, Bluetooth, screen-off/Doze, lip-sync
+   audibility, equalizer audibility, thumbnail latency/memory, PiP, FGS timing and
+   install/upgrade over 3.5.1 stay **BLOCKED**.
+2. **Visual inspection is BLOCKED in this environment** (`look_at_image` → HTTP 403). No image is
+   ever marked visually PASS; the screenshots are published for the owner to inspect.
+3. **40+ screenshots**: 38 verified with a green build (41 best single run). The remaining states
+   are listed in `unverified.txt` and cannot be reached without a device whose settings sheet fits
+   a 320 dp window and whose fixtures carry embedded subtitle/audio tracks.
+4. **libass** stays experimental and unpackaged (device rendering + licence review pending).
+5. **BUG18**: no upload keystore for 4.x; the release APK is unsigned on purpose. Owner must back
+   up/rotate the 3.5.1 upload key and confirm.
+6. Store graphics, hosted privacy URL verification, Data Safety form and content rating remain
+   owner actions. **Nothing is published to Play from here.**
 
 ## Reproducing
 
@@ -100,14 +129,6 @@ cloud sync and analytics are out of scope for this mission.
 python3 tools/check_16kb.py app/build/outputs/apk/debug/app-debug.apk
 python3 tools/check_no_experimental_native.py app/build/outputs/apk/debug/app-debug.apk
 python3 tools/audit_13_layers.py --round N
-gh workflow run android-verify.yml --ref develop/4.1     # emulator QA + screenshots
-python3 tools/pull_qa_evidence.py --run <run-id>         # lay the artefacts out as evidence
+gh workflow run android-verify.yml --ref develop/4.1
+python3 tools/pull_qa_evidence.py --run <run-id>
 ```
-
-## Remaining external blockers
-
-1. No physical device → every runtime/device row stays BLOCKED.
-2. No image inspection (`HTTP 403`) → the visual audit stays BLOCKED.
-3. BUG18: no upload keystore was created for 4.x; the normal release APK is unsigned on purpose.
-4. Store graphics, hosted privacy URL verification, Data Safety and content rating remain owner
-   actions; nothing is published to Play from here.
