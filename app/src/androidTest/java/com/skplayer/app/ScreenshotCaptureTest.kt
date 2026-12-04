@@ -761,7 +761,15 @@ class ScreenshotCaptureTest {
             capture("player-subtitle-tracks", By.text("Off"))
             // Turning the embedded track on is its own state, guarded on the cue text itself: the
             // caption only appears on the video when the track really plays.
-            if (tapVisibleText("SubRip", settleMs = 1_200) || tapVisibleText("English", settleMs = 1_200)) {
+            // Never the footer: "Load subtitle file…" launches the system picker, and a scroll that
+            // ends on it reads as "the track was tapped" while the app is on its way out.
+            val trackRow = awaitAny(
+                2_500,
+                By.textContains("SubRip"),
+                By.textContains("Track 1"),
+                By.textContains("English"),
+            )
+            if (trackRow != null && tap(trackRow, 1_200)) {
                 // The deck's Subtitles control reports `selected` once a track is on. The caption
                 // pixels are not asserted: Media3 draws cues on a canvas, so no cue text ever
                 // reaches the accessibility tree - asserting it would be asserting a myth.
@@ -919,6 +927,11 @@ class ScreenshotCaptureTest {
                 if (attempt == 2) missing += "player-more-menu (no deck to open the more menu from)"
                 return false
             }
+            // Close any leftover sheet first: the tap that reveals the chrome lands on the video,
+            // and if a sheet is still open the same coordinates are a row - the subtitle sheet's
+            // "Load subtitle file…" launches the system picker, which is how a whole chapter was
+            // lost to a file dialog.
+            closePlayerSheet()
             showChrome()
             if (tapDesc("More options", 900)) {
                 // The drop-down animates in; its rows are not in the tree on the first frame.
@@ -941,6 +954,7 @@ class ScreenshotCaptureTest {
      * launcher with fourteen images and no root left to return to.
      */
     private fun resetToPlayerDeck(): Boolean {
+        ensureOwnForeground()
         if (closePlayerSheet() && deckVisible()) return true
         repeat(3) {
             if (deckVisible()) return true
@@ -1008,6 +1022,26 @@ class ScreenshotCaptureTest {
             if (!tapDesc("Close", 800)) return false
         }
         return awaitAny(500, *sheetTitles) == null
+    }
+
+    /**
+     * Returns to the app if a system picker or another app is in front.
+     *
+     * A picker is opened by design in two places (choose a folder, load a subtitle file). When one
+     * stays in front, every later step fails with a misleading reason - run 47434647954 reported
+     * "playback settings did not open" four times while the file picker was on screen.
+     */
+    private fun ensureOwnForeground(): Boolean {
+        val marker = awaitAny(700, By.desc("Play or pause"), By.desc("More options"), By.text("SK Player"))
+        if (marker != null) return true
+        repeat(2) {
+            runCatching { device.pressBack() }
+            device.waitForIdle(900)
+            if (awaitAny(800, By.desc("Play or pause"), By.desc("More options"), By.text("SK Player")) != null) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun deckVisible(): Boolean =
@@ -1089,12 +1123,21 @@ class ScreenshotCaptureTest {
 
     /** More options -> Playback settings, the one sheet every width can open. */
     private fun openPlaybackSettings(): Boolean {
-        if (!openDeepMenu()) return false
-        if (!tap(scrollUntilAny(By.text("Playback settings")), 1_200)) {
+        repeat(3) { attempt ->
+            if (!openDeepMenu()) {
+                if (attempt == 2) return false
+                return@repeat
+            }
+            val row = scrollUntilAny(By.text("Playback settings"))
+            if (row != null && tap(row, 1_200) &&
+                await(By.textContains("Playback speed"), 5_000) != null
+            ) {
+                return true
+            }
             closePlayerSheet()
-            return false
+            device.waitForIdle(600)
         }
-        return await(By.textContains("Playback speed"), 5_000) != null
+        return false
     }
 
     /**

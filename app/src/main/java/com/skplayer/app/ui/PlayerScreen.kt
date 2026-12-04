@@ -4406,7 +4406,9 @@ private fun TrackPickerSheet(
         containerColor = Panel,
         contentColor = TextPrimary,
         scrimColor = Color(0x99040A14),
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        // Every other sheet in the app uses 28dp; the track pickers were the odd one out, which is
+        // visible the moment the audio or subtitle sheet opens beside a settings sheet.
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             Modifier
