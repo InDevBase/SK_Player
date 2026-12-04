@@ -48,6 +48,18 @@ make_video long1.mp4 640 360 180 1
 make_video corrupt.mp4 320 180 1 0 && : # kept as a real video; a corrupt fixture is pushed below
 
 printf 'not a video' > "$TMP/broken.mp4"
+# A real subtitle file next to the fixtures. The deck's Subtitles control opens the system picker
+# when a video carries no text track, so without this file the picker is the only thing that can
+# open - and the harness then has to treat "no subtitle track" as the honest result.
+cat > "$TMP/fixture.srt" <<'SRT'
+1
+00:00:00,000 --> 00:00:20,000
+SK Player QA subtitle line one
+
+2
+00:00:20,000 --> 00:01:00,000
+SK Player QA subtitle line two
+SRT
 
 push_fixture() { # local remote
   "$ADB" push "$TMP/$1" "$2" >/dev/null 2>&1 && echo "  pushed $2" || echo "  FAILED push $2"
@@ -60,6 +72,7 @@ push_fixture long1.mp4 /sdcard/Movies/fixture-long.mp4
 push_fixture download1.mp4 /sdcard/Download/fixture-download1.mp4
 push_fixture camera1.mp4 /sdcard/DCIM/Camera/fixture-camera1.mp4
 push_fixture broken.mp4 /sdcard/Download/fixture-broken.mp4
+push_fixture fixture.srt /sdcard/Download/fixture.srt
 
 echo "== asking MediaStore to index them"
 for f in /sdcard/Movies/fixture-movie1.mp4 /sdcard/Movies/fixture-movie2.mp4 \

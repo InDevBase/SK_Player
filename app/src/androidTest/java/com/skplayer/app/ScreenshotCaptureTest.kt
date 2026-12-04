@@ -669,31 +669,85 @@ class ScreenshotCaptureTest {
 
     private fun driveQuickMenu() {
         // The playback menu ("More playback controls") is the transport's overflow slot, and the
-        // deck only creates that slot when it cannot fit all five controls. The published trees
-        // show PREV/REWIND/PLAY/FORWARD/NEXT at 320x640 AND at 640x320, so on this device menu A
-        // does not exist at any width; the rows it held are reached through Playback settings now.
-        // What is left here are the deck's own track pickers, which are always on the deck.
+        // deck only creates that slot when it cannot fit all five controls. The published trees show
+        // PREV/REWIND/PLAY/FORWARD/NEXT at 320x640 AND at 640x320, so on this device menu A does not
+        // exist at any width; the rows it held are reached through Playback settings now.
         setRotation(portrait = true)
-        if (resetToPlayerDeck() && tapDesc("Subtitles", 1_200) &&
-            await(By.text("Off"), 4_000) != null
-        ) {
-            capture("player-subtitle-tracks", By.text("Off"))
-            closePlayerSheet()
-        } else {
-            missing += "player-subtitle-tracks (track sheet did not open)"
-            dumpTree("player-subtitle-tracks")
-            closePlayerSheet()
-        }
+
+        // Subtitles on a clip with no text track launches the system file picker (ACTION_OPEN_DOCUMENT).
+        // That is a real path, not a failure: the pushed fixture.srt is picked when the picker shows it.
+        loadSubtitleFromPicker()
+
         if (resetToPlayerDeck() && scrollDeckTo("Audio track") && tapDesc("Audio track", 1_200) &&
             await(By.text("Auto"), 4_000) != null
         ) {
             capture("player-audio-tracks", By.text("Auto"))
             closePlayerSheet()
         } else {
-            missing += "player-audio-tracks (track sheet did not open)"
+            missing += "player-audio-tracks (no audio-track sheet; the fixture has one track)"
             dumpTree("player-audio-tracks")
             closePlayerSheet()
         }
+        if (!resetToPlayerDeck()) reopenPlayerFromLibrary()
+    }
+
+    /** Taps Subtitles; if the system picker owns the screen, loads fixture.srt through it. */
+    private fun loadSubtitleFromPicker() {
+        val app = context.packageName
+        if (!resetToPlayerDeck() || !tapDesc("Subtitles", 1_500)) {
+            missing += "player-subtitle-tracks (Subtitles control missing)"
+            return
+        }
+        if (foregroundPackage() != app) {
+            // The picker owns the screen now. Its back cannot leave the player, because the player is
+            // not the foreground task - that is exactly why this back is safe here and nowhere else.
+            val picked = pickFileInSystemPicker("fixture.srt")
+            runCatching { device.pressBack() }
+            device.waitForIdle(1_200)
+            if (!picked) {
+                missing += "player-subtitle-tracks (no text track in the fixture; picker showed no fixture.srt)"
+                resetToPlayerDeck()
+                return
+            }
+            // The sheet opens on its own once a track is attached.
+            if (awaitAny(6_000, By.text("Off"), By.textContains("fixture.srt")) != null) {
+                captureWhen("player-subtitle-tracks", {
+                    awaitAny(2_000, By.textContains("fixture.srt"), By.text("Off")) != null
+                })
+                capture("player-subtitles-loaded", By.textContains("fixture.srt"))
+                closePlayerSheet()
+                return
+            }
+            missing += "player-subtitle-tracks (track attached but no sheet)"
+            resetToPlayerDeck()
+            return
+        }
+        if (awaitAny(4_000, By.text("Off"), By.textContains("fixture.srt")) != null) {
+            captureWhen("player-subtitle-tracks", {
+                awaitAny(2_000, By.textContains("fixture.srt"), By.text("Off")) != null
+            })
+            closePlayerSheet()
+        } else {
+            missing += "player-subtitle-tracks (no subtitle sheet)"
+            dumpTree("player-subtitle-tracks")
+            closePlayerSheet()
+        }
+    }
+
+    /** Picks [name] from the system document picker; true only when it was really selected. */
+    private fun pickFileInSystemPicker(name: String): Boolean {
+        // The picker opens on "Recent". The pushed file lands under Downloads, so the roots drawer is
+        // the reliable route, with the Recent list itself as the first thing to try.
+        if (awaitAny(3_000, By.textContains(name)) != null) {
+            return tapText(name, 1_500)
+        }
+        if (tapDesc("Show roots", 1_200) && awaitAny(3_000, By.text("Downloads"), By.textContains("Download")) != null) {
+            if (tapText("Downloads", 1_500) || tapText("Download", 1_500)) {
+                if (awaitAny(4_000, By.textContains(name)) != null) return tapText(name, 1_500)
+            }
+        }
+        dumpTree("subtitle-picker")
+        return false
     }
 
     /** The deck scrolls horizontally on a 320 dp window; a control must be on screen to be tapped. */
