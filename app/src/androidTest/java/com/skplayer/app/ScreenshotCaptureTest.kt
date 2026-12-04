@@ -678,21 +678,21 @@ class ScreenshotCaptureTest {
             await(By.text("Off"), 4_000) != null
         ) {
             capture("player-subtitle-tracks", By.text("Off"))
-            dismissPopup()
+            closePlayerSheet()
         } else {
             missing += "player-subtitle-tracks (track sheet did not open)"
             dumpTree("player-subtitle-tracks")
-            dismissPopup()
+            closePlayerSheet()
         }
         if (resetToPlayerDeck() && scrollDeckTo("Audio track") && tapDesc("Audio track", 1_200) &&
             await(By.text("Auto"), 4_000) != null
         ) {
             capture("player-audio-tracks", By.text("Auto"))
-            dismissPopup()
+            closePlayerSheet()
         } else {
             missing += "player-audio-tracks (track sheet did not open)"
             dumpTree("player-audio-tracks")
-            dismissPopup()
+            closePlayerSheet()
         }
     }
 
@@ -722,24 +722,24 @@ class ScreenshotCaptureTest {
         if (!tap(target, 1_200)) {
             missing += "$name (row missing)"
             dumpTree(name)
-            dismissPopup()
+            closePlayerSheet()
             return
         }
         if (await(By.text(title), 5_000) == null) {
             missing += "$name (sheet did not open)"
             dumpTree(name)
-            dismissPopup()
+            closePlayerSheet()
             return
         }
         capture(name, By.text(title))
-        dismissPopup()
+        closePlayerSheet()
     }
 
     private fun driveScreenshotResult() {
         if (!openDeepMenu()) return
         if (!tap(scrollUntilAny(By.text("Screenshot")), 1_500)) {
             missing += "player-screenshot"
-            dismissPopup()
+            closePlayerSheet()
             return
         }
         // The result pill is the evidence: it only exists once the capture was attempted, and its
@@ -784,7 +784,7 @@ class ScreenshotCaptureTest {
         } else {
             missing += "player-fullscreen (no Exit fullscreen after toggling)"
         }
-        dismissPopup()
+        closePlayerSheet()
     }
 
     private fun openDeepMenu(): Boolean {
@@ -812,20 +812,32 @@ class ScreenshotCaptureTest {
      * launcher with fourteen images and no root left to return to.
      */
     private fun resetToPlayerDeck(): Boolean {
-        closeAnySheet()
+        if (closePlayerSheet() && deckVisible()) return true
         repeat(3) {
             if (deckVisible()) return true
-            if (inPlayer()) {
-                // The chrome is up but the deck marker is not: a sheet or menu owns the taps.
-                runCatching { device.pressBack() }
-            } else {
-                // Nothing from the player is on screen, so the chrome is hidden. Only a tap on the
-                // video brings it back; a back here would leave the player - the defect that ended
-                // two runs on the launcher.
-                runCatching { device.click(device.displayWidth / 2, (device.displayHeight * 0.32f).toInt()) }
-            }
-            device.waitForIdle(600)
+            // A hidden chrome is shown by tapping the video. That is the only way back to the deck:
+            // there is deliberately no system back in the player chapter, because the back that was
+            // meant to close a sheet left the player when the sheet had already closed itself, and
+            // every later step was then driven against the library while the harness believed
+            // otherwise (run 47281250234, tree: a lone Play or pause in the Now Playing bar).
+            runCatching { device.click(device.displayWidth / 2, (device.displayHeight * 0.32f).toInt()) }
+            device.waitForIdle(700)
         }
+        if (deckVisible()) return true
+        // The player was left at an earlier step: reopen the video the library owns.
+        return reopenPlayerFromLibrary()
+    }
+
+    /** Reopens the long fixture from the library - the recovery when the player is gone. */
+    private fun reopenPlayerFromLibrary(): Boolean {
+        if (!atLibraryRoot()) backToLibraryRoot("reopen-player")
+        if (!tapText("Movies", 1_200)) return false
+        val video = await(By.textContains("fixture-long"), 5_000)
+            ?: await(By.textContains("fixture-"), 5_000)
+            ?: return false
+        tap(video, 2_500)
+        if (!showChrome(4)) return false
+        tapDesc("Play or pause", 1_000)
         return deckVisible()
     }
 
@@ -842,20 +854,15 @@ class ScreenshotCaptureTest {
     )
 
     /**
-     * Closes a sheet that is still covering the deck. A node with no visible bounds is covered, not
-     * missing, and the sheet's own Close control is the only exit that cannot leave the player.
+     * Closes a sheet that is still covering the deck - through its own Close control, never a back.
+     * A node with no visible bounds is covered, not missing, so the sheet is the thing to close.
      */
-    private fun closeAnySheet(): Boolean {
-        var closed = false
+    private fun closePlayerSheet(): Boolean {
         repeat(3) {
-            if (awaitAny(500, *sheetTitles) == null) return closed
-            if (!tapDesc("Close", 700)) {
-                runCatching { device.pressBack() }
-                device.waitForIdle(500)
-            }
-            closed = true
+            if (awaitAny(500, *sheetTitles) == null) return true
+            if (!tapDesc("Close", 800)) return false
         }
-        return closed
+        return awaitAny(500, *sheetTitles) == null
     }
 
     private fun deckVisible(): Boolean =
@@ -878,7 +885,7 @@ class ScreenshotCaptureTest {
         if (!openPlaybackSettings()) {
             missing += "player-settings (sheet did not open)"
             dumpTree("player-settings")
-            dismissPopup()
+            closePlayerSheet()
             return
         }
         capture("player-settings", By.textContains("Playback speed"))
@@ -898,7 +905,7 @@ class ScreenshotCaptureTest {
             }
         }
         tap(scrollUntil(By.text("1\u00d7"), 3), 800)
-        dismissPopup()
+        closePlayerSheet()
 
         // The six rows that used to be reachable only from the transport overflow menu. Each opens
         // its own sheet, and each sheet's title differs from the row label that opened it.
@@ -917,7 +924,7 @@ class ScreenshotCaptureTest {
     private fun openPlaybackSettings(): Boolean {
         if (!openDeepMenu()) return false
         if (!tap(scrollUntilAny(By.text("Playback settings")), 1_200)) {
-            dismissPopup()
+            closePlayerSheet()
             return false
         }
         return await(By.textContains("Playback speed"), 5_000) != null
@@ -1022,10 +1029,10 @@ class ScreenshotCaptureTest {
     private fun pickAspect(label: String): Boolean {
         if (!openPlaybackSettings()) return false
         if (!tap(scrollUntil(By.text(label), 4), 1_000)) {
-            dismissPopup()
+            closePlayerSheet()
             return false
         }
-        dismissPopup()
+        closePlayerSheet()
         return resetToPlayerDeck() &&
             awaitAny(3_000, By.descContains("Aspect ratio:")) != null
     }
@@ -1043,7 +1050,7 @@ class ScreenshotCaptureTest {
         }
         if (!tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_200)) {
             missing += "player-orientation (row missing)"
-            dismissPopup()
+            closePlayerSheet()
             return
         }
         // AUTO → LANDSCAPE
@@ -1063,7 +1070,7 @@ class ScreenshotCaptureTest {
                 }
             }
         }
-        dismissPopup()
+        closePlayerSheet()
     }
 
     /** The more menu's own state row: muting changes the row's label, so the menu itself differs. */
@@ -1074,7 +1081,7 @@ class ScreenshotCaptureTest {
         }
         if (!tap(scrollUntilAny(By.text("Mute")), 1_200)) {
             missing += "player-muted (Mute row missing)"
-            dismissPopup()
+            closePlayerSheet()
             return
         }
         if (openDeepMenu() && awaitAny(4_000, By.textContains("Unmute")) != null) {
@@ -1083,7 +1090,7 @@ class ScreenshotCaptureTest {
         } else {
             missing += "player-muted (no Unmute row after muting)"
         }
-        dismissPopup()
+        closePlayerSheet()
     }
 
     /** The About section at the bottom of Settings, and the licences text scrolled into view. */
@@ -1123,7 +1130,7 @@ class ScreenshotCaptureTest {
         } else {
             missing += "legal-dialog-trigger"
         }
-        dismissPopup()
+        closePlayerSheet()
     }
 
     private fun writeEvidence() {
