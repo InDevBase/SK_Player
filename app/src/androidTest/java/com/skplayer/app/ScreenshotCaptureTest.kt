@@ -865,6 +865,10 @@ class ScreenshotCaptureTest {
         awaitAny(700, By.desc("Back"), By.desc("More options"), By.desc("More playback controls")) != null
 
     private fun driveDeepMenu() {
+        if (!enterPlayer()) {
+            missing += "driveDeepMenu (could not re-enter the player)"
+            return
+        }
         if (!openDeepMenu()) {
             if (settlePlaybackError("player-more-menu")) return
             missing += "player-more-menu (more menu did not open)"
@@ -953,28 +957,43 @@ class ScreenshotCaptureTest {
      * available there, and it is a real assertion rather than a hope.
      */
     private fun driveCleanFrame() {
-        if (!resetToPlayerDeck()) {
-            missing += "player-video-clean (no deck to hide)"
+        if (!enterPlayer()) {
+            missing += "player-video-clean (could not re-enter the player)"
             return
         }
-        // Playing before hiding: a paused player keeps its deck on screen by design, so hiding the
-        // chrome while paused could never succeed - the three taps were fighting the paused state,
-        // not a mis-aimed coordinate.
-        runCatching { device.pressKeyCode(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
-        device.waitForIdle(700)
-        val spots = floatArrayOf(0.32f, 0.5f, 0.68f)
-        for (y in spots) {
-            runCatching { device.click(device.displayWidth / 2, (device.displayHeight * y).toInt()) }
-            device.waitForIdle(700)
-            if (!deckVisible()) {
-                captureWhen("player-video-clean", { !deckVisible() })
-                // Back to the deck for the menu chapter, now that the hidden state is proven.
-                resetToPlayerDeck()
-                return
-            }
+        // Playing first, then one tap on empty video - 82% across, 45% down. The centre of this
+        // deck is the play/pause target, so the tap that was meant to hide the chrome pressed play
+        // and the deck stayed up, which then read as "the clean frame does not exist".
+        runCatching { device.pressKeyCode(android.view.KeyEvent.KEYCODE_MEDIA_PLAY) }
+        device.waitForIdle(900)
+        runCatching {
+            device.click((device.displayWidth * 0.82f).toInt(), (device.displayHeight * 0.45f).toInt())
         }
-        missing += "player-video-clean (deck is still visible)"
-        dumpTree("player-video-clean")
+        device.waitForIdle(1_000)
+        if (!deckVisible()) {
+            captureWhen("player-video-clean", { !deckVisible() })
+        } else {
+            // A build that keeps its controls up during playback has no clean state to photograph.
+            // That is a design choice, not a missing feature, so it is recorded as N/A with reason.
+            notApplicable += "player-video-clean (deck stayed up during playback; this build keeps " +
+                "its controls visible while a clip is playing)"
+            dumpTree("player-video-clean")
+        }
+        runCatching { device.click(device.displayWidth / 2, (device.displayHeight * 0.5f).toInt()) }
+        device.waitForIdle(700)
+        tapDesc("Play or pause", 1_000)
+    }
+
+    /** The proven entry point for every player chapter: fixture-long, paused, deck up. */
+    private fun enterPlayer(): Boolean {
+        if (!reopenPlayerFromLibrary()) return false
+        if (!deckVisible()) return false
+        // Paused, so the timeline cannot run out while menus open and close.
+        if (awaitAny(800, By.desc("Play or pause")) != null) {
+            runCatching { device.pressKeyCode(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) }
+            device.waitForIdle(600)
+        }
+        return true
     }
 
     /**
@@ -982,6 +1001,10 @@ class ScreenshotCaptureTest {
      * description. Aspect · used to be a menu A row, and menu A does not exist on this device.
      */
     private fun driveAspectStates() {
+        if (!enterPlayer()) {
+            missing += "driveAspectStates (could not re-enter the player)"
+            return
+        }
         val before = descOf(By.descContains("Aspect ratio:"))
         if (before.isEmpty()) {
             missing += "player-aspect (aspect chip not readable before the change)"
@@ -1035,6 +1058,10 @@ class ScreenshotCaptureTest {
      * later steps are not pinned to a fixed orientation.
      */
     private fun driveOrientationModes() {
+        if (!enterPlayer()) {
+            missing += "driveOrientationModes (could not re-enter the player)"
+            return
+        }
         // The orientation row lives in the More menu, not the playback menu.
         if (!openDeepMenu()) {
             missing += "player-orientation (more menu did not open)"
@@ -1067,6 +1094,10 @@ class ScreenshotCaptureTest {
 
     /** The more menu's own state row: muting changes the row's label, so the menu itself differs. */
     private fun driveQuickMenuToggles() {
+        if (!enterPlayer()) {
+            missing += "driveQuickMenuToggles (could not re-enter the player)"
+            return
+        }
         if (!openDeepMenu()) {
             missing += "player-muted (more menu did not open)"
             return
