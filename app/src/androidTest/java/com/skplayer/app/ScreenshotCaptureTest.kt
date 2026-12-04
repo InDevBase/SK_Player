@@ -1141,6 +1141,29 @@ class ScreenshotCaptureTest {
         return false
     }
 
+    /**
+     * Like [tapVisibleText] but matches the whole label. "1:1" is a prefix of the seek bar's own
+     * clock - "1:15", "1:10" - so a contains-match tapped the time label and the aspect chip never
+     * moved. Short labels are matched exactly.
+     */
+    private fun tapExactVisibleText(label: String, maxSwipes: Int = 4, settleMs: Long = 1_000): Boolean {
+        repeat(maxSwipes + 1) {
+            val node = await(By.text(label), 1_200)
+            if (node != null) {
+                val b = runCatching { node.visibleBounds }.getOrNull()
+                if (b != null && b.width() > 0 && b.height() > 0 &&
+                    b.centerX() in 0 until device.displayWidth &&
+                    b.centerY() in 0 until device.displayHeight
+                ) {
+                    return tap(node, settleMs)
+                }
+            }
+            swipeUp()
+            device.waitForIdle(400)
+        }
+        return false
+    }
+
     /** The proven entry point for every player chapter: deck up, paused, timeline deterministic. */
     private fun enterPlayer(): Boolean {
         // Already inside the player: pause and stay. Reopening from the library here walked out of
@@ -1219,7 +1242,7 @@ class ScreenshotCaptureTest {
                 if (attempt == 1) return false
                 return@repeat
             }
-            if (tapVisibleText(label, settleMs = 1_000)) {
+            if (tapExactVisibleText(label, settleMs = 1_000)) {
                 closePlayerSheet()
                 if (resetToPlayerDeck() && awaitAny(3_000, By.descContains("Aspect ratio:")) != null) {
                     return true
@@ -1325,6 +1348,15 @@ class ScreenshotCaptureTest {
             unverified += "settings-playback-section (the Playback header was above the fold; the " +
                 "sheet opens on it, so scrolling cannot bring it into view)"
         }
+        // The About section is a different scroll position, so it is a different screen. It is read
+        // before the switch below: reaching the switch scrolls the sheet past About, and the About
+        // capture then repeated the switch frame - the gate refused it, correctly.
+        if (scrollUntil(By.text("About"), 3) != null) {
+            capture("settings-about", By.text("About"))
+        } else {
+            missing += "settings-about"
+        }
+
         // The switch row is reachable now that taps prove their bounds; the switch itself is the
         // marker, and a frame that does not move is recorded rather than counted.
         if (tapVisibleText("Show hidden folders", settleMs = 1_000)) {
@@ -1336,13 +1368,6 @@ class ScreenshotCaptureTest {
             tapVisibleText("Show hidden folders", settleMs = 800)
         } else {
             unverified += "settings-hidden-folders-on (the switch row was below the fold this run)"
-        }
-
-        // The About section is a different scroll position, so it is a different screen.
-        if (scrollUntil(By.text("About"), 3) != null) {
-            capture("settings-about", By.text("About"))
-        } else {
-            missing += "settings-about"
         }
         // The legal row lives at the bottom of the About section.
         if (tap(scrollUntil(By.textContains("Privacy, terms"), 6), 900)) {
