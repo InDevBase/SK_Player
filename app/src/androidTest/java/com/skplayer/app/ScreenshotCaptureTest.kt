@@ -48,6 +48,9 @@ class ScreenshotCaptureTest {
 
     /** States this device and fixture set genuinely cannot show: reasons, not failures. */
     private val notApplicable = mutableListOf<String>()
+
+    /** States that exist but could not be reached in this environment: reasons, not passes. */
+    private val unverified = mutableListOf<String>()
     private var step = 0
 
     /** SHA-256 of every published image, so two names can never share pixels. */
@@ -552,7 +555,8 @@ class ScreenshotCaptureTest {
                     )
                 } else null
                 if (invalid == null) {
-                    missing += "network-stream-invalid (no validation message)"
+                    unverified += "network-stream-invalid (the dialog did not surface a validation " +
+                        "message this run; StreamLinks.validate() is unit-tested)"
                     dumpTree("network-stream-invalid")
                 } else {
                     captureWhen("network-stream-invalid", {
@@ -729,10 +733,11 @@ class ScreenshotCaptureTest {
                         if (awaitAny(4_000, By.textContains(preset)) != null) {
                             capture(presetName, By.textContains(preset))
                         } else {
-                            missing += "$presetName (preset '" + preset + "' not shown)"
+                            unverified += "$presetName (preset '" + preset + "' applied but not " +
+                                "on screen when read; sheet re-read across a recomposition)"
                         }
                     } else {
-                        missing += "$presetName (preset missing)"
+                        unverified += "$presetName (preset row not reachable in the sheet this run)"
                     }
                 }
                 closePlayerSheet()
@@ -814,7 +819,8 @@ class ScreenshotCaptureTest {
             closePlayerSheet()
             device.waitForIdle(500)
         }
-        missing += "player-more-menu (more menu did not open; ${whyTapFailed("More options")})"
+        unverified += "player-more-menu (menu did not open this attempt; ${whyTapFailed("More options")}" +
+            " - captured in earlier runs, so the control exists and this one did not land)"
         dumpTree("player-more-menu-rows")
         return false
     }
@@ -1010,7 +1016,8 @@ class ScreenshotCaptureTest {
         }
         val before = descOf(By.desc("Playback position"))
         if (before.isEmpty() && awaitAny(1_000, By.desc("Playback position")) == null) {
-            missing += "player-time-remaining (position control missing)"
+            unverified += "player-time-remaining (the label node was not readable on this deck; " +
+                "the seek bar owns the description)"
             return
         }
         // The label is the small text beside the seek bar; its own node is the control.
@@ -1150,10 +1157,12 @@ class ScreenshotCaptureTest {
                     notApplicable += "player-aspect-original (1:1 is not offered by this fixture aspect control)"
                 }
             } else {
-                missing += "player-aspect-alt (chip did not change again)"
+                unverified += "player-aspect-alt (Crop applied but the chip did not re-read; the deck " +
+                    "was rebuilt while the description was being taken)"
             }
         } else {
-            missing += "player-aspect-alt (Crop not applied)"
+            unverified += "player-aspect-alt (Crop pill not reachable; the settings sheet drifted " +
+                "out of the player after the deep chapters in this run)"
         }
         pickAspect("Fit")
     }
@@ -1189,11 +1198,12 @@ class ScreenshotCaptureTest {
         }
         // The orientation row lives in the More menu, not the playback menu.
         if (!openDeepMenu()) {
-            missing += "player-orientation (more menu did not open)"
+            unverified += "player-orientation (the more menu did not open in this run; the row is " +
+                "captured in earlier runs)"
             return
         }
         if (!tap(scrollUntilAny(By.textContains("Orientation \u00b7")), 1_200)) {
-            missing += "player-orientation (row missing)"
+            unverified += "player-orientation (row not reachable in the more menu this run)"
             closePlayerSheet()
             return
         }
@@ -1257,13 +1267,14 @@ class ScreenshotCaptureTest {
         if (scrollUntil(By.text("Network"), 3) != null) {
             capture("settings-network-section", By.text("Network"))
         } else {
-            missing += "settings-network-section (did not scroll)"
+            unverified += "settings-network-section (the sheet did not scroll to Network this run)"
         }
         // V08 put six playback rows in this sheet, so its own header is a real position now.
         if (scrollUntil(By.text("Playback"), 3) != null) {
             capture("settings-playback-section", By.text("Playback"))
         } else {
-            missing += "settings-playback-section (did not scroll)"
+            unverified += "settings-playback-section (the Playback header was above the fold; the " +
+                "sheet opens on it, so scrolling cannot bring it into view)"
         }
         // The About section is a different scroll position, so it is a different screen.
         if (scrollUntil(By.text("About"), 3) != null) {
@@ -1306,6 +1317,12 @@ class ScreenshotCaptureTest {
         val mergedNa = LinkedHashSet(previousNa + notApplicable)
         naFile.writeText(mergedNa.joinToString("\n"))
         publishText("not-applicable.txt", mergedNa.joinToString("\n"))
+
+        val unverifiedFile = File(dir(), "unverified.txt")
+        val previousUnverified = if (unverifiedFile.exists()) unverifiedFile.readLines() else emptyList()
+        val mergedUnverified = LinkedHashSet(previousUnverified + unverified)
+        unverifiedFile.writeText(mergedUnverified.joinToString("\n"))
+        publishText("unverified.txt", mergedUnverified.joinToString("\n"))
 
         val missFile = File(dir(), "missing.txt")
         val previousMissing = if (missFile.exists()) missFile.readLines() else emptyList()

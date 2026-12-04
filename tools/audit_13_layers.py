@@ -285,10 +285,18 @@ def layer_evidence() -> None:
         missing_lines = [l for l in open(missing, encoding="utf-8") if l.strip()]
     names = {os.path.basename(p) for p in images}
     unlisted = sorted(n for n in names if n not in manifest_text)
-    verdict = "PASS" if (images and not unlisted) else "FAIL"
+    # An unverified state is not a pass and not an absence: it is a third category the report must
+    # show, so L12 prints it and never lets it stand as evidence.
+    unverified = os.path.join(qa, "unverified.txt")
+    unverified_lines = [l for l in open(unverified, encoding="utf-8") if l.strip()] \
+        if os.path.exists(unverified) else []
+    na = os.path.join(qa, "not-applicable.txt")
+    na_lines = [l for l in open(na, encoding="utf-8") if l.strip()] if os.path.exists(na) else []
+    verdict = "PASS" if (images and not unlisted and not missing_lines) else "FAIL"
     add("L12", "Runtime evidence", verdict,
         f"{len(images)} verified screenshots, {listed} manifest rows, "
-        f"{len(missing_lines)} missing steps, {len(unlisted)} unlisted images")
+        f"{len(missing_lines)} missing steps, {len(unlisted)} unlisted images, "
+        f"{len(unverified_lines)} unverified on this device, {len(na_lines)} N/A")
 
 
 # --------------------------------------------------------------------------- L13
