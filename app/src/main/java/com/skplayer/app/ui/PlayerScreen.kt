@@ -3167,6 +3167,44 @@ fun PlayerScreen(
                 onOrientation = { setOrientation(it) },
                 repeatMode = repeatMode,
                 onRepeat = { repeatMode = it },
+                // P3 reachability: these six rows used to live only in the transport's overflow
+                // menu, which the deck creates only when it is too narrow for all five controls.
+                // On a wide window the deck fits PREV/REWIND/PLAY/FORWARD/NEXT, so the overflow
+                // slot - and with it Queue, Subtitle style, both timing offsets, Equalizer and
+                // A-B repeat - simply did not exist, and a feature had no entry point at all. The
+                // sheet is the home that every width has, and the overflow menu still works on
+                // cramped decks, so nothing is lost either way.
+                queueLabel = "${queueManager.state.items.size}",
+                onQueue = {
+                    settingsOpen = false
+                    queueSheetOpen = true
+                },
+                subtitleStyleLabel = "${subtitleStyle.textSizeSp.toInt()} sp",
+                onSubtitleStyle = {
+                    settingsOpen = false
+                    subtitleStyleSheetOpen = true
+                },
+                audioSyncLabel = SyncOffset.of(SyncTarget.AUDIO, audioOffsetMs).label(),
+                onAudioSync = {
+                    settingsOpen = false
+                    audioSyncSheetOpen = true
+                },
+                subtitleSyncLabel = SyncOffset.of(SyncTarget.SUBTITLE, subtitleOffsetMs).label(),
+                onSubtitleSync = {
+                    settingsOpen = false
+                    subtitleSyncSheetOpen = true
+                },
+                equalizerLabel = equalizer.state().presetName,
+                onEqualizer = {
+                    settingsOpen = false
+                    equalizerSheetOpen = true
+                },
+                abLabel = abLabel,
+                abEnabled = abEnabled,
+                onAbRepeat = {
+                    settingsOpen = false
+                    cycleAbRepeat()
+                },
                 sleepMinutes = sleepMinutes,
                 sleepRemainingSec = sleepRemainingSec,
                 onSleep = { sleepMinutes = it },
@@ -3860,6 +3898,19 @@ private fun PlayerSettingsSheet(
     onOrientation: (OrientationMode) -> Unit,
     repeatMode: Int,
     onRepeat: (Int) -> Unit,
+    queueLabel: String,
+    onQueue: () -> Unit,
+    subtitleStyleLabel: String,
+    onSubtitleStyle: () -> Unit,
+    audioSyncLabel: String,
+    onAudioSync: () -> Unit,
+    subtitleSyncLabel: String,
+    onSubtitleSync: () -> Unit,
+    equalizerLabel: String,
+    onEqualizer: () -> Unit,
+    abLabel: String,
+    abEnabled: Boolean,
+    onAbRepeat: () -> Unit,
     sleepMinutes: Int,
     sleepRemainingSec: Long,
     onSleep: (Int) -> Unit,
@@ -3973,6 +4024,49 @@ private fun PlayerSettingsSheet(
                     title = "Capture screenshot",
                     value = "Save",
                     onClick = onScreenshot,
+                )
+
+                SettingsSectionLabel("Playback", top = 20.dp)
+                SettingsActionRow(
+                    icon = Icons.Filled.List,
+                    title = "Queue",
+                    value = "$queueLabel items",
+                    onClick = onQueue,
+                )
+                Spacer(Modifier.height(8.dp))
+                SettingsActionRow(
+                    icon = Icons.Filled.FormatSize,
+                    title = "Subtitle style",
+                    value = subtitleStyleLabel,
+                    onClick = onSubtitleStyle,
+                )
+                Spacer(Modifier.height(8.dp))
+                SettingsActionRow(
+                    icon = Icons.Filled.GraphicEq,
+                    title = "Audio timing",
+                    value = audioSyncLabel,
+                    onClick = onAudioSync,
+                )
+                Spacer(Modifier.height(8.dp))
+                SettingsActionRow(
+                    icon = Icons.Filled.Subtitles,
+                    title = "Subtitle timing",
+                    value = subtitleSyncLabel,
+                    onClick = onSubtitleSync,
+                )
+                Spacer(Modifier.height(8.dp))
+                SettingsActionRow(
+                    icon = Icons.Filled.GraphicEq,
+                    title = "Equalizer",
+                    value = equalizerLabel,
+                    onClick = onEqualizer,
+                )
+                Spacer(Modifier.height(8.dp))
+                SettingsActionRow(
+                    icon = Icons.Filled.Repeat,
+                    title = "A-B repeat",
+                    value = if (abEnabled) abLabel else "Not available",
+                    onClick = onAbRepeat,
                 )
 
                 SettingsSectionLabel("Aspect ratio", top = 20.dp)

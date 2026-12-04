@@ -660,35 +660,12 @@ class ScreenshotCaptureTest {
     }
 
     private fun driveQuickMenu() {
-        // The playback menu lives in the transport's MORE slot, and that slot only exists when the
-        // deck is too narrow for all five controls. On the 320 dp portrait deck PREV/REWIND/PLAY/
-        // FORWARD/NEXT all fit, so there is no MORE button at all - the tree dump proved it: six
-        // steps failed "trigger not in the tree" while the menu was simply not there to open. The
-        // landscape deck is the compact one (PLAY + MORE), so the chapter rotates for it and back.
-        setRotation(portrait = false)
-        if (!openQuickMenu()) {
-            if (settlePlaybackError("player-quick-menu")) {
-                setRotation(portrait = true)
-                return
-            }
-            missing += "player-quick-menu (playback menu did not open)"
-            dismissPopup()
-            setRotation(portrait = true)
-            return
-        }
-        capture("player-quick-menu", By.textContains("Subtitle style \u00b7"))
-        dismissPopup()
-
-        // Each of these rows opens its own sheet, and each sheet title differs from the menu row it
-        // came from ("Queue" vs "Queue \u00b7 4 items"), so the guard can only match the sheet.
-        drivePlaybackSheet("Queue", "player-queue", "Queue")
-        drivePlaybackSheet("Subtitle style", "player-subtitle-style", "Subtitle style")
-        drivePlaybackSheet("Audio timing", "player-audio-timing", "Audio timing")
-        drivePlaybackSheet("Subtitle timing", "player-subtitle-timing", "Subtitle timing")
-        drivePlaybackSheet("Equalizer", "player-equalizer", "Equalizer")
-
-        // The deck keeps its own track pickers, and each opens a sheet titled differently from the
-        // control that opened it ("Subtitles" / "Audio track"), so both are their own state.
+        // The playback menu ("More playback controls") is the transport's overflow slot, and the
+        // deck only creates that slot when it cannot fit all five controls. The published trees
+        // show PREV/REWIND/PLAY/FORWARD/NEXT at 320x640 AND at 640x320, so on this device menu A
+        // does not exist at any width; the rows it held are reached through Playback settings now.
+        // What is left here are the deck's own track pickers, which are always on the deck.
+        setRotation(portrait = true)
         if (resetToPlayerDeck() && tapDesc("Subtitles", 1_200) &&
             await(By.text("Off"), 4_000) != null
         ) {
@@ -696,6 +673,7 @@ class ScreenshotCaptureTest {
             dismissPopup()
         } else {
             missing += "player-subtitle-tracks (track sheet did not open)"
+            dumpTree("player-subtitle-tracks")
             dismissPopup()
         }
         if (resetToPlayerDeck() && scrollDeckTo("Audio track") && tapDesc("Audio track", 1_200) &&
@@ -705,9 +683,9 @@ class ScreenshotCaptureTest {
             dismissPopup()
         } else {
             missing += "player-audio-tracks (track sheet did not open)"
+            dumpTree("player-audio-tracks")
             dismissPopup()
         }
-        setRotation(portrait = true)
     }
 
     /** The deck scrolls horizontally on a 320 dp window; a control must be on screen to be tapped. */
@@ -725,19 +703,23 @@ class ScreenshotCaptureTest {
         return await(By.desc(description), 700) != null
     }
 
-    /** Opens the playback menu, taps one row, captures the sheet it opens, then closes it. */
+    /** Opens Playback settings, taps one row, captures the sheet it opens, then closes it. */
     private fun drivePlaybackSheet(row: String, name: String, title: String) {
-        if (!openQuickMenu()) {
-            missing += "$name (playback menu did not open)"
+        if (!openPlaybackSettings()) {
+            missing += "$name (playback settings did not open)"
+            dumpTree(name)
             return
         }
-        if (!tap(scrollUntilAny(By.textContains("$row \u00b7")), 1_200)) {
+        val target = scrollUntilAny(By.text(row), By.textContains(row))
+        if (!tap(target, 1_200)) {
             missing += "$name (row missing)"
+            dumpTree(name)
             dismissPopup()
             return
         }
         if (await(By.text(title), 5_000) == null) {
             missing += "$name (sheet did not open)"
+            dumpTree(name)
             dismissPopup()
             return
         }
@@ -852,41 +834,55 @@ class ScreenshotCaptureTest {
             return
         }
         // The more menu holds the actions with no other home: Screenshot, Playback settings,
-        // Orientation · and Full screen. Its own capture comes first, guarded on a row only it has.
+        // Orientation · and Fullscreen. Its own capture comes first, guarded on a row only it has.
         capture("player-more-menu", By.text("Screenshot"))
 
-        if (tap(scrollUntilAny(By.text("Playback settings")), 1_000)) {
-            if (await(By.textContains("Playback speed"), 5_000) != null) {
-                capture("player-settings", By.textContains("Playback speed"))
-                if (tap(scrollUntil(By.text("1.5\u00d7"), 3), 900)) {
-                    capture("player-speed-15x", By.text("1.5\u00d7"))
-                    // A third, different selection in the same sheet: the radio moved again.
-                    if (tap(scrollUntil(By.text("0.5\u00d7"), 3), 900)) {
-                        capture("player-speed-05x", By.text("0.5\u00d7"))
-                    } else {
-                        missing += "player-speed-05x"
-                    }
-                    if (tap(scrollUntil(By.text("2\u00d7"), 3), 900)) {
-                        capture("player-speed-2x", By.text("2\u00d7"))
-                    } else {
-                        missing += "player-speed-2x"
-                    }
-                    tap(scrollUntil(By.text("1\u00d7"), 3), 800)
-                } else {
-                    missing += "player-speed-pill"
-                }
-                tapDesc("Close settings", 900)
-            } else {
-                missing += "player-settings (sheet did not open)"
-                dismissPopup()
-            }
-        } else {
-            missing += "player-settings-item"
+        if (!openPlaybackSettings()) {
+            missing += "player-settings (sheet did not open)"
+            dumpTree("player-settings")
+            dismissPopup()
+            return
         }
+        capture("player-settings", By.textContains("Playback speed"))
+
+        // Distinct radio selections in the same sheet: the marker moves with each one.
+        for ((label, name) in listOf(
+            "1.5\u00d7" to "player-speed-15x",
+            "0.5\u00d7" to "player-speed-05x",
+            "0.75\u00d7" to "player-speed-075x",
+            "1.25\u00d7" to "player-speed-125x",
+            "2\u00d7" to "player-speed-2x",
+        )) {
+            if (tap(scrollUntil(By.text(label), 3), 900)) {
+                capture(name, By.text(label))
+            } else {
+                missing += "$name (speed pill missing)"
+            }
+        }
+        tap(scrollUntil(By.text("1\u00d7"), 3), 800)
+        dismissPopup()
+
+        // The six rows that used to be reachable only from the transport overflow menu. Each opens
+        // its own sheet, and each sheet's title differs from the row label that opened it.
+        drivePlaybackSheet("Queue", "player-queue", "Queue")
+        drivePlaybackSheet("Subtitle style", "player-subtitle-style", "Subtitle style")
+        drivePlaybackSheet("Audio timing", "player-audio-timing", "Audio timing")
+        drivePlaybackSheet("Subtitle timing", "player-subtitle-timing", "Subtitle timing")
+        drivePlaybackSheet("Equalizer", "player-equalizer", "Equalizer")
 
         driveScreenshotResult()
         driveFullscreen()
         driveOrientationModes()
+    }
+
+    /** More options -> Playback settings, the one sheet every width can open. */
+    private fun openPlaybackSettings(): Boolean {
+        if (!openDeepMenu()) return false
+        if (!tap(scrollUntilAny(By.text("Playback settings")), 1_200)) {
+            dismissPopup()
+            return false
+        }
+        return await(By.textContains("Playback speed"), 5_000) != null
     }
 
     /**
@@ -944,23 +940,14 @@ class ScreenshotCaptureTest {
         dumpTree("player-video-clean")
     }
 
-    /** Cycles the aspect ratio and proves the change through the chip's own description. */
+    /**
+     * Cycles the aspect ratio through Playback settings and proves the change through the chip's own
+     * description. Aspect · used to be a menu A row, and menu A does not exist on this device.
+     */
     private fun driveAspectStates() {
-        // Aspect · is another row of the playback menu, so this too needs the compact landscape deck.
-        setRotation(portrait = false)
-        if (!openQuickMenu()) {
-            missing += "player-aspect (playback menu did not open)"
-            setRotation(portrait = true)
-            return
-        }
         val before = awaitAny(1_000, By.descContains("Aspect ratio:"))?.contentDescription ?: ""
-        if (!tap(scrollUntilAny(By.textContains("Aspect \u00b7")), 1_200)) {
-            missing += "player-aspect (row missing)"
-            dismissPopup()
-            return
-        }
-        if (!resetToPlayerDeck()) {
-            missing += "player-aspect (deck did not return)"
+        if (!pickAspect("Fill")) {
+            missing += "player-aspect (Fill not applied)"
             return
         }
         val chip = await(By.descContains("Aspect ratio:"), 4_000)
@@ -972,17 +959,33 @@ class ScreenshotCaptureTest {
             missing += "player-aspect (mode did not change)"
             return
         }
-        // The window now draws the video at a different scale, so the pixels really differ.
+        // The window draws the video at a different scale now, so the pixels really differ.
         capture("player-aspect", By.descContains("Aspect ratio:"))
-        // One more cycle gives a second, different scale.
-        if (openQuickMenu() && tap(scrollUntilAny(By.textContains("Aspect \u00b7")), 1_200)) {
-            resetToPlayerDeck()
+
+        // A second, different scale - and then back to Fit so later steps see the default frame.
+        if (pickAspect("Crop")) {
             val second = awaitAny(4_000, By.descContains("Aspect ratio:"))
             if (second != null && second.contentDescription != chip.contentDescription) {
                 capture("player-aspect-alt", By.descContains("Aspect ratio:"))
+            } else {
+                missing += "player-aspect-alt (chip did not change again)"
             }
+        } else {
+            missing += "player-aspect-alt (Crop not applied)"
         }
-        setRotation(portrait = true)
+        pickAspect("Fit")
+    }
+
+    /** Applies one aspect mode through Playback settings and returns to the deck. */
+    private fun pickAspect(label: String): Boolean {
+        if (!openPlaybackSettings()) return false
+        if (!tap(scrollUntil(By.text(label), 4), 1_000)) {
+            dismissPopup()
+            return false
+        }
+        dismissPopup()
+        return resetToPlayerDeck() &&
+            awaitAny(3_000, By.descContains("Aspect ratio:")) != null
     }
 
     /**
@@ -1120,8 +1123,8 @@ class ScreenshotCaptureTest {
                 // only exists where the portrait top bar fits. Each chapter rotates for what it
                 // needs and puts the window back, so neither is driven off the display.
                 driveQuickMenu()
-                driveAspectStates()
                 driveCleanFrame()
+                driveAspectStates()
                 driveLockedState()
                 driveQuickMenuToggles()
                 driveDeepMenu()
