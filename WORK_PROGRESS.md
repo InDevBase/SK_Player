@@ -44,8 +44,14 @@ Resumed at `7bd4769` on `develop/4.1` (tree clean, HEAD == `origin/develop/4.1`)
 
 ### 13-layer audits — **2/2 clean**
 
-Round 9 → `verification/audit-round-9.md` **CLEAN** (12 PASS + L13 PASS on `47339374350`).
-Round 10 → `verification/audit-round-10.md` **CLEAN**. Consecutive clean rounds: **2 of 2**.
+Round 9 → `verification/audit-round-9.md` **CLEAN** (12 PASS + L13 PASS on `47339374350`, commit `b0d3f56`).
+Round 10 → `verification/audit-round-10.md` **CLEAN**.
+Round 11 → `verification/audit-round-11.md` **CLEAN** (12 PASS + L13 PASS on `47351269069`, commit `bbcc24e`).
+Round 12 → `verification/audit-round-12.md` **CLEAN**.
+
+Consecutive clean rounds: **2 of 2**, reached twice — on `b0d3f56` (rounds 9–10) and again on
+`bbcc24e` (rounds 11–12), so the clean pair holds on the delivered commit and not only on a
+pre-docs one.
 
 ### Deliverables
 

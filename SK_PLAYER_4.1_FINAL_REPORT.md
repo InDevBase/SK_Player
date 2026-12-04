@@ -88,13 +88,16 @@ named in `unverified.txt` rather than counted as a pass.
 
 ## 13-layer audits
 
-| Round | Verdict | Note |
-|---|---|---|
-| 9 | **CLEAN** | 12 PASS + L13 PASS (run `47339374350`) |
-| 10 | **CLEAN** | 12 PASS + L13 PASS (same run) |
+| Round | Commit | Verdict | Note |
+|---|---|---|---|
+| 9 | `b0d3f56` | **CLEAN** | 12 PASS + L13 PASS (run `47339374350`) |
+| 10 | `b0d3f56` | **CLEAN** | 12 PASS + L13 PASS (same run) |
+| 11 | `bbcc24e` | **CLEAN** | 12 PASS + L13 PASS (run `47351269069`) |
+| 12 | `bbcc24e` | **CLEAN** | 12 PASS + L13 PASS (same run) |
 
-**Two consecutive clean rounds: 2/2.** Reports: `verification/audit-round-9.md`,
-`verification/audit-round-10.md`. Earlier rounds (1–8) were not clean and stay on record.
+**Two consecutive clean rounds: 2/2** — reached twice, on `b0d3f56` (rounds 9–10) and again on
+`bbcc24e` (rounds 11–12). Reports: `verification/audit-round-9.md` … `audit-round-12.md`. Earlier
+rounds (1–8) were not clean and stay on record.
 
 ## Deliverables
 
