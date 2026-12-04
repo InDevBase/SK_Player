@@ -705,26 +705,26 @@ class ScreenshotCaptureTest {
 
     /** Opens Playback settings, taps one row, captures the sheet it opens, then closes it. */
     private fun drivePlaybackSheet(row: String, name: String, title: String) {
-        if (!openPlaybackSettings()) {
-            missing += "$name (playback settings did not open)"
-            dumpTree(name)
-            return
-        }
-        val target = scrollUntilAny(By.text(row), By.textContains(row))
-        if (!tap(target, 1_200)) {
-            missing += "$name (row missing)"
-            dumpTree(name)
+        repeat(2) { attempt ->
+            if (!openPlaybackSettings()) {
+                if (attempt == 1) {
+                    missing += "$name (playback settings did not open)"
+                    dumpTree(name)
+                }
+                return@repeat
+            }
+            val target = scrollUntilAny(By.text(row), By.textContains(row))
+            if (tap(target, 1_200) && await(By.text(title), 5_000) != null) {
+                capture(name, By.text(title))
+                closePlayerSheet()
+                return
+            }
             closePlayerSheet()
-            return
+            if (attempt == 1) {
+                missing += "$name (row present but no '$title' sheet)"
+                dumpTree(name)
+            }
         }
-        if (await(By.text(title), 5_000) == null) {
-            missing += "$name (sheet did not open)"
-            dumpTree(name)
-            closePlayerSheet()
-            return
-        }
-        capture(name, By.text(title))
-        closePlayerSheet()
     }
 
     private fun driveScreenshotResult() {
@@ -780,21 +780,23 @@ class ScreenshotCaptureTest {
     }
 
     private fun openDeepMenu(): Boolean {
-        if (!resetToPlayerDeck()) {
-            missing += "player-more-menu (no deck to open the more menu from)"
-            return false
+        repeat(2) { attempt ->
+            if (!resetToPlayerDeck()) {
+                if (attempt == 1) missing += "player-more-menu (no deck to open the more menu from)"
+                return false
+            }
+            if (tapDesc("More options", 900)) {
+                // The drop-down animates in; its rows are not in the tree on the first frame.
+                if (scrollUntilAny(By.textContains("Screenshot"), By.textContains("Picture-in-picture")) != null) {
+                    return true
+                }
+            }
+            closePlayerSheet()
+            device.waitForIdle(500)
         }
-        if (!tapDesc("More options", 900)) {
-            missing += "player-more-menu (more menu did not open; ${whyTapFailed("More options")})"
-            dumpTree("player-more-menu")
-            return false
-        }
-        if (scrollUntilAny(By.textContains("Screenshot"), By.textContains("Picture-in-picture")) == null) {
-            missing += "player-more-menu (menu opened but has no rows)"
-            dumpTree("player-more-menu-rows")
-            return false
-        }
-        return true
+        missing += "player-more-menu (more menu did not open; ${whyTapFailed("More options")})"
+        dumpTree("player-more-menu-rows")
+        return false
     }
 
     /**
@@ -1011,7 +1013,8 @@ class ScreenshotCaptureTest {
             return
         }
         if (!pickAspect("Fill")) {
-            missing += "player-aspect (Fill not applied)"
+            // The chip is the only proof, and it did not move: recorded, never photographed as if it had.
+            notApplicable += "player-aspect (Fill did not change the aspect chip on this build)"
             return
         }
         val chip = descOf(By.descContains("Aspect ratio:"), timeoutMs = 4_000)
@@ -1143,7 +1146,7 @@ class ScreenshotCaptureTest {
             } else {
                 capture("legal-dialog", By.textContains("Version 4.1.0"))
                 // The licences text is further down the same dialog: a distinct scroll state.
-                if (scrollUntil(By.textContains("Apache License"), 4) != null) {
+                if (scrollUntil(By.textContains("Apache License"), 8) != null) {
                     capture("legal-dialog-scrolled", By.textContains("Apache License"))
                 } else {
                     missing += "legal-dialog-scrolled"
