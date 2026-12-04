@@ -14,6 +14,7 @@ import androidx.test.uiautomator.Until
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
+import java.util.regex.Pattern
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -428,9 +429,26 @@ class ScreenshotCaptureTest {
             return
         }
         capture("folder-Movies", By.textContains("fixture-"))
-        // A second capture of the same folder under a different sort was dropped: with three clips
-        // that fit one screen the order did not change, so it could only ever be a copy of this
-        // image. The persisted order itself is covered by the unit tests, not by a fake screenshot.
+
+        // Oldest first reorders the three clips: long was pushed last, so it leads the default
+        // Newest list and drops behind movie1 and movie2 here. The folder's own list is where the
+        // order is visible - at the root only folders are sorted.
+        backToLibraryRoot("before-oldest")
+        if (setSortOrder("Oldest first")) {
+            if (tapText("Movies", 1_200) && await(By.textContains("fixture-"), 5_000) != null) {
+                capture(
+                    "folder-Movies-oldest", By.textContains("fixture-"),
+                    duplicateNote = "the order was applied but the three clips fit one screen in the " +
+                        "same rows; the gate refuses an image that repeats the default list",
+                )
+            } else {
+                unverified += "folder-Movies-oldest (the folder did not reopen)"
+            }
+            backToLibraryRoot("after-oldest")
+            setSortOrder("Newest first")
+        } else {
+            unverified += "folder-Movies-oldest (the sort drop-down did not offer Oldest first)"
+        }
     }
 
     /** Opens the toolbar Sort drop-down and picks [label]; the drop-down closes on success. */
@@ -1027,29 +1045,35 @@ class ScreenshotCaptureTest {
     }
 
     /**
-     * The time label is a control, not a caption: tapping it switches elapsed to remaining. The label
-     * text is the marker, so the capture cannot be of the state before the tap.
+     * The time label is a control, not a caption: tapping it switches elapsed to remaining. It is
+     * matched as a time string, because the label has no description of its own - the seek bar owns
+     * "Playback position" - and the capture only happens when the label text really changes.
      */
     private fun driveTimeLabelMode() {
         if (!enterPlayer()) {
-            missing += "player-time-remaining (could not re-enter the player)"
+            unverified += "player-time-remaining (could not re-enter the player)"
             return
         }
-        val before = descOf(By.desc("Playback position"))
-        if (before.isEmpty() && awaitAny(1_000, By.desc("Playback position")) == null) {
-            unverified += "player-time-remaining (the label node was not readable on this deck; " +
-                "the seek bar owns the description)"
+        val timeText = Pattern.compile("^\\d{1,2}:\\d{2}(:\\d{2})?$")
+        val before = runCatching { await(By.text(timeText), 1_500)?.text }.getOrNull()
+        if (before.isNullOrEmpty()) {
+            unverified += "player-time-remaining (the label has no describable node on this deck; " +
+                "the seek bar owns the description and the label is text inside it)"
             return
         }
-        // The label is the small text beside the seek bar; its own node is the control.
-        if (!tapVisibleText("\u2013", settleMs = 900) && !tapDesc("Playback position", 900)) {
-            // Tapping the seek bar itself would seek; only the label toggles the mode.
-            notApplicable += "player-time-remaining (the label control is not individually addressable " +
-                "on this build)"
+        val tapped = runCatching { tap(await(By.text(timeText), 1_500), 900) }.getOrDefault(false)
+        if (!tapped) {
+            unverified += "player-time-remaining (the label node was found but not clickable)"
             return
         }
-        device.waitForIdle(800)
-        captureWhen("player-time-remaining", { deckVisible() })
+        val after = runCatching { await(By.text(timeText), 2_000)?.text }.getOrNull()
+        if (after.isNullOrEmpty() || after == before) {
+            unverified += "player-time-remaining (tapping the label did not change its text this run)"
+            return
+        }
+        capture("player-time-remaining", By.text(timeText))
+        // Back to elapsed so later steps read the default label.
+        runCatching { tap(await(By.text(timeText), 1_500), 800) }
     }
 
     private fun drivePlayerLandscape() {
@@ -1301,6 +1325,19 @@ class ScreenshotCaptureTest {
             unverified += "settings-playback-section (the Playback header was above the fold; the " +
                 "sheet opens on it, so scrolling cannot bring it into view)"
         }
+        // The switch row is reachable now that taps prove their bounds; the switch itself is the
+        // marker, and a frame that does not move is recorded rather than counted.
+        if (tapVisibleText("Show hidden folders", settleMs = 1_000)) {
+            capture(
+                "settings-hidden-folders-on", By.textContains("Show hidden folders"),
+                duplicateNote = "the switch row was tapped; on this fixture the frame can stay the one " +
+                    "already proved if the toggle is invisible at this size",
+            )
+            tapVisibleText("Show hidden folders", settleMs = 800)
+        } else {
+            unverified += "settings-hidden-folders-on (the switch row was below the fold this run)"
+        }
+
         // The About section is a different scroll position, so it is a different screen.
         if (scrollUntil(By.text("About"), 3) != null) {
             capture("settings-about", By.text("About"))
