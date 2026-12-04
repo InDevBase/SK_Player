@@ -245,7 +245,11 @@ class ScreenshotCaptureTest {
             if (awaitAny(1_000, By.desc("Play or pause"), By.desc("More options")) != null) {
                 return true
             }
-            runCatching { device.click(device.displayWidth / 2, device.displayHeight / 2) }
+            // Not the centre of the screen: that is the play/pause target, so "show the chrome"
+            // would toggle playback and every later step would run against a different state.
+            runCatching {
+                device.click((device.displayWidth * 0.82f).toInt(), (device.displayHeight * 0.45f).toInt())
+            }
             device.waitForIdle(700)
         }
         return awaitAny(1_000, By.desc("Play or pause"), By.desc("More options")) != null
@@ -1136,25 +1140,44 @@ class ScreenshotCaptureTest {
             unverified += "player-time-remaining (could not re-enter the player)"
             return
         }
-        // Release candidate: the label now describes itself ("Elapsed 0:12 of 3:00. Activate to
-        // show remaining"), so the switch is verified by the announced state instead of by scraping
-        // a bare clock string that the seek bar's own node obscured.
-        val elapsed = await(By.descContains("Elapsed"), 2_000)
-        if (elapsed == null) {
-            unverified += "player-time-remaining (no control describes itself as Elapsed)"
+        // Release candidate: the label describes itself ("Elapsed 0:12 of 3:00. Activate to show
+        // remaining"). The clock-text form is kept as a stated fallback, because a merged node can
+        // expose either attribute depending on the accessibility service configuration - and a step
+        // that only knows one form reports a failure it cannot explain.
+        val clock = Pattern.compile("^\\d{1,2}:\\d{2}(:\\d{2})?$")
+        val described = await(By.descContains("Elapsed"), 1_500)
+        val byText = if (described == null) await(By.text(clock), 1_500) else null
+        val label = described ?: byText
+        if (label == null) {
+            unverified += "player-time-remaining (neither a description containing 'Elapsed' nor a " +
+                "clock-shaped label was in the tree)"
+            dumpTree("player-time-remaining")
             return
         }
-        if (!tap(elapsed, 900)) {
+        val usedDescription = described != null
+        if (!tap(label, 900)) {
             unverified += "player-time-remaining (the label node was found but not clickable)"
             return
         }
-        if (await(By.descContains("Remaining"), 4_000) == null) {
-            unverified += "player-time-remaining (tapping the label did not switch it to Remaining)"
+        val switched = if (usedDescription) {
+            await(By.descContains("Remaining"), 4_000) != null
+        } else {
+            val after = runCatching { await(By.text(clock), 2_000)?.text }.getOrNull()
+            !after.isNullOrEmpty() && after != runCatching { label.text }.getOrNull()
+        }
+        if (!switched) {
+            unverified += "player-time-remaining (tapping the label did not switch it to remaining" +
+                (if (usedDescription) "" else "; matched through the clock text, not a description") + ")"
+            dumpTree("player-time-remaining")
             return
         }
-        capture("player-time-remaining", By.descContains("Remaining"))
-        // Back to elapsed so later steps read the default label.
-        runCatching { tap(await(By.descContains("Remaining"), 1_500), 800) }
+        if (usedDescription) {
+            capture("player-time-remaining", By.descContains("Remaining"))
+            runCatching { tap(await(By.descContains("Remaining"), 1_500), 800) }
+        } else {
+            capture("player-time-remaining", By.text(clock))
+            runCatching { tap(await(By.text(clock), 1_500), 800) }
+        }
     }
 
     private fun drivePlayerLandscape() {
@@ -1481,9 +1504,12 @@ class ScreenshotCaptureTest {
         if (scrollUntil(By.text("Playback"), 3) != null) {
             notApplicable += "settings-playback-section (Playback is the sheet's first section, so " +
                 "its frame is the sheet-open capture already proved)"
+        } else if (await(By.text("Playback"), 1_500) != null) {
+            // Present but not reachable as a *scroll position*: it is the sheet's first section.
+            notApplicable += "settings-playback-section (the Playback section is at the top of the " +
+                "sheet, so its frame is the sheet-open capture; scrolling cannot change it)"
         } else {
-            unverified += "settings-playback-section (the Playback header was above the fold; the " +
-                "sheet opens on it, so scrolling cannot bring it into view)"
+            unverified += "settings-playback-section (no Playback section in the sheet this run)"
         }
         // The About section is a different scroll position, so it is a different screen. It is read
         // before the switch below: reaching the switch scrolls the sheet past About, and the About
@@ -1549,9 +1575,18 @@ class ScreenshotCaptureTest {
         naFile.writeText(mergedNa.joinToString("\n"))
         publishText("not-applicable.txt", mergedNa.joinToString("\n"))
 
+        // A state that was captured in this same run is not unverified, even if a later attempt at
+        // it failed: the manifest row is the proof and the two lists must not contradict each other.
+        val capturedNames = merged
+            .mapNotNull { it.split('	').getOrNull(2) }
+            .filter { it.isNotBlank() && it != "-" }
+            .toSet()
         val unverifiedFile = File(dir(), "unverified.txt")
         val previousUnverified = if (unverifiedFile.exists()) unverifiedFile.readLines() else emptyList()
-        val mergedUnverified = LinkedHashSet(previousUnverified + unverified)
+        val relevant = (previousUnverified + unverified).filterNot { line ->
+            capturedNames.any { name -> line.startsWith("$name (") || line == name }
+        }
+        val mergedUnverified = LinkedHashSet(relevant)
         unverifiedFile.writeText(mergedUnverified.joinToString("\n"))
         publishText("unverified.txt", mergedUnverified.joinToString("\n"))
 

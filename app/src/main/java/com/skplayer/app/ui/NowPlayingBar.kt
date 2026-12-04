@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -82,13 +83,17 @@ fun NowPlayingBar(onOpenPlayer: (() -> Unit)? = null) {
                 fontSize = 11.sp,
             )
         }
+        // 48dp touch target around a 40dp glyph (release candidate): a 40dp clickable is below the
+        // minimum interactive size every platform guideline asks for, and this control is used with
+        // the screen off, where hitting it matters most. The description is set once - it used to be
+        // overwritten with a bare "Pause", which told a screen reader less than the icon already did.
         Icon(
             imageVector = if (state.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
             contentDescription = if (state.playing) "Pause background audio" else "Resume background audio",
             tint = Color(0xFFF2F5FA),
             modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .size(40.dp)
-                .semantics { contentDescription = if (state.playing) "Pause" else "Play" }
                 .clickable(role = Role.Button) { controller.playPause() },
         )
     }
