@@ -542,6 +542,7 @@ class ScreenshotCaptureTest {
                 } else null
                 if (invalid == null) {
                     missing += "network-stream-invalid (no validation message)"
+                    dumpTree("network-stream-invalid")
                 } else {
                     captureWhen("network-stream-invalid", {
                         awaitAny(2_000,
@@ -603,6 +604,9 @@ class ScreenshotCaptureTest {
             return false
         }
         if (settlePlaybackError("player-controls")) return false
+        // The deck's own tree, published once: the menu chapter depends on what is really on screen
+        // here, and three runs were spent guessing at control names that never existed.
+        dumpTree("player-deck")
         // Pause: a deterministic timeline means the menus cannot disappear mid-chapter.
         tapDesc("Play or pause", 1_200)
         capture("player-controls", By.desc("Play or pause"))
@@ -616,12 +620,43 @@ class ScreenshotCaptureTest {
     }
 
     private fun openQuickMenu(): Boolean {
-        if (!resetToPlayerDeck()) return false
-        if (!tapDesc("More playback controls", 900)) return false
-        // The playback menu is the one that starts with Previous/Next video and is the only home of
-        // Subtitle style · / Queue · / Equalizer ·. It has ten rows, so on a 320 dp-high landscape
-        // window most of them sit below the fold and must be scrolled to before they can be matched.
-        return scrollUntilAny(By.textContains("Subtitle style \u00b7"), By.textContains("Queue \u00b7")) != null
+        if (!resetToPlayerDeck()) {
+            missing += "player-quick-menu (no deck to open the playback menu from)"
+            dumpTree("player-quick-menu")
+            return false
+        }
+        if (!tapDesc("More playback controls", 900)) {
+            missing += "player-quick-menu (playback menu did not open; trigger ${whyTapFailed("More playback controls")})"
+            dumpTree("player-quick-menu")
+            return false
+        }
+        val row = scrollUntilAny(By.textContains("Subtitle style \u00b7"), By.textContains("Queue \u00b7"))
+        if (row == null) {
+            missing += "player-quick-menu (menu opened but has no rows; ${whyTapFailed("More playback controls")})"
+            dumpTree("player-quick-menu-rows")
+            return false
+        }
+        return true
+    }
+
+    /**
+     * A tap that changes nothing is indistinguishable from a tap that never landed. This says which:
+     * whether the control is in the tree at all, and where its bounds actually are.
+     */
+    private fun whyTapFailed(description: String): String {
+        val node = runCatching { device.findObject(By.desc(description)) }.getOrNull()
+            ?: return "not in the tree"
+        val bounds = runCatching { node.visibleBounds }.getOrNull() ?: return "no visible bounds"
+        return "bounds $bounds in ${device.displayWidth}x${device.displayHeight}"
+    }
+
+    /** Publishes the live view hierarchy so a failed step can be read instead of guessed at. */
+    private fun dumpTree(name: String) {
+        runCatching {
+            val file = File(dir(), "tree-$name.xml")
+            device.dumpWindowHierarchy(file)
+            publishText("tree-$name.xml", file.readText())
+        }
     }
 
     private fun driveQuickMenu() {
@@ -737,9 +772,21 @@ class ScreenshotCaptureTest {
     }
 
     private fun openDeepMenu(): Boolean {
-        if (!resetToPlayerDeck()) return false
-        if (!tapDesc("More options", 900)) return false
-        return scrollUntilAny(By.textContains("Screenshot"), By.textContains("Picture-in-picture")) != null
+        if (!resetToPlayerDeck()) {
+            missing += "player-more-menu (no deck to open the more menu from)"
+            return false
+        }
+        if (!tapDesc("More options", 900)) {
+            missing += "player-more-menu (more menu did not open; ${whyTapFailed("More options")})"
+            dumpTree("player-more-menu")
+            return false
+        }
+        if (scrollUntilAny(By.textContains("Screenshot"), By.textContains("Picture-in-picture")) == null) {
+            missing += "player-more-menu (menu opened but has no rows)"
+            dumpTree("player-more-menu-rows")
+            return false
+        }
+        return true
     }
 
     /**
@@ -750,13 +797,23 @@ class ScreenshotCaptureTest {
      */
     private fun resetToPlayerDeck(): Boolean {
         repeat(3) {
-            if (awaitAny(900, By.desc("Play or pause"), By.desc("More options")) != null) return true
-            if (!inPlayer()) return false
-            runCatching { device.pressBack() }
-            device.waitForIdle(500)
+            if (deckVisible()) return true
+            if (inPlayer()) {
+                // The chrome is up but the deck marker is not: a sheet or menu owns the taps.
+                runCatching { device.pressBack() }
+            } else {
+                // Nothing from the player is on screen, so the chrome is hidden. Only a tap on the
+                // video brings it back; a back here would leave the player - the defect that ended
+                // two runs on the launcher.
+                runCatching { device.click(device.displayWidth / 2, (device.displayHeight * 0.32f).toInt()) }
+            }
+            device.waitForIdle(600)
         }
-        return inPlayer() && showChrome()
+        return deckVisible()
     }
+
+    private fun deckVisible(): Boolean =
+        awaitAny(900, By.desc("Play or pause"), By.desc("More options")) != null
 
     /** The player screen is still the foreground surface (its own Back control is the marker). */
     private fun inPlayer(): Boolean =
@@ -837,21 +894,28 @@ class ScreenshotCaptureTest {
      * available there, and it is a real assertion rather than a hope.
      */
     private fun driveCleanFrame() {
-        if (!resetToPlayerDeck()) return
-        // Three taps at three heights: the centre of a 320 dp-high window is the play/pause target,
-        // so a centre tap re-shows the deck instead of hiding it and the claim was never true.
+        if (!resetToPlayerDeck()) {
+            missing += "player-video-clean (no deck to hide)"
+            return
+        }
+        // Playing before hiding: a paused player keeps its deck on screen by design, so hiding the
+        // chrome while paused could never succeed - the three taps were fighting the paused state,
+        // not a mis-aimed coordinate.
+        runCatching { device.pressKeyCode(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
+        device.waitForIdle(700)
         val spots = floatArrayOf(0.32f, 0.5f, 0.68f)
         for (y in spots) {
             runCatching { device.click(device.displayWidth / 2, (device.displayHeight * y).toInt()) }
             device.waitForIdle(700)
-            if (awaitAny(1_200, By.desc("Play or pause"), By.desc("More options")) == null) {
-                captureWhen("player-video-clean", {
-                    awaitAny(600, By.desc("Play or pause"), By.desc("More options")) == null
-                })
+            if (!deckVisible()) {
+                captureWhen("player-video-clean", { !deckVisible() })
+                // Back to the deck for the menu chapter, now that the hidden state is proven.
+                resetToPlayerDeck()
                 return
             }
         }
         missing += "player-video-clean (deck is still visible)"
+        dumpTree("player-video-clean")
     }
 
     /** Cycles the aspect ratio and proves the change through the chip's own description. */
