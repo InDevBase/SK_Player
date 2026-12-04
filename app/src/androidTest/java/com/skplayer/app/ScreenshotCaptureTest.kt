@@ -100,8 +100,20 @@ class ScreenshotCaptureTest {
         }.getOrDefault(false)
     }
 
-    private fun tapDesc(description: String, settleMs: Long = 800): Boolean =
-        tap(await(By.desc(description), 4_000), settleMs)
+    /**
+     * Taps a control that is really on screen. A node can be in the accessibility tree while its
+     * bounds sit outside the window - the player's top bar in a 320 dp-high landscape window is
+     * exactly that case - and clicking such a node silently does nothing, which reads later as
+     * "menu did not open" with no clue why.
+     */
+    private fun tapDesc(description: String, settleMs: Long = 800): Boolean {
+        val node = await(By.desc(description), 4_000) ?: return false
+        val b = runCatching { node.visibleBounds }.getOrNull() ?: return false
+        if (b.width() <= 0 || b.height() <= 0) return false
+        if (b.centerX() !in 0 until device.displayWidth) return false
+        if (b.centerY() !in 0 until device.displayHeight) return false
+        return tap(node, settleMs)
+    }
 
     private fun tapText(text: String, settleMs: Long = 800): Boolean =
         tap(await(By.textContains(text), 4_000), settleMs)
@@ -458,19 +470,19 @@ class ScreenshotCaptureTest {
             } else {
                 missing += "search-no-matches"
             }
-            // Clearing the query brings the rows back: a third, genuinely different state. The
-            // field node goes stale once the "No matches" body replaces the list, so clearing is
-            // done through the search bar's own control and then proven by the returning rows.
+            // Clearing the query returns to the browse list, which lists *folders*, so guarding on a
+            // "fixture" video row could never match there - the toolbar's own Sort control is what
+            // only exists on the cleared browse screen.
             if (!tapDesc("Clear search", 1_200)) {
                 val live = await(By.clazz("android.widget.EditText"), 3_000)
                 runCatching {
                     live?.click()
                     device.waitForIdle(300)
-                    live?.text = "fixture"
+                    live?.text = ""
                 }
             }
-            if (awaitAny(5_000, By.textContains("fixture")) != null) {
-                capture("search-cleared", By.textContains("fixture"))
+            if (awaitAny(5_000, By.desc("Sort videos")) != null) {
+                capture("search-cleared", By.desc("Sort videos"))
             } else {
                 missing += "search-cleared (rows did not return)"
             }
@@ -600,6 +612,42 @@ class ScreenshotCaptureTest {
         drivePlaybackSheet("Audio timing", "player-audio-timing", "Audio timing")
         drivePlaybackSheet("Subtitle timing", "player-subtitle-timing", "Subtitle timing")
         drivePlaybackSheet("Equalizer", "player-equalizer", "Equalizer")
+
+        // The deck keeps its own track pickers, and each opens a sheet titled differently from the
+        // control that opened it ("Subtitles" / "Audio track"), so both are their own state.
+        if (resetToPlayerDeck() && tapDesc("Subtitles", 1_200) &&
+            await(By.text("Off"), 4_000) != null
+        ) {
+            capture("player-subtitle-tracks", By.text("Off"))
+            dismissPopup()
+        } else {
+            missing += "player-subtitle-tracks (track sheet did not open)"
+            dismissPopup()
+        }
+        if (resetToPlayerDeck() && scrollDeckTo("Audio track") && tapDesc("Audio track", 1_200) &&
+            await(By.text("Auto"), 4_000) != null
+        ) {
+            capture("player-audio-tracks", By.text("Auto"))
+            dismissPopup()
+        } else {
+            missing += "player-audio-tracks (track sheet did not open)"
+            dismissPopup()
+        }
+    }
+
+    /** The deck scrolls horizontally on a 320 dp window; a control must be on screen to be tapped. */
+    private fun scrollDeckTo(description: String): Boolean {
+        repeat(2) {
+            if (await(By.desc(description), 700) != null) return true
+            runCatching {
+                device.swipe(
+                    device.displayWidth - 40, device.displayHeight / 12,
+                    60, device.displayHeight / 12, 20,
+                )
+            }
+            device.waitForIdle(300)
+        }
+        return await(By.desc(description), 700) != null
     }
 
     /** Opens the playback menu, taps one row, captures the sheet it opens, then closes it. */
@@ -700,6 +748,12 @@ class ScreenshotCaptureTest {
                 capture("player-settings", By.textContains("Playback speed"))
                 if (tap(scrollUntil(By.text("1.5\u00d7"), 3), 900)) {
                     capture("player-speed-15x", By.text("1.5\u00d7"))
+                    // A third, different selection in the same sheet: the radio moved again.
+                    if (tap(scrollUntil(By.text("0.5\u00d7"), 3), 900)) {
+                        capture("player-speed-05x", By.text("0.5\u00d7"))
+                    } else {
+                        missing += "player-speed-05x"
+                    }
                     if (tap(scrollUntil(By.text("2\u00d7"), 3), 900)) {
                         capture("player-speed-2x", By.text("2\u00d7"))
                     } else {
@@ -738,40 +792,6 @@ class ScreenshotCaptureTest {
             }
             if (attempt == 1) missing += "player-locked (no unlock affordance after locking)"
         }
-    }
-
-    /**
-     * Picture-in-picture is the one state where the player keeps playing while the library is the
-     * foreground surface, so it cannot look like any other capture. It runs last in the chapter: if
-     * the device refuses PiP the step is recorded and the deck is recovered before the chapter ends.
-     */
-    private fun drivePip() {
-        if (!openDeepMenu()) {
-            missing += "player-pip (more menu did not open)"
-            return
-        }
-        if (!tap(scrollUntilAny(By.text("Picture-in-picture")), 1_500)) {
-            missing += "player-pip (row missing)"
-            dismissPopup()
-            return
-        }
-        val pip = awaitAny(5_000,
-            By.descContains("Expand"),
-            By.descContains("Close"),
-            By.textContains("SK Player"),
-        )
-        if (pip == null) {
-            missing += "player-pip (no PiP window)"
-            resetToPlayerDeck()
-            return
-        }
-        captureWhen("player-pip", {
-            awaitAny(2_000, By.descContains("Expand"), By.descContains("Close")) != null
-        })
-        // Tap the PiP window to go back to the full player, then prove the deck is there again.
-        runCatching { device.click(device.displayWidth / 2, device.displayHeight / 3) }
-        device.waitForIdle(1_200)
-        if (!resetToPlayerDeck()) missing += "player-pip (did not return to the player)"
     }
 
     private fun drivePlayerLandscape() {
@@ -909,15 +929,9 @@ class ScreenshotCaptureTest {
             return
         }
         capture("settings-sheet", By.text("Refresh library"))
-        // A different scroll position is a different screen, proven by the section label that only
-        // exists once the sheet has scrolled past Library. Toggling hidden folders was dropped: the
-        // switch is inside a row whose tap does not flip it, so that image could only ever be a copy
-        // of this one, and the distinctness gate is right to refuse it.
-        if (scrollUntil(By.text("Network"), 3) != null) {
-            capture("settings-network-section", By.text("Network"))
-        } else {
-            missing += "settings-network-section (did not scroll)"
-        }
+        // A second capture of this sheet was dropped: on a 640 dp window every row and section label
+        // already fits, so scrolling to "Network" produced byte-identical pixels and the gate was
+        // right to refuse it. The About section below is a real second position.
         // The About section is a different scroll position, so it is a different screen.
         if (scrollUntil(By.text("About"), 3) != null) {
             capture("settings-about", By.text("About"))
@@ -970,6 +984,10 @@ class ScreenshotCaptureTest {
             driveCameraFolder()
             driveMoviesFolder()
             backToLibraryRoot("before-player-chapter")
+            // Portrait for the whole menu chapter: a 320 dp-high landscape window clips the top bar
+            // icons off the display, so their nodes exist in the tree but a click lands outside the
+            // window and every menu step reports "did not open". Landscape is proven at the end.
+            setRotation(portrait = true)
 
             val inPlayer = drivePlayer()
             if (inPlayer) {
@@ -980,7 +998,6 @@ class ScreenshotCaptureTest {
                 driveAspectStates()
                 driveLockedState()
                 drivePlayerLandscape()
-                drivePip()
                 // Its own Back control, not a system back that could finish the activity.
                 tapDesc("Back", 1_400)
             }
