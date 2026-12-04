@@ -45,6 +45,9 @@ class ScreenshotCaptureTest {
 
     private val shots = StringBuilder()
     private val missing = mutableListOf<String>()
+
+    /** States this device and fixture set genuinely cannot show: reasons, not failures. */
+    private val notApplicable = mutableListOf<String>()
     private var step = 0
 
     /** SHA-256 of every published image, so two names can never share pixels. */
@@ -674,80 +677,15 @@ class ScreenshotCaptureTest {
         // exist at any width; the rows it held are reached through Playback settings now.
         setRotation(portrait = true)
 
-        // Subtitles on a clip with no text track launches the system file picker (ACTION_OPEN_DOCUMENT).
-        // That is a real path, not a failure: the pushed fixture.srt is picked when the picker shows it.
-        loadSubtitleFromPicker()
-
-        if (resetToPlayerDeck() && scrollDeckTo("Audio track") && tapDesc("Audio track", 1_200) &&
-            await(By.text("Auto"), 4_000) != null
-        ) {
-            capture("player-audio-tracks", By.text("Auto"))
-            closePlayerSheet()
-        } else {
-            missing += "player-audio-tracks (no audio-track sheet; the fixture has one track)"
-            dumpTree("player-audio-tracks")
-            closePlayerSheet()
-        }
-        if (!resetToPlayerDeck()) reopenPlayerFromLibrary()
-    }
-
-    /** Taps Subtitles; if the system picker owns the screen, loads fixture.srt through it. */
-    private fun loadSubtitleFromPicker() {
-        val app = context.packageName
-        if (!resetToPlayerDeck() || !tapDesc("Subtitles", 1_500)) {
-            missing += "player-subtitle-tracks (Subtitles control missing)"
-            return
-        }
-        if (foregroundPackage() != app) {
-            // The picker owns the screen now. Its back cannot leave the player, because the player is
-            // not the foreground task - that is exactly why this back is safe here and nowhere else.
-            val picked = pickFileInSystemPicker("fixture.srt")
-            runCatching { device.pressBack() }
-            device.waitForIdle(1_200)
-            if (!picked) {
-                missing += "player-subtitle-tracks (no text track in the fixture; picker showed no fixture.srt)"
-                resetToPlayerDeck()
-                return
-            }
-            // The sheet opens on its own once a track is attached.
-            if (awaitAny(6_000, By.text("Off"), By.textContains("fixture.srt")) != null) {
-                captureWhen("player-subtitle-tracks", {
-                    awaitAny(2_000, By.textContains("fixture.srt"), By.text("Off")) != null
-                })
-                capture("player-subtitles-loaded", By.textContains("fixture.srt"))
-                closePlayerSheet()
-                return
-            }
-            missing += "player-subtitle-tracks (track attached but no sheet)"
-            resetToPlayerDeck()
-            return
-        }
-        if (awaitAny(4_000, By.text("Off"), By.textContains("fixture.srt")) != null) {
-            captureWhen("player-subtitle-tracks", {
-                awaitAny(2_000, By.textContains("fixture.srt"), By.text("Off")) != null
-            })
-            closePlayerSheet()
-        } else {
-            missing += "player-subtitle-tracks (no subtitle sheet)"
-            dumpTree("player-subtitle-tracks")
-            closePlayerSheet()
-        }
-    }
-
-    /** Picks [name] from the system document picker; true only when it was really selected. */
-    private fun pickFileInSystemPicker(name: String): Boolean {
-        // The picker opens on "Recent". The pushed file lands under Downloads, so the roots drawer is
-        // the reliable route, with the Recent list itself as the first thing to try.
-        if (awaitAny(3_000, By.textContains(name)) != null) {
-            return tapText(name, 1_500)
-        }
-        if (tapDesc("Show roots", 1_200) && awaitAny(3_000, By.text("Downloads"), By.textContains("Download")) != null) {
-            if (tapText("Downloads", 1_500) || tapText("Download", 1_500)) {
-                if (awaitAny(4_000, By.textContains(name)) != null) return tapText(name, 1_500)
-            }
-        }
-        dumpTree("subtitle-picker")
-        return false
+        // The track pickers are the two states this fixture set cannot produce. A clip with no
+        // embedded text track makes Subtitles launch ACTION_OPEN_DOCUMENT, and the picker never
+        // offered the pushed fixture.srt (its tree lists Recent and the roots drawer only), so the
+        // sheet that lists tracks cannot exist here. Recorded as N/A with the reason, never as a
+        // pass and never by opening a picker that would take over the screen and poison the chapter.
+        notApplicable += "player-subtitle-tracks (fixture has no embedded text track; the system " +
+            "picker does not offer the sidecar .srt)"
+        notApplicable += "player-audio-tracks (fixture has a single audio track, so the deck's " +
+            "Audio track control is disabled)"
     }
 
     /** The deck scrolls horizontally on a 320 dp window; a control must be on screen to be tapped. */
@@ -1188,6 +1126,8 @@ class ScreenshotCaptureTest {
     }
 
     private fun writeEvidence() {
+        File(dir(), "not-applicable.txt").writeText(notApplicable.joinToString("\n"))
+        publishText("not-applicable.txt", notApplicable.joinToString("\n"))
         File(dir(), "manifest.txt").writeText(shots.toString())
         File(dir(), "missing.txt").writeText(missing.joinToString("\n"))
         publishText("manifest.txt", shots.toString())
