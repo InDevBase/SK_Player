@@ -66,14 +66,14 @@ class MonetizationInstrumentedTest {
     fun settingsExposeTheGoAdFreeEntryPoint() {
         device.findObject(By.desc("Settings"))?.click()
         val found = scrollSettingsTo("Go Ad-Free")
-        assertTrue("Go Ad-Free row missing from settings; sheet shows $visibleTexts()", found)
+        assertTrue("Go Ad-Free row missing from settings; sheet shows ${visibleTexts()}", found)
     }
 
     @Test
     fun theGoAdFreeSheetShowsOneTimeCopyAndATestPrice() {
         device.findObject(By.desc("Settings"))?.click()
         val reachable = scrollSettingsTo("Go Ad-Free")
-        assertTrue("Go Ad-Free row not reachable; sheet shows $visibleTexts()", reachable)
+        assertTrue("Go Ad-Free row not reachable; sheet shows ${visibleTexts()}", reachable)
         device.findObject(By.text("Go Ad-Free"))?.click()
         assertTrue(
             "sheet did not explain the one-time model",
