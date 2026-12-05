@@ -51,12 +51,12 @@ new feature.
 
 ## 4. Runtime evidence (emulator)
 
-Green run **`47443291534`** on the release-candidate commit `99776ec` (the job was rerun once after
+Green run **`47452923937`** on the delivered commit `72dd499` (the job was rerun once after
 an emulator failure, see below):
 
 | Measure | Value |
 |---|---|
-| Verified screenshots (manifest-backed) | **43** |
+| Verified screenshots (manifest-backed) | **42** |
 | Manifest rows (one per attempted capture) | 44 |
 | Missing steps (`missing.txt`) | **0** |
 | Unlisted images | 0 |

@@ -31,9 +31,9 @@ Resumed at `74c4c39` on `develop/4.1` (tree clean) for the final release-readine
 | `testDebugUnitTest` | **335 / 335 PASS** (333 + 2 for the time-label description) |
 | `lintDebug` | **0 errors / 0 warnings / 0 issues of any severity** |
 | `assembleDebug` / `assembleRelease` / `assembleDebugAndroidTest` / `bundleRelease` | BUILD SUCCESSFUL |
-| Emulator evidence | run **`47443291534`** on `99776ec`: **43 verified** screenshots, 0 missing, 0 unlisted, 9 unverified, 1 N/A |
+| Emulator evidence | run **`47452923937`** on `72dd499`: **42 verified** screenshots, 0 missing, 0 unlisted, 10 unverified, 1 N/A |
 | Run history (including five failed runs) | `verification/rc1-runs.md` |
-| 13-layer audit | rounds **20** and **21** CLEAN on `99776ec` |
+| 13-layer audit | rounds **22** and **23** CLEAN on `72dd499` |
 | 16 KB / native allow-list / OSV / secrets / licences | PASS (layers L4-L8) |
 
 ### Release candidate artifacts (`artifacts/4.1/`)

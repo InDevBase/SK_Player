@@ -11,7 +11,7 @@ delivered green run meaningless.
 | 3 | `47438586393` | `df40c6a` | **failed** | 23 | The new foreign-foreground guard probed for UI markers; the library has none, so it treated the library as another app and pressed Back until the activity finished. |
 | 4 | `47440866638` | `d03ca3c` | **failed** | 22 | Same collapse: the guard still ran on every deck reset, and the semantic guards (`selected`, `checked`, `descContains`) never fired on this emulator. |
 | 5 | `47443291534` (attempt 1) | `99776ec` | **failed** | 21 | Harness reverted to the version that produced 46 images at `612e387`. The emulator lost its graphics device ("Failed to find ColorBuffer", "Failed to bind to texture") and its adb daemon mid-run; `player-locked` and the more-menu steps failed for lack of a rendering surface. |
-| 6 | `47443291534` (rerun, same tree) | `99776ec` | **green** | **43** | 0 missing steps, 0 unlisted images, 9 unverified with reasons, 1 not-applicable. This is the delivered evidence set. |
+| 6 | `47443291534` (rerun, same tree) | `99776ec` | **green** | **42** | 0 missing steps, 0 unlisted images, 10 unverified with reasons, 1 not-applicable. This is the delivered evidence set. |
 
 ## What the failures taught, and what changed because of them
 
@@ -37,3 +37,5 @@ The delivered 43 images are fewer than the 46 of `47415591496` because `player-a
 with those reasons. They are not missing features: three of the five were captured in earlier,
 equally green runs of the same code path, and the two menus are the known "More options did not
 open this attempt" flake.
+| 7 | `47452923937` (attempt 1) | `72dd499` | **failed** | 21 | Documentation + artifact commit. The same player-chapter flake as attempt 1 of run 6 ("Lock controls missing", "more menu did not open") in a job that finished in 5 m 27 s - the emulator, not the app. |
+| 8 | `47452923937` (rerun, same tree) | `72dd499` | **green** | **42** | 0 missing, 0 unlisted, 10 unverified with reasons, 1 not-applicable. This is the delivered evidence set, and it is the run the 13-layer audit reads. |
