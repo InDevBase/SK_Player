@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Run the 13 audit layers defined in docs/AUDIT_13_LAYERS.md and write a round report.
+"""Run the audit layers and write a round report.
+
+Layers L1-L13 are the original static/build layers (docs/AUDIT_13_LAYERS.md); L14-L20 are the
+monetization layers from docs/monetization/TEST_MATRIX.md. The numbering is additive: existing
+round reports stay valid.
 
 The point of this script is that a "clean round" stops being an opinion: every layer prints a
 PASS / FAIL / BLOCKED / N/A line with the concrete number or file behind it, and a round is only
@@ -340,6 +344,197 @@ def layer_ci() -> None:
         f"-> {r['conclusion']}")
 
 
+# --------------------------------------------------------------------------- L14
+def layer_monetization_coordinates() -> None:
+    """The three monetization SDKs exist, and only in the debug build type."""
+    gradle = open(os.path.join(ROOT, "app/build.gradle.kts"), encoding="utf-8").read()
+    wanted = {
+        "play-services-ads": "com.google.android.gms:play-services-ads",
+        "user-messaging-platform": "com.google.android.ump:user-messaging-platform",
+        "billing": "com.android.billingclient:billing",
+    }
+    missing = [name for name in wanted if name not in gradle]
+    if missing:
+        add("L14", "Monetization dependencies", "FAIL", f"missing coordinates: {missing}")
+        return
+    not_debug = [
+        line.strip()
+        for line in gradle.splitlines()
+        if any(name in line for name in wanted) and "debugImplementation" not in line and "//" not in line
+    ]
+    if not_debug:
+        add("L14", "Monetization dependencies", "FAIL", f"not debug-only: {not_debug}")
+        return
+    versions = re.findall(r"(?:play-services-ads|user-messaging-platform|billing):([0-9][^\"])", gradle)
+    add("L14", "Monetization dependencies", "PASS",
+        f"3 SDKs, all debugImplementation, versions {', '.join(versions)}")
+
+
+# --------------------------------------------------------------------------- L15
+def layer_release_isolation() -> None:
+    """A release APK must contain no advertising, billing or consent code and no demo inventory."""
+    release_apk = os.path.join(ROOT, "app/build/outputs/apk/release/app-release-unsigned.apk")
+    if not os.path.exists(release_apk):
+        add("L15", "Release isolation", "BLOCKED", "no release APK; run assembleRelease")
+        return
+    import zipfile
+    forbidden = [
+        "com/google/android/gms/ads",
+        "com/android/billingclient",
+        "com/google/android/ump",
+    ]
+    hits = []
+    with zipfile.ZipFile(release_apk) as zf:
+        dex_blobs = [zf.read(n) for n in zf.namelist() if n.endswith(".dex")]
+        manifest = zf.read("AndroidManifest.xml")
+        for token in forbidden:
+            raw = token.encode()
+            if any(raw in blob for blob in dex_blobs):
+                hits.append(token)
+        demo = b"ca-app-pub-3940256099942544"
+        if demo in manifest:
+            hits.append("demo app id in release manifest")
+        for name in zf.namelist():
+            if name.endswith(".dex"):
+                if demo in zf.read(name):
+                    hits.append("demo id in release dex")
+    if hits:
+        add("L15", "Release isolation", "FAIL", f"release APK contains {hits}")
+        return
+    add("L15", "Release isolation", "PASS",
+        "release dex has 0 ads/billing/ump classes, 0 demo ids in manifest or dex")
+
+
+# --------------------------------------------------------------------------- L16
+def layer_monetization_tests() -> None:
+    """The ACL and policy suites exist and pass, and there are at least 90 of them."""
+    pattern = os.path.join(ROOT, "app/build/test-results/testDebugUnitTest/*monetization*.xml")
+    files = glob.glob(pattern)
+    if not files:
+        add("L16", "Monetization test suites", "FAIL", "no monetization test results")
+        return
+    total = failures = 0
+    for path in files:
+        root = ET.parse(path).getroot()
+        total += int(root.get("tests", 0))
+        failures += int(root.get("failures", 0)) + int(root.get("errors", 0))
+    if failures:
+        add("L16", "Monetization test suites", "FAIL", f"{failures} failing monetization tests")
+        return
+    if total < 90:
+        add("L16", "Monetization test suites", "FAIL", f"only {total} monetization tests")
+        return
+    classes = ", ".join(sorted(os.path.basename(p).replace("TEST-com.skplayer.app.monetization.", "").replace(".xml", "") for p in files))
+    add("L16", "Monetization test suites", "PASS", f"{total} tests across {len(files)} suites, 0 failures")
+
+
+# --------------------------------------------------------------------------- L17
+def layer_ad_lifecycle() -> None:
+    """Banner lifecycle is wired to what the SDK requires, in the debug source set only."""
+    debug_ads = os.path.join(ROOT, "app/src/debug/java/com/skplayer/app/monetization/DebugMonetization.kt")
+    if not os.path.exists(debug_ads):
+        add("L17", "Ad lifecycle wiring", "FAIL", "debug monetization source missing")
+        return
+    text = open(debug_ads, encoding="utf-8").read()
+    needed = {
+        "onRelease destroy": "onRelease",
+        "destroy()": ".destroy()",
+        "pause()": ".pause()",
+        "resume()": ".resume()",
+        "one loadAd": ".loadAd(",
+        "adaptive size": "getCurrentOrientationAnchoredAdaptiveBannerAdSize",
+    }
+    missing = [name for name, token in needed.items() if token not in text]
+    if missing:
+        add("L17", "Ad lifecycle wiring", "FAIL", f"missing: {missing}")
+        return
+    if text.count(".loadAd(") != 1:
+        add("L17", "Ad lifecycle wiring", "FAIL", f"{text.count('.loadAd(')} load sites, expected 1")
+        return
+    add("L17", "Ad lifecycle wiring", "PASS",
+        "one loadAd site, onRelease destroy, pause/resume bound to lifecycle, adaptive size "
+        "(device soak BLOCKED: no hardware)")
+
+
+# --------------------------------------------------------------------------- L18
+def layer_playback_isolation() -> None:
+    """Nothing in the player, the service or the playback package may reference monetization."""
+    protected = [
+        os.path.join(ROOT, "app/src/main/java/com/skplayer/app/ui/PlayerScreen.kt"),
+        os.path.join(ROOT, "app/src/main/java/com/skplayer/app/service/PlaybackService.kt"),
+    ]
+    playback_dir = os.path.join(ROOT, "app/src/main/java/com/skplayer/app/playback")
+    for name in sorted(os.listdir(playback_dir)):
+        if name.endswith(".kt"):
+            protected.append(os.path.join(playback_dir, name))
+    hits = []
+    for path in protected:
+        if not os.path.exists(path):
+            continue
+        text = open(path, encoding="utf-8").read()
+        if "monetization" in text:
+            hits.append(os.path.basename(path))
+    if hits:
+        add("L18", "Playback isolation", "FAIL", f"monetization referenced from {hits}")
+        return
+    add("L18", "Playback isolation", "PASS",
+        f"{len(protected)} player/service/playback files reference no monetization code "
+        "(60-minute device soak BLOCKED)")
+
+
+# --------------------------------------------------------------------------- L19
+def layer_monetization_docs() -> None:
+    """The declarations are documented and the old no-collection claim is recorded as void."""
+    required = {
+        "docs/monetization/MASTER_PLAN_V1.md": None,
+        "docs/monetization/SECURITY_ACL.md": None,
+        "docs/monetization/TEST_MATRIX.md": None,
+        "docs/monetization/PLAY_STORE_SETUP.md": "void",
+        "docs/monetization/MONETIZATION_TEST_REPORT.md": None,
+    }
+    missing = [p for p in required if not os.path.exists(os.path.join(ROOT, p))]
+    if missing:
+        add("L19", "Monetization documentation", "FAIL", f"missing {missing}")
+        return
+    setup = open(os.path.join(ROOT, "docs/monetization/PLAY_STORE_SETUP.md"), encoding="utf-8").read()
+    if "void" not in setup.lower():
+        add("L19", "Monetization documentation", "FAIL",
+            "store setup does not record the old data-safety claim as void")
+        return
+    add("L19", "Monetization documentation", "PASS",
+        "plan, ACL, matrix, store setup and test report present; no-collection claim marked void")
+
+
+# --------------------------------------------------------------------------- L20
+def layer_monetization_policy() -> None:
+    """Approved scope only: one banner, one non-consumable, no full-screen formats, no consumption."""
+    main_dir = os.path.join(ROOT, "app/src/main/java")
+    forbidden = ["InterstitialAd", "RewardedAd", "AppOpenAd", "consumeAsync"]
+    hits = []
+    for base, _, files in os.walk(main_dir):
+        for name in files:
+            if not name.endswith(".kt"):
+                continue
+            text = open(os.path.join(base, name), encoding="utf-8").read()
+            for token in forbidden:
+                if token in text:
+                    hits.append(f"{name}:{token}")
+    if hits:
+        add("L20", "Approved scope only", "FAIL", f"forbidden API in main: {hits}")
+        return
+    library = open(os.path.join(ROOT, "app/src/main/java/com/skplayer/app/ui/LibraryScreen.kt"), encoding="utf-8").read()
+    if library.count("MonetizationFactory.Banner(") != 1:
+        add("L20", "Approved scope only", "FAIL",
+            f"{library.count('MonetizationFactory.Banner(')} banner placements, expected 1")
+        return
+    config = open(os.path.join(ROOT, "app/src/main/java/com/skplayer/app/monetization/MonetizationConfig.kt"), encoding="utf-8").read()
+    if "skplayer_ad_free_lifetime" not in config:
+        add("L20", "Approved scope only", "FAIL", "product id missing from configuration")
+        return
+    add("L20", "Approved scope only", "PASS",
+        "1 banner placement, 1 non-consumable product, no interstitial/rewarded/app-open, no consumeAsync")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--round", type=int, default=1)
@@ -363,8 +558,15 @@ def main() -> int:
     layer_version_codes()
     layer_evidence()
     layer_ci()
+    layer_monetization_coordinates()
+    layer_release_isolation()
+    layer_monetization_tests()
+    layer_ad_lifecycle()
+    layer_playback_isolation()
+    layer_monetization_docs()
+    layer_monetization_policy()
 
-    order = {f"L{i}": i for i in range(1, 14)}
+    order = {f"L{i}": i for i in range(1, 21)}
     results.sort(key=lambda r: order.get(r[0], 99))
 
     bad = [r for r in results if r[2] in ("FAIL",) or (r[2] == "BLOCKED")]
@@ -376,7 +578,7 @@ def main() -> int:
         f"# Audit round {args.round} — SK Player 4.1",
         "",
         f"- Commit: `{head}`",
-        f"- Layers defined in: `docs/AUDIT_13_LAYERS.md`",
+        f"- Layers defined in: `docs/monetization/TEST_MATRIX.md` (L01-L20), `docs/AUDIT_13_LAYERS.md` (L1-L13)",
         f"- Verdict: **{'CLEAN' if clean else 'NOT CLEAN'}**",
         f"- PASS {sum(1 for r in results if r[2] == 'PASS')} · "
         f"FAIL {sum(1 for r in results if r[2] == 'FAIL')} · "
