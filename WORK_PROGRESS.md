@@ -1,5 +1,46 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 34 — monetization planning mission (planning only, no code)
+
+Branch `feat/4.1-monetization` from `develop/4.1` @ `6b441ac`. The owner's two briefs conflicted in
+one respect: the implementation brief said "start execution immediately", the master-plan brief said
+"planning and engineering audit only … wait for owner approval before implementation". The stricter
+brief was followed: **no application code, dependency, manifest, APK or tag was changed.**
+
+### Delivered (7 documents, `docs/monetization/`)
+
+| File | Content |
+|---|---|
+| `MASTER_PLAN_V1.md` | scope mapping, measured baseline, dependency decisions (AdMob 25.5.0, UMP 4.0.0, PBL 9.2.0), mode table, 20-layer summary, blockers B1–B8, phases, verdict |
+| `ARCHITECTURE.md` | package layout, `MonetizationConfig`, the single `bottomBar` integration point with line references, banner lifecycle table, consent flow, billing gateway, entitlement, isolation mechanisms |
+| `SECURITY_ACL.md` | trust boundaries, state machine, 20-row access-control table (each a named test), T1 client verification and its honest limits, T2 server design with costs/risks, attack scenarios, permission delta, failure matrix |
+| `TEST_MATRIX.md` | 20 layers with baseline, requirements, risks, scenarios, acceptance, evidence and owner; ~92 new unit tests inventoried; simulated-vs-real purchase separation; audit tool extension |
+| `PLAY_STORE_SETUP.md` | AdMob app/unit, product `skplayer_ad_free_lifetime`, license testers + internal track, UMP message, Play declarations, `app-ads.txt` text, policy checklist |
+| `IMPLEMENTATION_ROADMAP.md` | 5 phases, file-by-file changes, guard rails (player/service untouched), change size, rollback, owner decisions D1–D6 |
+| `PLAN_AUDIT_REPORT.md` | two independent reviews, 12 findings (3 high), each resolved in the documents |
+
+### Verification performed
+
+- Every claim about the current tree was read from source, not remembered: `app/build.gradle.kts`,
+  `AndroidManifest.xml`, `MainActivity.kt`, `LibraryScreen.kt:414/1606`, `NowPlayingBar.kt`,
+  `BackgroundPlayback.kt`, `tools/audit_13_layers.py`, RC1 artifact hashes.
+- SDK versions and demo IDs were checked against current Google documentation in this session
+  (AdMob 25.5.0 release notes and test-ad page, UMP 4.0.0 release notes, PBL 9.x release notes and
+  migration guides).
+- `git status` clean afterwards apart from the seven new documents; no build was run, so no
+  test/lint/audit claim is made for this session.
+
+### Honest blockers
+
+B1 no real AdMob IDs · B2 no privacy message in the AdMob console · B3 no Play internal track, so no
+real purchase can be tested · B4 no backend for server-side verification · B5 no physical device ·
+B6 vision tool HTTP 403 · B7 no hosted `app-ads.txt` · B8 Play Console declarations are owner actions.
+
+### Next step
+
+Owner reviews `docs/monetization/` and answers D1–D6; implementation starts with phase P1, which is
+invisible to users and makes a demo-ID or test-entitlement leak impossible to build.
+
 ## Session 33 — release candidate: a11y state, a clean repo, signed Play-ready artifacts
 
 Resumed at `74c4c39` on `develop/4.1` (tree clean) for the final release-readiness pass.
