@@ -25,14 +25,31 @@ class MonetizationInstrumentedTest {
     private val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
+    /**
+     * A fresh install starts on the storage-permission screen, where the library (and therefore the
+     * Settings sheet) does not exist yet. The permission is granted through UiAutomation first so the
+     * test exercises the real library instead of the permission gate.
+     */
     @Before
     fun openLibrary() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        for (permission in listOf(
+            android.Manifest.permission.READ_MEDIA_VIDEO,
+            android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+        )) {
+            runCatching { instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission) }
+        }
+        instrumentation.uiAutomation.waitForIdle(1_000, 5_000)
         device.pressHome()
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.startActivity(
             context.packageManager.getLaunchIntentForPackage(context.packageName)!!
         )
-        device.wait(Until.hasObject(By.text("SK Player")), 20_000)
+        // The Settings button only exists on the library root, so this is the reliable marker.
+        assertTrue(
+            "library did not open (still on the permission gate?)",
+            device.wait(Until.hasObject(By.desc("Settings")), 25_000),
+        )
     }
 
     /**
