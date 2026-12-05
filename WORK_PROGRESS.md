@@ -1,5 +1,70 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 33 — release candidate: a11y state, a clean repo, signed Play-ready artifacts
+
+Resumed at `74c4c39` on `develop/4.1` (tree clean) for the final release-readiness pass.
+
+### Application changes (small, justified, none speculative)
+
+| # | Change | Why |
+|---|---|---|
+| A11Y-1 | The time label now describes itself ("Elapsed 0:12 of 3:00. Activate to show remaining") via `timeLabelDescription()`, with two unit tests. | It is a control, but announced only a bare clock; a screen-reader user could not know it switches to remaining. |
+| A11Y-2 | `ChoicePill` and `PlayerIconButton` set the standard `selected` semantics in addition to their state description. | Assistive technology could not report the chosen equalizer preset or an active toggle; colour alone is not state. |
+| UI-1 | Now-playing bar play/pause: 48 dp touch target around the 40 dp glyph, one description ("Pause background audio") instead of a bare "Pause" override. | 40 dp is below the minimum interactive size, on the control used with the screen off. |
+| UI-2 | Audio/subtitle track pickers now use the same 28 dp corner radius as every other sheet (they were 22 dp). | Visible inconsistency the moment two sheets are compared. |
+
+### Repository and dependency cleanup (mission item 5)
+
+- 95 applied one-shot patch scripts and a stale `WORK_PROGRESS.md.session30` removed from `tools/`.
+  The maintained tooling stays: `audit_13_layers.py`, `emulator_qa.sh`, `make_track_fixture.py`,
+  `check_16kb.py`, `check_no_experimental_native.py`, `pull_qa_evidence.py`,
+  `fix41_lint_warnings.py`, plus a new `find_dead_code.py`.
+- Two unused dependencies removed: `androidx.compose.ui:ui-tooling-preview` (the project has no
+  `@Preview`) and `androidx.lifecycle:lifecycle-runtime-compose` (nothing imports
+  `androidx.lifecycle.compose`). Both were verified by compiling debug and androidTest.
+- `tools/find_dead_code.py` reports **0** declarations with no reference outside their own file.
+
+### Verification
+
+| Gate | Result |
+|---|---|
+| `testDebugUnitTest` | **335 / 335 PASS** (333 + 2 for the time-label description) |
+| `lintDebug` | **0 errors / 0 warnings / 0 issues of any severity** |
+| `assembleDebug` / `assembleRelease` / `assembleDebugAndroidTest` / `bundleRelease` | BUILD SUCCESSFUL |
+| Emulator evidence | run **`47443291534`** on `99776ec`: **43 verified** screenshots, 0 missing, 0 unlisted, 9 unverified, 1 N/A |
+| Run history (including five failed runs) | `verification/rc1-runs.md` |
+| 13-layer audit | rounds **20** and **21** CLEAN on `99776ec` |
+| 16 KB / native allow-list / OSV / secrets / licences | PASS (layers L4-L8) |
+
+### Release candidate artifacts (`artifacts/4.1/`)
+
+| File | SHA-256 |
+|---|---|
+| `SK-Player-4.1.0-rc1-debug.apk` | `99420aa76bafbc494f655746f934fadaf0e61818f5826553ce2d63db947162be` |
+| `SK-Player-4.1.0-rc1-release.apk` (upload key) | `3b28540430f8cb40206c881821f3b69de76eb3df99c213f8cab821e6e9c3477b` |
+| `SK-Player-4.1.0-rc1-release-unsigned.apk` | `0bbeecf6019d436f05fc5277271d99a10e56e5d1240db2ddfa3af4c7eea648fc` |
+| `SK-Player-4.1.0-rc1-release.aab` (upload key) | `8795a053d7fe9959d3315113f73b2ac0a30d50c5929d2d2333c46c8f3ede3318` |
+| `SK-Player-4.1.0-rc1-release-unsigned.aab` | `bf71892e3e12bafc3de133d9a5e8c44360db11b2aef1193f096813ae0357a3dc` |
+
+`sha256sum -c SHA256SUMS.txt` verifies all five. The upload key was used read-only: its certificate
+SHA-256 (`D1:87:24:…`) is the same one that signed 3.5.1, and no key was created, rotated or printed.
+
+### Documentation produced
+
+`docs/RELEASE_NOTES_4.1.md`, `docs/RC1_VERIFICATION.md`, `docs/store/INSTALL_AND_UPGRADE_4.1.md`,
+`docs/store/DEPLOYMENT_AND_ROLLBACK_4.1.md`, `docs/store/PERMISSIONS_DECLARATION_4.1.md`, a rewritten
+`DEVICE_ACCEPTANCE_CHECKLIST.md`, and `verification/rc1-runs.md`.
+
+### Honest gaps
+
+- The five failed instrumented runs of this session are recorded with their causes; the green run is
+  the sixth and the delivered evidence comes only from it.
+- `player-aspect`, `player-orientation`, `player-equalizer-preset`, `player-more-menu` and
+  `player-subtitles-on` were not reachable in the green run and are in `unverified.txt` with reasons.
+  Three were captured in earlier green runs of the same code path.
+- Everything in `DEVICE_ACCEPTANCE_CHECKLIST.md` stays BLOCKED: no hardware, and the vision tool
+  still answers HTTP 403, so no screenshot is claimed as visually reviewed.
+
 ## Session 32 - four defects found by reading the engine, 43 verified screenshots, audit 2/2 clean
 
 Resumed at `e81f3a5` on `develop/4.1` (tree clean). This session was an independent audit of the

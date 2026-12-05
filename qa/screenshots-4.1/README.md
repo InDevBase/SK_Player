@@ -1,4 +1,4 @@
-# Screenshot evidence — SK Player 4.1 (46 verified images)
+# Screenshot evidence — SK Player 4.1 (43 verified images)
 
 This directory only holds screenshots that a **real emulator run** produced and that the test
 itself listed in `manifest.txt` after its guard passed.
@@ -38,8 +38,7 @@ guard failed), plus the view hierarchies and `qa/logcat-4.1.txt`.
 
 ## Counts on the delivered run
 
-Run `47415591496` on `612e387`: **46** verified PNGs, 48 manifest rows (one per attempted
-capture), 0 missing, 0 unlisted, 8 unverified with their reasons in `unverified.txt`, 1
-not-applicable in `not-applicable.txt`. The audio-track and subtitle-track captures came from
-the multi-track fixture built by `tools/make_track_fixture.py`; the deck rail is scrolled before
-its off-screen controls are tapped.
+Run `47443291534` on `99776ec` (release candidate): **43** verified PNGs, 44 manifest rows, 0
+missing, 0 unlisted, 9 unverified with their reasons, 1 not-applicable. The audio-track and
+subtitle-track captures come from the multi-track fixture built by `tools/make_track_fixture.py`;
+the deck rail is scrolled before its off-screen controls are tapped.

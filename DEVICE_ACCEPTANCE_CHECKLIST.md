@@ -11,9 +11,9 @@ navigation mode (gesture / three-button), font scale, and whether Google Play se
 
 | Artefact | Size (bytes) | SHA-256 |
 |---|---:|---|
-| `artifacts/4.1/SK-Player-4.1.0-rc1-debug.apk` | 25398812 | `dbdfdb3219610247f414bd7c39bbc4eda42693206a4f93a06358b8e8e08dd7c3` |
-| `artifacts/4.1/SK-Player-4.1.0-rc1-release.apk` (signed, upload key) | 14604882 | `464c8afab1da2572acd7ba5f54bb022bf7fdc97c56d3aee1233105a8b6992f5f` |
-| `artifacts/4.1/SK-Player-4.1.0-rc1-release-unsigned.aab` | 13993920 | `a0037acb9b5f7c4d7f26135b3125a7d4e102fb7e68ed4cefb4b1679dbc09607e` |
+| `artifacts/4.1/SK-Player-4.1.0-rc1-debug.apk` | 25398812 | `99420aa76bafbc494f655746f934fadaf0e61818f5826553ce2d63db947162be` |
+| `artifacts/4.1/SK-Player-4.1.0-rc1-release.apk` (signed, upload key) | 14604882 | `3b28540430f8cb40206c881821f3b69de76eb3df99c213f8cab821e6e9c3477b` |
+| `artifacts/4.1/SK-Player-4.1.0-rc1-release-unsigned.aab` | 13993610 | `bf71892e3e12bafc3de133d9a5e8c44360db11b2aef1193f096813ae0357a3dc` |
 
 The debug build uses application id `com.skplayer.app.debug` and installs **beside** the published
 app. The signed release build uses `com.skplayer.app` with the **upload** key: it does not install

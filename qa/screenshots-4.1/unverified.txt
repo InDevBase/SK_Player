@@ -1,5 +1,6 @@
 player-subtitles-on (the track was selected but the cue text was not exposed to the accessibility tree; the picture itself may show it)
-player-equalizer-preset (the preset was applied but the sheet's frame is unchanged on this device; the value moved, the pixels did not; identical pixels to 26-player-equalizer.png)
+player-aspect (the row was applied but the chip's label did not follow within 6 s; the resize mode itself is unit-tested)
+player-equalizer-preset (preset row not reachable in the sheet this run)
 player-more-menu (menu did not open this attempt; not in the tree - captured in earlier runs, so the control exists and this one did not land)
 player-orientation (the more menu did not open in this run; the row is captured in earlier runs)
 player-time-remaining (the label has no describable node on this deck; the seek bar owns the description and the label is text inside it)
