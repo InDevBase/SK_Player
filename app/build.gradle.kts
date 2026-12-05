@@ -23,10 +23,28 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
+            // Monetization is development-only in this mission: the official Google demo
+            // ad unit, the UMP consent flow and the fake billing provider. The release
+            // build type compiles none of it (see the debugImplementation block below),
+            // so a production build cannot show a demo ad or grant a test entitlement.
+            buildConfigField("String", "ADS_MODE", "\"TEST\"")
+            buildConfigField("String", "ADMOB_APP_ID", "\"ca-app-pub-3940256099942544~3347511713\"")
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
+            buildConfigField("String", "BILLING_MODE", "\"FAKE\"")
+            // Play licensing public key (not a secret: it is the public half). Empty until the
+            // owner copies it from Play Console, which makes client verification fail closed.
+            buildConfigField("String", "PLAY_PUBLIC_KEY", "\"\"")
         }
 
         release {
             isMinifyEnabled = false
+            // Advertising and billing are OFF and unlinked in production until the owner
+            // supplies real AdMob IDs and activates the Play product.
+            buildConfigField("String", "ADS_MODE", "\"OFF\"")
+            buildConfigField("String", "ADMOB_APP_ID", "\"\"")
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"\"")
+            buildConfigField("String", "BILLING_MODE", "\"DISABLED\"")
+            buildConfigField("String", "PLAY_PUBLIC_KEY", "\"\"")
         }
     }
 
@@ -39,6 +57,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     lint {
@@ -72,6 +91,14 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
     testImplementation("junit:junit:4.13.2")
+
+    // Monetization SDKs are deliberately DEBUG ONLY. The release APK therefore contains no
+    // advertising or billing code at all: there is no application id to get wrong, no demo
+    // inventory to ship and no way to reach the fake purchase provider from production.
+    // Turning this on for a release is a reviewed change that also supplies real IDs.
+    debugImplementation("com.google.android.gms:play-services-ads:24.5.0")
+    debugImplementation("com.google.android.ump:user-messaging-platform:4.0.0")
+    debugImplementation("com.android.billingclient:billing:9.1.0")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

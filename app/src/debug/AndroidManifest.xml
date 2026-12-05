@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      The AdMob application id exists in the DEBUG manifest only, next to the demo inventory the
+      debug build type links. The release build declares no id and links no ad SDK, so a production
+      build cannot fail because of a missing or invalid application id.
+    -->
+    <application>
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
+    </application>
+
+</manifest>

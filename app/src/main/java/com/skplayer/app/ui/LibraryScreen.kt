@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -78,6 +79,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import com.skplayer.app.monetization.Entitlement
+import com.skplayer.app.monetization.GoAdFreeSheet
+import com.skplayer.app.monetization.MonetizationFactory
+import com.skplayer.app.monetization.MonetizationState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -91,9 +96,12 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -169,6 +177,13 @@ fun LibraryScreen(
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    // Monetization lives behind a bridge that each build type implements: debug has the real
+    // (test-ads + fake billing) one, release has a no-op that shows nothing.
+    val monetization = remember { MonetizationFactory.create(context) }
+    val monetizationState by monetization.state.collectAsState()
+    var showAdFree by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { monetization.onLibraryShown(context as? android.app.Activity) }
+    DisposableEffect(monetization) { onDispose { monetization.close() } }
     var showLegal by remember { mutableStateOf(false) }
     var showClearHistory by remember { mutableStateOf(false) }
     var refreshError by remember { mutableStateOf(false) }
@@ -416,7 +431,15 @@ fun LibraryScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         // P3: shows and controls background audio through the playback session;
         // renders nothing when background audio is off.
-        bottomBar = { NowPlayingBar(onOpenPlayer = onResumePlayback) },
+        bottomBar = {
+            Column {
+                // One adaptive banner, anchored to the bottom of the library only. It renders
+                // nothing (zero height) when ads are off, the user is ad-free, consent is absent
+                // or the ad failed, so the layout is identical to 4.1.0 in those cases.
+                MonetizationFactory.Banner(monetization, Modifier.fillMaxWidth())
+                NowPlayingBar(onOpenPlayer = onResumePlayback)
+            }
+        },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -672,8 +695,19 @@ fun LibraryScreen(
             onOpenFile = onPickFile,
             onOpenNetwork = { onOpenNetwork(null) },
             onOpenLegal = { showLegal = true },
+            monetizationState = monetizationState,
+            offerAdFree = monetization.offerAvailable,
+            onOpenAdFree = {
+                showSettings = false
+                monetization.requestPrice()
+                showAdFree = true
+            },
             onClose = { showSettings = false },
         )
+    }
+
+    if (showAdFree) {
+        GoAdFreeSheet(bridge = monetization, onClose = { showAdFree = false })
     }
 
     if (showClearHistory) {
@@ -1617,6 +1651,9 @@ private fun LibrarySettingsSheet(
     onOpenFile: () -> Unit,
     onOpenNetwork: () -> Unit,
     onOpenLegal: () -> Unit,
+    monetizationState: MonetizationState,
+    offerAdFree: Boolean,
+    onOpenAdFree: () -> Unit,
     onClose: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1783,6 +1820,24 @@ private fun LibrarySettingsSheet(
                     },
                 )
 
+                if (offerAdFree) {
+                    SettingsSectionLabel("SK Player", top = 22.dp)
+                    SettingsClickRow(
+                        icon = Icons.Filled.Star,
+                        title = if (monetizationState.adFree) "Ad-Free active" else "Go Ad-Free",
+                        subtitle = when (monetizationState.entitlement) {
+                            Entitlement.ACTIVE -> "Thanks for supporting SK Player"
+                            Entitlement.PENDING -> "Payment pending — Google Play is confirming"
+                            Entitlement.REVOKED -> "No active purchase for this account"
+                            else -> "One-time payment · no subscription"
+                        },
+                        onClick = {
+                            onOpenAdFree()
+                            onClose()
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 SettingsSectionLabel("About", top = 22.dp)
                 Row(
                     Modifier
