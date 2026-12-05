@@ -40,7 +40,7 @@ previously green tests still pass.
 
 | File | Change |
 |---|---|
-| `app/build.gradle.kts` | `implementation("com.google.android.gms:play-services-ads:25.5.0")`, `implementation("com.google.android.ump:user-messaging-platform:4.0.0")` |
+| `app/build.gradle.kts` | `debugImplementation("com.google.android.gms:play-services-ads:24.5.0")`, `debugImplementation("com.google.android.ump:user-messaging-platform:4.0.0")` — debug only, so the release build has no SDK and no application id to get wrong |
 | `app/src/main/AndroidManifest.xml` | `<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${adsAppId}">` with a manifest placeholder so the debug build can carry the demo ID and release can carry nothing |
 | `monetization/consent/ConsentManager.kt` | new |
 | `monetization/ads/AdsPolicy.kt`, `AdManager.kt`, `BannerSlot.kt` | new |
@@ -55,7 +55,7 @@ Gate: debug build shows one demo banner on the library only; release build shows
 
 | File | Change |
 |---|---|
-| `app/build.gradle.kts` | `implementation("com.android.billingclient:billing-ktx:9.2.0")` |
+| `app/build.gradle.kts` | `debugImplementation("com.android.billingclient:billing:9.1.0")` |
 | `monetization/billing/*` | gateway interface, Play implementation, state, messages |
 | `monetization/entitlement/*` | `Entitlement`, `EntitlementPolicy`, `EntitlementStore`, `PurchaseVerifier` |
 | `monetization/ui/GoAdFreeSheet.kt` | new sheet with the five states |
@@ -122,7 +122,7 @@ must, that is an escalation, not a silent edit.
 |---|---|---|
 | D1 | Approve implementation at all | approve P1+P2 first (ads OFF/TEST), billing later |
 | D2 | Server-side verification (T2) yes/no/decide later | later; ship T1 |
-| D3 | Offline grace window for a cached purchase | 30 days |
+| D3 | Offline behaviour for a cached lifetime purchase | keep it while Play is unreachable, reconcile on the next successful query (implemented) |
 | D4 | Ship 4.1 with ads OFF, or wait for real IDs and ship LIVE in one step | ship with OFF; LIVE in 4.2 or 4.1.1 |
 | D5 | Refund latency acceptance (up to 5 min + next launch/resume) | accept for T1 |
 | D6 | Ads on the library only, or also in folder views later | library only, as approved |

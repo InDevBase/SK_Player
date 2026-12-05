@@ -46,18 +46,18 @@ itself written by a verified Play purchase within the grace window.** Never from
 | # | Scenario | Entitlement | Ads | Sheet copy |
 |---|---|---|---|---|
 | ACL-01 | free user, no purchase | `NONE` | shown | Go Ad-Free, price |
-| ACL-02 | purchase completed + verified + acknowledged | `ACTIVE` | **none, no requests** | Active |
+| ACL-02 | purchase completed + verified (acknowledged or acknowledgement still pending) | `ACTIVE` | **none, no requests** | Active |
 | ACL-03 | purchase `PENDING` | `PENDING` | shown | "Payment pending" |
 | ACL-04 | user cancelled the purchase sheet | `NONE` | shown | Go Ad-Free |
 | ACL-05 | purchase failed (card declined) | `ERROR`→`NONE` | shown | message from `BillingMessages` |
-| ACL-06 | purchase verified but acknowledge failed | `ACTIVE` | none | Active + retry acknowledge in background |
+| ACL-06 | purchase verified, acknowledgement not yet done or failing | `ACTIVE` | none | Active + acknowledge retried in the background |
 | ACL-07 | purchase JSON signature invalid | `NONE` (+ log) | shown | Go Ad-Free |
 | ACL-08 | product ID mismatch in purchase | `NONE` | shown | Go Ad-Free |
 | ACL-09 | purchase state `UNSPECIFIED` | `NONE` | shown | Go Ad-Free |
 | ACL-10 | refund issued (Play no longer reports it) | `REVOKED` | shown again | "No active purchase" |
 | ACL-11 | reinstall, Play account has the purchase | `ACTIVE` after query | none | Active |
 | ACL-12 | reinstall, different account without the purchase | `REVOKED`/`NONE` | shown | Go Ad-Free |
-| ACL-13 | offline, cache `ACTIVE` < 30 days | `ACTIVE` (cached) | none | Active (offline) |
+| ACL-13 | offline, sealed cache `ACTIVE` (any age) | `ACTIVE` (cached) | none | Active (offline) |
 | ACL-14 | offline, no cache | `UNKNOWN` | shown | "Can't reach Google Play" |
 | ACL-15 | Billing service unavailable (no Play Store) | `ERROR` | shown | "Google Play isn't available" |
 | ACL-16 | duplicate purchase (Play returns the same token twice) | `ACTIVE`, single acknowledge | none | Active |
@@ -80,7 +80,7 @@ otherwise would be a false statement about the SDK, and the tests assert the two
 
 ## 5. Verification tiers
 
-### T1 — client-side verification (implemented in 4.1)
+### T1 — client-side verification (implemented in this branch)
 
 What it does:
 
@@ -90,7 +90,27 @@ What it does:
 3. Requires `purchase.purchaseState == PURCHASED`.
 4. Verifies `purchase.signature` over `purchase.originalJson` with the Play **public** RSA key
    (`Security.verifyPurchase`, SHA1withRSA, key from the Play Console — public by design).
-5. Acknowledges if `!purchase.isAcknowledged` and only then marks the cache entry verified.
+5. Acknowledges if `!purchase.isAcknowledged`, retrying on later launches. Acknowledgement is an
+   obligation, not a gate: the user is ACTIVE as soon as step 4 passes, and the retry exists so Play
+   does not refund after three days.
+
+### 5.1 Cache integrity
+
+A cached purchase is not accepted because it exists. The storage layer seals the payload with an
+HMAC-SHA256 key generated inside Android Keystore (`KeystoreEntitlementSeal`), and the decision layer
+only consumes an entry whose seal verifies:
+
+| Attack on the cache | Result |
+|---|---|
+| Edit the SharedPreferences value | MAC fails, entry deleted, state falls back to NONE/UNKNOWN |
+| Copy the file from another device or a restored backup | the key is per-install, so the MAC fails |
+| Replay an old payload | MAC binds the whole payload, including the timestamp and token hash |
+| Truncate or reformat the MAC | fails closed |
+| Keystore unavailable | nothing is written, so there is nothing to forge |
+
+This raises the bar from "a boolean anyone can flip" to "an attacker must run code inside the app
+process", which is the same bar every client-side check has. A rooted device with a patched APK defeats
+it; that is stated, not hidden, and T2 is the only real answer.
 
 What it cannot do (documented, not hidden):
 
@@ -99,7 +119,7 @@ What it cannot do (documented, not hidden):
 | The public key ships in the APK | an attacker can patch out the check | none client-side; T2 is the real fix |
 | No revocation push | a refund is noticed only on the next online query (next app start/resume, ≤ 5 min throttle) | short reconciliation interval + resume hook |
 | Token is per-account | a shared token from another account only works if signature + product match **and** Play returns it for this account — it cannot | Play scopes tokens to the signed-in account |
-| Offline grace | a refunded user can stay ad-free offline up to 30 days | accepted product decision; documented |
+| Offline lifetime access | a refunded user who never goes online again keeps Ad-Free | accepted product decision: the product is a lifetime purchase and losing it offline would punish honest users; reconciliation happens on the next successful query |
 
 ### T2 — server-side verification (designed, not implemented)
 

@@ -23,7 +23,7 @@ app/src/main/java/com/skplayer/app/monetization/
 │   └── ConsentManager.kt          UMP wrapper: status, canRequestAds, privacy options
 ├── billing/
 │   ├── BillingGateway.kt          interface: connect, queryProducts, launch, queryPurchases, acknowledge
-│   ├── PlayBillingGateway.kt      PBL 9.2.0 implementation
+│   ├── PlayBillingGateway.kt      PBL 9.1.0 implementation
 │   ├── BillingState.kt            sealed state for the UI
 │   └── BillingMessages.kt         pure: BillingResponseCode -> user-visible sentence
 ├── entitlement/
@@ -234,11 +234,10 @@ release")`. `ReleaseIsolationCheck` (§8) asserts this.
 
 | Purchases observed | Cache | Result |
 |---|---|---|
-| matching product, `PURCHASED`, signature valid, acknowledged | any | `ACTIVE` |
-| matching product, `PURCHASED`, valid, **not** acknowledged | any | `ACTIVE` + acknowledge scheduled |
+| matching product, `PURCHASED`, signature valid (acknowledged or not) | any | `ACTIVE`; acknowledge is requested when missing and retried until it succeeds |
 | matching product, `PENDING` | any | `PENDING` (ads stay) |
-| empty list, cache `ACTIVE` | fresh (< 30 days) | `ACTIVE` (offline grace) |
-| empty list, cache `ACTIVE` | stale (> 30 days) | `UNKNOWN` → `CHECKING`, ads stay until verified |
+| empty list, cache `ACTIVE` | any age, while Play cannot answer | `ACTIVE` (a lifetime product does not expire offline) |
+| empty list with Play reachable and authoritative | any | `REVOKED` — reconciled at the next successful query |
 | empty list, cache `ACTIVE`, Play reachable and authoritative | any | `REVOKED` → ads return |
 | signature invalid / product mismatch | any | `NONE` + log, never `ACTIVE` |
 | gateway unreachable, no cache | — | `UNKNOWN` (ads stay, sheet shows "can't reach Google Play") |

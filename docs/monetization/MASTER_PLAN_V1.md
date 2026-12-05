@@ -49,9 +49,9 @@ Inspected in this session — see §11 for the file list.
 
 | Dependency | Version | Why this one | Risk accepted |
 |---|---|---|---|
-| `com.google.android.gms:play-services-ads` | **25.5.0** | current legacy line (2026-09-17), minSdk 24, full documented Compose/adaptive-banner path, one banner only | legacy line is in maintenance mode: deprecated 2027-06-30, sunset 2028-06-30; the Next-Gen SDK (1.7.0) is a later migration, deliberately **not** part of 4.1 |
+| `com.google.android.gms:play-services-ads` | **24.5.0** | newest AdMob release whose Kotlin metadata this toolchain accepts (the project builds with Kotlin 2.0.20; 25.x is compiled with Kotlin 2.3 metadata and is rejected by the compiler). Same support window as 25.x. | a Kotlin upgrade is the prerequisite for 25.x/Next-Gen and is out of scope |
 | `com.google.android.ump:user-messaging-platform` | **4.0.0** | required by Google's consent policy for EEA/UK/CH; minSdk 23 | needs an AdMob-console privacy message before it does anything (owner action) |
-| `com.android.billingclient:billing-ktx` | **9.2.0** | latest stable, satisfies the owner's "8 or newer", targetSdk 35 requirement met at 36, `PendingPurchaseParams`, no removed-API usage | first 9.x integration for this project; documented fallback **8.3.0** if 9.2.0 shows a defect at implementation time |
+| `com.android.billingclient:billing` | **9.1.0** | the current version in Google's integration guide and the newest present in Google's Maven metadata (9.2.0 appears in the Play SDK index but is not published there yet — verified in-session against `maven-metadata.xml`); satisfies the owner's "8 or newer"; targetSdk 35 requirement met at 36 | first 9.x integration; fallback 8.3.0 documented |
 | anything else | unchanged | owner instruction, and the RC1 tree is verified | — |
 
 No transitive upgrades: `play-services-ads` and `billing-ktx` are added at the leaves; the release
@@ -130,7 +130,7 @@ the source tree.
 
 `UNKNOWN → CHECKING → {NONE | PENDING | ACTIVE | REVOKED | ERROR}`; only `ACTIVE` suppresses ads and
 only `ACTIVE` can be produced by a Play-sourced purchase whose state is `PURCHASED`, whose product ID
-matches, whose signature verifies, and (after acknowledgement) whose `isAcknowledged` is true.
+matches and whose signature verifies. Acknowledgement is a follow-up obligation, not a precondition: the user is ACTIVE immediately and Play is asked to acknowledge so the purchase is not refunded after three days.
 
 ### 5.3 Verification
 
@@ -138,7 +138,7 @@ Three tiers, all documented with their limits in `SECURITY_ACL.md` §5:
 
 1. **T0 — none** (no proof, e.g. a preferences boolean): *never* grants.
 2. **T1 — client verification (implemented now):** Play response + local RSA signature check against
-   the Play **public** licensing key, token hashed for cache identity, acknowledgement enforced.
+   the Play **public** licensing key, token hash for cache identity, acknowledgement retried until it succeeds.
    Resists replay of another app's token only partially and cannot resist a patched APK.
 3. **T2 — server verification (designed, not implemented):** `purchases.products.get` from a backend
    that holds the service account. Requires hosting and a privacy story; deliberately deferred, and
@@ -238,7 +238,7 @@ Full, per-layer requirements, risks, scenarios, acceptance criteria, evidence an
 `…/ui/LevelGate.kt`, `…/playback/BackgroundPlayback.kt`, `…/service/PlaybackService.kt` (structure),
 `tools/audit_13_layers.py`, `docs/AUDIT_13_LAYERS.md`, `docs/RC1_VERIFICATION.md`,
 `DEVICE_ACCEPTANCE_CHECKLIST.md`, `WORK_PROGRESS.md`, `THIRD_PARTY_NOTICES.md`, `ARTIFACTS` hashes in
-`artifacts/4.1/SHA256SUMS.txt`, plus Google's current AdMob 25.5.0 / UMP 4.0.0 / PBL 9.x documentation
+`artifacts/4.1/SHA256SUMS.txt`, plus Google's AdMob 24.5.0+ / UMP 4.0.0 / PBL 9.1.0 documentation
 (release notes, test-ad IDs, adaptive-banner guide, Billing integration + migration guides).
 
 ## 12. Verdict
@@ -250,3 +250,30 @@ owner- or environment-bound (B1–B8). Two independent review passes are recorde
 
 **Readiness: ready for owner approval to implement.** No code, dependency, APK or tag was changed by
 this planning mission.
+
+---
+
+# Revision 2 — the owner's ten planning findings, resolved
+
+This revision answers the review of `f4fa6de`. Every finding is closed by a change to the plan *and*,
+where the finding described a design rather than a document, by the implementation that now exists in
+this branch.
+
+| # | Finding | Resolution | Where |
+|---|---|---|---|
+| 1 | `AdView` operations and `loadAd` must run on the main thread | `AdView` construction, `loadAd`, `pause`, `resume`, `destroy` all happen in `AndroidView` factory / `onRelease` / a lifecycle observer, which Compose runs on the main thread; `AdManager` has exactly one `loadAd` call site (layer L17 counts it). Initialisation is also main-thread. | `DebugMonetization.kt`, `ARCHITECTURE.md` §3.2 |
+| 2 | Release OFF mode must not crash on a missing/invalid AdMob id; prefer excluding the SDK from the no-ads production variant | Done structurally: all three SDKs are `debugImplementation`, the release implementation is a no-op, and the AdMob `<meta-data>` exists only in the debug manifest. The release APK contains **0** ad/billing/UMP classes (verified on the dex, layer L15). There is no id to be wrong. | `app/build.gradle.kts`, `src/release/.../MonetizationFactory.kt`, `src/debug/AndroidManifest.xml` |
+| 3 | A token hash and timestamp alone are not proof | The cache payload is sealed with an HMAC whose key lives in Android Keystore (`KeystoreEntitlementSeal`); an unsealed, edited, truncated or foreign-key entry decodes to nothing and is deleted on read. `EntitlementPolicy` also refuses any cache when `cacheVerified` is false. | `EntitlementCodec.kt`, `EntitlementStorage.kt`, `SECURITY_ACL.md` §5.1 |
+| 4 | Inconsistent acknowledgement / ACTIVE rules | One rule everywhere: **ACTIVE = matching product + `PURCHASED` + valid signature**; acknowledgement is a follow-up obligation returned as `needsAcknowledge` and retried, never a precondition. | `EntitlementPolicy.kt`, `SECURITY_ACL.md` §4 ACL-02/06, `ARCHITECTURE.md` §6 |
+| 5 | Preserve verified lifetime access offline; reconcile when Play returns | A verified lifetime purchase stays ACTIVE while Play cannot answer, with no expiry; every successful query is authoritative and reconciles (a refund flips to REVOKED, an absent purchase on a new account flips to NONE). The 30-day rule is gone from every document. | `EntitlementPolicy.kt`, `ARCHITECTURE.md` §6 |
+| 6 | State client verification limits honestly; keep server verification optional | Restated with the exact threat model: T1 stops edited files, copied JSON and foreign tokens, not a patched APK; T2 remains a documented owner decision (D2), with no registration and no service-account credential in the app. | `SECURITY_ACL.md` §5 |
+| 7 | Rollback must not pretend a compile-time flag can be flipped remotely | Rewritten: the ads/billing flags are compiled in, so turning them off for an installed app requires a new build. Rollback = halt the staged rollout / ship a new build; the feature flag only helps *before* publishing. | `IMPLEMENTATION_ROADMAP.md` §4 |
+| 8 | Verify SDK compatibility, consent, Data Safety and license-tester flows against Google documentation | Versions re-checked against Google Maven metadata and the official guides: AdMob 24.5.0 (25.x is Kotlin-2.3 metadata, rejected by Kotlin 2.0.20), UMP 4.0.0, Billing 9.1.0. Consent flow, Data Safety entries and the license-tester/internal-track flow are recorded with their sources. | `PLAY_STORE_SETUP.md`, `ADMOB_LIVE_SETUP.md`, `GOOGLE_PLAY_BILLING_SETUP.md` |
+| 9 | Keep the purchase option unavailable in production while configuration is not ready | `MonetizationConfig.offerAvailable` is false whenever billing is DISABLED, and the release build type links no billing SDK at all; the Go Ad-Free row and sheet therefore do not exist in a production build. | `MonetizationConfig.kt`, `LibraryScreen.kt` |
+| 10 | Reconcile inconsistencies, audit counts and version naming | Versions unified (24.5.0 / 4.0.0 / 9.1.0), test counts restated (335 existing + 91 new = **426**), audit numbering fixed at L01–L20 additive to L1–L13, and the version story is explicit: the development test build stays `4.1.0` / versionCode 28 on the `com.skplayer.app.debug` identity; a shipping build with ads or billing becomes `4.2.0` / 29. | this file, `TEST_MATRIX.md`, `IMPLEMENTATION_ROADMAP.md` |
+
+## Scope check (unchanged from V1)
+
+One adaptive banner on the library only · USD 1 lifetime non-consumable · no subscription · no ads in
+the player, PiP, notification, background session or settings · no interstitial/rewarded/app-open ·
+no feature gating · no change to the playback engine, the queue or the storage layer.

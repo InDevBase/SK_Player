@@ -4,8 +4,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiScrollable
-import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -38,32 +36,44 @@ class MonetizationInstrumentedTest {
     }
 
     /**
-     * The settings sheet is taller than a 320 dp screen, and the Go Ad-Free block sits above the
-     * About section, so it has to be scrolled to. Tapping text that is off-screen would prove
-     * nothing, which is exactly the mistake this helper avoids.
+     * The settings sheet is taller than a 320 dp screen and the Go Ad-Free block sits below the
+     * Network section, so it must be scrolled to. A Compose sheet does not always answer
+     * accessibility scroll actions, so this swipes inside the sheet's own band of the screen.
      */
     private fun scrollSettingsTo(text: String): Boolean {
         device.wait(Until.findObject(By.text("Settings")), 8_000)
-        repeat(4) {
-            if (device.findObject(By.text(text)) != null) return true
-            runCatching {
-                UiScrollable(UiSelector().scrollable(true)).scrollForward()
-            }
+        if (device.findObject(By.text(text)) != null) return true
+        val width = device.displayWidth
+        val height = device.displayHeight
+        repeat(6) {
+            device.swipe(width / 2, (height * 0.78).toInt(), width / 2, (height * 0.30).toInt(), 24)
             device.waitForIdle()
+            if (device.findObject(By.text(text)) != null) return true
         }
         return device.findObject(By.text(text)) != null
+    }
+
+    /** Everything the sheet currently shows, so a failure says what was there instead. */
+    private fun visibleTexts(): List<String> {
+        val texts = mutableListOf<String>()
+        for (node in device.findObjects(By.textContains(""))) {
+            node.text?.let { texts.add(it) }
+        }
+        return texts.distinct().sorted()
     }
 
     @Test
     fun settingsExposeTheGoAdFreeEntryPoint() {
         device.findObject(By.desc("Settings"))?.click()
-        assertTrue("Go Ad-Free row missing from settings", scrollSettingsTo("Go Ad-Free"))
+        val found = scrollSettingsTo("Go Ad-Free")
+        assertTrue("Go Ad-Free row missing from settings; sheet shows $visibleTexts()", found)
     }
 
     @Test
     fun theGoAdFreeSheetShowsOneTimeCopyAndATestPrice() {
         device.findObject(By.desc("Settings"))?.click()
-        assertTrue("Go Ad-Free row not reachable", scrollSettingsTo("Go Ad-Free"))
+        val reachable = scrollSettingsTo("Go Ad-Free")
+        assertTrue("Go Ad-Free row not reachable; sheet shows $visibleTexts()", reachable)
         device.findObject(By.text("Go Ad-Free"))?.click()
         assertTrue(
             "sheet did not explain the one-time model",

@@ -3,7 +3,8 @@
 Scope: `MASTER_PLAN_V1.md`, `ARCHITECTURE.md`, `SECURITY_ACL.md`, `TEST_MATRIX.md`,
 `PLAY_STORE_SETUP.md`, `IMPLEMENTATION_ROADMAP.md`.
 Method: each review re-reads the plan against (a) the actual RC1 source tree, (b) Google's current
-documentation for AdMob 25.5.0 / UMP 4.0.0 / Play Billing 9.x, and (c) the owner's requirement list.
+documentation for AdMob / UMP / Play Billing, the resolved Maven metadata of each, and (c) the
+owner's requirement list.
 A finding is only closed when a document was changed.
 
 ---
@@ -15,7 +16,7 @@ A finding is only closed when a document was changed.
 | R1-1 | The plan assumed the ad **Application ID** can simply be absent in release builds. `play-services-ads` requires `com.google.android.gms.ads.APPLICATION_ID` at manifest merge and fails initialisation without it. An empty placeholder would therefore leave a release build that can never legally initialise the SDK. | high | `ARCHITECTURE.md` §2 now specifies a manifest placeholder whose **default is a non-demo placeholder** and whose release value must be supplied with the real IDs; because the release build resolves `AdsMode.OFF`, the SDK is never initialised, and `ReleaseIsolationCheck` forbids the demo publisher ID anywhere in release. `IMPLEMENTATION_ROADMAP.md` P2 records the placeholder explicitly. |
 | R1-2 | Draft text claimed an ad-free user is protected because "the SDK is not initialised" — untrue if the user buys while a banner session already initialised the SDK. | medium | `ARCHITECTURE.md` §3.2/§9 and `SECURITY_ACL.md` ACL-20 now say exactly what is guaranteed: **no request is made** after the entitlement flips, the `AdView` is destroyed, and a cold start with an active entitlement never initialises the SDK. The process-global initialisation cannot be undone, and that is stated rather than glossed over. |
 | R1-3 | `AdView.destroy()` was specified in a `DisposableEffect`, which can run after the `AndroidView` release and leaves a window where the view may still be attached. | low | `ARCHITECTURE.md` §3.2 now specifies `AndroidView(..., onRelease = { it.destroy() })` plus a `DisposableEffect` safety net. |
-| R1-4 | Billing version was left ambiguous between 8.3.0 and 9.2.0, which would produce two different APIs (`PendingPurchaseParams`, `queryProductDetails` signature). | high | `MASTER_PLAN_V1.md` §3 fixes **9.2.0** with a documented fallback to 8.3.0 only if implementation exposes a defect; `IMPLEMENTATION_ROADMAP.md` P3 pins it. |
+| R1-4 | Billing version was left ambiguous between 8.3.0 and 9.2.0, which would produce two different APIs (`PendingPurchaseParams`, `queryProductDetails` signature). | high | Resolved at implementation: the artifact is **9.1.0**, the newest version actually published to Google Maven (9.2.0 is not there yet) and the one Google documents. 8.3.0 remains the documented fallback. |
 | R1-5 | The plan did not state the **versionCode** consequence: a monetized build cannot be shipped as 4.1.0 (already 28 on the RC). | medium | `MASTER_PLAN_V1.md` §2 and `IMPLEMENTATION_ROADMAP.md` P4 now require **4.2.0 / versionCode 29**; L19 checks it. |
 
 ## Review 2 — security, privacy, policy, performance, maintainability
@@ -36,7 +37,7 @@ A finding is only closed when a document was changed.
 - 20-layer matrix — every layer has baseline, requirements, risks, scenarios, acceptance, evidence and
   an owner. 7 layers are hardware/console-bound and are marked BLOCKED rather than satisfied.
 - ACL table — 20 rows, each mapped to a named test in `TEST_MATRIX.md` §3.
-- SDK facts verified against current Google documentation rather than memory: AdMob **25.5.0**
+- SDK facts verified against current Google documentation and the Maven metadata itself, not memory: AdMob **24.5.0** (25.x is compiled with Kotlin 2.3 metadata, which this Kotlin 2.0.20 toolchain rejects)
   (2026-09-17, minSdk 24, legacy line deprecated 2027-06-30 / sunset 2028-06-30), UMP **4.0.0**
   (minSdk 23), Play Billing **9.2.0** (9.0.0 raised targetSdk to 35; 9.2.0 current), demo App ID
   `ca-app-pub-3940256099942544~3347511713`, demo anchored-adaptive banner unit
