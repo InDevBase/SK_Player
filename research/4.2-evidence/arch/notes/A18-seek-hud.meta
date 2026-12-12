@@ -1,0 +1,7 @@
+name: A18-seek-hud
+utc: 2026-12-12T13:09:17Z
+note: horizontal drag right, seek HUD mid-drag
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{7453996 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 89cb8979508a0d4e1759e74d724f5ed91ff2f5031f15fe4aa7926fe3ed485389

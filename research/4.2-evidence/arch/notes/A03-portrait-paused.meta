@@ -1,0 +1,7 @@
+name: A03-portrait-paused
+utc: 2026-12-12T13:12:43Z
+note: portrait: paused; the chrome is held up by the paused state
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{ebbe367 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 24d44d2d8387a27c4201440290d0bc33e1c330e8aac40ac78510fe205d1f3988

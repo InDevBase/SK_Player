@@ -1,0 +1,8 @@
+name: B01-landscape-chrome
+utc: 2026-12-12T13:18:23Z
+note: landscape: chrome visible while playing
+display: Physical size: 1080x1920
+Override size: 1920x1080
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{26639d9 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: fbab172cf956a916c672e04a79c59e78d213b84ae0fbbb0cdd680f90057db04d

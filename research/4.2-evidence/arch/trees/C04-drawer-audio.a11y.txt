@@ -1,0 +1,16 @@
+ 5 | TextView           | title                        | Audio                              |                                    | [607,114][1038,158]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,199][1080,325]    | enabled
+ 7 | TextView           | title                        | Equalizer                          |                                    | [607,236][1038,287]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,325][1080,451]    | enabled
+ 7 | TextView           | title                        | Open                               |                                    | [607,362][1038,413]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,451][1080,577]    | enabled
+ 7 | TextView           | title                        | Audio Track                        |                                    | [607,488][1038,539]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,577][1080,703]    | enabled
+ 7 | TextView           | title                        | Stereo mode                        |                                    | [607,614][954,665]     | enabled
+ 6 | ImageView          | submenuarrow                 |                                    |                                    | [975,608][1038,671]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,703][1080,829]    | enabled
+ 7 | TextView           | title                        | AV sync                            |                                    | [607,740][954,791]     | enabled
+ 6 | CheckBox           | checkbox                     |                                    |                                    | [954,724][1038,808]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,829][1080,955]    | enabled
+ 7 | TextView           | title                        | Synchronization                    |                                    | [607,866][1038,917]    | enabled
+--- 15 nodes listed

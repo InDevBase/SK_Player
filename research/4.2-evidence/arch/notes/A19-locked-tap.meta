@@ -1,0 +1,7 @@
+name: A19-locked-tap
+utc: 2026-12-12T13:16:56Z
+note: locked: a tap on the video does nothing
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{f05df81 u0 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher}
+png_sha256: 85092d66239347791eb71a26a8349a26b91bf8f384ef2e3d014514e753783eea

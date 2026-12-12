@@ -1,0 +1,7 @@
+name: A09-video-zoom
+utc: 2026-12-12T13:14:09Z
+note: Display > Video zoom
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{b23c9e4 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 41d0bcbd2261d26c002952e40777be54e6e3d0bf08d080dca96382ccf5d34db6

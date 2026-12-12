@@ -1,0 +1,7 @@
+name: A01-portrait-chrome
+utc: 2026-12-12T13:12:33Z
+note: portrait: chrome visible while playing, PNG taken <300 ms after the tap
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{ebbe367 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: dd730fa0923b0a35cac0945fc2662baa4afdb9a7db8b2237ef9f28ae59f7725d

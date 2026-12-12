@@ -1,0 +1,7 @@
+name: A10-orientation-menu
+utc: 2026-12-12T13:14:35Z
+note: Display > Orientation
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{1fac32f u0 PopupWindow:5793084}
+png_sha256: a8d6e55341584b28f9a9f35ba60f10ae7d5c6687d5877ccb0b6c298aeddd1dd4

@@ -1,0 +1,7 @@
+name: A24-subtitle-visible
+utc: 2026-12-12T13:18:08Z
+note: paused with an embedded subtitle cue on screen
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{ba94257 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 10dfe8b3df42383192a386ce50284cb1e35c35dc246475798dfbcb04c785001d

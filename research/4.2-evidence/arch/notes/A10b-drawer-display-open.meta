@@ -1,0 +1,7 @@
+name: A10b-drawer-display-open
+utc: 2026-12-12T13:14:29Z
+note: drawer > Display, second capture for row order
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{1fac32f u0 PopupWindow:5793084}
+png_sha256: 19ad1420c79bb0bfa0387e117343c37f4061e437749c0b648c2622caafae7a70

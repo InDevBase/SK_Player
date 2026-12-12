@@ -1,0 +1,17 @@
+step	status	note
+C01-drawer-play	OK	drawer > Play, row order
+C02-speed-dialog	OK	Play > Speed dialog
+C03-ab-repeat	OK	Play > A-B Repeat
+C04-drawer-audio	OK	drawer > Audio, row order
+C05-audio-track	OK	Audio > Audio Track list
+C06-drawer-subtitle	OK	drawer > Subtitle, row order
+C07-subtitle-panel	OK	Subtitle > Panel
+C08-drawer-tools	OK	drawer > Tools, row order
+C09-settings-screen	OK	Tools > Settings (full settings)
+C10-settings-back	OK	back from settings, player restored
+C11-properties	OK	Tools > Properties
+C12-locked	OK	transport > lock: chrome hidden, unlock chip
+C13-locked-tap	OK	locked: tap swallowed
+C14-unlocked	OK	unlock chip tapped: chrome back
+C15-subtitle-chrome	OK	paused, subtitle cue with the chrome up
+C16-subtitle-hidden	OK	subtitle with the chrome hidden

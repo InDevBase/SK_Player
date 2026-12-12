@@ -1,0 +1,8 @@
+name: B02-landscape-hidden
+utc: 2026-12-12T13:18:29Z
+note: landscape: chrome hidden
+display: Physical size: 1080x1920
+Override size: 1920x1080
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{26639d9 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: c86e985cceec43c8897925dbba355605e5df3dd2e610ed827c8330ec77fac147

@@ -1,0 +1,7 @@
+name: A17-locked-tap
+utc: 2026-12-12T13:09:01Z
+note: locked: a tap on the video is swallowed
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{b937599 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 09cb552c4f7ffcc970a00c6a8fb5748911a76d9bac699fe8443c384c7d3cce74

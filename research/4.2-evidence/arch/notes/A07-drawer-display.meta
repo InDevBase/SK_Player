@@ -1,0 +1,7 @@
+name: A07-drawer-display
+utc: 2026-12-12T13:13:38Z
+note: drawer > Display
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{e6b8a88 u0 PopupWindow:468157}
+png_sha256: 754cb65aea12e383e41b2fb8fce5a4cf4c618971d7d3ad680f0ecdade7d39149

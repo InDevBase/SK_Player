@@ -22,3 +22,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "SKPlayer"
 include(":app")
+// 4.2 playback prototype: a separate module so app/ stays untouched.
+include(":playerdemo")

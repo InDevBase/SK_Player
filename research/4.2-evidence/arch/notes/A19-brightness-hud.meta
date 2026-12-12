@@ -1,0 +1,7 @@
+name: A19-brightness-hud
+utc: 2026-12-12T13:09:34Z
+note: left-third vertical drag, brightness HUD
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{99c09d2 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: d0cd18d2718e6d73abfa6259bcf49d9d469deb66c723510f0e3c58c462da340a

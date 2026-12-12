@@ -1,0 +1,34 @@
+step	status	note
+A01-portrait-chrome	OK	portrait: chrome visible while playing, PNG taken <300 ms after the tap
+A02-portrait-hidden	OK	portrait: one tap hides every chrome layer
+A03-portrait-paused	OK	portrait: paused; the chrome is held up by the paused state
+A04-drawer-root	OK	overflow drawer, section list
+A05-drawer-play	OK	drawer > Play
+A06-speed-panel	OK	drawer > Play > Speed
+A07-drawer-display	OK	drawer > Display
+A08-aspect-menu	OK	Display > Aspect ratio
+A09-video-zoom	OK	Display > Video zoom
+A10b-drawer-display-open	OK	drawer > Display, second capture for row order
+A10-orientation-menu	OK	Display > Orientation
+A11-drawer-audio	OK	drawer > Audio
+A12-audio-track	OK	Audio > track list (English + Tamil in the fixture)
+A13-drawer-subtitle	OK	drawer > Subtitle
+A14-subtitle-track	OK	Subtitle > track list
+A15-drawer-tools	OK	drawer > Tools
+A16-properties	OK	Tools > Properties
+A17-decoder	OK	Display > Decoder chooser
+A18-locked	OK	transport row > lock: chrome gone, unlock chip only
+A19-locked-tap	OK	locked: a tap on the video does nothing
+A20-seek-hud	OK	horizontal drag right, seek HUD mid-gesture
+A21-brightness-hud	OK	left-third vertical drag, brightness HUD mid-gesture
+A22-volume-hud	OK	right-third vertical drag, volume HUD mid-gesture
+A23-speed-hud	OK	long press held, temporary speed HUD
+A24-subtitle-visible	OK	paused with an embedded subtitle cue on screen
+B01-landscape-chrome	OK	landscape: chrome visible while playing
+B02-landscape-hidden	OK	landscape: chrome hidden
+B03-landscape-paused	OK	landscape: paused, chrome held
+B04-landscape-drawer	OK	landscape: overflow drawer
+B05-landscape-aspect	OK	landscape: Display > Aspect ratio
+B06-landscape-drawer-again	OK	landscape: drawer, second capture for stability
+B07-landscape-seek-hud	OK	landscape horizontal drag, seek HUD
+B08-landscape-lock-attempt	OK	landscape: tap where the lock sits in portrait (fallback probe)

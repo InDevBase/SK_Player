@@ -1,0 +1,7 @@
+name: A21-speed-hud
+utc: 2026-12-12T13:10:11Z
+note: long press held, temporary 2x speed HUD
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{2e1fdad u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 967d24814d40d3a8ab72c3e33129d2fcc96fe60b36b10d7cc927ddd94230cfa6

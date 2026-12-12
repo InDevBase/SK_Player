@@ -1,0 +1,7 @@
+name: A14-properties
+utc: 2026-12-12T13:08:01Z
+note: Tools > Properties dialog
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{f05df81 u0 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher}
+png_sha256: ab0fbcf7697ba8053b517b5bceb177c9c981ea6756321e74897af5f9352cb311

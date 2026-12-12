@@ -1,0 +1,8 @@
+name: B03-landscape-paused
+utc: 2026-12-12T13:18:32Z
+note: landscape: paused, chrome held
+display: Physical size: 1080x1920
+Override size: 1920x1080
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{26639d9 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: eab448da6cb5f7128d3e22e726749f227927e854d6e3241a15c746913166337e

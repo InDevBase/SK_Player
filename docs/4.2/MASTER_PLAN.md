@@ -118,3 +118,23 @@ this work: the only new files are `docs/4.2/`, `prototype/4.2/` and
   nothing is started from `IMPLEMENTATION_ROADMAP.md` until the owner approves.
 
 See `VISUAL_AUDIT_ROUND2.md` for the evidence and `screenshots/r2/` for the captures.
+
+## Deep playback architecture round (current)
+
+The playback interface was rebuilt a third time, this time from the runtime structure
+rather than from screenshots:
+
+* `MX_PLAYBACK_ARCHITECTURE.md` — 32 states of MX Player 3.7.1 captured with their full
+  view hierarchies (portrait, landscape, every dialog), and what they prove about the
+  component tree, the layout rules, the visibility state machine and the gestures.
+* `PLAYBACK_ARCHITECTURE_SPEC.md` — the functional and architectural specification the
+  prototype implements, with the only deliberate deviation (D-01′, the 5 px control
+  overlap the reference has and SK removes).
+* `playerdemo/` — a separate Android module (Compose + Media3 1.4.1, the product's own
+  stack) that runs the real engine. `app/` is untouched; the approved home screen, the
+  monetisation and the 4.1 artefacts are untouched.
+* `PLAYBACK_AUDIT_APK.md` — 38/38 geometry checks against the MX dump, the behaviour that
+  was verified on the device, the two audit rounds and their fixes, and the honest list of
+  what is still broken or unverified.
+
+The APK is committed at `artifacts/4.2/sk-player-4.2-playback-demo-debug.apk`.

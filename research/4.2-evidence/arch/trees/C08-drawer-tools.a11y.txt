@@ -1,0 +1,15 @@
+ 5 | TextView           | title                        | Tools                              |                                    | [607,114][1038,158]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,199][1080,325]    | enabled
+ 7 | TextView           | title                        | Share                              |                                    | [607,236][1038,287]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,325][1080,451]    | enabled
+ 7 | TextView           | title                        | Delete                             |                                    | [607,362][1038,413]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,451][1080,577]    | enabled
+ 7 | TextView           | title                        | Rename                             |                                    | [607,488][1038,539]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,577][1080,703]    | enabled
+ 7 | TextView           | title                        | Sleep Timer                        |                                    | [607,614][954,665]     | enabled
+ 6 | CheckBox           | checkbox                     |                                    |                                    | [954,598][1038,682]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,703][1080,829]    | enabled
+ 7 | TextView           | title                        | Properties                         |                                    | [607,740][1038,791]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,829][1080,955]    | enabled
+ 7 | TextView           | title                        | Settings                           |                                    | [607,866][1038,917]    | enabled
+--- 14 nodes listed

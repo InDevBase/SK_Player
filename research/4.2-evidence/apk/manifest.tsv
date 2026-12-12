@@ -1,0 +1,38 @@
+step	status	note
+L01-library	OK	demo library, three clips
+P01-chrome-playing	OK	portrait: chrome up while playing, held open for the capture
+P02-chrome-hidden	OK	portrait: one tap hides every chrome layer
+P03-paused	OK	portrait: paused; the chrome never hides
+P04-drawer-root	OK	overflow drawer, measured row order
+P05-drawer-display	OK	drawer > Display
+P08-drawer-audio	OK	drawer > Audio
+P23-drawer-subtitle	OK	drawer > Subtitle
+P24-drawer-tools	OK	drawer > Tools
+P25-drawer-play	OK	drawer > Play
+P06-aspect-dialog	OK	Display > Aspect Ratio: 12 ratios + footer
+P07-aspect-16x9	OK	16:9 applied to the surface
+P09-audio-track	OK	Audio > Audio Track
+P10-subtitle-track	OK	Subtitle > Subtitle track
+P26-subtitle-panel	OK	Subtitle > Panel
+P11-speed-dialog	OK	Play > Speed
+P12-properties	OK	Tools > Properties
+P13-queue	OK	Playlist queue
+P27-sleep-timer	OK	Tools > Sleep Timer
+P14-settings	OK	Tools > Settings, full screen
+P15-locked	OK	locked: chrome hidden, unlock chip only
+P16-unlocked	OK	unlocked: chrome back
+P17-seek-hud	OK	horizontal drag: seek preview
+P18-brightness-hud	OK	left drag: brightness HUD, drawn on the right edge
+P19-volume-hud	OK	right drag: volume HUD, drawn on the left edge
+P20-hold-speed	OK	long press: 2x chip
+P21-multitrack-audio	OK	MKV clip: two real audio tracks
+P22-multitrack-subtitle	OK	MKV clip: embedded subtitle track
+P28-zoomed	OK	pinch zoom state (scale 1.8)
+S01-landscape-chrome	OK	landscape: 48 dp toolbar, five toolbar actions
+S02-landscape-hidden	OK	landscape: chrome hidden
+S03-landscape-drawer	OK	landscape: drawer keeps 196 dp
+S04-landscape-aspect	OK	landscape: aspect dialog
+S05-landscape-speed	OK	landscape: speed sheet
+S06-landscape-audio	OK	landscape: audio track dialog
+S07-landscape-seek	OK	landscape: seek preview
+S08-landscape-locked	OK	landscape: locked

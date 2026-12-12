@@ -1,0 +1,7 @@
+name: A06-speed-panel
+utc: 2026-12-12T13:13:13Z
+note: drawer > Play > Speed
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{eab7558 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 49dac2a00162e7cca0169ed129a1b779ed571e2ff8b85fe69040344361ece374

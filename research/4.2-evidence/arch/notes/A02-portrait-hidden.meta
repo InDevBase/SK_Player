@@ -1,0 +1,7 @@
+name: A02-portrait-hidden
+utc: 2026-12-12T13:12:38Z
+note: portrait: one tap hides every chrome layer
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{ebbe367 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 021f4a1b44a19d192e0b2e817846dcf0e2fd5c31bf136d27d424d72a6e2d3961

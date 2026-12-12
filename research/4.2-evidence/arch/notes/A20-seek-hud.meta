@@ -1,0 +1,7 @@
+name: A20-seek-hud
+utc: 2026-12-12T13:17:10Z
+note: horizontal drag right, seek HUD mid-gesture
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{87b007f u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 69f4b602921060630f8599da272e992def2940e6a8e0f280fd63fb548055cebd

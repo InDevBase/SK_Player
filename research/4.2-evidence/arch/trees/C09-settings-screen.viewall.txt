@@ -1,0 +1,61 @@
+ 0 | LinearLayout               |                                | 0,0-1080,1794      | VISIBLE   | 
+ 1 | ViewStub                   | action_mode_bar_stub           | 0,0-0,0            | ZERO-SIZE | 
+ 1 | FrameLayout                | content                        | 0,63-1080,1794     | VISIBLE   | 
+ 2 | LinearLayout               | toolbar_activity_layout        | 0,63-1080,1794     | VISIBLE   | 
+ 3 | Toolbar                    | toolbar                        | 0,63-1080,210      | VISIBLE   | 
+ 4 | AppCompatTextView          | tv_title                       | 409,63-409,210     | ZERO-SIZE | 
+ 4 | AppCompatImageButton       |                                | 0,63-147,210       | VISIBLE   | 
+ 4 | AppCompatTextView          |                                | 189,105-399,167    | VISIBLE   | 
+ 3 | FrameLayout                | content_holder                 | 0,210-1080,1794    | VISIBLE   | 
+ 4 | LinearLayout               |                                | 0,210-1080,1794    | VISIBLE   | 
+ 5 | LinearLayout               | prefs_container                | 0,210-1080,1794    | VISIBLE   | 
+ 6 | LinearLayout               | headers                        | 0,210-1080,1794    | VISIBLE   | 
+ 7 | ListView                   | list                           | 0,210-1080,1794    | VISIBLE   | 
+ 8 | LinearLayout               |                                | 0,210-1080,336     | VISIBLE   | 
+ 9 | AppCompatImageView         | icon                           | 63,241-126,304     | VISIBLE   | 
+ 9 | RelativeLayout             |                                | 147,247-1053,298   | VISIBLE   | 
+10 | AppCompatTextView          | title                          | 147,247-219,298    | VISIBLE   | 
+10 | AppCompatTextView          | summary                        | 147,247-147,247    | ZERO-SIZE | 
+ 8 | LinearLayout               |                                | 0,336-1080,462     | VISIBLE   | 
+ 9 | AppCompatImageView         | icon                           | 63,367-126,430     | VISIBLE   | 
+ 9 | RelativeLayout             |                                | 147,373-1053,424   | VISIBLE   | 
+10 | AppCompatTextView          | title                          | 147,373-269,424    | VISIBLE   | 
+10 | AppCompatTextView          | summary                        | 147,373-147,373    | ZERO-SIZE | 
+ 8 | LinearLayout               |                                | 0,462-1080,588     | VISIBLE   | 
+ 9 | AppCompatImageView         | icon                           | 63,493-126,556     | VISIBLE   | 
+ 9 | RelativeLayout             |                                | 147,499-1053,550   | VISIBLE   | 
+10 | AppCompatTextView          | title                          | 147,499-312,550    | VISIBLE   | 
+10 | AppCompatTextView          | summary                        | 147,499-147,499    | ZERO-SIZE | 
+ 8 | LinearLayout               |                                | 0,588-1080,714     | VISIBLE   | 
+ 9 | AppCompatImageView         | icon                           | 63,619-126,682     | VISIBLE   | 
+ 9 | RelativeLayout             |                                | 147,625-1053,676   | VISIBLE   | 
+10 | AppCompatTextView          | title                          | 147,625-259,676    | VISIBLE   | 
+10 | AppCompatTextView          | summary                        | 147,625-147,625    | ZERO-SIZE | 
+ 8 | LinearLayout               |                                | 0,714-1080,840     | VISIBLE   | 
+ 9 | AppCompatImageView         | icon                           | 63,745-126,808     | VISIBLE   | 
+ 9 | RelativeLayout             |                                | 147,751-1053,802   | VISIBLE   | 
+10 | AppCompatTextView          | title                          | 147,751-299,802    | VISIBLE   | 
+10 | AppCompatTextView          | summary                        | 147,751-147,751    | ZERO-SIZE | 
+ 8 | LinearLayout               |                                | 0,840-1080,966     | VISIBLE   | 
+ 9 | AppCompatImageView         | icon                           | 63,871-126,934     | VISIBLE   | 
+ 9 | RelativeLayout             |                                | 147,877-1053,928   | VISIBLE   | 
+10 | AppCompatTextView          | title                          | 147,877-298,928    | VISIBLE   | 
+10 | AppCompatTextView          | summary                        | 147,877-147,877    | ZERO-SIZE | 
+ 8 | LinearLayout               |                                | 0,966-1080,1092    | VISIBLE   | 
+ 9 | AppCompatImageView         | icon                           | 63,997-126,1060    | VISIBLE   | 
+ 9 | RelativeLayout             |                                | 147,1003-1053,1054 | VISIBLE   | 
+10 | AppCompatTextView          | title                          | 147,1003-407,1054  | VISIBLE   | 
+10 | AppCompatTextView          | summary                        | 147,1003-147,1003  | ZERO-SIZE | 
+ 7 | FrameLayout                | list_footer                    | 0,1794-1080,1794   | ZERO-SIZE | 
+ 6 | LinearLayout               | prefs_frame                    | 0,210-0,210        | ZERO-SIZE | 
+ 7 | FrameLayout                |                                | 0,210-0,210        | ZERO-SIZE | 
+ 7 | PreferenceFrameLayout      | prefs                          | 0,210-0,210        | ZERO-SIZE | 
+ 5 | RelativeLayout             | button_bar                     | 0,210-0,210        | ZERO-SIZE | 
+ 6 | Button                     | back_button                    | 0,210-0,210        | ZERO-SIZE | 
+ 6 | LinearLayout               |                                | 0,210-0,210        | ZERO-SIZE | 
+ 7 | Button                     | skip_button                    | 0,210-0,210        | ZERO-SIZE | 
+ 7 | Button                     | next_button                    | 0,210-0,210        | ZERO-SIZE | 
+ 4 | FrameLayout                | toolbar_shadow                 | 0,210-1080,231     | VISIBLE   | 
+ 0 | View                       | navigationBarBackground        | 0,1794-1080,1920   | VISIBLE   | 
+ 0 | View                       | statusBarBackground            | 0,0-1080,63        | VISIBLE   | 
+--- 60 nodes

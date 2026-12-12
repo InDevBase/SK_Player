@@ -1,0 +1,8 @@
+name: B08-landscape-lock-attempt
+utc: 2026-12-12T13:19:36Z
+note: landscape: tap where the lock sits in portrait (fallback probe)
+display: Physical size: 1080x1920
+Override size: 1920x1080
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{3094989 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 330f8a5131965d6874350a642c570b8c9cb5f5b757f357e1b3cb6ef7998dfc3b

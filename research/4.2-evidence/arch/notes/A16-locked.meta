@@ -1,0 +1,7 @@
+name: A16-locked
+utc: 2026-12-12T13:08:55Z
+note: transport row > lock, chrome hidden, unlock chip visible
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{b937599 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: e00638e684df8d27f88b7ca39b66943691e60183fad81a1ac41223de4bc53f43

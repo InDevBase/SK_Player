@@ -1,0 +1,8 @@
+name: B06-landscape-drawer-again
+utc: 2026-12-12T13:19:06Z
+note: landscape: drawer, second capture for stability
+display: Physical size: 1080x1920
+Override size: 1920x1080
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{643f74 u0 PopupWindow:1541aea}
+png_sha256: d182c740623cf2705b49050d0e148c55b89b615c089f188646560e8ce10a0024

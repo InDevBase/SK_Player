@@ -1,0 +1,8 @@
+name: B04-landscape-drawer
+utc: 2026-12-12T13:18:37Z
+note: landscape: overflow drawer
+display: Physical size: 1080x1920
+Override size: 1920x1080
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{26639d9 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 82cd164c2cae6c87a40d9ef597f497c927563742d808f0c79e45833a9a9f01bb

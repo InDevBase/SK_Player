@@ -1,0 +1,7 @@
+name: A05-drawer-play
+utc: 2026-12-12T13:13:08Z
+note: drawer > Play
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{eab7558 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: ecc5d168292137b57717a211396ccfd636fb6d5aa4bcabc25ae4fea9de01472f

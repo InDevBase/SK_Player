@@ -1,0 +1,7 @@
+name: A13-drawer-subtitle
+utc: 2026-12-12T13:15:28Z
+note: drawer > Subtitle
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{f26ead3 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 6ba6e39719c06b5f6f5c99eeeb49c9fae05411947283508abe528ae7d4a2158d

@@ -1,0 +1,11 @@
+ 5 | TextView           | title                        | Display                            |                                    | [607,114][1038,158]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,199][1080,325]    | enabled
+ 7 | TextView           | title                        | Video                              |                                    | [607,236][954,287]     | enabled
+ 6 | CheckBox           | checkbox                     |                                    |                                    | [954,220][1038,304]    | checked,enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,325][1080,451]    | enabled
+ 7 | TextView           | title                        | Video zoom                         |                                    | [607,362][1038,413]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,451][1080,577]    | enabled
+ 7 | TextView           | title                        | Aspect Ratio                       |                                    | [607,488][1038,539]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,577][1080,703]    | enabled
+ 7 | TextView           | title                        | Settings                           |                                    | [607,614][1038,665]    | enabled
+--- 10 nodes listed

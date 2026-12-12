@@ -1,0 +1,27 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [0,63][1080,1794]      | enabled
+ 4 | LinearLayout       | toolbar_activity_layout      |                                    |                                    | [0,63][1080,1794]      | enabled
+ 5 | ViewGroup          | toolbar                      |                                    |                                    | [0,63][1080,210]       | enabled
+ 6 | ImageButton        |                              |                                    |                                    | [0,63][147,210]        | clickable,focusable,enabled
+ 6 | TextView           |                              | Settings                           |                                    | [189,105][399,167]     | enabled
+ 5 | FrameLayout        | content_holder               |                                    |                                    | [0,210][1080,1794]     | enabled
+ 7 | LinearLayout       | prefs_container              |                                    |                                    | [0,210][1080,1794]     | enabled
+ 8 | LinearLayout       | headers                      |                                    |                                    | [0,210][1080,1794]     | enabled
+ 9 | ListView           | list                         |                                    |                                    | [0,210][1080,1794]     | focusable,enabled
+11 | ImageView          | icon                         |                                    |                                    | [63,241][126,304]      | enabled
+12 | TextView           | title                        | List                               |                                    | [147,247][219,298]     | enabled
+11 | ImageView          | icon                         |                                    |                                    | [63,367][126,430]      | enabled
+12 | TextView           | title                        | Player                             |                                    | [147,373][269,424]     | enabled
+11 | ImageView          | icon                         |                                    |                                    | [63,493][126,556]      | enabled
+12 | TextView           | title                        | Decoder                            |                                    | [147,499][312,550]     | enabled
+11 | ImageView          | icon                         |                                    |                                    | [63,619][126,682]      | enabled
+12 | TextView           | title                        | Audio                              |                                    | [147,625][259,676]     | enabled
+11 | ImageView          | icon                         |                                    |                                    | [63,745][126,808]      | enabled
+12 | TextView           | title                        | Subtitle                           |                                    | [147,751][299,802]     | enabled
+11 | ImageView          | icon                         |                                    |                                    | [63,871][126,934]      | enabled
+12 | TextView           | title                        | General                            |                                    | [147,877][298,928]     | enabled
+11 | ImageView          | icon                         |                                    |                                    | [63,997][126,1060]     | enabled
+12 | TextView           | title                        | Development                        |                                    | [147,1003][407,1054]   | enabled
+ 6 | FrameLayout        | toolbar_shadow               |                                    |                                    | [0,210][1080,231]      | enabled
+ 2 | View               | statusBarBackground          |                                    |                                    | [0,0][1080,63]         | enabled
+ 2 | View               | navigationBarBackground      |                                    |                                    | [0,0][0,0]             | enabled
+--- 26 nodes listed

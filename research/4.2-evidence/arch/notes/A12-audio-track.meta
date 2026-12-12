@@ -1,0 +1,7 @@
+name: A12-audio-track
+utc: 2026-12-12T13:15:04Z
+note: Audio > track list (English + Tamil in the fixture)
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{976a152 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: d19c134f63c3a7d4f423d04bf84c1e3c2b49b5b7ec5eaee328321f613c549019

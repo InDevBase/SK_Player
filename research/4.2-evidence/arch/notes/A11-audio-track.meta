@@ -1,0 +1,7 @@
+name: A11-audio-track
+utc: 2026-12-12T13:06:50Z
+note: Audio > track list (2 tracks in the fixture)
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{981665 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: eb644f95cfc6415cd692db08eba66df619db3bf1748998527a14988b375f1589

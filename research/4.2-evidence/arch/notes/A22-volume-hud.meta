@@ -1,0 +1,7 @@
+name: A22-volume-hud
+utc: 2026-12-12T13:17:38Z
+note: right-third vertical drag, volume HUD mid-gesture
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{796bcb9 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 4037deb7b487adb71a8249e398da6ea716292bcdf3c8d058439c1cca45b3ebe3

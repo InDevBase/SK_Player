@@ -1,0 +1,7 @@
+name: A18-locked
+utc: 2026-12-12T13:16:51Z
+note: transport row > lock: chrome gone, unlock chip only
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{f05df81 u0 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher}
+png_sha256: 770ed7d434eab9691dceed3f4e4c5cc8ce17086cb3283b038ba428affb0d737d

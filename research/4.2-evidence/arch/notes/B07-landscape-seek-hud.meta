@@ -1,0 +1,8 @@
+name: B07-landscape-seek-hud
+utc: 2026-12-12T13:19:20Z
+note: landscape horizontal drag, seek HUD
+display: Physical size: 1080x1920
+Override size: 1920x1080
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{8f162b6 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: daaf33430173cc9c98971be4e2192541cd298120bfa32497c15531756ec8e652

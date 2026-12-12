@@ -1,0 +1,7 @@
+name: A11-drawer-audio
+utc: 2026-12-12T13:14:58Z
+note: drawer > Audio
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{976a152 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 06d428804fa765a2d3b6b17cfebb5ffeeee5c3994758bfac9869310d6c723fd7

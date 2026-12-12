@@ -1,0 +1,78 @@
+ 0 | LinearLayout               |                                | 0,0-1920,1080      | VISIBLE   | 
+ 1 | ViewStub                   | action_mode_bar_stub           | 0,0-0,0            | ZERO-SIZE | 
+ 1 | FrameLayout                |                                | 0,0-1920,1080      | VISIBLE   | 
+ 2 | FitWindowsFrameLayout      | action_bar_root                | 0,0-1920,1080      | VISIBLE   | 
+ 3 | ContentFrameLayout         | content                        | 0,0-1920,1080      | VISIBLE   | 
+ 4 | FrameLayout                |                                | 0,0-1920,1080      | VISIBLE   | 
+ 5 | ActivityScreen$TopLayout   | top_layout                     | 0,0-1920,1080      | VISIBLE   | 
+ 6 | SurfaceView                | surfaceView                    | 0,0-1920,1080      | VISIBLE   | 
+ 6 | ViewStub                   | overlay_view_stub              | 0,0-0,0            | ZERO-SIZE | 
+ 6 | RelativeLayout             | systemWindowFittable           | 0,0-1920,1080      | VISIBLE   | 
+ 7 | SubView                    | subtitleView                   | 0,569-1920,723     | VISIBLE   | 
+ 8 | SubText                    |                                | 0,569-1920,702     | VISIBLE   | 
+ 9 | qkm                        |                                | 94,569-1826,702    | VISIBLE   | 
+ 8 | SubText                    |                                | 0,569-0,569        | ZERO-SIZE | 
+ 9 | qkm                        |                                | 0,569-0,569        | ZERO-SIZE | 
+ 7 | ViewStub                   | vs_pause_ad_background         | 0,0-0,0            | ZERO-SIZE | 
+ 7 | ScreenToolbar              | toolbar                        | 0,63-1920,189      | VISIBLE   | 
+ 8 | AppCompatImageButton       |                                | 0,63-147,189       | VISIBLE   | 
+ 8 | AppCompatTextView          |                                | 189,104-426,148    | VISIBLE   | 
+ 8 | ActionMenuView             |                                | 1311,63-1920,189   | VISIBLE   | 
+ 9 | ActionMenuItemView         | playlist                       | 1311,63-1437,189   | VISIBLE   | 
+ 9 | ActionMenuItemView         | decoder                        | 1437,63-1563,189   | VISIBLE   | 
+ 9 | ActionMenuItemView         | caption                        | 1563,63-1689,189   | VISIBLE   | 
+ 9 | ActionMenuItemView         | audio                          | 1689,63-1815,189   | VISIBLE   | 
+ 9 | zg                         |                                | 1815,63-1920,189   | VISIBLE   | 
+ 7 | ActivityScreen$UILayout    | ui_layout                      | 0,189-1920,954     | VISIBLE   | 
+ 8 | RecyclerView               | screen_shortcut_list           | 0,189-1920,338     | VISIBLE   | 
+ 8 | SwitchToNewPlayerView      | tv_switch_to_new_player_portra | 0,189-0,189        | ZERO-SIZE | 
+ 9 | ConstraintLayout           |                                | 0,189-0,189        | ZERO-SIZE | 
+10 | AppCompatTextView          | tv_switch_to_new_player_portra | 0,189-0,189        | ZERO-SIZE | 
+10 | AppCompatImageView         | iv_close                       | 0,189-0,189        | ZERO-SIZE | 
+ 8 | ViewStub                   | download_view_stub             | 0,189-0,189        | ZERO-SIZE | 
+ 7 | ViewStub                   | native_ad_container_in_screen  | 0,0-0,0            | ZERO-SIZE | 
+ 7 | ViewStub                   | vs_bottom_ad                   | 0,0-0,0            | ZERO-SIZE | 
+ 7 | ViewStub                   | player_right_menu_root         | 0,0-0,0            | ZERO-SIZE | 
+ 7 | PlaybackController         | controller                     | 0,702-1920,954     | VISIBLE   | 
+ 8 | LinearLayout               | progressPanel                  | 0,702-1920,833     | VISIBLE   | 
+ 9 | AppCompatTextView          | posText                        | 21,731-141,804     | VISIBLE   | 
+ 9 | BookmarkSeekBar            | progressBar                    | 141,702-1779,833   | VISIBLE   | 
+ 9 | AppCompatTextView          | durationText                   | 1779,731-1899,804  | VISIBLE   | 
+ 8 | ViewStub                   | ad_recommendation_container_st | 0,702-0,702        | ZERO-SIZE | 
+ 8 | RelativeLayout             | subNaviBar                     | 0,833-1920,954     | VISIBLE   | 
+ 9 | AppCompatImageButton       | lock                           | 24,833-173,954     | VISIBLE   | 
+ 9 | ZoomButton                 | backward                       | 0,833-0,833        | ZERO-SIZE | 
+ 9 | AppCompatTextView          | backward_text                  | 0,833-0,833        | ZERO-SIZE | 
+ 9 | AppCompatImageButton       | prev                           | 556,833-825,954    | VISIBLE   | 
+ 9 | AppCompatImageButton       | playpause                      | 825,833-1094,954   | VISIBLE   | 
+ 9 | AppCompatImageButton       | next                           | 1094,833-1363,954  | VISIBLE   | 
+ 9 | ZoomButton                 | forward                        | 0,833-0,833        | ZERO-SIZE | 
+ 9 | AppCompatTextView          | forward_text                   | 0,833-0,833        | ZERO-SIZE | 
+ 9 | ZoomButton                 | zb_left                        | 1598,833-1747,954  | VISIBLE   | 
+ 9 | ZoomButton                 | zb_right                       | 1747,833-1896,954  | VISIBLE   | 
+ 9 | ViewStub                   | subscribe_entry_layout         | 0,833-0,833        | ZERO-SIZE | 
+ 9 | View                       | subNaviBarTopPadder            | 0,833-0,833        | ZERO-SIZE | 
+ 6 | ViewStub                   | tap_seek_view_stub             | 0,0-0,0            | ZERO-SIZE | 
+ 6 | LinearLayout               | supremeContainer               | 0,0-0,0            | ZERO-SIZE | 
+ 7 | AppCompatImageView         | supremeImage                   | 0,0-0,0            | ZERO-SIZE | 
+ 7 | AppCompatTextView          | supremeText                    | 0,0-0,0            | ZERO-SIZE | 
+ 6 | FrameLayout                | supremeTopContainer            | 960,0-960,0        | ZERO-SIZE | 
+ 6 | ContentLoadingProgressBar  | loadingSplash                  | 0,0-0,0            | ZERO-SIZE | 
+ 6 | ContentLoadingTextView     | loading                        | 0,0-0,0            | ZERO-SIZE | 
+ 6 | ViewStub                   | ll_bottom_view_prompt          | 0,0-0,0            | ZERO-SIZE | 
+ 6 | SoundBar                   | soundBar                       | 48,301-173,779     | INVISIBLE | 
+ 7 | AppCompatTextView          | tv_level                       | 110,331-110,378    | ZERO-SIZE | 
+ 7 | ProgressBar                | bar                            | 104,396-116,671    | VISIBLE*  | 
+ 7 | AppCompatImageView         | iv_sound                       | 80,683-140,743     | VISIBLE*  | 
+ 6 | BrightnessBar              | brightnessBar                  | 1747,301-1872,779  | INVISIBLE | 
+ 7 | AppCompatTextView          | tv_level                       | 1809,331-1809,378  | ZERO-SIZE | 
+ 7 | ProgressBar                | bar                            | 1803,396-1815,671  | VISIBLE*  | 
+ 7 | AppCompatImageView         |                                | 1779,683-1839,743  | VISIBLE*  | 
+ 5 | ViewStub                   | player_drawer_view             | 0,0-0,0            | ZERO-SIZE | 
+ 5 | FrameLayout                | video_ad_container             | 0,0-0,0            | ZERO-SIZE | 
+ 5 | ViewStub                   | reward_ad_container_in_screen  | 0,0-0,0            | ZERO-SIZE | 
+ 5 | ViewStub                   | subtitle_guide_view_stub       | 0,0-0,0            | ZERO-SIZE | 
+ 3 | ViewStubCompat             | action_mode_bar_stub           | 0,0-0,0            | ZERO-SIZE | 
+ 0 | View                       | navigationBarBackground        | 0,954-1920,1080    | VISIBLE   | 
+ 0 | View                       | statusBarBackground            | 0,0-1920,63        | VISIBLE   | 
+--- 77 nodes

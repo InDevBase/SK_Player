@@ -1,0 +1,7 @@
+name: A21-brightness-hud
+utc: 2026-12-12T13:17:23Z
+note: left-third vertical drag, brightness HUD mid-gesture
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{cc4e781 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 7fe3a8b9271723519b3d0a80b23fd6345c131ca4e5685f9d2156111041e661a9

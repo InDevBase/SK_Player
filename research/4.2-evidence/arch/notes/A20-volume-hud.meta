@@ -1,0 +1,7 @@
+name: A20-volume-hud
+utc: 2026-12-12T13:09:53Z
+note: right-third vertical drag, volume HUD
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{f861432 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: e591674ace39f0267564a5488a0d68e579e8e629ca3c03561899038dff699879

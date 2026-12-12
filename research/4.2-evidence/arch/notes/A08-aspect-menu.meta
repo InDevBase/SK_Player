@@ -1,0 +1,7 @@
+name: A08-aspect-menu
+utc: 2026-12-12T13:13:45Z
+note: Display > Aspect ratio
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{bd21a30 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 3dd6cb4b6c44c0ed54a948987cc1fe99cd6d43c2928df0e5c72e2d6f9c7b79dd

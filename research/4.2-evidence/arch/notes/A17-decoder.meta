@@ -1,0 +1,7 @@
+name: A17-decoder
+utc: 2026-12-12T13:16:32Z
+note: Display > Decoder chooser
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{981c198 u0 PopupWindow:102c6b5}
+png_sha256: 31a50c6116aff9a410f0c481707db7398eb4466ac19fe2b3dfdbb42c8e50e585

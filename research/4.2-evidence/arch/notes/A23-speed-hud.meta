@@ -1,0 +1,7 @@
+name: A23-speed-hud
+utc: 2026-12-12T13:17:53Z
+note: long press held, temporary speed HUD
+display: Physical size: 1080x1920
+rotation: mCurrentOrientation=0
+focus: mCurrentFocus=Window{19b2e44 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: 999532acef842513cc85f5c2cd19f42a0d93b6b58b9e6e3dcd888f603c78b1dd

@@ -1,0 +1,28 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [85,239][994,1555]     | enabled
+ 5 | TextView           | tv_title                     | Properties                         |                                    | [157,299][922,356]     | enabled
+ 5 | ViewGroup          | cl_content                   |                                    |                                    | [157,416][922,1402]    | enabled
+ 6 | ScrollView         | scroll_view                  |                                    |                                    | [157,416][922,1402]    | scrollable,focusable,enabled
+ 7 | TableLayout        | layout                       |                                    |                                    | [157,416][922,1402]    | enabled
+ 8 | TextView           | text                         | File                               |                                    | [157,416][922,467]     | enabled
+ 9 | TextView           | name                         | File                               |                                    | [157,502][375,545]     | enabled
+ 9 | TextView           | value                        | long_feature.mkv                   |                                    | [411,502][922,545]     | enabled
+ 9 | TextView           | name                         | Location                           |                                    | [157,585][375,628]     | enabled
+ 9 | TextView           | value                        | /sdcard/Movies/SKFixtures          |                                    | [411,585][922,628]     | enabled
+ 9 | TextView           | name                         | Size                               |                                    | [157,668][375,711]     | enabled
+ 9 | TextView           | value                        | 100 MB (100,271,828 bytes)         |                                    | [411,668][922,711]     | enabled
+ 9 | TextView           | name                         | Date                               |                                    | [157,751][375,794]     | enabled
+ 9 | TextView           | value                        | December 12, 2026, 8:33 AM         |                                    | [411,751][922,794]     | enabled
+ 9 | TextView           | name                         | Subtitle                           |                                    | [157,834][375,877]     | enabled
+ 9 | TextView           | value                        | Embedded subtitle                  |                                    | [411,834][922,877]     | enabled
+ 8 | TextView           | text                         | Media                              |                                    | [157,912][922,963]     | enabled
+ 9 | TextView           | name                         | Format                             |                                    | [157,998][375,1041]    | enabled
+ 9 | TextView           | value                        | Matroska / WebM                    |                                    | [411,998][922,1041]    | enabled
+ 9 | TextView           | name                         | Resolution                         |                                    | [157,1081][375,1124]   | enabled
+ 9 | TextView           | value                        | 1280 x 720                         |                                    | [411,1081][922,1124]   | enabled
+ 9 | TextView           | name                         | Length                             |                                    | [157,1164][375,1207]   | enabled
+ 9 | TextView           | value                        | 20:00                              |                                    | [411,1164][922,1207]   | enabled
+ 9 | TextView           | name                         | Encoding SW                        |                                    | [157,1247][375,1290]   | enabled
+ 9 | TextView           | value                        | Lavf60.16.100                      |                                    | [411,1247][922,1290]   | enabled
+ 8 | TextView           | text                         | Stream #1                          |                                    | [157,1325][922,1376]   | enabled
+ 5 | TextView           | tv_ok                        | Okay                               |                                    | [758,1402][934,1519]   | clickable,focusable,enabled
+--- 27 nodes listed
