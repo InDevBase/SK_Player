@@ -202,7 +202,7 @@
   {
     "name": "Resume jumps to the stored position",
     "ok": true,
-    "detail": "t=8.015981"
+    "detail": "t=8.034647"
   },
   {
     "name": "no external URL is loaded",
