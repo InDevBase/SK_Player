@@ -23,6 +23,23 @@ Android 11 arm64 container (`redroid`, binderfs + memfd), 1080×1920 px, 420 dpi
 Fixture: `long_feature.mkv` — 20:00, 1280×720, two AAC tracks (eng/tam), embedded SRT,
 plus seven short clips in `/sdcard/Movies/SKFixtures`.
 
+## Reproducing the device
+
+The observation device was a privileged `redroid` container. It is **stopped** now;
+to bring it back:
+
+```bash
+sudo modprobe binder_linux devices="binder,hwbinder,vndbinder"
+sudo mkdir -p /dev/binderfs && sudo mount -t binder binder /dev/binderfs
+sudo docker run -itd --privileged --name redroid -v /home/ubuntu/redroid-data:/data \
+  -p 5555:5555 redroid/redroid:11.0.0-latest \
+  androidboot.redroid_width=1080 androidboot.redroid_height=1920 \
+  androidboot.redroid_dpi=420 androidboot.use_memfd=true
+adb connect localhost:5555 && adb install -r "<owner-supplied>.apk"
+```
+
+The container is privileged and must not be exposed beyond localhost.
+
 ## Harness
 
 ```bash
