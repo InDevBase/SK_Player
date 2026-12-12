@@ -1,0 +1,7 @@
+name: L02-landscape-chrome
+utc: 2026-12-12T08:54:16Z
+note: 1920x1080 logical display (731x411 dp), chrome
+focus: mCurrentFocus=Window{4567e6c u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 5f138b33b30449da2b1692b5f9e6b0ed0a7fd5caf5428635fbc7b233e0e83428
+dumpsys_sha256: 24258152b84bb969f574980b84f668ff6315e09e9b1798cfe16abff99f078147

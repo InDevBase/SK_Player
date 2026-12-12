@@ -1,0 +1,8 @@
+step	status	before	after	note
+G01-brightness	OK	102	102	left-half vertical swipe 1300->700 over 1.4s
+G02-volume	OK			right-half vertical swipe 1300->700 over 1.4s
+G03-seek	OK	no saturated fill found in region	no saturated fill found in region	horizontal swipe x 300->850 (550 px) over 1.2s
+G04-doubletap-left	OK	no saturated fill found in region	no saturated fill found in region	two taps at x=200 (left third)
+G05-doubletap-right	OK	no saturated fill found in region	no saturated fill found in region	two taps at x=880 (right third)
+G06-longpress	OK	held	released	stationary press 1.5s at the centre
+G07-chrome	OK	VISIBLE	-	single tap after gestures

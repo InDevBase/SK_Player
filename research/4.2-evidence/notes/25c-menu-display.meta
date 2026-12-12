@@ -1,0 +1,7 @@
+name: 25c-menu-display
+utc: 2026-12-12T08:25:55Z
+note: Display section
+focus: mCurrentFocus=Window{78223da u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 2e96235629fdf9eed24d75d90f7c09dffbf9df6922c9074f2f79bcf49c7fdbe8
+dumpsys_sha256: 9d507758a2b97c3aba0dcc7d24df243be4829926ea7b8b3da7f582678d4f7e06

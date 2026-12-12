@@ -1,0 +1,7 @@
+name: L05-landscape-paused-hidden
+utc: 2026-12-12T09:00:56Z
+note: landscape paused, chrome hidden (static reference)
+focus: mCurrentFocus=Window{fc26e13 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 8b8f395b46352bfd6c59ea3a5a02e1fecdb43d212c76155dfed7af8f7f63a023
+dumpsys_sha256: 8be03fce8644714eb9ab938958e02ab751c69ca83acea295e61562779c50e339

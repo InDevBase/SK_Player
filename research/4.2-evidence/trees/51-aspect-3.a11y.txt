@@ -1,0 +1,25 @@
+ 4 | FrameLayout        | action_bar_root              |                                    |                                    | [28,32][1052,1762]     | enabled
+ 5 | FrameLayout        | content                      |                                    |                                    | [28,32][1052,1762]     | enabled
+ 6 | LinearLayoutCompat | parentPanel                  |                                    |                                    | [28,32][1052,1762]     | enabled
+ 7 | LinearLayout       | topPanel                     |                                    |                                    | [28,32][1052,162]      | enabled
+ 8 | LinearLayout       | title_template               |                                    |                                    | [28,32][1052,141]      | enabled
+ 9 | TextView           | alertTitle                   | Aspect Ratio                       |                                    | [91,79][989,141]       | enabled
+ 8 | View               | titleDividerNoCustom         |                                    |                                    | [28,141][1052,162]     | enabled
+ 7 | FrameLayout        | contentPanel                 |                                    |                                    | [28,162][1052,1636]    | enabled
+ 8 | ListView           | select_dialog_listview       |                                    |                                    | [28,162][1052,1636]    | scrollable,focusable,enabled
+ 9 | CheckedTextView    | text1                        | Default                            |                                    | [28,162][1052,288]     | checked,enabled
+ 9 | CheckedTextView    | text1                        | 1:1                                |                                    | [28,288][1052,414]     | enabled
+ 9 | CheckedTextView    | text1                        | 4:3                                |                                    | [28,414][1052,540]     | enabled
+ 9 | CheckedTextView    | text1                        | 16:9                               |                                    | [28,540][1052,666]     | enabled
+ 9 | CheckedTextView    | text1                        | 16:10                              |                                    | [28,666][1052,792]     | enabled
+ 9 | CheckedTextView    | text1                        | 21:9 (2.33:1)                      |                                    | [28,792][1052,918]     | enabled
+ 9 | CheckedTextView    | text1                        | 64:27 (2.37:1)                     |                                    | [28,918][1052,1044]    | enabled
+ 9 | CheckedTextView    | text1                        | 2.21:1                             |                                    | [28,1044][1052,1170]   | enabled
+ 9 | CheckedTextView    | text1                        | 2.35:1                             |                                    | [28,1170][1052,1296]   | enabled
+ 9 | CheckedTextView    | text1                        | 2.39:1                             |                                    | [28,1296][1052,1422]   | enabled
+ 9 | CheckedTextView    | text1                        | 5:4                                |                                    | [28,1422][1052,1548]   | enabled
+ 9 | CheckedTextView    | text1                        | Custom                             |                                    | [28,1548][1052,1636]   | enabled
+ 7 | FrameLayout        | customPanel                  |                                    |                                    | [28,1636][1052,1762]   | enabled
+ 8 | FrameLayout        | custom                       |                                    |                                    | [28,1636][1052,1720]   | enabled
+10 | CheckBox           | footer                       | Apply to all videos                |                                    | [60,1636][455,1720]    | clickable,focusable,enabled
+--- 24 nodes listed

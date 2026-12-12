@@ -1,0 +1,7 @@
+name: G04-doubletap-left
+utc: 2026-12-12T08:49:50Z
+note: double tap on the left third
+focus: mCurrentFocus=Window{f7e95b5 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 40fc7cd53c4e0a224a1c4f9ac6b57e77664a150a395bd73e77ad42216250c26c
+dumpsys_sha256: d5e798cc7527411edbbe131da7bf824d145220fb31b82ad8e847a325314a2203

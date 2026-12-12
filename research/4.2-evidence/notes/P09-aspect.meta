@@ -1,0 +1,7 @@
+name: P09-aspect
+utc: 2026-12-12T08:46:26Z
+note: Display > Aspect Ratio
+focus: mCurrentFocus=Window{94e9428 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 5279145c1160b1daff02e08ca5eb4cb0fd8897a9d15c68b80ce63e0fa246e46a
+dumpsys_sha256: f4e7adff931311f12070f671cd21f32e25001a88a8600fd1658d55a005076eb5

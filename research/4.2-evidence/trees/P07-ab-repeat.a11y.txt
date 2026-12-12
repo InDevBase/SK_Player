@@ -1,0 +1,34 @@
+ 4 | FrameLayout        | action_bar_root              |                                    |                                    | [0,0][1080,1794]       | enabled
+ 5 | FrameLayout        | content                      |                                    |                                    | [0,0][1080,1794]       | enabled
+ 7 | RelativeLayout     | top_layout                   |                                    |                                    | [0,0][1080,1794]       | enabled
+ 8 | RelativeLayout     | systemWindowFittable         |                                    |                                    | [0,0][1080,1794]       | enabled
+ 9 | ViewGroup          | toolbar                      |                                    |                                    | [0,63][1080,210]       | enabled
+10 | ImageButton        |                              |                                    | Navigate up                        | [0,63][147,210]        | clickable,focusable,enabled
+10 | TextView           |                              | long_feature                       |                                    | [189,114][426,158]     | enabled
+11 | Button             | playlist                     |                                    | Add To Playlist                    | [723,73][849,199]      | clickable,focusable,enabled
+11 | Button             | decoder                      | HW                                 |                                    | [849,73][975,199]      | clickable,focusable,enabled
+11 | ImageView          |                              |                                    | More options                       | [975,73][1080,199]     | clickable,long-clickable,focusable,enabled
+ 9 | RelativeLayout     | ui_layout                    |                                    |                                    | [0,210][1080,1794]     | enabled
+10 | RecyclerView       | screen_shortcut_list         |                                    |                                    | [0,210][1080,359]      | focusable,enabled
+ 9 | ViewSwitcher       | subtitleView                 |                                    |                                    | [0,1390][1080,1577]    | enabled
+ 9 | TableLayout        | repeat_ab_bar                |                                    |                                    | [457,1263][1069,1531]  | enabled
+11 | TextView           |                              | A - B Repeat                       |                                    | [457,1296][959,1340]   | enabled
+11 | ImageButton        | close                        |                                    |                                    | [959,1263][1069,1373]  | clickable,focusable,enabled
+11 | ToggleButton       | A                            | A                                  |                                    | [489,1373][720,1499]   | clickable,focusable,enabled
+11 | ToggleButton       | B                            | B                                  |                                    | [806,1373][1037,1499]  | clickable,focusable,enabled
+ 9 | LinearLayout       | controller                   |                                    |                                    | [0,1542][1080,1794]    | enabled
+10 | LinearLayout       | progressPanel                |                                    |                                    | [0,1542][1080,1673]    | enabled
+11 | TextView           | posText                      | 00:19                              |                                    | [21,1571][141,1644]    | clickable,focusable,enabled
+11 | SeekBar            | progressBar                  |                                    |                                    | [141,1542][939,1673]   | focusable,enabled
+11 | TextView           | durationText                 | 20:00                              |                                    | [939,1571][1059,1644]  | clickable,focusable,enabled
+10 | RelativeLayout     | subNaviBar                   |                                    |                                    | [0,1673][1080,1794]    | enabled
+11 | ImageButton        | lock                         |                                    |                                    | [24,1673][173,1794]    | clickable,long-clickable
+11 | ImageButton        | prev                         |                                    |                                    | [316,1673][465,1794]   | clickable,focusable,enabled
+11 | ImageButton        | playpause                    |                                    |                                    | [465,1673][614,1794]   | clickable,long-clickable,focusable,enabled
+11 | ImageButton        | next                         |                                    |                                    | [614,1673][763,1794]   | clickable,long-clickable,focusable,enabled
+11 | ZoomButton         | zb_left                      |                                    |                                    | [758,1673][907,1794]   | clickable,long-clickable,focusable,enabled
+11 | ZoomButton         | zb_right                     |                                    |                                    | [907,1673][1056,1794]  | clickable,long-clickable,focusable
+ 8 | View               | surfaceView                  |                                    |                                    | [0,656][1080,1263]     | enabled
+ 2 | View               | statusBarBackground          |                                    |                                    | [0,0][1080,63]         | enabled
+ 2 | View               | navigationBarBackground      |                                    |                                    | [0,0][0,0]             | enabled
+--- 33 nodes listed

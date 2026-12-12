@@ -1,0 +1,7 @@
+name: 23-portrait-overflow
+utc: 2026-12-12T08:24:35Z
+note: overflow menu opened
+focus: mCurrentFocus=Window{6642853 u0 PopupWindow:559e772}
+rotation: mCurrentOrientation=0
+png_sha256: aca7a2ba331dd00a576b0c4b54232d4246571385e9603ea5975e89a9c5766e2a
+dumpsys_sha256: 7b7532fd98d81d706ea73bdbd913a553b8f8464cef6d3aadcab765c92eae10ea

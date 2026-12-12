@@ -1,0 +1,7 @@
+name: P20-locked
+utc: 2026-12-12T08:48:26Z
+note: screen lock engaged from the left of the bottom bar
+focus: mCurrentFocus=Window{33ac654 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 37d4d59e11308949cfe1a9ea51e42fc33ea249fdd0a999f0933e5a52a431b3b0
+dumpsys_sha256: 20f101decd1bbe1fdb43498792f868d355e01aff949d47fdb3e29720ef6fceab

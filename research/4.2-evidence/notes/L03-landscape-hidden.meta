@@ -1,0 +1,7 @@
+name: L03-landscape-hidden
+utc: 2026-12-12T09:00:06Z
+note: landscape, chrome hidden (reference frame for scrim alpha)
+focus: mCurrentFocus=Window{4e56c30 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 52b222a7d7fe4b199d0f7a928ae580e48aecf419463fbb62f27ee62e325c3083
+dumpsys_sha256: 000cc36e48be1b58a76a01cb4a46d14255f6b6debfda788ee88962118a175657

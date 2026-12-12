@@ -1,0 +1,3 @@
+step	status	before	after	note
+G11-brightness	OK			left-half vertical swipe 1400->600 (3 s)
+G12-volume	OK	Current: 40000000	Current: 40000000	right-half vertical swipe 600->1400 down (3 s)

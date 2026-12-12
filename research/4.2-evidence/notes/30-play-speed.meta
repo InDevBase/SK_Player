@@ -1,0 +1,7 @@
+name: 30-play-speed
+utc: 2026-12-12T08:27:13Z
+note: Play > Speed
+focus: mCurrentFocus=Window{cdafaba u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: dc62cebc15a1101815e974c49814d6b84d52c18691d06fb3a37b4f0638db7fa3
+dumpsys_sha256: 171057144e9241811bbb623372399682e84aeb2a024225743b490bb7504e9cc4

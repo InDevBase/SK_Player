@@ -1,0 +1,7 @@
+name: G13-volume-mid
+utc: 2026-12-12T08:52:53Z
+note: vertical swipe right half, mid-gesture
+focus: mCurrentFocus=Window{4567e6c u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: d136fb13e43678707136e7a04396279292c2c2ed72142f4ecdff68c2a91a0b1d
+dumpsys_sha256: 4c58a0f66027cd11d452a87e33164ac9851fe3ab5142c4d21aa033b0447a0ebb

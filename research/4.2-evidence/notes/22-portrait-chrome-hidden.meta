@@ -1,0 +1,7 @@
+name: 22-portrait-chrome-hidden
+utc: 2026-12-12T08:24:29Z
+note: tap centre to hide chrome
+focus: mCurrentFocus=Window{78223da u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: a7b26b3cf77d6a2ceedef1ba59a8426a3ddeba7976d719a95be298289ad4d2f0
+dumpsys_sha256: 9b2011cb4fb33376cbba126751bd8c6d0d5acdd87c94f29287ed67ff7811363f

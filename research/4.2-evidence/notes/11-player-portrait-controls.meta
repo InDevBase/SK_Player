@@ -1,0 +1,6 @@
+name: 11-player-portrait-controls
+utc: 2026-12-12T08:22:36Z
+note: player portrait, controls shown after tap
+focus: mCurrentFocus=Window{78223da u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+png_sha256: dd59e3e1b9ea25ce2623a29066ddfc008204f20243e2e89538a48ef6ffc95f4d
+xml_sha256: db288a2a1a4730691ce7912dbb535ac5b58b2697d68c0780cfb7a0f60de61615

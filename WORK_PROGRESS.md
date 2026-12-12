@@ -1,5 +1,73 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 34 (develop/4.2) — MX Player experience research and 4.2 design
+
+Branched `develop/4.2` from `develop/4.1` @ `6b441ac` into an isolated worktree
+(`/home/ubuntu/SK-4.2`). `main`, `release/3.5.1-playstore`, `develop/4.0`, `develop/4.1`
+and `feat/4.1-monetization` were not touched; nothing was published. **No application
+code changed**: `git diff develop/4.1 -- app/` is empty.
+
+### What was actually observed (not read from an article)
+
+MX Player 3.7.1 (`com.mxtech.videoplayer.ad`, versionCode 2001003591, owner-supplied
+APKPure APK) was installed on an Android 11 **arm64 redroid** container (binderfs +
+memfd), 1080x1920 @ 420 dpi, and driven with `adb`, `uiautomator` and
+`dumpsys activity top -a`. Because MX's player chrome is hidden from accessibility, the
+**`dumpsys` view hierarchy** (class, `app:id`, absolute frame, visibility flags) and
+pixel probes were the primary instruments. 99 captures, 6 harnesses, all in
+`research/4.2-evidence/` with an `INDEX.md` of hashes.
+
+Measured facts that drive 4.2:
+
+| fact | value |
+|---|---|
+| top band / progress row / transport row | 56.0 / 49.9 / 46.1 dp |
+| transport slot | 56.8 x 46.1 dp, six of them, play centre at 205.5 dp |
+| drawer | 196 dp wide, 48.0 dp rows, opaque #282828, starts at y=73 px (covers the toolbar) |
+| auto-hide | 1.9-2.15 s while playing; **never** while paused |
+| horizontal seek | **60 s per full screen width**, duration-independent (20:00 and 1:30 media) |
+| scrim | 20 % top band, 14 % seek row, 38 % transport row |
+| accent | #60b8f8; icons #f8f8f8 |
+
+Vertical (brightness/volume) gestures and pinch could **not** be triggered in this
+container; they are recorded as not verified with a 10-step device checklist, not
+invented.
+
+### Delivered (all under `docs/4.2/`)
+
+`MASTER_PLAN.md` · `MX_PLAYER_OBSERVATION_REPORT.md` · `PLAYBACK_UI_SPEC.md` ·
+`GESTURE_SPEC.md` · `MEDIA_LIBRARY_SPEC.md` · `FEATURE_PARITY_MATRIX.md` (61 rows) ·
+`DESIGN_SYSTEM.md` · `IMPLEMENTATION_ROADMAP.md` · `TEST_MATRIX.md` ·
+`DESIGN_AUDIT_REPORT.md`. Plus the interactive prototype
+(`prototype/4.2/index.html` + `check.js`, **30/30 behavioural checks**) and the evidence
+set with its measurement table.
+
+### Verification performed
+
+- `node prototype/4.2/check.js` — 30/30, and the "no page errors" check was proven
+  able to fail with a deliberate throw.
+- Two independent review passes (familiarity/UX and engineering/evidence): 16 findings,
+  9 confirmed and fixed here, 2 rejected with reasons, 3 open (device/owner), plus the
+  two disagreements resolved in the audit report.
+- Baseline test count recounted and **run**: `testDebugUnitTest` on this worktree →
+  **BUILD SUCCESSFUL, 335 tests, 0 failures, 0 skipped, 25 suites** (the "426" in
+  earlier notes belongs to the monetization branch).
+
+### Honest blockers
+
+B1 no physical device (rotation, TalkBack, PiP, Doze, real decode) · B2 no Play
+Services, so MX ads/account surfaces were never studied · B3 pinch zoom not injectable
+by `adb` · B4 `look_at_image` returns HTTP 403 here, so no screenshot was judged by eye ·
+B5 MX's vertical gestures produced no HUD and no brightness/volume change in the
+container · B6 landscape was a 1920x1080 logical display, not a rotation · B7 owner
+approval of the prototype is required before any production work.
+
+### Next step
+
+Owner reviews `docs/4.2/` and the prototype; on approval, phase P-1 of
+`IMPLEMENTATION_ROADMAP.md` (behaviour-preserving extraction of the player chrome)
+begins. Nothing else may start before that.
+
 ## Session 33 — release candidate: a11y state, a clean repo, signed Play-ready artifacts
 
 Resumed at `74c4c39` on `develop/4.1` (tree clean) for the final release-readiness pass.

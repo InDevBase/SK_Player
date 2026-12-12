@@ -1,0 +1,7 @@
+name: G03-seek-hud
+utc: 2026-12-12T08:49:39Z
+note: horizontal drag right, seek HUD mid-drag
+focus: mCurrentFocus=Window{f7e95b5 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 03ac7cb8e3c06d809ec1894ee50c3be3d5ed685bf48f9d891ae8240e91a65136
+dumpsys_sha256: b0399039ccf7d8a5c41dd3515d4e0a6a3275dc9372ee8b9ef43e8e029da2c35c

@@ -1,0 +1,7 @@
+name: 32-display-aspect
+utc: 2026-12-12T08:27:45Z
+note: Display > Aspect Ratio
+focus: mCurrentFocus=Window{e39a468 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: e04442e0bfba2120c7980e86ef857db97ef2370fc25593a7ff3c99d93c3f2fdf
+dumpsys_sha256: e969631df4f51156d8de683c92996b691dcec02754cdda7e0ef0986ef74ec945

@@ -1,0 +1,7 @@
+name: 51-aspect-2
+utc: 2026-12-12T08:39:22Z
+note: Display > Aspect Ratio
+focus: mCurrentFocus=Window{9896b35 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: d5c7eaffa019bb9723cc045d9b786ec361d143429ac4a4678017e3311a6329d6
+dumpsys_sha256: 5287314e5bbdfe904f3793d95eb144eaa4fda947dc1baab815ce3cdbdd0dd48e

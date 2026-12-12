@@ -1,0 +1,52 @@
+ 2 | View               | scrim_behind                 |                                    |                                    | [0,0][1080,1794]       | focusable,enabled
+ 2 | View               | scrim_in_front               |                                    |                                    | [0,0][1080,1794]       | focusable,enabled
+ 2 | FrameLayout        | notification_panel           |                                    |                                    | [0,0][1080,1794]       | enabled
+ 3 | FrameLayout        | notification_container_paren |                                    |                                    | [0,0][1080,1794]       | enabled
+ 4 | FrameLayout        | qs_frame                     |                                    |                                    | [0,0][1080,1794]       | enabled
+ 5 | FrameLayout        | quick_settings_container     |                                    |                                    | [0,0][1080,444]        | enabled
+ 6 | View               | quick_settings_status_bar_ba |                                    |                                    | [0,0][1080,126]        | enabled
+ 6 | View               | quick_settings_gradient_view |                                    |                                    | [0,126][1080,444]      | enabled
+ 6 | RelativeLayout     | header                       |                                    |                                    | [11,0][1069,444]       | enabled
+ 7 | LinearLayout       | quick_status_bar_system_icon |                                    |                                    | [53,0][1027,126]       | clickable,focusable,enabled
+ 9 | TextView           | clock                        | 8:34                               | 8:34 AM                            | [53,0][179,126]        | clickable,focusable,enabled
+ 7 | LinearLayout       | quick_qs_panel               |                                    |                                    | [11,245][1069,444]     | focusable,enabled
+ 9 | Switch             |                              | Off                                | Wi-Fi,                             | [48,245][174,371]      | clickable,long-clickable,focusable,enabled
+ 9 | Switch             |                              | On                                 | Bluetooth.                         | [219,245][345,371]     | clickable,long-clickable,focusable,checked,enabled
+12 | ImageView          | icon                         |                                    |                                    | [219,276][345,339]     | enabled
+ 9 | Switch             |                              | Off                                | Do Not Disturb.                    | [390,245][516,371]     | clickable,long-clickable,focusable,enabled
+12 | ImageView          | icon                         |                                    |                                    | [390,276][516,339]     | enabled
+ 9 | Switch             |                              | Off                                | Auto-rotate screen                 | [561,245][687,371]     | clickable,long-clickable,focusable,enabled
+12 | ImageView          | icon                         |                                    |                                    | [561,276][687,339]     | enabled
+ 9 | Switch             |                              | Off                                | Battery Saver                      | [732,245][858,371]     | clickable,long-clickable,focusable,enabled
+12 | ImageView          | icon                         |                                    |                                    | [732,276][858,339]     | enabled
+ 9 | Switch             |                              | Off                                | Airplane mode                      | [903,245][1029,371]    | clickable,long-clickable,focusable,enabled
+12 | ImageView          | icon                         |                                    |                                    | [903,276][1029,339]    | enabled
+ 7 | LinearLayout       | quick_qs_status_icons        |                                    |                                    | [53,126][1027,245]     | focusable,enabled
+ 8 | TextView           | date                         | Sat, Dec 12                        |                                    | [53,165][212,208]      | enabled
+ 8 | LinearLayout       | statusIcons                  |                                    |                                    | [212,165][1002,208]    | enabled
+ 9 | ImageView          |                              |                                    | Ethernet disconnected.             | [937,165][986,208]     | enabled
+ 8 | LinearLayout       | batteryRemainingIcon         |                                    | Battery 0 percent.                 | [1002,165][1027,208]   | enabled
+ 6 | FrameLayout        | qs_drag_handle_view          |                                    |                                    | [437,423][642,444]     | enabled
+ 6 | ScrollView         | expanded_qs_scroll_view      |                                    |                                    | [11,0][1069,327]       | focusable,enabled
+ 6 | View               | quick_settings_background    |                                    |                                    | [11,126][1069,444]     | enabled
+ 4 | ScrollView         | notification_stack_scroller  |                                    |                                    | [0,0][1080,1710]       | enabled
+ 5 | FrameLayout        |                              |                                    |                                    | [11,455][1069,581]     | clickable,focusable,enabled
+ 6 | LinearLayout       | content                      |                                    |                                    | [22,455][1058,581]     | enabled
+ 8 | TextView           | header_label                 | Silent                             |                                    | [22,455][177,581]      | clickable,focusable,enabled
+ 6 | View               | backgroundNormal             |                                    |                                    | [11,582][1069,859]     | enabled
+ 6 | FrameLayout        | expanded                     |                                    |                                    | [11,582][1069,859]     | enabled
+ 7 | FrameLayout        | status_bar_latest_event_cont |                                    |                                    | [11,582][1069,859]     | enabled
+ 8 | ViewGroup          | notification_header          |                                    |                                    | [11,582][1069,713]     | enabled
+ 9 | FrameLayout        | header_icon_container        |                                    |                                    | [53,624][108,671]      | enabled
+10 | ImageView          | icon                         |                                    |                                    | [53,624][96,671]       | enabled
+ 9 | TextView           | app_name_text                | Android System                     |                                    | [116,626][342,669]     | enabled
+ 8 | LinearLayout       | notification_main_column     |                                    |                                    | [53,703][1027,806]     | enabled
+ 9 | LinearLayout       | line1                        |                                    |                                    | [53,703][1027,754]     | enabled
+10 | TextView           | title                        | Serial console enabled             |                                    | [53,703][1027,754]     | enabled
+ 9 | TextView           | text                         | Performance is impacted. To disabl |                                    | [53,755][1027,806]     | enabled
+ 6 | FrameLayout        | fake_shadow                  |                                    |                                    | [11,582][1069,859]     | enabled
+ 6 | FrameLayout        | fake_shadow                  |                                    |                                    | [11,775][1069,859]     | enabled
+ 6 | FrameLayout        | content                      |                                    |                                    | [11,775][1069,859]     | enabled
+ 6 | FrameLayout        | content                      |                                    |                                    | [22,871][1058,997]     | enabled
+ 7 | Button             | manage_text                  | Manage                             | Manage                             | [22,871][218,997]      | clickable,focusable,enabled
+--- 51 nodes listed

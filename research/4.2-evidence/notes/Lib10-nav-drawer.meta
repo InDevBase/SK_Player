@@ -1,0 +1,6 @@
+name: Lib10-nav-drawer
+utc: 2026-12-12T08:58:40Z
+note: edge swipe opens the navigation drawer
+focus: mCurrentFocus=Window{46ba397 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityWelcomeMX}
+png_sha256: 1cee148ba42a0acf02cc79ca2f8c4c1863ee7bf2ce87ba102b64a5324d146db7
+xml_sha256: 2122a65680f8b2898d1348dcb3bc50fa8a1a294aa504d1aa050a503877e41ac0

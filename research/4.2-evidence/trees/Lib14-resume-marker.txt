@@ -1,0 +1,91 @@
+ 4 | FrameLayout        | action_bar_root              |                                    |                                    | [0,63][1080,1794]      | enabled
+ 5 | FrameLayout        | content                      |                                    |                                    | [0,63][1080,1794]      | enabled
+ 6 | DrawerLayout       | drawer_layout                |                                    |                                    | [0,63][1080,1794]      | enabled
+ 7 | FrameLayout        | anchor_media_list            |                                    |                                    | [0,63][1080,1794]      | enabled
+ 8 | LinearLayout       | toolbar_activity_layout      |                                    |                                    | [0,63][1080,1794]      | enabled
+10 | FrameLayout        | online_container             |                                    |                                    | [0,210][1080,1794]     | enabled
+10 | ViewGroup          | swipeRefresher               |                                    |                                    | [0,210][1080,1794]     | 
+11 | LinearLayout       | topLayout                    |                                    |                                    | [0,210][1080,1794]     | enabled
+13 | FrameLayout        | list                         |                                    |                                    | [0,210][1080,1794]     | enabled
+14 | RelativeLayout     | root_layout                  |                                    |                                    | [0,210][1080,1794]     | enabled
+15 | GridView           | recycler_view                |                                    |                                    | [0,210][1080,1794]     | scrollable,focusable,enabled
+16 | RelativeLayout     | list_item                    |                                    |                                    | [0,210][1080,415]      | clickable,long-clickable,focusable,enabled
+17 | ViewGroup          | origin_ui_container          |                                    |                                    | [0,210][1080,415]      | enabled
+18 | FrameLayout        | card                         |                                    |                                    | [37,231][301,394]      | enabled
+19 | RelativeLayout     | icon_frame                   |                                    |                                    | [43,239][295,386]      | enabled
+20 | ImageView          | thumb                        |                                    |                                    | [43,239][295,386]      | enabled
+20 | TextView           | duration                     | 20:00                              |                                    | [184,344][284,375]     | enabled
+19 | TextView           | title                        | long_feature                       |                                    | [322,261][975,305]     | enabled
+19 | ViewGroup          | file_info                    |                                    |                                    | [322,323][975,364]     | enabled
+20 | TextView           | tag                          | SRT                                |                                    | [322,328][397,359]     | enabled
+19 | ImageView          | more                         |                                    |                                    | [975,262][1080,362]    | clickable,focusable,enabled
+16 | RelativeLayout     | list_item                    |                                    |                                    | [0,415][1080,620]      | clickable,long-clickable,focusable,enabled
+17 | ViewGroup          | origin_ui_container          |                                    |                                    | [0,415][1080,620]      | enabled
+18 | FrameLayout        | card                         |                                    |                                    | [37,436][301,599]      | enabled
+19 | RelativeLayout     | icon_frame                   |                                    |                                    | [43,444][295,591]      | enabled
+20 | ImageView          | thumb                        |                                    |                                    | [43,444][295,591]      | enabled
+20 | TextView           | duration                     | 01:30                              |                                    | [189,549][284,580]     | enabled
+19 | TextView           | title                        | feature_small                      |                                    | [322,466][975,510]     | enabled
+19 | ViewGroup          | file_info                    |                                    |                                    | [322,528][975,569]     | enabled
+20 | TextView           | tag                          | SRT                                |                                    | [322,533][397,564]     | enabled
+19 | ImageView          | more                         |                                    |                                    | [975,467][1080,567]    | clickable,focusable,enabled
+16 | RelativeLayout     | list_item                    |                                    |                                    | [0,620][1080,825]      | clickable,long-clickable,focusable,enabled
+17 | ViewGroup          | origin_ui_container          |                                    |                                    | [0,620][1080,825]      | enabled
+18 | FrameLayout        | card                         |                                    |                                    | [37,641][301,804]      | enabled
+19 | RelativeLayout     | icon_frame                   |                                    |                                    | [43,649][295,796]      | enabled
+20 | ImageView          | thumb                        |                                    |                                    | [43,649][295,796]      | enabled
+20 | TextView           | duration                     | 00:20                              |                                    | [184,754][284,785]     | enabled
+19 | TextView           | title                        | Portrait                           |                                    | [322,673][975,717]     | enabled
+19 | ImageView          | more                         |                                    |                                    | [975,673][1080,773]    | clickable,focusable,enabled
+16 | RelativeLayout     | list_item                    |                                    |                                    | [0,825][1080,1030]     | clickable,long-clickable,focusable,enabled
+17 | ViewGroup          | origin_ui_container          |                                    |                                    | [0,825][1080,1030]     | enabled
+18 | FrameLayout        | card                         |                                    |                                    | [37,846][301,1009]     | enabled
+19 | RelativeLayout     | icon_frame                   |                                    |                                    | [43,854][295,1001]     | enabled
+20 | ImageView          | thumb                        |                                    |                                    | [43,854][295,1001]     | enabled
+20 | TextView           | duration                     | 00:28                              |                                    | [184,959][284,990]     | enabled
+19 | TextView           | title                        | clip_6                             |                                    | [322,878][975,922]     | enabled
+19 | ImageView          | more                         |                                    |                                    | [975,878][1080,978]    | clickable,focusable,enabled
+16 | RelativeLayout     | list_item                    |                                    |                                    | [0,1030][1080,1235]    | clickable,long-clickable,focusable,enabled
+17 | ViewGroup          | origin_ui_container          |                                    |                                    | [0,1030][1080,1235]    | enabled
+18 | FrameLayout        | card                         |                                    |                                    | [37,1051][301,1214]    | enabled
+19 | RelativeLayout     | icon_frame                   |                                    |                                    | [43,1059][295,1206]    | enabled
+20 | ImageView          | thumb                        |                                    |                                    | [43,1059][295,1206]    | enabled
+20 | TextView           | duration                     | 00:25                              |                                    | [186,1164][284,1195]   | enabled
+19 | TextView           | title                        | clip_5                             |                                    | [322,1083][975,1127]   | enabled
+19 | ImageView          | more                         |                                    |                                    | [975,1083][1080,1183]  | clickable,focusable,enabled
+16 | RelativeLayout     | list_item                    |                                    |                                    | [0,1235][1080,1440]    | clickable,long-clickable,focusable,enabled
+17 | ViewGroup          | origin_ui_container          |                                    |                                    | [0,1235][1080,1440]    | enabled
+18 | FrameLayout        | card                         |                                    |                                    | [37,1256][301,1419]    | enabled
+19 | RelativeLayout     | icon_frame                   |                                    |                                    | [43,1264][295,1411]    | enabled
+20 | ImageView          | thumb                        |                                    |                                    | [43,1264][295,1411]    | enabled
+20 | TextView           | duration                     | 00:19                              |                                    | [190,1369][284,1400]   | enabled
+19 | TextView           | title                        | clip_3                             |                                    | [322,1288][975,1332]   | enabled
+19 | ImageView          | more                         |                                    |                                    | [975,1288][1080,1388]  | clickable,focusable,enabled
+16 | RelativeLayout     | list_item                    |                                    |                                    | [0,1440][1080,1645]    | clickable,long-clickable,focusable,enabled
+17 | ViewGroup          | origin_ui_container          |                                    |                                    | [0,1440][1080,1645]    | enabled
+18 | FrameLayout        | card                         |                                    |                                    | [37,1461][301,1624]    | enabled
+19 | RelativeLayout     | icon_frame                   |                                    |                                    | [43,1469][295,1616]    | enabled
+20 | ImageView          | thumb                        |                                    |                                    | [43,1469][295,1616]    | enabled
+20 | TextView           | duration                     | 00:22                              |                                    | [186,1574][284,1605]   | enabled
+19 | TextView           | title                        | clip_4                             |                                    | [322,1493][975,1537]   | enabled
+19 | ImageView          | more                         |                                    |                                    | [975,1493][1080,1593]  | clickable,focusable,enabled
+16 | RelativeLayout     | list_item                    |                                    |                                    | [0,1645][1080,1794]    | clickable,long-clickable,focusable,enabled
+17 | ViewGroup          | origin_ui_container          |                                    |                                    | [0,1645][1080,1794]    | enabled
+18 | FrameLayout        | card                         |                                    |                                    | [37,1666][301,1794]    | enabled
+19 | RelativeLayout     | icon_frame                   |                                    |                                    | [43,1674][295,1794]    | enabled
+20 | ImageView          | thumb                        |                                    |                                    | [43,1674][295,1794]    | enabled
+20 | TextView           | duration                     | 00:16                              |                                    | [189,1779][284,1794]   | enabled
+19 | TextView           | title                        | clip_2                             |                                    | [322,1698][975,1742]   | enabled
+19 | ImageView          | more                         |                                    |                                    | [975,1698][1080,1794]  | clickable,focusable,enabled
+10 | View               | bottomTabDivider             |                                    |                                    | [0,1770][1080,1794]    | enabled
+ 5 | ViewGroup          | action_mode_bar              |                                    |                                    | [0,126][1080,273]      | enabled
+ 6 | ImageView          | action_mode_close_button     |                                    | Done                               | [0,136][147,262]       | clickable,focusable,enabled
+ 7 | LinearLayoutCompat | search                       |                                    |                                    | [240,136][1080,262]    | focusable,enabled
+ 8 | LinearLayout       | search_bar                   |                                    |                                    | [240,136][1080,262]    | enabled
+ 9 | LinearLayout       | search_edit_frame            |                                    |                                    | [261,136][1059,262]    | enabled
+10 | ImageView          | search_mag_icon              |                                    |                                    | [282,167][366,230]     | enabled
+10 | LinearLayout       | search_plate                 |                                    |                                    | [366,136][1059,262]    | enabled
+11 | EditText           | search_src_text              | Search media files                 |                                    | [366,151][1059,246]    | clickable,long-clickable,focusable,enabled
+ 2 | View               | statusBarBackground          |                                    |                                    | [0,0][1080,63]         | enabled
+ 2 | View               | navigationBarBackground      |                                    |                                    | [0,0][0,0]             | enabled
+--- 90 nodes listed

@@ -1,0 +1,15 @@
+ 5 | TextView           | title                        | Play                               |                                    | [607,114][1038,158]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,199][1080,325]    | enabled
+ 7 | TextView           | title                        | Speed                              |                                    | [607,236][1038,287]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,325][1080,451]    | enabled
+ 7 | TextView           | title                        | Loop one                           |                                    | [607,362][954,413]     | enabled
+ 6 | CheckBox           | checkbox                     |                                    |                                    | [954,346][1038,430]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,451][1080,577]    | enabled
+ 7 | TextView           | title                        | Loop All                           |                                    | [607,488][954,539]     | enabled
+ 6 | CheckBox           | checkbox                     |                                    |                                    | [954,472][1038,556]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,577][1080,703]    | enabled
+ 7 | TextView           | title                        | Shuffle                            |                                    | [607,614][954,665]     | enabled
+ 6 | CheckBox           | checkbox                     |                                    |                                    | [954,598][1038,682]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,703][1080,829]    | enabled
+ 7 | TextView           | title                        | A - B Repeat                       |                                    | [607,740][1038,791]    | enabled
+--- 14 nodes listed

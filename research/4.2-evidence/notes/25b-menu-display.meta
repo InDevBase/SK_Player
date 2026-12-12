@@ -1,0 +1,7 @@
+name: 25b-menu-display
+utc: 2026-12-12T08:25:34Z
+note: overflow > Display
+focus: mCurrentFocus=Window{5acacb1 u0 PopupWindow:561cf3}
+rotation: mCurrentOrientation=0
+png_sha256: 8d3d2e79cdc8fa6317689326428413ce1409ab341c63c8ee62499f9b5c4b50e6
+dumpsys_sha256: 7f3223ab4d04a938fe0fa68f8a09ace47ac3f88013fbe38076bfe2a8e0af22a1

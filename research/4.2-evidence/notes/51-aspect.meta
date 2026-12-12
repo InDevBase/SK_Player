@@ -1,0 +1,7 @@
+name: 51-aspect
+utc: 2026-12-12T08:35:33Z
+note: Display > Aspect Ratio
+focus: mCurrentFocus=Window{39e23b2 u0 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher}
+rotation: mCurrentOrientation=0
+png_sha256: 6fdfa0bf6be6ad282b408d641ab6e1380275706c35c7d9ef67e7a6b96ab136cd
+dumpsys_sha256: 283a1136cb962ac87a092202de75fcf161a755951e817766f7fbd21cdfbda784

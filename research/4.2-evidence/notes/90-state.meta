@@ -1,0 +1,7 @@
+name: 90-state
+utc: 2026-12-12T08:37:01Z
+note: debug current state
+focus: mCurrentFocus=Window{5a573ae u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 2297872f47c283c21acff38ec86780ffbd639b44895ae4c1ad107aec3b63150c
+dumpsys_sha256: 0d983f8bc3a75ceeb6e1dffbe32000f8d5e9d51bbc8ae98ec233768a1aea22d1

@@ -1,0 +1,26 @@
+ 0 | LinearLayout               |                                | 0,0-1080,1920      | VISIBLE   | 
+ 1 | FrameLayout                |                                | 0,0-1080,1920      | VISIBLE   | 
+ 2 | FitWindowsFrameLayout      | action_bar_root                | 0,0-1080,1920      | VISIBLE   | 
+ 3 | ContentFrameLayout         | content                        | 0,0-1080,1920      | VISIBLE   | 
+ 4 | FrameLayout                |                                | 0,0-1080,1920      | VISIBLE   | 
+ 5 | ActivityScreen$TopLayout   | top_layout                     | 0,0-1080,1920      | VISIBLE   | 
+ 6 | SurfaceView                | surfaceView                    | 0,656-1080,1263    | VISIBLE   | 
+ 6 | RelativeLayout             | systemWindowFittable           | 0,0-1080,1920      | VISIBLE   | 
+ 7 | SubView                    | subtitleView                   | 0,1264-1080,1451   | VISIBLE   | 
+ 8 | SubText                    |                                | 0,1264-1080,1416   | VISIBLE   | 
+ 7 | ScreenToolbar              | toolbar                        | 0,63-1080,210      | VISIBLE   | 
+ 8 | AppCompatImageButton       |                                | 0,63-147,210       | VISIBLE   | 
+ 8 | AppCompatTextView          |                                | 189,114-426,158    | VISIBLE   | 
+ 8 | ActionMenuView             |                                | 723,63-1080,210    | VISIBLE   | 
+ 7 | ActivityScreen$UILayout    | ui_layout                      | 0,210-1080,1794    | VISIBLE   | 
+ 8 | RecyclerView               | screen_shortcut_list aid=10737 | 0,210-1080,359     | VISIBLE   | focusable
+ 7 | PlaybackController         | controller                     | 0,1416-1080,1668   | VISIBLE   | 
+ 8 | LinearLayout               | progressPanel                  | 0,1416-1080,1547   | VISIBLE   | 
+ 8 | RelativeLayout             | subNaviBar                     | 0,1547-1080,1668   | VISIBLE   | 
+ 7 | SubtitlePanel$Bar          | bar                            | 0,1668-1080,1794   | VISIBLE   | 
+ 8 | AppCompatImageButton       | loadSubtitle                   | 0,1669-147,1792    | VISIBLE   | 
+ 8 | AppCompatImageButton       | closeButton                    | 926,1669-1080,1792 | VISIBLE   | 
+ 8 | HorizontalScrollView       |                                | 147,1669-926,1792  | VISIBLE   | 
+ 0 | View                       | navigationBarBackground        | 0,1794-1080,1920   | VISIBLE   | 
+ 0 | View                       | statusBarBackground            | 0,0-1080,63        | VISIBLE   | 
+--- 25 nodes

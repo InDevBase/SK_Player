@@ -1,0 +1,7 @@
+name: G02-volume-hud
+utc: 2026-12-12T08:49:29Z
+note: right-side vertical drag up, HUD mid-drag
+focus: mCurrentFocus=Window{f7e95b5 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 8e1b65afe4af5f389ddef64a79a52c97d06f09b756ed397c2dad89c0d4b3af86
+dumpsys_sha256: 9550aa073986341144ac424862543f606c9e722854041ebfffb8367a1fabe393

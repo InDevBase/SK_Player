@@ -1,0 +1,7 @@
+name: P18-decoder
+utc: 2026-12-12T08:48:06Z
+note: toolbar: decoder chooser
+focus: mCurrentFocus=Window{41bac78 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 43bfd599d0ddeeb3b09c4afaaf81126ebf8081e93eb7c783105e5a3d9e7cb2b3
+dumpsys_sha256: fe584dc8ef0ace3d17609a03059ef39689c5713435df9ae50e01f34f5c8d779a

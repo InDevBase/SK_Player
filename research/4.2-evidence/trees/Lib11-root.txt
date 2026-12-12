@@ -1,0 +1,27 @@
+ 4 | FrameLayout        | action_bar_root              |                                    |                                    | [0,63][1080,1794]      | enabled
+ 5 | FrameLayout        | content                      |                                    |                                    | [0,63][1080,1794]      | enabled
+ 6 | DrawerLayout       | drawer_layout                |                                    |                                    | [0,63][1080,1794]      | enabled
+ 7 | FrameLayout        | anchor_media_list            |                                    |                                    | [0,63][1080,1794]      | enabled
+ 8 | LinearLayout       | toolbar_activity_layout      |                                    |                                    | [0,63][1080,1794]      | enabled
+ 9 | ViewGroup          | toolbar                      |                                    |                                    | [0,63][1080,210]       | enabled
+10 | ImageButton        |                              |                                    | Navigate up                        | [0,63][147,210]        | clickable,focusable,enabled
+10 | TextView           | tv_title                     | Folders                            |                                    | [189,63][383,210]      | enabled
+11 | Button             | play_last                    |                                    | long_feature                       | [597,73][723,199]      | clickable,focusable,enabled
+11 | Button             | search                       |                                    | Search                             | [723,73][849,199]      | clickable,focusable,enabled
+11 | Button             | options_menu                 |                                    | View Menu                          | [849,73][975,199]      | clickable,focusable,enabled
+11 | ImageView          |                              |                                    | More options                       | [975,73][1080,199]     | clickable,long-clickable,focusable,enabled
+10 | FrameLayout        | online_container             |                                    |                                    | [0,210][1080,1794]     | enabled
+10 | ViewGroup          | swipeRefresher               |                                    |                                    | [0,210][1080,1794]     | 
+11 | LinearLayout       | topLayout                    |                                    |                                    | [0,210][1080,1794]     | enabled
+13 | FrameLayout        | list                         |                                    |                                    | [0,210][1080,1794]     | enabled
+14 | RelativeLayout     | root_layout                  |                                    |                                    | [0,210][1080,1794]     | enabled
+15 | GridView           | recycler_view                |                                    |                                    | [0,210][1080,1794]     | focusable,enabled
+16 | RelativeLayout     |                              |                                    |                                    | [0,210][1080,211]      | clickable,long-clickable,enabled
+16 | RelativeLayout     | list_item                    |                                    |                                    | [0,211][1080,400]      | clickable,long-clickable,focusable,enabled
+17 | ViewGroup          | origin_ui_container          |                                    |                                    | [0,211][1080,400]      | enabled
+18 | ImageView          | icon                         |                                    |                                    | [42,211][231,400]      | enabled
+19 | TextView           | title                        | SKFixtures                         |                                    | [273,261][1038,308]    | enabled
+19 | TextView           | count                        | 9 videos                           |                                    | [273,313][397,351]     | enabled
+10 | View               | bottomTabDivider             |                                    |                                    | [0,1770][1080,1794]    | enabled
+ 2 | View               | navigationBarBackground      |                                    |                                    | [0,0][0,0]             | enabled
+--- 26 nodes listed

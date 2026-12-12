@@ -1,0 +1,15 @@
+ 4 | FrameLayout        | action_bar_root              |                                    |                                    | [0,0][1080,1794]       | enabled
+ 5 | FrameLayout        | content                      |                                    |                                    | [0,0][1080,1794]       | enabled
+ 7 | RelativeLayout     | top_layout                   |                                    |                                    | [0,0][1080,1794]       | enabled
+ 8 | RelativeLayout     | systemWindowFittable         |                                    |                                    | [0,0][1080,1794]       | enabled
+ 9 | RelativeLayout     | ui_layout                    |                                    |                                    | [0,0][1080,1794]       | enabled
+10 | RecyclerView       | screen_shortcut_list         |                                    |                                    | [0,0][1080,149]        | focusable,enabled
+ 9 | TableLayout        | playback_speed_bar           |                                    |                                    | [592,1662][1069,1794]  | enabled
+11 | TextView           |                              | Playback Speed                     |                                    | [592,1695][959,1739]   | enabled
+11 | ImageButton        | close                        |                                    |                                    | [959,1662][1069,1772]  | clickable,focusable,enabled
+11 | ZoomButton         | dec                          |                                    |                                    | [603,1772][740,1794]   | clickable,long-clickable,focusable,enabled
+11 | EditText           | text                         | 100                                |                                    | [740,1789][887,1794]   | clickable,long-clickable,focusable,enabled
+11 | TextView           |                              | %                                  |                                    | [0,0][0,0]             | enabled
+11 | ZoomButton         | inc                          |                                    |                                    | [921,1772][1058,1794]  | clickable,long-clickable,focusable,enabled
+ 8 | View               | surfaceView                  |                                    |                                    | [0,656][1080,1263]     | enabled
+--- 14 nodes listed

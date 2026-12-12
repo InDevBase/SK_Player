@@ -1,0 +1,26 @@
+ 4 | TextView           |                              | NOW PLAYING                        |                                    | [321,94][828,232]      | enabled
+ 4 | RecyclerView       | recycler_view                |                                    |                                    | [273,232][828,1080]    | scrollable,focusable,enabled
+ 5 | ViewGroup          | item_view                    |                                    |                                    | [273,232][828,352]     | clickable,focusable,enabled
+ 6 | ImageView          | iv_play                      |                                    |                                    | [273,256][345,328]     | enabled
+ 6 | TextView           | tv_title                     | long_feature                       |                                    | [375,269][720,315]     | focusable,enabled
+ 6 | ImageView          | iv_close                     |                                    |                                    | [720,262][780,322]     | clickable,focusable,enabled
+ 5 | ViewGroup          | item_view                    |                                    |                                    | [273,352][828,472]     | clickable,focusable,enabled
+ 6 | TextView           | tv_title                     | feature_small                      |                                    | [297,389][720,435]     | focusable,enabled
+ 6 | ImageView          | iv_close                     |                                    |                                    | [720,382][780,442]     | clickable,focusable,enabled
+ 5 | ViewGroup          | item_view                    |                                    |                                    | [273,472][828,592]     | clickable,focusable,enabled
+ 6 | TextView           | tv_title                     | portrait                           |                                    | [297,509][720,555]     | focusable,enabled
+ 6 | ImageView          | iv_close                     |                                    |                                    | [720,502][780,562]     | clickable,focusable,enabled
+ 5 | ViewGroup          | item_view                    |                                    |                                    | [273,592][828,712]     | clickable,focusable,enabled
+ 6 | TextView           | tv_title                     | clip_6                             |                                    | [297,629][720,675]     | focusable,enabled
+ 6 | ImageView          | iv_close                     |                                    |                                    | [720,622][780,682]     | clickable,focusable,enabled
+ 5 | ViewGroup          | item_view                    |                                    |                                    | [273,712][828,832]     | clickable,focusable,enabled
+ 6 | TextView           | tv_title                     | clip_5                             |                                    | [297,749][720,795]     | focusable,enabled
+ 6 | ImageView          | iv_close                     |                                    |                                    | [720,742][780,802]     | clickable,focusable,enabled
+ 5 | ViewGroup          | item_view                    |                                    |                                    | [273,832][828,952]     | clickable,focusable,enabled
+ 6 | TextView           | tv_title                     | clip_3                             |                                    | [297,869][720,915]     | focusable,enabled
+ 6 | ImageView          | iv_close                     |                                    |                                    | [720,862][780,922]     | clickable,focusable,enabled
+ 5 | ViewGroup          | item_view                    |                                    |                                    | [273,952][828,1072]    | clickable,focusable,enabled
+ 6 | TextView           | tv_title                     | clip_4                             |                                    | [297,989][720,1035]    | focusable,enabled
+ 6 | ImageView          | iv_close                     |                                    |                                    | [720,982][780,1042]    | clickable,focusable,enabled
+ 5 | ViewGroup          | item_view                    |                                    |                                    | [273,1072][828,1080]   | clickable,focusable,enabled
+--- 25 nodes listed

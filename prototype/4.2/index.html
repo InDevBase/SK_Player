@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SK Player 4.2 — interaction prototype</title>
+<style>
+  :root{
+    --navy:#060D18; --panel:#0D1A2B; --panel-2:#12233A;
+    --text:#F7FBFF; --text-2:#9FB3C8; --accent:#43B5FF; --accent-dim:#2C7FB8;
+    --rest:#3A4A5C; --danger:#FF6B6B; --ok:#57D9A3;
+    --scrim-top:rgba(0,0,0,.20); --scrim-mid:rgba(0,0,0,.14); --scrim-bot:rgba(0,0,0,.38);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0a0e14;color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{display:flex;gap:28px;padding:22px;align-items:flex-start;justify-content:center}
+  h1{font-size:15px;letter-spacing:.02em;margin:0 0 4px}
+  .meta{color:var(--text-2);font-size:12px;line-height:1.5}
+  .stage{display:flex;flex-direction:column;gap:10px}
+  /* phone */
+  .phone{width:411px;height:891px;border-radius:26px;overflow:hidden;position:relative;
+    background:#000;box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 0 1px #1d2733;flex:none}
+  .screen{position:absolute;inset:0;background:var(--navy);display:flex;flex-direction:column}
+  .hidden{display:none !important}
+
+  /* ---------- library ---------- */
+  .lib-top{height:56px;display:flex;align-items:center;gap:6px;padding:0 4px 0 8px;
+    border-bottom:1px solid rgba(255,255,255,.06)}
+  .lib-title{font-size:17px;font-weight:600;flex:1;margin-left:8px}
+  .iconbtn{width:48px;height:48px;border:0;background:transparent;color:var(--text);
+    border-radius:12px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .iconbtn:hover{background:rgba(255,255,255,.07)}
+  .iconbtn.small{width:40px}
+  .lib-list{flex:1;overflow:auto}
+  .folder-row,.file-row{display:flex;align-items:center;gap:14px;padding:0 14px;cursor:pointer}
+  .folder-row{height:72px}
+  .file-row{height:78px;position:relative}
+  .folder-row:hover,.file-row:hover{background:rgba(255,255,255,.04)}
+  .folder-ico{width:72px;height:72px;border-radius:14px;background:linear-gradient(160deg,#16304d,#0b1626);
+    display:flex;align-items:center;justify-content:center;font-size:26px;position:relative;flex:none}
+  .count-badge{position:absolute;top:-6px;right:-6px;background:var(--accent);color:#04121e;
+    font-size:11px;font-weight:700;border-radius:9px;padding:1px 6px}
+  .folder-name,.file-name{font-size:15px;font-weight:500}
+  .folder-sub,.file-chips{font-size:12px;color:var(--text-2);display:flex;gap:6px;margin-top:3px;align-items:center}
+  .thumb{width:100px;height:60px;border-radius:8px;flex:none;position:relative;overflow:hidden;
+    background:repeating-linear-gradient(45deg,#1b3552,#1b3552 8px,#132741 8px,#132741 16px)}
+  .badge{position:absolute;font-size:10px;font-weight:700;border-radius:4px;padding:1px 4px}
+  .badge.new{top:5px;left:5px;background:var(--accent);color:#04121e}
+  .badge.dur{bottom:5px;right:5px;background:rgba(0,0,0,.72);color:var(--text)}
+  .chip{border:1px solid rgba(255,255,255,.18);border-radius:4px;padding:0 4px;font-size:10px}
+  .chipbtn{background:rgba(0,0,0,.5);color:var(--text);border:1px solid rgba(255,255,255,.18);
+    border-radius:12px;padding:7px 10px;font-size:12px;cursor:pointer}
+  .resume-bar{position:absolute;left:14px;right:14px;bottom:6px;height:2px;background:rgba(255,255,255,.12)}
+  .resume-bar i{display:block;height:2px;background:var(--accent)}
+  .row-more{width:40px;height:38px;display:flex;align-items:center;justify-content:center;
+    color:var(--text-2);border-radius:10px}
+  .ad-slot{margin:0 14px 10px;height:50px;border-radius:10px;background:rgba(255,255,255,.05);
+    border:1px dashed rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;
+    font-size:11px;color:var(--text-2)}
+
+  /* ---------- player ---------- */
+  .video{position:absolute;inset:0;background:
+      radial-gradient(120% 80% at 30% 20%,#1d4a72 0%,#0a1725 55%,#060d18 100%)}
+  .video::after{content:"16:9 video";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    color:rgba(255,255,255,.20);font-size:12px;letter-spacing:.14em}
+  .band{position:absolute;left:0;right:0;display:flex;align-items:center;transition:opacity .18s ease,transform .18s ease}
+  #topBand{top:0;height:56px;background:linear-gradient(var(--scrim-top),var(--scrim-mid));
+    padding:0 4px 0 0;z-index:5}
+  #topBand .ttl{flex:1;font-size:15px;font-weight:500;margin-left:8px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .pill{font-size:10px;font-weight:700;border:1px solid rgba(255,255,255,.5);border-radius:6px;
+    padding:2px 6px;margin-left:6px;letter-spacing:.06em}
+  #bottomBand{bottom:0;height:96px;flex-direction:column;background:
+    linear-gradient(var(--scrim-mid),var(--scrim-top) 40%,var(--scrim-bot));z-index:5}
+  .seekrow{height:50px;display:flex;align-items:center;width:100%;padding:0 8px;gap:0}
+  .clock{width:46px;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;text-align:center;cursor:pointer}
+  .bar{flex:1;height:50px;display:flex;align-items:center;position:relative;cursor:pointer}
+  .bar .track{position:absolute;left:0;right:0;height:3px;background:var(--rest);border-radius:2px}
+  .bar .buf{position:absolute;left:0;height:3px;background:rgba(67,181,255,.4);border-radius:2px;width:0}
+  .bar .fill{position:absolute;left:0;height:3px;background:var(--accent);border-radius:2px;width:0}
+  .bar .thumb{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--accent);
+    transform:translateX(-50%);box-shadow:0 0 0 3px rgba(0,0,0,.35)}
+  .transport{height:46px;display:flex;justify-content:center;align-items:center;
+    width:100%;position:relative;gap:0}
+  .slot{width:56px;height:46px;flex:none;display:flex;align-items:center;justify-content:center;
+    color:var(--text);cursor:pointer;position:relative;border:0;background:transparent}
+  .slot[data-act="lock"]{position:absolute;left:0;top:0}
+  .slot:disabled{opacity:.38}
+  .slot .glyph{width:24px;height:24px;display:block}
+  .slot.play .glyph{width:40px;height:40px;border-radius:50%;background:rgba(67,181,255,.92);
+    display:flex;align-items:center;justify-content:center}
+  .slot.play .glyph svg{width:20px;height:20px}
+  .slot .ten{position:absolute;bottom:9px;right:calc(50% - 20px);font-size:8px;font-weight:700}
+  .chrome-out{opacity:0;pointer-events:none;transform:translateY(-6px)}
+  #bottomBand.chrome-out{transform:translateY(6px)}
+
+  /* HUDs */
+  .hud{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:182px;border-radius:24px;
+    background:rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;
+    justify-content:flex-end;padding:10px 0;opacity:0;transition:opacity .12s;z-index:6}
+  .hud.show{opacity:1}
+  #brightnessHud{left:18px}
+  #volumeHud{right:18px}
+  .hud .track{width:4px;flex:1;border-radius:2px;background:rgba(255,255,255,.22);position:relative;margin:8px 0}
+  .hud .track i{position:absolute;bottom:0;left:0;right:0;background:var(--accent);border-radius:2px}
+  .hud .val{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+  #seekBubble{position:absolute;bottom:150px;left:50%;transform:translateX(-50%);
+    background:rgba(0,0,0,.78);border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600;
+    font-variant-numeric:tabular-nums;opacity:0;transition:opacity .12s;z-index:7;white-space:nowrap}
+  #speedChip{position:absolute;top:70px;left:50%;transform:translateX(-50%);
+    background:rgba(67,181,255,.92);color:#04121e;border-radius:8px;padding:4px 10px;
+    font-size:12px;font-weight:700;opacity:0;transition:opacity .12s;z-index:7}
+  #lockChip{position:absolute;left:18px;top:50%;transform:translateY(-50%);width:48px;height:48px;
+    border-radius:24px;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;
+    opacity:0;transition:opacity .2s;z-index:7;cursor:pointer}
+
+  /* drawer */
+  #drawer{position:absolute;top:6px;right:8px;width:196px;border-radius:14px;
+    background:rgba(13,26,43,.98);border:1px solid rgba(255,255,255,.08);z-index:8;
+    transform:translateX(16px);opacity:0;pointer-events:none;transition:.22s ease;overflow:hidden}
+  #drawer.open{transform:none;opacity:1;pointer-events:auto}
+  .drow{height:48px;display:flex;align-items:center;padding:0 10px 0 16px;font-size:15px;cursor:pointer}
+  .drow:hover{background:rgba(255,255,255,.06)}
+  .drow .lbl{flex:1}
+  .drow .chev{color:var(--text-2);font-size:12px}
+  .dhead{height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:13px;
+    color:var(--text-2);border-bottom:1px solid rgba(255,255,255,.07);cursor:pointer}
+
+  /* sheets */
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--panel);border-radius:28px 28px 0 0;
+    z-index:9;padding:8px 0 14px;transform:translateY(100%);transition:.24s ease;max-height:70%;overflow:auto}
+  .sheet.open{transform:none}
+  .sheet h3{margin:10px 18px 6px;font-size:14px;font-weight:600;color:var(--text-2);letter-spacing:.02em}
+  .sheet .srow{height:48px;display:flex;align-items:center;gap:10px;padding:0 18px;font-size:15px;cursor:pointer}
+  .sheet .srow:hover{background:rgba(255,255,255,.06)}
+  .sheet .srow .tick{margin-left:auto;color:var(--accent)}
+  .sheet .srow .val{margin-left:auto;color:var(--text-2);font-size:13px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;padding:6px 18px 12px}
+  .chips button{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+    color:var(--text);border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer}
+  .chips button.on{background:rgba(67,181,255,.18);border-color:var(--accent);color:var(--accent)}
+  .field{display:flex;align-items:center;gap:6px;padding:4px 18px 10px}
+  .field input{width:80px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);
+    color:var(--text);border-radius:8px;padding:6px 8px;font-size:14px}
+  .prop{display:flex;padding:10px 18px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.05)}
+  .prop b{width:120px;color:var(--text-2);font-weight:500}
+  .prop span{flex:1;text-align:right}
+
+  /* side panel */
+  .side{width:330px;display:flex;flex-direction:column;gap:14px}
+  .card{background:#0f1622;border:1px solid #1c2735;border-radius:14px;padding:14px}
+  .card h2{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-2);margin:0 0 10px}
+  .card p{font-size:12px;line-height:1.55;color:var(--text-2);margin:6px 0}
+  .card b{color:var(--text)}
+  .btns{display:flex;flex-wrap:wrap;gap:8px}
+  .btns button{background:#182434;border:1px solid #24344a;color:var(--text);border-radius:9px;
+    padding:8px 11px;font-size:12px;cursor:pointer}
+  .btns button:hover{border-color:var(--accent);color:var(--accent)}
+  .kv{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;color:var(--text-2)}
+  .kv span:last-child{color:var(--text);font-variant-numeric:tabular-nums}
+  .warn{color:#FFD166}
+  @media (max-width:820px){body{flex-direction:column;align-items:center}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <!-- ---------------- library ---------------- -->
+    <section class="screen" id="screenLibrary">
+      <div class="lib-top">
+        <button class="iconbtn" id="libBack" title="Back">←</button>
+        <div class="lib-title" id="libTitle">Library</div>
+        <button class="iconbtn" id="libSearch" title="Search">🔍</button>
+        <button class="iconbtn" id="libView" title="View menu">▤</button>
+        <button class="iconbtn small" id="libMore" title="More">⋮</button>
+      </div>
+      <div class="lib-list" id="libList"></div>
+      <div class="ad-slot">library banner — the only ad slot, never during playback</div>
+    </section>
+
+    <!-- ---------------- player ---------------- -->
+    <section class="screen hidden" id="screenPlayer">
+      <div class="video"></div>
+      <div id="subtitle" style="position:absolute;left:0;right:0;bottom:120px;text-align:center;
+           font-size:17px;text-shadow:0 2px 6px #000;pointer-events:none">Hello from the embedded SRT</div>
+
+      <div class="band" id="topBand">
+        <button class="iconbtn" data-act="back" title="Back">←</button>
+        <div class="ttl">long_feature</div>
+        <button class="iconbtn" data-act="playlist" title="Playlist">☰</button>
+        <button class="iconbtn" data-act="decoder" title="Decoder"><span class="pill">HW</span></button>
+        <button class="iconbtn small" data-act="drawer" title="More options">⋮</button>
+      </div>
+
+      <div id="brightnessHud" class="hud"><div class="val" id="briVal">50%</div><div class="track"><i id="briBar" style="height:50%"></i></div><div>☀</div></div>
+      <div id="volumeHud" class="hud"><div class="val" id="volVal">33%</div><div class="track"><i id="volBar" style="height:33%"></i></div><div>🔊</div></div>
+      <div id="seekBubble">0:00</div>
+      <div id="speedChip">2× (hold)</div>
+      <div id="lockChip" title="Unlock">🔓</div>
+
+      <div class="band" id="bottomBand">
+        <div class="seekrow">
+          <div class="clock" id="clockElapsed">0:00</div>
+          <div class="bar" id="seekBar">
+            <div class="track"></div><div class="buf" id="bufFill"></div>
+            <div class="fill" id="seekFill"></div><div class="thumb" id="seekThumb" style="left:0"></div>
+          </div>
+          <div class="clock" id="clockDuration">20:00</div>
+        </div>
+        <div class="transport">
+          <button class="slot" data-act="lock" title="Lock screen">🔒</button>
+          <button class="slot" data-act="prev" title="Previous">⏮</button>
+          <button class="slot" data-act="rew10" title="Rewind 10 seconds">⏪<span class="ten">10</span></button>
+          <button class="slot play" data-act="toggle" title="Pause"><span class="glyph">⏸</span></button>
+          <button class="slot" data-act="fwd10" title="Forward 10 seconds">⏩<span class="ten">10</span></button>
+          <button class="slot" data-act="next" title="Next">⏭</button>
+        </div>
+      </div>
+
+      <div id="landChips" style="position:absolute;right:10px;bottom:104px;display:none;gap:8px;z-index:5">
+    <button class="chipbtn" data-land="aspect" title="Aspect ratio">Aspect · <span id="landAspect">Fit</span></button>
+    <button class="chipbtn" data-land="orient" title="Orientation">Orientation · Auto</button>
+  </div>
+  <div id="drawer"></div>
+      <div id="sheet" class="sheet"></div>
+    </section>
+  </div>
+  <div class="meta" id="hint">Tap the video: chrome toggles. Drag horizontally: seek. Drag left third: brightness. Right third: volume. Hold: 2×.</div>
+</div>
+
+<div class="side">
+  <div class="card">
+    <h1>SK Player 4.2 — interaction prototype</h1>
+    <p>Original implementation. Geometry and timing follow the <b>measured</b> MX Player 3.7.1
+       values; colour, icons and copy are SK's own.</p>
+    <p><b>Reference:</b> 411 × 891 dp · transport slot 56 × 46 dp · bands 56 / 50 / 46 dp ·
+       seek window <b>60 s per full width</b> · auto-hide <b>2.0 s</b> while playing, never while paused.</p>
+  </div>
+  <div class="card">
+    <h2>Drive it</h2>
+    <div class="btns">
+      <button data-jump="library">Library</button>
+      <button data-jump="player">Player (portrait)</button>
+      <button data-jump="landscape">Player (landscape)</button>
+      <button data-jump="drawer">Drawer</button>
+      <button data-jump="lock">Lock</button>
+      <button data-jump="reset">Reset</button>
+    </div>
+    <p style="margin-top:10px">Landscape uses a 731 × 411 dp frame (the measured logical
+       display this study could produce).</p>
+  </div>
+  <div class="card">
+    <h2>Live state</h2>
+    <div class="kv"><span>position</span><span id="stPos">0:00</span></div>
+    <div class="kv"><span>duration</span><span id="stDur">20:00</span></div>
+    <div class="kv"><span>playing</span><span id="stPlaying">yes</span></div>
+    <div class="kv"><span>chrome</span><span id="stChrome">up</span></div>
+    <div class="kv"><span>locked</span><span id="stLocked">no</span></div>
+    <div class="kv"><span>brightness</span><span id="stBri">50%</span></div>
+    <div class="kv"><span>volume</span><span id="stVol">33%</span></div>
+    <div class="kv"><span>speed</span><span id="stSpeed">1×</span></div>
+    <div class="kv"><span>aspect</span><span id="stAspect">Fit</span></div>
+  </div>
+  <div class="card">
+    <h2>Intentional differences</h2>
+    <p><b>D-01</b> prev/play/next centred, rewind/forward outboard (MX pushes them right and overlaps by 5 px).</p>
+    <p><b>D-02</b> accent #43B5FF, panels navy (MX measured #60B8F8 / #282828).</p>
+    <p><b>D-03</b> seek buttons labelled “10” with a11y text (MX: two unlabelled buttons).</p>
+    <p><b>D-09</b> each HUD sits on the side being touched (MX draws volume left, brightness right).</p>
+  </div>
+  <div class="card">
+    <h2>Not in the prototype</h2>
+    <p class="warn">Pinch zoom, real decoding, audio tracks, PiP and sensor rotation are absent.
+       <b>Aspect ratio is mocked</b> with a CSS scale, not a real surface resize. The
+       prototype demonstrates the interaction model and the measured geometry; it is
+       not a player.</p>
+  </div>
+</div>
+<script>
+"use strict";
+/* ------------------------------------------------------------------
+   SK Player 4.2 interaction prototype.
+   Numbers marked [M] are measured on MX Player 3.7.1 (see research/);
+   the rest are the SK 4.2 spec values.
+------------------------------------------------------------------ */
+const $ = (s) => document.querySelector(s);
+
+const S = {
+  pos: 7,                 // seconds
+  dur: 1200,              // 20:00 fixture
+  playing: true,
+  chrome: true,
+  locked: false,
+  bri: 0.5,
+  vol: 0.33,
+  speed: 1,
+  holdSpeed: false,
+  aspect: "Fit",
+  drawerSection: null,    // remembered, like MX [M]
+  screen: "library",
+  folder: null,
+  showRemaining: false,
+};
+
+const SEEK_WINDOW = 60;   // [M] full width = 60 s, duration independent
+const AUTOHIDE_MS = 2000; // [M] 1.9-2.15 s while playing
+const DBL_MS = 280;
+const SLOP = 8;
+
+let hideTimer = null, holdTimer = null, lastTap = null, drag = null;
+
+/* ---------- formatting ---------- */
+const fmt = (s) => {
+  s = Math.max(0, Math.round(s));
+  const m = Math.floor(s / 60), r = s % 60;
+  return m + ":" + String(r).padStart(2, "0");
+};
+const pct = (v) => Math.round(v * 100) + "%";
+
+/* ---------- library data ---------- */
+const LIB = [
+  { name: "SKFixtures", icon: "📁", count: 9 },
+  { name: "Movies", icon: "🎬", count: 24 },
+  { name: "Download", icon: "⬇", count: 3 },
+  { name: "Camera", icon: "📷", count: 12 },
+];
+const FILES = [
+  { name: "long_feature", dur: "20:00", chips: ["SRT"], res: "720p", resume: 0.09, neu: true },
+  { name: "feature_small", dur: "01:30", chips: ["SRT"], res: "720p", resume: 0 },
+  { name: "Portrait", dur: "00:20", chips: [], res: "720p", resume: 0 },
+  { name: "clip_6", dur: "00:28", chips: [], res: "360p", resume: 0.4 },
+  { name: "clip_5", dur: "00:25", chips: [], res: "360p", resume: 0 },
+  { name: "clip_4", dur: "00:22", chips: [], res: "360p", resume: 0 },
+];
+
+/* ---------- render ---------- */
+function renderLibrary() {
+  const list = $("#libList");
+  $("#libTitle").textContent = S.folder || "Library";
+  if (!S.folder) {
+    list.innerHTML = LIB.map((f) => `
+      <div class="folder-row" data-folder="${f.name}">
+        <div class="folder-ico">${f.icon}<span class="count-badge">${f.count}</span></div>
+        <div>
+          <div class="folder-name">${f.name}</div>
+          <div class="folder-sub">${f.count} videos</div>
+        </div>
+      </div>`).join("");
+  } else {
+    list.innerHTML = FILES.map((f) => `
+      <div class="file-row" data-file="${f.name}">
+        <div class="thumb">
+          ${f.neu ? '<span class="badge new">NEW</span>' : ""}
+          <span class="badge dur">${f.dur}</span>
+        </div>
+        <div style="flex:1;min-width:0">
+          <div class="file-name">${f.name}</div>
+          <div class="file-chips">${f.chips.map((c) => `<span class="chip">${c}</span>`).join("")}<span class="chip">${f.res}</span></div>
+        </div>
+        <div class="row-more">⋮</div>
+        ${f.resume ? `<div class="resume-bar"><i style="width:${f.resume * 100}%"></i></div>` : ""}
+      </div>`).join("");
+  }
+  list.querySelectorAll("[data-folder]").forEach((el) =>
+    el.onclick = () => { S.folder = el.dataset.folder; renderLibrary(); });
+  list.querySelectorAll("[data-file]").forEach((el) =>
+    el.onclick = () => { S.pos = 7; openPlayer(el.dataset.file); });
+}
+
+function renderClocks() {
+  const elapsed = S.showRemaining ? "-" + fmt(S.dur - S.pos) : fmt(S.pos);
+  $("#clockElapsed").textContent = elapsed;
+  $("#clockDuration").textContent = S.showRemaining ? fmt(S.dur) : fmt(S.dur);
+  const f = Math.min(1, S.pos / S.dur);
+  $("#seekFill").style.width = (f * 100) + "%";
+  $("#seekThumb").style.left = (f * 100) + "%";
+  $("#bufFill").style.width = Math.min(100, f * 100 + 12) + "%";
+  $("#stPos").textContent = fmt(S.pos);
+  $("#stDur").textContent = fmt(S.dur);
+  $("#stPlaying").textContent = S.playing ? "yes" : "no";
+  $("#stChrome").textContent = S.chrome ? "up" : "hidden";
+  $("#stLocked").textContent = S.locked ? "yes" : "no";
+  $("#stBri").textContent = pct(S.bri);
+  $("#stVol").textContent = pct(S.vol);
+  $("#stSpeed").textContent = (S.holdSpeed ? 2 : S.speed) + "×";
+  $("#stAspect").textContent = S.aspect;
+  document.querySelector('[data-act="toggle"] .glyph').textContent = S.playing ? "⏸" : "▶";
+  document.querySelector('[data-act="toggle"]').title = S.playing ? "Pause" : "Play";
+  document.querySelector('[data-act="lock"]').textContent = S.locked ? "🔓" : "🔒";
+}
+
+/* ---------- chrome ---------- */
+function showChrome(autoHide = true) {
+  if (S.locked) return;
+  S.chrome = true;
+  $("#topBand").classList.remove("chrome-out");
+  $("#bottomBand").classList.remove("chrome-out");
+  clearTimeout(hideTimer);
+  if (autoHide && S.playing) hideTimer = setTimeout(hideChrome, AUTOHIDE_MS);
+  renderClocks();
+}
+function hideChrome() {
+  S.chrome = false;
+  $("#topBand").classList.add("chrome-out");
+  $("#bottomBand").classList.add("chrome-out");
+  closeDrawer(); closeSheet();
+  renderClocks();
+}
+function toggleChrome() { S.chrome ? hideChrome() : showChrome(); }
+
+/* ---------- player ---------- */
+function openPlayer(name) {
+  S.screen = "player";
+  S.locked = false; S.chrome = true; S.playing = true; S.holdSpeed = false;
+  $("#screenLibrary").classList.add("hidden");
+  $("#screenPlayer").classList.remove("hidden");
+  $("#topBand").querySelector(".ttl").textContent = name || "long_feature";
+  $("#lockChip").style.opacity = 0;
+  showChrome();
+}
+
+/* ---------- drawer ---------- */
+const DRAWER = {
+  Play: ["Speed", "Loop one", "Loop all", "Shuffle", "A-B repeat", "Sleep timer"],
+  Display: ["Aspect ratio ▸", "Video zoom ▸", "Orientation ▸", "Decoder ▸", "Settings"],
+  Audio: ["Audio track ▸", "Subtitle track ▸", "Equalizer", "Audio timing", "AV sync"],
+  Subtitle: ["Subtitle off", "Load file…", "Subtitle style ▸", "Subtitle timing"],
+  Tools: ["Properties", "Share", "Rename", "Delete"],
+};
+const DRAWER_FOOTER = ["Playback settings", "About"];
+
+function openDrawer(section = S.drawerSection) {
+  const d = $("#drawer");
+  if (section) {
+    S.drawerSection = section;
+    d.innerHTML = `<div class="dhead" data-back="1">‹ ${section}</div>` +
+      DRAWER[section].map((r) => `<div class="drow" data-row="${r}"><span class="lbl">${r}</span><span class="chev">›</span></div>`).join("");
+  } else {
+    d.innerHTML = Object.keys(DRAWER).map((k) =>
+      `<div class="drow" data-section="${k}"><span class="lbl">${k}</span><span class="chev">›</span></div>`).join("") +
+      `<div style="height:1px;background:rgba(255,255,255,.08)"></div>` +
+      DRAWER_FOOTER.map((r) => `<div class="drow" data-row="${r}"><span class="lbl">${r}</span><span class="chev">›</span></div>`).join("");
+  }
+  d.classList.add("open");
+  d.querySelectorAll("[data-section]").forEach((el) => el.onclick = () => openDrawer(el.dataset.section));
+  d.querySelectorAll("[data-back]").forEach((el) => el.onclick = () => { S.drawerSection = null; openDrawer(null); });
+  d.querySelectorAll("[data-row]").forEach((el) => el.onclick = () => onDrawerRow(el.dataset.row));
+}
+function closeDrawer() { $("#drawer").classList.remove("open"); }
+
+function onDrawerRow(row) {
+  if (row.startsWith("Speed")) return openSpeed();
+  if (row.startsWith("Aspect")) return openAspect();
+  if (row.startsWith("Decoder")) return openDecoder();
+  if (row.startsWith("Audio track")) return openTracks("audio");
+  if (row.startsWith("Subtitle") && row.includes("track")) return openTracks("subtitle");
+  if (row === "Properties") return openProperties();
+  if (row === "Settings" || row === "Playback settings") return openSettings();
+  if (row === "About") { closeDrawer(); return toast("SK Player 4.2-dev"); }
+  closeDrawer();
+  toast(row);
+}
+
+/* ---------- sheets ---------- */
+function sheet(html) {
+  const s = $("#sheet");
+  s.innerHTML = html; s.classList.add("open");
+  s.querySelectorAll("[data-close]").forEach((el) => el.onclick = closeSheet);
+  return s;
+}
+function closeSheet() { $("#sheet").classList.remove("open"); }
+
+function openSpeed() {
+  const s = sheet(`<h3>Playback speed</h3>
+    <div class="chips">${[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((v) =>
+      `<button data-sp="${v}" class="${v === S.speed ? "on" : ""}">${v}×</button>`).join("")}</div>
+    <div class="field"><input id="spField" value="${Math.round(S.speed * 100)}"><span>%</span></div>
+    <div class="srow" data-close="1">Done</div>`);
+  s.querySelectorAll("[data-sp]").forEach((b) => b.onclick = () => {
+    S.speed = parseFloat(b.dataset.sp); renderClocks(); openSpeed();
+  });
+  const f = s.querySelector("#spField");
+  f.onchange = () => { S.speed = Math.max(0.1, Math.min(4, (parseFloat(f.value) || 100) / 100)); renderClocks(); openSpeed(); };
+}
+
+function openAspect() {
+  const list = ["Fit", "Crop", "Fill", "Original", "1:1", "4:3", "16:9", "16:10",
+                "21:9 (2.33:1)", "64:27 (2.37:1)", "2.21:1", "2.35:1", "2.39:1", "5:4"];
+  const s = sheet(`<h3>Aspect ratio</h3>` + list.map((v) =>
+    `<div class="srow" data-as="${v}">${v}${v === S.aspect ? '<span class="tick">✓</span>' : ""}</div>`).join(""));
+  s.querySelectorAll("[data-as]").forEach((el) => el.onclick = () => {
+    S.aspect = el.dataset.as; applyAspect(); renderClocks(); closeSheet(); showChrome();
+  });
+}
+const ASPECT_CSS = {
+  Fit: "", Crop: "transform:scale(1.12)", Fill: "transform:scale(1.18)", Original: "transform:scale(1)",
+};
+function applyAspect() {
+  const v = document.querySelector("#screenPlayer .video");
+  v.style.transform = ""; v.style.backgroundSize = "";
+  if (S.aspect === "Crop") v.style.transform = "scale(1.12)";
+  else if (S.aspect === "Fill") v.style.transform = "scale(1.18)";
+  else if (S.aspect === "Original") v.style.transform = "scale(1)";
+  else if (!["Fit"].includes(S.aspect)) { v.style.transform = "scale(1.06)"; }
+}
+
+function openDecoder() {
+  const rows = [
+    ["HW decoder", "Media3 hardware", true],
+    ["HW+ decoder", "no async decoder on this device", false],
+    ["SW decoder", "software fallback", true],
+  ];
+  const s = sheet(`<h3>Select decoder</h3>` + rows.map(([n, d, ok]) =>
+    `<div class="srow" ${ok ? "" : 'style="opacity:.45"'}>${n}<span class="val">${d}</span></div>`).join("") +
+    `<div class="srow" data-close="1">Cancel</div>`);
+  s.querySelectorAll(".srow").forEach((el) => el.onclick = () => {
+    const t = el.textContent;
+    if (t.includes("HW+")) return;
+    if (t.includes("SW")) document.querySelector('[data-act="decoder"] .pill').textContent = "SW";
+    if (t.includes("HW decoder")) document.querySelector('[data-act="decoder"] .pill').textContent = "HW";
+    closeSheet(); showChrome(); toast("Decoder switched — restarting at " + fmt(S.pos));
+  });
+}
+
+function openTracks(kind) {
+  const rows = kind === "audio"
+    ? ["Audio track #1 - English", "Audio track #2 - Tamil", "Disable"]
+    : ["Off", "Track #1 - English (SRT)", "Load file…"];
+  const s = sheet(`<h3>${kind === "audio" ? "Audio track" : "Subtitle track"}</h3>` +
+    rows.map((r, i) => `<div class="srow" data-t="${i}">${r}${i === (kind === "audio" ? 0 : 1) ? '<span class="tick">✓</span>' : ""}</div>`).join("") +
+    `<div class="srow" data-close="1">Cancel</div>`);
+  s.querySelectorAll("[data-t]").forEach((el) => el.onclick = () => {
+    closeSheet(); showChrome();
+    if (el.textContent.includes("Off")) $("#subtitle").style.opacity = 0;
+    else if (el.textContent.includes("Track #1")) $("#subtitle").style.opacity = 1;
+  });
+}
+
+function openProperties() {
+  const rows = [["File", "long_feature.mkv"], ["Location", "/storage/emulated/0/Movies/SKFixtures/"],
+    ["Size", "100 MB (100,271,828 bytes)"], ["Duration", "20:00"], ["Resolution", "1280 × 720"],
+    ["Codec", "H.264 / AAC"], ["Audio tracks", "2 (eng, tam)"], ["Subtitle tracks", "1 (SRT)"]];
+  sheet(`<h3>Properties</h3>` + rows.map(([k, v]) => `<div class="prop"><b>${k}</b><span>${v}</span></div>`).join("") +
+    `<div class="srow" data-close="1">Close</div>`);
+}
+
+function openSettings() {
+  sheet(`<h3>Playback settings</h3>` + ["Subtitle style", "Audio timing", "Subtitle timing", "Equalizer",
+    "Background audio", "Picture-in-picture", "Fullscreen"] .map((r) =>
+    `<div class="srow" data-close="1">${r}</div>`).join("") +
+    `<div class="srow" data-close="1">Done</div>`);
+}
+
+function toast(msg) {
+  const t = document.createElement("div");
+  t.textContent = msg;
+  t.style.cssText = "position:absolute;left:50%;bottom:118px;transform:translateX(-50%);background:rgba(13,26,43,.96);border:1px solid #24344a;color:#F7FBFF;padding:8px 14px;border-radius:10px;font-size:13px;z-index:20";
+  $("#screenPlayer").appendChild(t);
+  setTimeout(() => t.remove(), 1600);
+}
+
+/* ---------- lock ---------- */
+function lockScreen() {
+  S.locked = true;
+  hideChrome();
+  $("#drawer").classList.remove("open");
+  setTimeout(() => { if (S.locked) $("#lockChip").style.opacity = 1; }, 700);
+  renderClocks();
+}
+function unlockScreen() {
+  S.locked = false;
+  $("#lockChip").style.opacity = 0;
+  showChrome();
+}
+
+/* ---------- transport ---------- */
+function act(name) {
+  switch (name) {
+    case "toggle": S.playing = !S.playing; if (S.playing) showChrome(); else showChrome(false); break;
+    case "rew10": S.pos = Math.max(0, S.pos - 10); break;
+    case "fwd10": S.pos = Math.min(S.dur, S.pos + 10); break;
+    case "prev": S.pos = S.pos > 3 ? 0 : Math.max(0, S.pos - 60); break;
+    case "next": S.pos = Math.min(S.dur, S.pos + 60); break;
+    case "lock": return lockScreen();
+    case "drawer": closeDrawer(); openDrawer(null); break;
+    case "decoder": openDecoder(); break;
+    case "playlist": sheet(`<h3>Queue · ${FILES.length} items</h3>` + FILES.map((f, i) =>
+      `<div class="srow">${i === 0 ? "▶ " : ""}${f.name}<span class="val">${f.dur}</span></div>`).join("") +
+      `<div class="srow" data-close="1">Close</div>`); break;
+    case "back": backToLibrary(); break;
+  }
+  renderClocks();
+  showChrome();
+}
+function backToLibrary() {
+  S.screen = "library";
+  $("#screenPlayer").classList.add("hidden");
+  $("#screenLibrary").classList.remove("hidden");
+  renderLibrary();
+}
+
+/* ---------- gestures ---------- */
+const video = () => $("#screenPlayer");
+
+function localFrac(e) {
+  const r = video().getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
+}
+
+function onDown(e) {
+  if (S.screen !== "player") return;
+  if (e.target.closest(".band,#drawer,.sheet,#lockChip")) return;
+  if (S.locked) return;
+  const p = localFrac(e);
+  drag = { x0: p.x, y0: p.y, x: p.x, y: p.y, w: p.w, h: p.h, mode: null, base: S.pos,
+           baseBri: S.bri, baseVol: S.vol, moved: false, commit: null };
+  holdTimer = setTimeout(() => {
+    if (drag && !drag.mode) {
+      S.holdSpeed = true; $("#speedChip").style.opacity = 1; renderClocks();
+      drag.held = true;
+    }
+  }, 400);
+  try { video().setPointerCapture(e.pointerId); } catch (_) { /* synthetic events have no capture */ }
+}
+
+function onMove(e) {
+  if (!drag) return;
+  const p = localFrac(e);
+  drag.x = p.x; drag.y = p.y;
+  const dx = p.x - drag.x0, dy = p.y - drag.y0;
+  if (!drag.mode) {
+    if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
+    clearTimeout(holdTimer);
+    if (Math.abs(dx) > Math.abs(dy)) drag.mode = "seek";
+    else drag.mode = drag.x0 < drag.w / 3 ? "bri" : drag.x0 > (drag.w * 2) / 3 ? "vol" : "inert";
+    if (drag.mode === "seek") { showChrome(false); }
+    drag.moved = true;
+  }
+  if (drag.mode === "seek") {
+    const delta = (dx / drag.w) * SEEK_WINDOW;         // [M] 60 s per full width
+    const target = Math.max(0, Math.min(S.dur, drag.base + delta));
+    drag.commit = target;
+    const b = $("#seekBubble");
+    b.textContent = fmt(target) + "  (" + (delta >= 0 ? "+" : "−") + fmt(Math.abs(delta)) + ")";
+    b.style.opacity = 1;
+    const f = target / S.dur;
+    $("#seekFill").style.width = (f * 100) + "%";
+    $("#seekThumb").style.left = (f * 100) + "%";
+    $("#clockElapsed").textContent = fmt(target);
+  } else if (drag.mode === "bri" || drag.mode === "vol") {
+    const d = -(dy / drag.h);                          // up = more
+    if (drag.mode === "bri") {
+      S.bri = Math.max(0.01, Math.min(1, drag.baseBri + d));
+      $("#briBar").style.height = (S.bri * 100) + "%";
+      $("#briVal").textContent = pct(S.bri);
+      $("#brightnessHud").classList.add("show");
+    } else {
+      S.vol = Math.max(0, Math.min(1, drag.baseVol + d));
+      $("#volBar").style.height = (S.vol * 100) + "%";
+      $("#volVal").textContent = pct(S.vol);
+      $("#volumeHud").classList.add("show");
+    }
+    renderClocks();
+  }
+}
+
+function onUp(e) {
+  clearTimeout(holdTimer);
+  if (!drag) return;
+  $("#brightnessHud").classList.remove("show");
+  $("#volumeHud").classList.remove("show");
+  $("#seekBubble").style.opacity = 0;
+  if (S.holdSpeed) {
+    S.holdSpeed = false; $("#speedChip").style.opacity = 0; renderClocks();
+  }
+  const p = localFrac(e);
+  const dx = p.x - drag.x0, dy = Math.abs(p.y - drag.y0);
+  const wasDrag = drag.mode && drag.mode !== "inert" && (Math.abs(dx) > SLOP || dy > SLOP);
+  if (drag.commit != null) { S.pos = drag.commit; }
+  drag = null;
+  if (!wasDrag && !S.holdSpeed) {
+    const now = Date.now();
+    const zone = p.x < p.w / 3 ? "left" : p.x > (p.w * 2) / 3 ? "right" : "centre";
+    if (lastTap && now - lastTap.t < DBL_MS && lastTap.zone === zone) {
+      lastTap = null;
+      if (zone === "left") { S.pos = Math.max(0, S.pos - 10); toast("−10 s"); }
+      else if (zone === "right") { S.pos = Math.min(S.dur, S.pos + 10); toast("+10 s"); }
+      else { S.playing = !S.playing; }
+      showChrome();
+    } else {
+      lastTap = { t: now, zone };
+      toggleChrome();
+    }
+  } else {
+    showChrome();
+  }
+  renderClocks();
+}
+
+/* ---------- wiring ---------- */
+$("#screenPlayer").addEventListener("pointerdown", onDown);
+$("#screenPlayer").addEventListener("pointermove", onMove);
+$("#screenPlayer").addEventListener("pointerup", onUp);
+$("#screenPlayer").addEventListener("pointercancel", onUp);
+
+$("#lockChip").onclick = unlockScreen;
+
+document.querySelectorAll("[data-act]").forEach((b) =>
+  b.onclick = (e) => { e.stopPropagation(); act(b.dataset.act); });
+
+/* seek bar: tap and drag */
+const bar = $("#seekBar");
+let barDrag = false;
+function barSeek(e) {
+  const r = bar.getBoundingClientRect();
+  const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  S.pos = f * S.dur;
+  renderClocks();
+}
+bar.addEventListener("pointerdown", (e) => { barDrag = true; barSeek(e); bar.setPointerCapture(e.pointerId); });
+bar.addEventListener("pointermove", (e) => { if (barDrag) barSeek(e); });
+bar.addEventListener("pointerup", () => { barDrag = false; showChrome(); });
+
+$("#clockElapsed").onclick = () => { S.showRemaining = !S.showRemaining; renderClocks(); showChrome(); };
+
+$("#drawer").addEventListener("click", (e) => e.stopPropagation());
+
+document.querySelectorAll("[data-jump]").forEach((b) => b.onclick = () => {
+  const j = b.dataset.jump;
+  const ph = $("#phone");
+  ph.style.width = "411px"; ph.style.height = "891px";
+  if (j === "library") { backToLibrary(); }
+  if (j === "player") { S.folder = "SKFixtures"; S.pos = 7; openPlayer("long_feature"); }
+  if (j === "landscape") {
+    ph.style.width = "731px"; ph.style.height = "411px";
+    S.folder = "SKFixtures"; S.pos = 7; openPlayer("long_feature");
+  }
+  if (j === "drawer") { S.folder = "SKFixtures"; openPlayer("long_feature"); openDrawer(null); }
+  if (j === "lock") { S.folder = "SKFixtures"; openPlayer("long_feature"); lockScreen(); }
+  if (j === "reset") { S.drawerSection = null; S.folder = null; backToLibrary(); S.pos = 7; S.speed = 1; S.aspect = "Fit"; applyAspect(); }
+});
+
+/* playback tick */
+setInterval(() => {
+  if (S.screen === "player" && S.playing) {
+    const rate = S.holdSpeed ? 2 : S.speed;
+    S.pos = Math.min(S.dur, S.pos + 0.1 * rate);
+    if (S.pos >= S.dur) S.playing = false;
+    renderClocks();
+  }
+}, 100);
+
+function applyFrameWidth() {
+  const wide = $("#phone").getBoundingClientRect().width >= 600;
+  $("#landChips").style.display = wide ? "flex" : "none";
+  $("#landAspect").textContent = S.aspect;
+}
+document.querySelectorAll("[data-land]").forEach((b) => b.onclick = () => {
+  if (b.dataset.land === "aspect") openAspect();
+  else toast("Orientation · Auto (sensor) — device only");
+});
+new ResizeObserver(applyFrameWidth).observe($("#phone"));
+
+renderLibrary();
+renderClocks();
+applyFrameWidth();
+</script>
+</body>
+</html>

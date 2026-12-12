@@ -1,0 +1,37 @@
+ 0 | LinearLayout               |                                | 0,0-1920,1080      | VISIBLE   | 
+ 1 | FrameLayout                |                                | 0,0-1920,1080      | VISIBLE   | 
+ 2 | FitWindowsFrameLayout      | action_bar_root                | 0,0-1920,1080      | VISIBLE   | 
+ 3 | ContentFrameLayout         | content                        | 0,0-1920,1080      | VISIBLE   | 
+ 4 | FrameLayout                |                                | 0,0-1920,1080      | VISIBLE   | 
+ 5 | ActivityScreen$TopLayout   | top_layout                     | 0,0-1920,1080      | VISIBLE   | 
+ 6 | SurfaceView                | surfaceView                    | 0,0-1920,1080      | VISIBLE   | 
+ 6 | RelativeLayout             | systemWindowFittable           | 0,0-1920,1080      | VISIBLE   | 
+ 7 | SubView                    | subtitleView                   | 0,569-1920,723     | VISIBLE   | 
+ 8 | SubText                    |                                | 0,569-1920,702     | VISIBLE   | 
+ 9 | qkm                        |                                | 94,569-1826,702    | VISIBLE   | 
+ 7 | ScreenToolbar              | toolbar                        | 0,63-1920,189      | VISIBLE   | 
+ 8 | AppCompatImageButton       |                                | 0,63-147,189       | VISIBLE   | 
+ 8 | AppCompatTextView          |                                | 189,104-426,148    | VISIBLE   | 
+ 8 | ActionMenuView             |                                | 1311,63-1920,189   | VISIBLE   | 
+ 9 | ActionMenuItemView         | playlist                       | 1311,63-1437,189   | VISIBLE   | 
+ 9 | ActionMenuItemView         | decoder                        | 1437,63-1563,189   | VISIBLE   | 
+ 9 | ActionMenuItemView         | caption                        | 1563,63-1689,189   | VISIBLE   | 
+ 9 | ActionMenuItemView         | audio                          | 1689,63-1815,189   | VISIBLE   | 
+ 9 | zg                         |                                | 1815,63-1920,189   | VISIBLE   | 
+ 7 | ActivityScreen$UILayout    | ui_layout                      | 0,189-1920,954     | VISIBLE   | 
+ 8 | RecyclerView               | screen_shortcut_list           | 0,189-1920,338     | VISIBLE   | 
+ 7 | PlaybackController         | controller                     | 0,702-1920,954     | VISIBLE   | 
+ 8 | LinearLayout               | progressPanel                  | 0,702-1920,833     | VISIBLE   | 
+ 9 | AppCompatTextView          | posText                        | 21,731-141,804     | VISIBLE   | 
+ 9 | BookmarkSeekBar            | progressBar                    | 141,702-1779,833   | VISIBLE   | 
+ 9 | AppCompatTextView          | durationText                   | 1779,731-1899,804  | VISIBLE   | 
+ 8 | RelativeLayout             | subNaviBar                     | 0,833-1920,954     | VISIBLE   | 
+ 9 | AppCompatImageButton       | lock                           | 24,833-173,954     | VISIBLE   | 
+ 9 | AppCompatImageButton       | prev                           | 556,833-825,954    | VISIBLE   | 
+ 9 | AppCompatImageButton       | playpause                      | 825,833-1094,954   | VISIBLE   | 
+ 9 | AppCompatImageButton       | next                           | 1094,833-1363,954  | VISIBLE   | 
+ 9 | ZoomButton                 | zb_left                        | 1598,833-1747,954  | VISIBLE   | 
+ 9 | ZoomButton                 | zb_right                       | 1747,833-1896,954  | VISIBLE   | 
+ 0 | View                       | navigationBarBackground        | 0,954-1920,1080    | VISIBLE   | 
+ 0 | View                       | statusBarBackground            | 0,0-1920,63        | VISIBLE   | 
+--- 36 nodes

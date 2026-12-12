@@ -1,0 +1,7 @@
+name: P02-portrait-chrome-hidden
+utc: 2026-12-12T08:45:25Z
+note: one tap on the video hides all chrome
+focus: mCurrentFocus=Window{33ac654 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: a432297c85b560cae554e19779408631ef964a3d7e160776b27fa79110786e8e
+dumpsys_sha256: 97bd03d7946066bcebc9bbd9a0746ae73dd6847458468472a6bf3003d9c93fa2

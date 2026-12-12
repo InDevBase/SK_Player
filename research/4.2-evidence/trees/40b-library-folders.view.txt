@@ -1,0 +1,27 @@
+ 0 | LinearLayout               |                                | 0,0-1080,1794      | VISIBLE   | 
+ 1 | FrameLayout                |                                | 0,63-1080,1794     | VISIBLE   | 
+ 2 | FitWindowsFrameLayout      | action_bar_root                | 0,63-1080,1794     | VISIBLE   | 
+ 3 | ContentFrameLayout         | content                        | 0,63-1080,1794     | VISIBLE   | 
+ 4 | DrawerLayout               | drawer_layout                  | 0,63-1080,1794     | VISIBLE   | 
+ 5 | MXFrameLayout              | anchor_media_list              | 0,63-1080,1794     | VISIBLE   | 
+ 6 | MXLinearLayout             | toolbar_activity_layout        | 0,63-1080,1794     | VISIBLE   | 
+ 7 | Toolbar                    | toolbar                        | 0,63-1080,210      | VISIBLE   | 
+ 8 | AppCompatTextView          | tv_title                       | 189,63-383,210     | VISIBLE   | 
+ 8 | AppCompatImageButton       |                                | 0,63-147,210       | VISIBLE   | 
+ 8 | ActionMenuView             |                                | 597,63-1080,210    | VISIBLE   | 
+ 9 | ActionMenuItemView         | play_last                      | 597,73-723,199     | VISIBLE   | 
+ 9 | ActionMenuItemView         | search                         | 723,73-849,199     | VISIBLE   | 
+ 9 | ActionMenuItemView         | options_menu                   | 849,73-975,199     | VISIBLE   | 
+ 9 | zg                         |                                | 975,73-1080,199    | VISIBLE   | 
+ 7 | MXFrameLayout              |                                | 0,210-1080,1794    | VISIBLE   | 
+ 8 | ActivityList$SwipeRefreshe | swipeRefresher                 | 0,210-1080,1794    | VISIBLE   | 
+ 9 | MXLinearLayout             | topLayout                      | 0,210-1080,1794    | VISIBLE   | 
+10 | MXRelativeLayout           |                                | 0,210-1080,1794    | VISIBLE   | 
+11 | MXFrameLayout              | list                           | 0,210-1080,1794    | VISIBLE   | 
+12 | MXRelativeLayout           | root_layout                    | 0,210-1080,1794    | VISIBLE   | 
+13 | RecyclerViewEmptySupport   | recycler_view                  | 0,210-1080,1794    | VISIBLE   | 
+ 8 | MXFrameLayout              | online_container               | 0,210-1080,1794    | VISIBLE   | 
+ 8 | View                       | bottomTabDivider               | 0,1770-1080,1794   | VISIBLE   | 
+ 0 | View                       | navigationBarBackground        | 0,1794-1080,1920   | VISIBLE   | 
+ 0 | View                       | statusBarBackground            | 0,0-1080,63        | VISIBLE   | 
+--- 26 nodes

@@ -1,0 +1,21 @@
+ 5 | LinearLayout       | content                      |                                    |                                    | [555,73][1070,199]     | enabled
+ 7 | TextView           | title                        | Select subtitle                    |                                    | [597,110][1028,161]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [555,199][1070,325]    | enabled
+ 7 | TextView           | title                        | Play                               |                                    | [597,236][944,287]     | enabled
+ 6 | ImageView          | submenuarrow                 |                                    |                                    | [965,230][1028,293]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [555,325][1070,451]    | enabled
+ 7 | TextView           | title                        | Display                            |                                    | [597,362][944,413]     | enabled
+ 6 | ImageView          | submenuarrow                 |                                    |                                    | [965,356][1028,419]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [555,451][1070,577]    | enabled
+ 7 | TextView           | title                        | Audio                              |                                    | [597,488][944,539]     | enabled
+ 6 | ImageView          | submenuarrow                 |                                    |                                    | [965,482][1028,545]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [555,577][1070,703]    | enabled
+ 7 | TextView           | title                        | Subtitle                           |                                    | [597,614][944,665]     | enabled
+ 6 | ImageView          | submenuarrow                 |                                    |                                    | [965,608][1028,671]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [555,703][1070,829]    | enabled
+ 7 | TextView           | title                        | Tools                              |                                    | [597,740][944,791]     | enabled
+ 6 | ImageView          | submenuarrow                 |                                    |                                    | [965,734][1028,797]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [555,829][1070,955]    | enabled
+ 7 | TextView           | title                        | Help                               |                                    | [597,866][944,917]     | enabled
+ 6 | ImageView          | submenuarrow                 |                                    |                                    | [965,860][1028,923]    | enabled
+--- 20 nodes listed

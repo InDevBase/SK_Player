@@ -1,0 +1,7 @@
+name: 42-player-open
+utc: 2026-12-12T08:34:37Z
+note: long_feature opened, chrome as it appears
+focus: mCurrentFocus=Window{5f1b5a8 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 163f6dcece86eed123a563ca921e5384840b1462f1b2fdd1021984221f95196d
+dumpsys_sha256: fbc42df9ec9a46bcfb1938b451457b0b069639d1294958ce89734e12b44eac6f

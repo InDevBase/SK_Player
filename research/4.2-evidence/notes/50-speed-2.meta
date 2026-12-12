@@ -1,0 +1,7 @@
+name: 50-speed-2
+utc: 2026-12-12T08:39:09Z
+note: Play > Speed
+focus: mCurrentFocus=Window{6c1d77b u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 3f1637b4741699591ee3399b79427f95049b9cecc7a253053a1c7ff3fd74b8c0
+dumpsys_sha256: 4e86a0514298596c44621c3fb159d1f46de4789281f83d1e036418c49c5a395e

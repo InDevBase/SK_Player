@@ -1,0 +1,25 @@
+ 0 | LinearLayout               |                                | 0,0-1080,1920      | VISIBLE   | 
+ 1 | FrameLayout                |                                | 0,0-1080,1920      | VISIBLE   | 
+ 2 | FitWindowsFrameLayout      | action_bar_root                | 0,0-1080,1920      | VISIBLE   | 
+ 3 | ContentFrameLayout         | content                        | 0,0-1080,1920      | VISIBLE   | 
+ 4 | FrameLayout                |                                | 0,0-1080,1920      | VISIBLE   | 
+ 5 | ActivityScreen$TopLayout   | top_layout                     | 0,0-1080,1920      | VISIBLE   | 
+ 6 | SurfaceView                | surfaceView                    | 0,656-1080,1263    | VISIBLE   | 
+ 6 | RelativeLayout             | systemWindowFittable           | 0,0-1080,1920      | VISIBLE   | 
+ 7 | SubView                    | subtitleView                   | 0,1390-1080,1577   | VISIBLE   | 
+ 8 | SubText                    |                                | 0,1390-1080,1542   | VISIBLE   | 
+ 7 | ScreenToolbar              | toolbar                        | 0,63-1080,210      | VISIBLE   | 
+ 8 | AppCompatImageButton       |                                | 0,63-147,210       | VISIBLE   | 
+ 8 | AppCompatTextView          |                                | 189,114-426,158    | VISIBLE   | 
+ 8 | ActionMenuView             |                                | 723,63-1080,210    | VISIBLE   | 
+ 7 | ActivityScreen$UILayout    | ui_layout                      | 0,210-1080,1794    | VISIBLE   | 
+ 8 | RecyclerView               | screen_shortcut_list           | 0,210-1080,359     | VISIBLE   | 
+ 7 | PlaybackController         | controller                     | 0,1542-1080,1794   | VISIBLE   | 
+ 8 | LinearLayout               | progressPanel                  | 0,1542-1080,1673   | VISIBLE   | 
+ 8 | RelativeLayout             | subNaviBar                     | 0,1673-1080,1794   | VISIBLE   | 
+ 7 | TableLayout                | playback_speed_bar             | 592,1284-1069,1531 | VISIBLE   | 
+ 8 | LinearLayout               |                                | 592,1284-1069,1394 | VISIBLE   | 
+ 8 | TableRow                   |                                | 592,1394-1069,1531 | VISIBLE   | 
+ 0 | View                       | navigationBarBackground        | 0,1794-1080,1920   | VISIBLE   | 
+ 0 | View                       | statusBarBackground            | 0,0-1080,63        | VISIBLE   | 
+--- 24 nodes

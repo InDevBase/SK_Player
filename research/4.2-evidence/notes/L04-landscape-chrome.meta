@@ -1,0 +1,7 @@
+name: L04-landscape-chrome
+utc: 2026-12-12T09:00:12Z
+note: landscape, chrome up (same frame + scrim)
+focus: mCurrentFocus=Window{4e56c30 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 8c74e4c7ea809bddd750793d306965a1a6b09c04cdbd1112dd983d27aea61bc8
+dumpsys_sha256: f7f517c3e21bf1d5462a8a1d8b56e80fbb7b5a7cf4c0090c20c46e1415fe2bdf

@@ -1,0 +1,7 @@
+name: G01-brightness-hud
+utc: 2026-12-12T08:49:24Z
+note: left-side vertical drag up, HUD mid-drag
+focus: mCurrentFocus=Window{f7e95b5 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: ba336d603f0fcec399da61cc6fcbf27ea93a1135c63e74ebbd67102bb0b93ec8
+dumpsys_sha256: 1c273deb490f348dc9705f3ceb75de897171e3a17fc912c1b8ff9f7abd3c93ef

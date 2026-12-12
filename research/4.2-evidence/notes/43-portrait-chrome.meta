@@ -1,0 +1,7 @@
+name: 43-portrait-chrome
+utc: 2026-12-12T08:34:43Z
+note: chrome up, 20:00 clip
+focus: mCurrentFocus=Window{5f1b5a8 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 228d19bea85684a7491f61d733062fa4b96e3e054a6059bed2c6cac10bc11502
+dumpsys_sha256: 706d38e203d64c1215802f3cf03ec430edebf04ab35e9240096a425e9aac9610

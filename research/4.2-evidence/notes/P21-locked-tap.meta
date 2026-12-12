@@ -1,0 +1,7 @@
+name: P21-locked-tap
+utc: 2026-12-12T08:48:30Z
+note: tap while locked: unlock affordance only
+focus: mCurrentFocus=Window{33ac654 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: dad557abd532f9cf9aace0b3a1320523cdfb7519280da2facd8c5f9b5a651129
+dumpsys_sha256: 94e2d51f8e7c2584b7a7c3971335eab25f120ebbf8fe273b3823fda7b00810c9

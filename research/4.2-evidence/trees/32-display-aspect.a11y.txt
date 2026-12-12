@@ -1,0 +1,14 @@
+ 4 | FrameLayout        | action_bar_root              |                                    |                                    | [28,638][1052,1155]    | enabled
+ 5 | FrameLayout        | content                      |                                    |                                    | [28,638][1052,1155]    | enabled
+ 6 | LinearLayoutCompat | parentPanel                  |                                    |                                    | [28,638][1052,1155]    | enabled
+ 7 | LinearLayout       | topPanel                     |                                    |                                    | [28,638][1052,747]     | enabled
+ 8 | LinearLayout       | title_template               |                                    |                                    | [28,638][1052,747]     | enabled
+ 9 | TextView           | alertTitle                   | clip_5                             |                                    | [91,685][989,747]      | enabled
+ 7 | FrameLayout        | customPanel                  |                                    |                                    | [28,747][1052,1007]    | enabled
+ 8 | FrameLayout        | custom                       |                                    |                                    | [28,747][1052,1007]    | enabled
+10 | TextView           |                              | Do you wish to resume from where y |                                    | [60,779][1020,891]     | enabled
+10 | CheckBox           | use_by_default               | Use by default                     |                                    | [60,923][391,1007]     | clickable,focusable,enabled
+ 7 | ScrollView         | buttonPanel                  |                                    |                                    | [28,1007][1052,1155]   | focusable,enabled
+ 9 | Button             | button2                      | START OVER                         |                                    | [536,1018][812,1144]   | clickable,focusable,enabled
+ 9 | Button             | button1                      | RESUME                             |                                    | [812,1018][1020,1144]  | clickable,focusable,enabled
+--- 13 nodes listed

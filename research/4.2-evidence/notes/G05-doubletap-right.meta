@@ -1,0 +1,7 @@
+name: G05-doubletap-right
+utc: 2026-12-12T08:50:00Z
+note: double tap on the right third
+focus: mCurrentFocus=Window{f7e95b5 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 7d813df2dcd500d5f685f85bba66d10f1ee4b682263476300252bdfe321c0414
+dumpsys_sha256: 413fe74190b760a119179d72287d9d21402613d4c497d15246b01724aed066b5

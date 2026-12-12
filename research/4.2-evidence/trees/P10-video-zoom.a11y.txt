@@ -1,0 +1,15 @@
+ 4 | FrameLayout        | action_bar_root              |                                    |                                    | [28,538][1052,1319]    | enabled
+ 5 | FrameLayout        | content                      |                                    |                                    | [28,538][1052,1319]    | enabled
+ 6 | LinearLayoutCompat | parentPanel                  |                                    |                                    | [28,538][1052,1319]    | enabled
+ 7 | LinearLayout       | topPanel                     |                                    |                                    | [28,538][1052,668]     | enabled
+ 8 | LinearLayout       | title_template               |                                    |                                    | [28,538][1052,647]     | enabled
+ 9 | TextView           | alertTitle                   | Video zoom                         |                                    | [91,585][989,647]      | enabled
+ 8 | View               | titleDividerNoCustom         |                                    |                                    | [28,647][1052,668]     | enabled
+ 7 | FrameLayout        | contentPanel                 |                                    |                                    | [28,668][1052,1319]    | enabled
+ 8 | ListView           | select_dialog_listview       |                                    |                                    | [28,668][1052,1319]    | focusable,enabled
+ 9 | CheckedTextView    | text1                        | Fit to screen                      |                                    | [28,668][1052,794]     | checked,enabled
+ 9 | CheckedTextView    | text1                        | Stretch                            |                                    | [28,794][1052,920]     | enabled
+ 9 | CheckedTextView    | text1                        | Crop                               |                                    | [28,920][1052,1046]    | enabled
+ 9 | CheckedTextView    | text1                        | 100%                               |                                    | [28,1046][1052,1172]   | enabled
+ 9 | CheckedTextView    | text1                        | Custom                             |                                    | [28,1172][1052,1298]   | enabled
+--- 14 nodes listed

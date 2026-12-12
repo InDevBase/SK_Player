@@ -1,0 +1,152 @@
+[
+  {
+    "name": "phone frame is 411 x 891",
+    "ok": true,
+    "detail": "[411,891]"
+  },
+  {
+    "name": "top band is 56 dp",
+    "ok": true,
+    "detail": "56"
+  },
+  {
+    "name": "bottom band is 96 dp",
+    "ok": true,
+    "detail": "96"
+  },
+  {
+    "name": "seek row is 50 dp",
+    "ok": true,
+    "detail": "50"
+  },
+  {
+    "name": "transport row is 46 dp",
+    "ok": true,
+    "detail": "46"
+  },
+  {
+    "name": "transport slot is 56 x 46 dp",
+    "ok": true,
+    "detail": "[56,46]"
+  },
+  {
+    "name": "drawer is 196 dp wide",
+    "ok": true,
+    "detail": "196"
+  },
+  {
+    "name": "library lists 4 folders",
+    "ok": true,
+    "detail": "4"
+  },
+  {
+    "name": "folder lists 6 files",
+    "ok": true,
+    "detail": "6"
+  },
+  {
+    "name": "tapping a file opens the player",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "chrome is visible on open",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "chrome still up at 1.2 s",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "chrome hidden by 2.4 s while playing",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "one tap shows the chrome again",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "chrome stays up while paused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "horizontal drag seeks 60 s per full width",
+    "ok": true,
+    "detail": "Δ=43.8s expected≈43.8s"
+  },
+  {
+    "name": "left-third drag raises brightness",
+    "ok": true,
+    "detail": "bri=0.72"
+  },
+  {
+    "name": "right-third drag raises volume",
+    "ok": true,
+    "detail": "vol=0.55"
+  },
+  {
+    "name": "centre-third drag is inert",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "drawer shows 5 sections (D-06/D-07)",
+    "ok": true,
+    "detail": "5"
+  },
+  {
+    "name": "drawer has the footer rows",
+    "ok": true,
+    "detail": "Playback settings,About"
+  },
+  {
+    "name": "Play section has 6 rows",
+    "ok": true,
+    "detail": "6"
+  },
+  {
+    "name": "Speed opens the percentage sheet",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "aspect list keeps 4 modes + numeric ratios",
+    "ok": true,
+    "detail": "14 rows"
+  },
+  {
+    "name": "lock hides the chrome",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "lock shows the unlock chip",
+    "ok": true,
+    "detail": "opacity=0.996114"
+  },
+  {
+    "name": "unlock restores the chrome",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "landscape frame is 731 x 411 dp",
+    "ok": true,
+    "detail": "[731,411]"
+  },
+  {
+    "name": "landscape adds the aspect/orientation chips",
+    "ok": true,
+    "detail": "flex"
+  },
+  {
+    "name": "no uncaught page errors",
+    "ok": true,
+    "detail": "0"
+  }
+]

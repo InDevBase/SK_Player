@@ -1,0 +1,7 @@
+name: G07-chrome-after-gestures
+utc: 2026-12-12T08:50:13Z
+note: chrome state after the gesture sequence
+focus: mCurrentFocus=Window{f7e95b5 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: ee2a7eadfcebd0be63bdbe65b046b8c4847146cacba42a97ff69f13e398a13b8
+dumpsys_sha256: 6170bb5dd60fd7673a995168d175be9e5ba3eae144350388f864ff3ca90e8809

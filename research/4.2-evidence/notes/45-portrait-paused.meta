@@ -1,0 +1,7 @@
+name: 45-portrait-paused
+utc: 2026-12-12T08:38:51Z
+note: paused via playpause, 6s later
+focus: mCurrentFocus=Window{6c1d77b u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: bfa9afe2f2cf737475b4396d94f49498d3b68e2734734eafcf397680eb47b677
+dumpsys_sha256: 7135485d5a2d8d757e5a1e2114d3cdc0bca2503ae5ae9b3638c2979639eee6e1

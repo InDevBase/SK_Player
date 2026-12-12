@@ -1,0 +1,7 @@
+name: 25-menu-display
+utc: 2026-12-12T08:24:55Z
+note: overflow > Display
+focus: mCurrentFocus=Window{78223da u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 6c30bb8f4755ed8421a2663431e319e1fa19e43f90b3596d31ee6de58f566f29
+dumpsys_sha256: 88eedf1d496b85e5548736e36e0201eeb37424a36498668e45895db109a9887c

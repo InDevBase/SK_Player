@@ -1,0 +1,13 @@
+ 4 | FrameLayout        | action_bar_root              |                                    |                                    | [28,664][1052,1193]    | enabled
+ 5 | FrameLayout        | content                      |                                    |                                    | [28,664][1052,1193]    | enabled
+ 6 | LinearLayoutCompat | parentPanel                  |                                    |                                    | [28,664][1052,1193]    | enabled
+ 7 | LinearLayout       | topPanel                     |                                    |                                    | [28,664][1052,794]     | enabled
+ 8 | LinearLayout       | title_template               |                                    |                                    | [28,664][1052,773]     | enabled
+ 9 | TextView           | alertTitle                   | Select decoder                     |                                    | [91,711][989,773]      | enabled
+ 8 | View               | titleDividerNoCustom         |                                    |                                    | [28,773][1052,794]     | enabled
+ 7 | FrameLayout        | contentPanel                 |                                    |                                    | [28,794][1052,1193]    | enabled
+ 8 | ListView           | select_dialog_listview       |                                    |                                    | [28,794][1052,1193]    | focusable,enabled
+ 9 | CheckedTextView    | text1                        | HW decoder                         |                                    | [28,794][1052,920]     | checked,enabled
+ 9 | CheckedTextView    | text1                        | HW+ decoder                        |                                    | [28,920][1052,1046]    | enabled
+ 9 | CheckedTextView    | text1                        | SW decoder                         |                                    | [28,1046][1052,1172]   | enabled
+--- 12 nodes listed

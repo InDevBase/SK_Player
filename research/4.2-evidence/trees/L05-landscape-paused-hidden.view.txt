@@ -1,0 +1,13 @@
+ 0 | LinearLayout               |                                | 0,0-1920,1080      | VISIBLE   | 
+ 1 | FrameLayout                |                                | 0,0-1920,1080      | VISIBLE   | 
+ 2 | FitWindowsFrameLayout      | action_bar_root                | 0,0-1920,1080      | VISIBLE   | 
+ 3 | ContentFrameLayout         | content                        | 0,0-1920,1080      | VISIBLE   | 
+ 4 | FrameLayout                |                                | 0,0-1920,1080      | VISIBLE   | 
+ 5 | ActivityScreen$TopLayout   | top_layout                     | 0,0-1920,1080      | VISIBLE   | 
+ 6 | SurfaceView                | surfaceView                    | 0,0-1920,1080      | VISIBLE   | 
+ 6 | RelativeLayout             | systemWindowFittable           | 0,0-1920,1080      | VISIBLE   | 
+ 7 | SubView                    | subtitleView                   | 0,926-1920,1080    | VISIBLE   | 
+ 8 | SubText                    |                                | 0,926-1920,1059    | VISIBLE   | 
+ 9 | qkm                        |                                | 94,926-1826,1059   | VISIBLE   | 
+ 7 | ActivityScreen$UILayout    | ui_layout                      | 0,0-1920,1080      | VISIBLE   | 
+--- 12 nodes

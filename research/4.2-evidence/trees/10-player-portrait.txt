@@ -1,0 +1,7 @@
+ 3 | FrameLayout        | immersive_cling_chevron      |                                    |                                    | [440,0][640,137]       | enabled
+ 4 | ImageView          | immersive_cling_back_bg_ligh |                                    |                                    | [440,0][640,137]       | enabled
+ 4 | ImageView          | immersive_cling_back_bg      |                                    |                                    | [440,0][640,137]       | enabled
+ 3 | TextView           | immersive_cling_title        | Viewing full screen                |                                    | [0,137][1080,327]      | enabled
+ 3 | TextView           | immersive_cling_description  | To exit, swipe down from the top.  |                                    | [0,327][1080,417]      | enabled
+ 3 | Button             | ok                           | GOT IT                             |                                    | [744,464][975,590]     | clickable,focusable,enabled
+--- 6 nodes listed

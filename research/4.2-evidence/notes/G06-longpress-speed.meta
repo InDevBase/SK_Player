@@ -1,0 +1,7 @@
+name: G06-longpress-speed
+utc: 2026-12-12T08:50:06Z
+note: long press held, temporary speed HUD
+focus: mCurrentFocus=Window{f7e95b5 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: c2fa3c3a0a4f87510c90a13274dc0a5b4e44a663df21faacbdddf1bf23fab064
+dumpsys_sha256: b0b328217f20b381784b615a54804e97420d18668926244a32ce2151f7e0e2e7

@@ -1,0 +1,294 @@
+ 0 | LinearLayout               |                                | 0,0-1080,1794      | VISIBLE   | 
+ 1 | ViewStub                   | action_mode_bar_stub           | 0,0-0,0            | ZERO-SIZE | 
+ 1 | FrameLayout                |                                | 0,63-1080,1794     | VISIBLE   | 
+ 2 | FitWindowsFrameLayout      | action_bar_root                | 0,63-1080,1794     | VISIBLE   | 
+ 3 | ContentFrameLayout         | content                        | 0,63-1080,1794     | VISIBLE   | 
+ 4 | DrawerLayout               | drawer_layout                  | 0,63-1080,1794     | VISIBLE   | 
+ 5 | MXFrameLayout              | anchor_media_list              | 0,63-1080,1794     | VISIBLE   | 
+ 6 | MXLinearLayout             | toolbar_activity_layout        | 0,63-1080,1794     | VISIBLE   | 
+ 7 | Toolbar                    | toolbar                        | 0,63-1080,210      | VISIBLE   | 
+ 8 | AppCompatTextView          | tv_title                       | 189,63-475,210     | VISIBLE   | 
+ 8 | AppCompatImageButton       |                                | 0,63-147,210       | VISIBLE   | 
+ 8 | ActionMenuView             |                                | 597,63-1080,210    | VISIBLE   | 
+ 9 | ActionMenuItemView         | play_last                      | 597,73-723,199     | VISIBLE   | 
+ 9 | ActionMenuItemView         | search                         | 723,73-849,199     | VISIBLE   | 
+ 9 | ActionMenuItemView         | options_menu                   | 849,73-975,199     | VISIBLE   | 
+ 9 | zg                         |                                | 975,73-1080,199    | VISIBLE   | 
+ 7 | MXFrameLayout              |                                | 0,210-1080,1794    | VISIBLE   | 
+ 8 | ActivityList$SwipeRefreshe | swipeRefresher                 | 0,210-1080,1794    | VISIBLE   | 
+ 9 | MXLinearLayout             | topLayout                      | 0,210-1080,1794    | VISIBLE   | 
+10 | MXRelativeLayout           |                                | 0,210-1080,1794    | VISIBLE   | 
+11 | MXFrameLayout              | list                           | 0,210-1080,1794    | VISIBLE   | 
+12 | MXRelativeLayout           | root_layout                    | 0,210-1080,1794    | VISIBLE   | 
+13 | View                       | toolbar_split_line             | 0,210-1080,213     | INVISIBLE | 
+13 | RecyclerViewEmptySupport   | recycler_view                  | 0,210-1080,1794    | VISIBLE   | 
+14 | MediaListItemLayout        | list_item                      | 0,210-1080,415     | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_top_container   | 0,210-0,210        | ZERO-SIZE | 
+15 | CheckableConstraintLayout  | origin_ui_container            | 0,210-1080,415     | VISIBLE*  | 
+16 | MXCardView                 | card                           | 37,231-301,394     | VISIBLE*  | 
+17 | MXRelativeLayout           | icon_frame                     | 43,239-295,386     | VISIBLE*  | 
+18 | AppCompatImageView         | thumb                          | 43,239-295,386     | VISIBLE*  | 
+18 | AppCompatImageView         | icon                           | 43,239-43,239      | ZERO-SIZE | 
+18 | AppCompatTextView          | new_title                      | 54,250-133,281     | VISIBLE*  | 
+18 | AppCompatImageView         | iv_favourite                   | 43,239-43,239      | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_selected                    | 222,250-285,313    | INVISIBLE | 
+18 | AppCompatTextView          | subtitle                       | 43,239-43,239      | ZERO-SIZE | 
+18 | AppCompatTextView          | duration                       | 184,344-284,375    | VISIBLE*  | 
+16 | MXRelativeLayout           |                                | 322,261-1080,364   | VISIBLE*  | 
+17 | AppCompatTextView          | title                          | 322,261-975,305    | VISIBLE*  | 
+17 | AppCompatTextView          | tv_last_played                 | 322,261-322,261    | ZERO-SIZE | 
+17 | MXRelativeLayout           | rl_info                        | 322,311-975,311    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_folder_type                 | 322,311-322,311    | ZERO-SIZE | 
+18 | AppCompatTextView          | info                           | 322,311-322,311    | ZERO-SIZE | 
+17 | FlexboxLayout              | file_info                      | 322,323-975,364    | VISIBLE*  | 
+18 | AppCompatTextView          | tag                            | 322,328-397,359    | VISIBLE*  | 
+17 | AppCompatImageView         | more                           | 975,262-1080,362   | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_bottom_containe | 0,210-0,210        | ZERO-SIZE | 
+14 | MediaListItemLayout        | list_item                      | 0,415-1080,620     | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_top_container   | 0,415-0,415        | ZERO-SIZE | 
+15 | CheckableConstraintLayout  | origin_ui_container            | 0,415-1080,620     | VISIBLE*  | 
+16 | MXCardView                 | card                           | 37,436-301,599     | VISIBLE*  | 
+17 | MXRelativeLayout           | icon_frame                     | 43,444-295,591     | VISIBLE*  | 
+18 | AppCompatImageView         | thumb                          | 43,444-295,591     | VISIBLE*  | 
+18 | AppCompatImageView         | icon                           | 43,444-43,444      | ZERO-SIZE | 
+18 | AppCompatTextView          | new_title                      | 43,444-43,444      | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_favourite                   | 43,444-43,444      | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_selected                    | 222,455-285,518    | INVISIBLE | 
+18 | AppCompatTextView          | subtitle                       | 43,444-43,444      | ZERO-SIZE | 
+18 | AppCompatTextView          | duration                       | 189,549-284,580    | VISIBLE*  | 
+16 | MXRelativeLayout           |                                | 322,466-1080,569   | VISIBLE*  | 
+17 | AppCompatTextView          | title                          | 322,466-975,510    | VISIBLE*  | 
+17 | AppCompatTextView          | tv_last_played                 | 322,466-322,466    | ZERO-SIZE | 
+17 | MXRelativeLayout           | rl_info                        | 322,516-975,516    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_folder_type                 | 322,516-322,516    | ZERO-SIZE | 
+18 | AppCompatTextView          | info                           | 322,516-322,516    | ZERO-SIZE | 
+17 | FlexboxLayout              | file_info                      | 322,528-975,569    | VISIBLE*  | 
+18 | AppCompatTextView          | tag                            | 322,533-397,564    | VISIBLE*  | 
+17 | AppCompatImageView         | more                           | 975,467-1080,567   | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_bottom_containe | 0,415-0,415        | ZERO-SIZE | 
+14 | MediaListItemLayout        | list_item                      | 0,620-1080,825     | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_top_container   | 0,620-0,620        | ZERO-SIZE | 
+15 | CheckableConstraintLayout  | origin_ui_container            | 0,620-1080,825     | VISIBLE*  | 
+16 | MXCardView                 | card                           | 37,641-301,804     | VISIBLE*  | 
+17 | MXRelativeLayout           | icon_frame                     | 43,649-295,796     | VISIBLE*  | 
+18 | AppCompatImageView         | thumb                          | 43,649-295,796     | VISIBLE*  | 
+18 | AppCompatImageView         | icon                           | 43,649-43,649      | ZERO-SIZE | 
+18 | AppCompatTextView          | new_title                      | 43,649-43,649      | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_favourite                   | 43,649-43,649      | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_selected                    | 222,660-285,723    | INVISIBLE | 
+18 | AppCompatTextView          | subtitle                       | 43,649-43,649      | ZERO-SIZE | 
+18 | AppCompatTextView          | duration                       | 184,754-284,785    | VISIBLE*  | 
+16 | MXRelativeLayout           |                                | 322,673-1080,773   | VISIBLE*  | 
+17 | AppCompatTextView          | title                          | 322,673-975,717    | VISIBLE*  | 
+17 | AppCompatTextView          | tv_last_played                 | 322,673-322,673    | ZERO-SIZE | 
+17 | MXRelativeLayout           | rl_info                        | 322,723-975,723    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_folder_type                 | 322,723-322,723    | ZERO-SIZE | 
+18 | AppCompatTextView          | info                           | 322,723-322,723    | ZERO-SIZE | 
+17 | FlexboxLayout              | file_info                      | 322,735-975,735    | ZERO-SIZE | 
+17 | AppCompatImageView         | more                           | 975,673-1080,773   | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_bottom_containe | 0,620-0,620        | ZERO-SIZE | 
+14 | MediaListItemLayout        | list_item                      | 0,825-1080,1030    | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_top_container   | 0,825-0,825        | ZERO-SIZE | 
+15 | CheckableConstraintLayout  | origin_ui_container            | 0,825-1080,1030    | VISIBLE*  | 
+16 | MXCardView                 | card                           | 37,846-301,1009    | VISIBLE*  | 
+17 | MXRelativeLayout           | icon_frame                     | 43,854-295,1001    | VISIBLE*  | 
+18 | AppCompatImageView         | thumb                          | 43,854-295,1001    | VISIBLE*  | 
+18 | AppCompatImageView         | icon                           | 43,854-43,854      | ZERO-SIZE | 
+18 | AppCompatTextView          | new_title                      | 43,854-43,854      | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_favourite                   | 43,854-43,854      | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_selected                    | 222,865-285,928    | INVISIBLE | 
+18 | AppCompatTextView          | subtitle                       | 43,854-43,854      | ZERO-SIZE | 
+18 | AppCompatTextView          | duration                       | 184,959-284,990    | VISIBLE*  | 
+16 | MXRelativeLayout           |                                | 322,878-1080,978   | VISIBLE*  | 
+17 | AppCompatTextView          | title                          | 322,878-975,922    | VISIBLE*  | 
+17 | AppCompatTextView          | tv_last_played                 | 322,878-322,878    | ZERO-SIZE | 
+17 | MXRelativeLayout           | rl_info                        | 322,928-975,928    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_folder_type                 | 322,928-322,928    | ZERO-SIZE | 
+18 | AppCompatTextView          | info                           | 322,928-322,928    | ZERO-SIZE | 
+17 | FlexboxLayout              | file_info                      | 322,940-975,940    | ZERO-SIZE | 
+17 | AppCompatImageView         | more                           | 975,878-1080,978   | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_bottom_containe | 0,825-0,825        | ZERO-SIZE | 
+14 | MediaListItemLayout        | list_item                      | 0,1030-1080,1235   | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_top_container   | 0,1030-0,1030      | ZERO-SIZE | 
+15 | CheckableConstraintLayout  | origin_ui_container            | 0,1030-1080,1235   | VISIBLE*  | 
+16 | MXCardView                 | card                           | 37,1051-301,1214   | VISIBLE*  | 
+17 | MXRelativeLayout           | icon_frame                     | 43,1059-295,1206   | VISIBLE*  | 
+18 | AppCompatImageView         | thumb                          | 43,1059-295,1206   | VISIBLE*  | 
+18 | AppCompatImageView         | icon                           | 43,1059-43,1059    | ZERO-SIZE | 
+18 | AppCompatTextView          | new_title                      | 43,1059-43,1059    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_favourite                   | 43,1059-43,1059    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_selected                    | 222,1070-285,1133  | INVISIBLE | 
+18 | AppCompatTextView          | subtitle                       | 43,1059-43,1059    | ZERO-SIZE | 
+18 | AppCompatTextView          | duration                       | 186,1164-284,1195  | VISIBLE*  | 
+16 | MXRelativeLayout           |                                | 322,1083-1080,1183 | VISIBLE*  | 
+17 | AppCompatTextView          | title                          | 322,1083-975,1127  | VISIBLE*  | 
+17 | AppCompatTextView          | tv_last_played                 | 322,1083-322,1083  | ZERO-SIZE | 
+17 | MXRelativeLayout           | rl_info                        | 322,1133-975,1133  | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_folder_type                 | 322,1133-322,1133  | ZERO-SIZE | 
+18 | AppCompatTextView          | info                           | 322,1133-322,1133  | ZERO-SIZE | 
+17 | FlexboxLayout              | file_info                      | 322,1145-975,1145  | ZERO-SIZE | 
+17 | AppCompatImageView         | more                           | 975,1083-1080,1183 | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_bottom_containe | 0,1030-0,1030      | ZERO-SIZE | 
+14 | MediaListItemLayout        | list_item                      | 0,1235-1080,1440   | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_top_container   | 0,1235-0,1235      | ZERO-SIZE | 
+15 | CheckableConstraintLayout  | origin_ui_container            | 0,1235-1080,1440   | VISIBLE*  | 
+16 | MXCardView                 | card                           | 37,1256-301,1419   | VISIBLE*  | 
+17 | MXRelativeLayout           | icon_frame                     | 43,1264-295,1411   | VISIBLE*  | 
+18 | AppCompatImageView         | thumb                          | 43,1264-295,1411   | VISIBLE*  | 
+18 | AppCompatImageView         | icon                           | 43,1264-43,1264    | ZERO-SIZE | 
+18 | AppCompatTextView          | new_title                      | 43,1264-43,1264    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_favourite                   | 43,1264-43,1264    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_selected                    | 222,1275-285,1338  | INVISIBLE | 
+18 | AppCompatTextView          | subtitle                       | 43,1264-43,1264    | ZERO-SIZE | 
+18 | AppCompatTextView          | duration                       | 190,1369-284,1400  | VISIBLE*  | 
+16 | MXRelativeLayout           |                                | 322,1288-1080,1388 | VISIBLE*  | 
+17 | AppCompatTextView          | title                          | 322,1288-975,1332  | VISIBLE*  | 
+17 | AppCompatTextView          | tv_last_played                 | 322,1288-322,1288  | ZERO-SIZE | 
+17 | MXRelativeLayout           | rl_info                        | 322,1338-975,1338  | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_folder_type                 | 322,1338-322,1338  | ZERO-SIZE | 
+18 | AppCompatTextView          | info                           | 322,1338-322,1338  | ZERO-SIZE | 
+17 | FlexboxLayout              | file_info                      | 322,1350-975,1350  | ZERO-SIZE | 
+17 | AppCompatImageView         | more                           | 975,1288-1080,1388 | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_bottom_containe | 0,1235-0,1235      | ZERO-SIZE | 
+14 | MediaListItemLayout        | list_item                      | 0,1440-1080,1645   | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_top_container   | 0,1440-0,1440      | ZERO-SIZE | 
+15 | CheckableConstraintLayout  | origin_ui_container            | 0,1440-1080,1645   | VISIBLE*  | 
+16 | MXCardView                 | card                           | 37,1461-301,1624   | VISIBLE*  | 
+17 | MXRelativeLayout           | icon_frame                     | 43,1469-295,1616   | VISIBLE*  | 
+18 | AppCompatImageView         | thumb                          | 43,1469-295,1616   | VISIBLE*  | 
+18 | AppCompatImageView         | icon                           | 43,1469-43,1469    | ZERO-SIZE | 
+18 | AppCompatTextView          | new_title                      | 43,1469-43,1469    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_favourite                   | 43,1469-43,1469    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_selected                    | 222,1480-285,1543  | INVISIBLE | 
+18 | AppCompatTextView          | subtitle                       | 43,1469-43,1469    | ZERO-SIZE | 
+18 | AppCompatTextView          | duration                       | 186,1574-284,1605  | VISIBLE*  | 
+16 | MXRelativeLayout           |                                | 322,1493-1080,1593 | VISIBLE*  | 
+17 | AppCompatTextView          | title                          | 322,1493-975,1537  | VISIBLE*  | 
+17 | AppCompatTextView          | tv_last_played                 | 322,1493-322,1493  | ZERO-SIZE | 
+17 | MXRelativeLayout           | rl_info                        | 322,1543-975,1543  | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_folder_type                 | 322,1543-322,1543  | ZERO-SIZE | 
+18 | AppCompatTextView          | info                           | 322,1543-322,1543  | ZERO-SIZE | 
+17 | FlexboxLayout              | file_info                      | 322,1555-975,1555  | ZERO-SIZE | 
+17 | AppCompatImageView         | more                           | 975,1493-1080,1593 | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_bottom_containe | 0,1440-0,1440      | ZERO-SIZE | 
+14 | MediaListItemLayout        | list_item                      | 0,1645-1080,1850   | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_top_container   | 0,1645-0,1645      | ZERO-SIZE | 
+15 | CheckableConstraintLayout  | origin_ui_container            | 0,1645-1080,1850   | VISIBLE*  | 
+16 | MXCardView                 | card                           | 37,1666-301,1829   | VISIBLE*  | 
+17 | MXRelativeLayout           | icon_frame                     | 43,1674-295,1821   | VISIBLE*  | 
+18 | AppCompatImageView         | thumb                          | 43,1674-295,1821   | VISIBLE*  | 
+18 | AppCompatImageView         | icon                           | 43,1674-43,1674    | ZERO-SIZE | 
+18 | AppCompatTextView          | new_title                      | 43,1674-43,1674    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_favourite                   | 43,1674-43,1674    | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_selected                    | 222,1685-285,1748  | INVISIBLE | 
+18 | AppCompatTextView          | subtitle                       | 43,1674-43,1674    | ZERO-SIZE | 
+18 | AppCompatTextView          | duration                       | 189,1779-284,1810  | VISIBLE*  | 
+16 | MXRelativeLayout           |                                | 322,1698-1080,1798 | VISIBLE*  | 
+17 | AppCompatTextView          | title                          | 322,1698-975,1742  | VISIBLE*  | 
+17 | AppCompatTextView          | tv_last_played                 | 322,1698-322,1698  | ZERO-SIZE | 
+17 | MXRelativeLayout           | rl_info                        | 322,1748-975,1748  | ZERO-SIZE | 
+18 | AppCompatImageView         | iv_folder_type                 | 322,1748-322,1748  | ZERO-SIZE | 
+18 | AppCompatTextView          | info                           | 322,1748-322,1748  | ZERO-SIZE | 
+17 | FlexboxLayout              | file_info                      | 322,1760-975,1760  | ZERO-SIZE | 
+17 | AppCompatImageView         | more                           | 975,1698-1080,1798 | VISIBLE*  | 
+15 | MXRelativeLayout           | native_ad_flow_bottom_containe | 0,1645-0,1645      | ZERO-SIZE | 
+13 | FastScroller               | fastscroll                     | 1027,210-1080,1794 | INVISIBLE | 
+14 | View                       |                                | 1059,210-1080,341  | VISIBLE*  | 
+13 | MXRelativeLayout           | rl_empty                       | 0,210-1080,1794    | GONE      | 
+14 | AppCompatTextView          | empty                          | 0,210-0,210        | ZERO-SIZE | 
+14 | MXFrameLayout              | assist_view_container          | 0,210-0,210        | ZERO-SIZE | 
+14 | ViewStub                   | vs_permission                  | 0,210-0,210        | ZERO-SIZE | 
+14 | ViewStub                   | blankTabMastHeadAdStub         | 0,210-0,210        | ZERO-SIZE | 
+13 | View                       | view_fab_history_mask          | 0,210-0,210        | ZERO-SIZE | 
+13 | VideoSpotlightView         | video_spotlight_view           | 0,210-0,210        | ZERO-SIZE | 
+14 | MXFrameLayout              |                                | 0,210-0,210        | ZERO-SIZE | 
+15 | MXCardView                 | spotlight_card                 | 0,210-0,210        | ZERO-SIZE | 
+16 | MXFrameLayout              | spotlight_player_container     | 0,210-0,210        | ZERO-SIZE | 
+17 | TextureView                | spotlight_player_view          | 0,210-0,210        | ZERO-SIZE | 
+17 | AppCompatImageView         | spotlight_thumbnail            | 0,210-0,210        | ZERO-SIZE | 
+17 | AppCompatImageView         | spotlight_tag                  | 0,210-0,210        | ZERO-SIZE | 
+17 | ProgressBar                | spotlight_progress             | 0,210-0,210        | ZERO-SIZE | 
+15 | AppCompatImageView         | spotlight_close                | 0,210-0,210        | ZERO-SIZE | 
+13 | MXCardView                 | cv_fab_history                 | 0,210-0,210        | ZERO-SIZE | 
+14 | MXConstraintLayout         | fab_history_layout             | 0,210-0,210        | ZERO-SIZE | 
+15 | MXRecyclerView             | fab_recycler_view              | 0,210-0,210        | ZERO-SIZE | 
+15 | AppCompatTextView          | tv_all                         | 0,210-0,210        | ZERO-SIZE | 
+13 | ColoredButton              | play_last                      | 0,210-0,210        | ZERO-SIZE | 
+13 | ViewStub                   | ad_free_view_viewstub          | 0,210-0,210        | ZERO-SIZE | 
+13 | ViewStub                   | scratch_card_floating_view_vie | 0,210-0,210        | ZERO-SIZE | 
+13 | ViewStub                   | fab_normal_viewstub            | 0,210-0,210        | ZERO-SIZE | 
+13 | ViewStub                   | fab_live_viewstub              | 0,210-0,210        | ZERO-SIZE | 
+11 | MXRelativeLayout           | rl_status                      | 0,210-0,210        | ZERO-SIZE | 
+12 | AppCompatImageView         | image                          | 0,210-0,210        | ZERO-SIZE | 
+12 | AppCompatTextView          | tv_status                      | 0,210-0,210        | ZERO-SIZE | 
+ 9 | cp3                        |                                | 488,105-592,210    | GONE      | 
+ 8 | MXFrameLayout              | online_container               | 0,210-1080,1794    | VISIBLE   | 
+ 8 | MXFrameLayout              | gold_container                 | 0,210-0,210        | ZERO-SIZE | 
+ 8 | MXFrameLayout              | live_container                 | 0,210-0,210        | ZERO-SIZE | 
+ 8 | MXFrameLayout              | music_container                | 0,210-0,210        | ZERO-SIZE | 
+ 8 | MXFrameLayout              | mxtube_container               | 0,210-0,210        | ZERO-SIZE | 
+ 8 | ViewStub                   | pop_update                     | 0,210-0,210        | ZERO-SIZE | 
+ 8 | View                       | bottomTabDivider               | 0,1770-1080,1794   | VISIBLE   | 
+ 8 | ViewStub                   | watch_win_view                 | 0,210-0,210        | ZERO-SIZE | 
+ 7 | MXFrameLayout              | online_middle_stub_layout      | 0,1794-1080,1794   | ZERO-SIZE | 
+ 8 | MXFrameLayout              | gaana_ui_container             | 0,1794-1080,1794   | ZERO-SIZE | 
+ 7 | MXFrameLayout              | cast_mini_controller           | 0,1794-1080,1794   | ZERO-SIZE | 
+ 7 | UserInfoCaptureView        | view_user_info_capture         | 0,63-0,63          | ZERO-SIZE | 
+ 8 | MXConstraintLayout         |                                | 0,63-0,63          | ZERO-SIZE | 
+ 9 | View                       | view_background                | 0,63-0,63          | ZERO-SIZE | 
+ 9 | AppCompatTextView          | tv_chose                       | 0,63-0,63          | ZERO-SIZE | 
+ 9 | AppCompatTextView          | tv_step                        | 0,63-0,63          | ZERO-SIZE | 
+ 9 | MXLinearLayout             | gender_male                    | 0,63-0,63          | ZERO-SIZE | 
+10 | AppCompatImageView         |                                | 0,63-0,63          | ZERO-SIZE | 
+10 | AppCompatTextView          |                                | 0,63-0,63          | ZERO-SIZE | 
+ 9 | MXLinearLayout             | gender_female                  | 0,63-0,63          | ZERO-SIZE | 
+10 | AppCompatImageView         |                                | 0,63-0,63          | ZERO-SIZE | 
+10 | AppCompatTextView          |                                | 0,63-0,63          | ZERO-SIZE | 
+ 9 | MXLinearLayout             | gender_other                   | 0,63-0,63          | ZERO-SIZE | 
+10 | AppCompatImageView         |                                | 0,63-0,63          | ZERO-SIZE | 
+10 | AppCompatTextView          |                                | 0,63-0,63          | ZERO-SIZE | 
+ 9 | Group                      | group_gender                   | 0,63-0,63          | ZERO-SIZE | 
+ 9 | RecyclerView               | rec_age_choose                 | 0,63-0,63          | ZERO-SIZE | 
+ 9 | AppCompatTextView          | tv_terms_privacy               | 0,63-0,63          | ZERO-SIZE | 
+ 7 | ViewStub                   | move_dialog                    | 0,63-0,63          | ZERO-SIZE | 
+ 7 | MXFrameLayout              | nudge_sticky_container         | 0,1794-1080,1794   | ZERO-SIZE | 
+ 7 | MXLinearLayout             | online_bottom_layout           | 0,63-0,63          | ZERO-SIZE | 
+ 6 | ViewStub                   | view_stub_fab_toolbar_mask     | 0,63-0,63          | ZERO-SIZE | 
+ 5 | NavigationView             | navigation                     | -915,63-0,1794     | INVISIBLE | 
+ 6 | NavigationMenuView         | design_navigation_view         | -915,63-0,1794     | VISIBLE*  | 
+ 7 | MXLinearLayout             | navigation_header_container    | -915,63-0,84       | VISIBLE*  | 
+ 6 | TVNavigationDrawerContentL |                                | -915,63-0,1794     | VISIBLE*  | 
+ 7 | MXConstraintLayout         |                                | -915,63-0,1794     | VISIBLE*  | 
+ 8 | View                       | bg                             | -915,63-0,332      | VISIBLE*  | 
+ 8 | AppCompatImageView         |                                | -879,177--451,272  | VISIBLE*  | 
+ 8 | NestedScrollView           | profile_scroll_view            | -915,332-0,1794    | VISIBLE*  | 
+ 9 | MXConstraintLayout         |                                | -915,332--11,1220  | VISIBLE*  | 
+10 | AppCompatTextView          | tv_app_language                | -915,356--11,500   | VISIBLE*  | 
+10 | AppCompatTextView          | tv_app_theme                   | -915,500--11,644   | VISIBLE*  | 
+10 | MXLinearLayout             | ll_usb_storage                 | -915,332--915,332  | ZERO-SIZE | 
+11 | AppCompatTextView          | tv_usb_storage                 | -915,332--915,332  | ZERO-SIZE | 
+10 | MXRelativeLayout           | rl_local_music                 | -915,332--915,332  | ZERO-SIZE | 
+11 | AppCompatTextView          | tv_local_music                 | -915,332--915,332  | ZERO-SIZE | 
+10 | AppCompatTextView          | tv_whats_app_status            | -915,332--915,332  | ZERO-SIZE | 
+10 | MXLinearLayout             | ll_file_transfer               | -915,332--915,332  | ZERO-SIZE | 
+11 | AppCompatTextView          | tv_file_transfer               | -915,332--915,332  | ZERO-SIZE | 
+10 | MXLinearLayout             | ll_watch_history               | -915,332--915,332  | ZERO-SIZE | 
+11 | AppCompatTextView          | tv_watch_history               | -915,332--915,332  | ZERO-SIZE | 
+11 | AppCompatTextView          | tv_watch_history_new           | -915,332--915,332  | ZERO-SIZE | 
+10 | MXLinearLayout             | include_private_folder         | -915,332--915,332  | ZERO-SIZE | 
+11 | AppCompatTextView          | tv_private_folder              | -915,332--915,332  | ZERO-SIZE | 
+10 | AppCompatTextView          | tv_equalizer                   | -915,644--11,788   | VISIBLE*  | 
+10 | MXLinearLayout             | ll_video_playlist              | -915,332--915,332  | ZERO-SIZE | 
+11 | AppCompatTextView          | tv_video_playlist              | -915,332--915,332  | ZERO-SIZE | 
+10 | AppCompatTextView          | tv_openurl                     | -915,332--915,332  | ZERO-SIZE | 
+10 | MXLinearLayout             | ll_local_network               | -915,788--11,932   | VISIBLE*  | 
+11 | AppCompatTextView          | tv_local_network               | -915,788--484,932  | VISIBLE*  | 
+10 | AppCompatTextView          | tv_local_settings              | -915,932--11,1076  | VISIBLE*  | 
+10 | AppCompatTextView          | tv_legal                       | -915,332--915,332  | ZERO-SIZE | 
+10 | AppCompatImageView         |                                | -77,1045--11,1108  | VISIBLE*  | 
+10 | AppCompatTextView          | tv_help                        | -915,1076--11,1220 | VISIBLE*  | 
+10 | AppCompatImageView         |                                | -77,1117--11,1180  | VISIBLE*  | 
+ 3 | ViewStubCompat             | action_mode_bar_stub           | 0,63-0,63          | ZERO-SIZE | 
+ 0 | View                       | navigationBarBackground        | 0,1794-1080,1920   | VISIBLE   | 
+ 0 | View                       | statusBarBackground            | 0,0-1080,63        | VISIBLE   | 
+--- 293 nodes

@@ -1,0 +1,7 @@
+name: P10-video-zoom
+utc: 2026-12-12T08:46:42Z
+note: Display > Video zoom
+focus: mCurrentFocus=Window{4c6a1eb u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 1dcac0d06ded2d7d363fe1da9c3a0941a02063306c8bf336fc8a37d2bc1e42c7
+dumpsys_sha256: 2251d6d745919b7e6c64d4f8d8ca3ae1115d2fde0010e1f87fcea6d40971c92d

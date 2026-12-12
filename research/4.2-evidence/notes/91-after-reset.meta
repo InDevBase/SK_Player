@@ -1,0 +1,7 @@
+name: 91-after-reset
+utc: 2026-12-12T08:37:41Z
+note: state right after reset_player
+focus: mCurrentFocus=Window{694b114 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 2297872f47c283c21acff38ec86780ffbd639b44895ae4c1ad107aec3b63150c
+dumpsys_sha256: 7329a24b37343b13d64af733c577135f7978bbf12c3a23bbc9bd5b2714ed1535

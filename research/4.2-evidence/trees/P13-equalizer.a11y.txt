@@ -1,0 +1,48 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [49,353][1031,1503]    | enabled
+ 4 | FrameLayout        | container                    |                                    |                                    | [49,353][1031,1503]    | enabled
+ 5 | RelativeLayout     | audio_effects_root_layout    |                                    |                                    | [97,401][983,1455]     | enabled
+ 6 | TextView           | audio_effects_title          | Equalizer                          |                                    | [97,401][314,458]      | enabled
+ 6 | TextView           | audio_effects_switch_text    | Off                                |                                    | [813,401][870,452]     | enabled
+ 6 | FrameLayout        | audio_effects_switch         |                                    |                                    | [870,401][983,472]     | clickable,focusable,enabled
+ 8 | ImageView          | deactivated_track            |                                    |                                    | [894,401][983,448]     | enabled
+ 8 | FrameLayout        | thumb_container              |                                    |                                    | [903,408][935,440]     | enabled
+ 9 | ImageView          | deactivated_thumb            |                                    |                                    | [903,408][935,440]     | enabled
+ 6 | ScrollView         | audio_scroller               |                                    |                                    | [97,506][983,1455]     | focusable
+ 8 | View               | v_disable                    |                                    |                                    | [97,506][983,1455]     | clickable,focusable
+ 8 | RecyclerView       | audio_effects_equalizer_pres |                                    |                                    | [97,506][983,590]      | scrollable,focusable
+ 9 | CheckedTextView    | audio_equalizer_preset_name  | Custom                             |                                    | [97,506][310,590]      | clickable,focusable
+ 9 | CheckedTextView    | audio_equalizer_preset_name  | Normal                             |                                    | [332,506][534,590]     | clickable,focusable,checked
+ 9 | CheckedTextView    | audio_equalizer_preset_name  | Classical                          |                                    | [556,506][788,590]     | clickable,focusable
+ 9 | CheckedTextView    | audio_equalizer_preset_name  | Dance                              |                                    | [810,506][983,590]     | clickable,focusable
+ 8 | LinearLayout       | audio_effects_equalizer_pane |                                    |                                    | [97,638][983,1069]     | 
+10 | TextView           | tv_db                        | 3 dB                               |                                    | [153,638][218,674]     | 
+10 | FrameLayout        | vertical_seekbar             |                                    |                                    | [162,674][210,1033]    | 
+11 | SeekBar            | seek_bar                     |                                    |                                    | [162,674][210,1033]    | focusable
+10 | TextView           | tv_frequency                 | 60 Hz                              |                                    | [145,1033][227,1069]   | 
+10 | TextView           | tv_db                        | 0 dB                               |                                    | [330,638][396,674]     | 
+10 | FrameLayout        | vertical_seekbar             |                                    |                                    | [339,674][387,1033]    | 
+11 | SeekBar            | seek_bar                     |                                    |                                    | [339,674][387,1033]    | focusable
+10 | TextView           | tv_frequency                 | 230 Hz                             |                                    | [313,1033][413,1069]   | 
+10 | TextView           | tv_db                        | 0 dB                               |                                    | [507,638][573,674]     | 
+10 | FrameLayout        | vertical_seekbar             |                                    |                                    | [516,674][564,1033]    | 
+11 | SeekBar            | seek_bar                     |                                    |                                    | [516,674][564,1033]    | focusable
+10 | TextView           | tv_frequency                 | 910 Hz                             |                                    | [492,1033][587,1069]   | 
+10 | TextView           | tv_db                        | 0 dB                               |                                    | [684,638][750,674]     | 
+10 | FrameLayout        | vertical_seekbar             |                                    |                                    | [693,674][741,1033]    | 
+11 | SeekBar            | seek_bar                     |                                    |                                    | [693,674][741,1033]    | focusable
+10 | TextView           | tv_frequency                 | 3600 Hz                            |                                    | [657,1033][777,1069]   | 
+10 | TextView           | tv_db                        | 3 dB                               |                                    | [862,638][927,674]     | 
+10 | FrameLayout        | vertical_seekbar             |                                    |                                    | [870,674][918,1033]    | 
+11 | SeekBar            | seek_bar                     |                                    |                                    | [870,674][918,1033]    | focusable
+10 | TextView           | tv_frequency                 | 14000 Hz                           |                                    | [827,1033][962,1069]   | 
+ 8 | TextView           | audio_effects_reverb_title   | Reverb                             |                                    | [97,1123][240,1174]    | 
+ 8 | Spinner            | audio_effects_preset_reverb_ |                                    |                                    | [623,1101][911,1197]   | clickable,long-clickable,scrollable,focusable
+ 9 | CheckedTextView    | text1                        | None                               |                                    | [623,1101][757,1197]   | 
+ 8 | ImageView          | spinner_arrow                |                                    |                                    | [911,1113][983,1185]   | 
+ 8 | TextView           | audio_effects_bass_boost_tit | Bass Boost                         |                                    | [97,1234][300,1281]    | 
+ 8 | SeekBar            | audio_effects_bass_boost_see |                                    |                                    | [312,1207][887,1309]   | focusable
+ 8 | TextView           | audio_effects_bass_boost_per | 0%                                 |                                    | [899,1240][983,1276]   | 
+ 8 | TextView           | audio_effects_virualizer_tit | Virtualizer                        |                                    | [97,1381][283,1428]    | 
+ 8 | SeekBar            | audio_effects_virtualizer_se |                                    |                                    | [295,1353][887,1455]   | focusable
+ 8 | TextView           | audio_effects_virtualizer_se | 0%                                 |                                    | [899,1386][983,1422]   | 
+--- 47 nodes listed

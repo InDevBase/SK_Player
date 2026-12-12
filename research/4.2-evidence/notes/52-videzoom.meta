@@ -1,0 +1,7 @@
+name: 52-videzoom
+utc: 2026-12-12T08:39:35Z
+note: Display > Video zoom
+focus: mCurrentFocus=Window{ea69460 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: cc1b299075ee4e9f3b11c1f509bc9c60242ed6d99f8cd37112bc11f48bf12c72
+dumpsys_sha256: 830b7e81f29d36430bd7d53509e26fb71a45cc874c2bb1c2ca25a13dddacc413

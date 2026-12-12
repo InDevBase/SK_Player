@@ -1,0 +1,7 @@
+name: P06-speed
+utc: 2026-12-12T08:45:54Z
+note: Play > Speed
+focus: mCurrentFocus=Window{33ac654 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: fccc0d5ced000d7758c7abc3c057899410c3df4c3110d00cc068a89e175849f1
+dumpsys_sha256: 641c73103d6d60467b8bd8bd62cb4a06c31a1998d559b2a66dd4adf383924032

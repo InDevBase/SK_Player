@@ -1,0 +1,7 @@
+name: G14-seek-mid
+utc: 2026-12-12T08:53:31Z
+note: horizontal drag 100->1000 over 2.5s, mid-gesture
+focus: mCurrentFocus=Window{4567e6c u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 72c5212e75be69aed2fa23a4f3489a48acfb39650446be24ab21390c57881214
+dumpsys_sha256: bb8b156c7797c915c73024d5c380fc7285dbb7ad62aa3583a0b401ecfc505b29

@@ -1,0 +1,7 @@
+name: P13-equalizer
+utc: 2026-12-12T08:47:17Z
+note: Audio > Equalizer
+focus: mCurrentFocus=Window{cc25756 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 0ddd84985b753ec69b759559a78dda3bcaa5804bca9bbcac254058daba7a9423
+dumpsys_sha256: f15e27f212998ddbc7906c2a4cc8bd25d938ec427a7f59c84935cdebe3305acd

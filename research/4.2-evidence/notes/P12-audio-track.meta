@@ -1,0 +1,7 @@
+name: P12-audio-track
+utc: 2026-12-12T08:47:03Z
+note: Audio > Audio Track (fixture has eng + tam)
+focus: mCurrentFocus=Window{99f0f0c u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 2b0be547820b59cccd6cdc80f944482b7e1c535762c7f468fe99b1b79b560bde
+dumpsys_sha256: 7155fc00dd138c1077a77917baa2d81c260f61606225fb0d0a36926224bd1edc

@@ -1,0 +1,7 @@
+name: 21-portrait-paused
+utc: 2026-12-12T08:24:23Z
+note: tapped playpause
+focus: mCurrentFocus=Window{78223da u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 881f08b70b4f9fa0a29b8ea88eb482567620d76c36bc9eef94d0e42a062ce207
+dumpsys_sha256: 8a290935d7d6e2267032f0dcef93896e190e58e99023e42c0d25d3ffefd5507b

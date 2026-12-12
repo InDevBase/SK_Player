@@ -1,0 +1,22 @@
+step	status	note
+P01-portrait-chrome	OK	cold start, chrome visible, 20:00 clip 720p in 411dp portrait
+P02-portrait-chrome-hidden	OK	one tap on the video hides all chrome
+P03-portrait-paused	OK	paused with playpause in the bottom bar
+P04-drawer-sections	OK	overflow drawer, section list
+P05-play-section	OK	drawer: Play section
+P06-speed	OK	Play > Speed
+P07-ab-repeat	OK	Play > A-B Repeat
+P08-display-section	OK	drawer: Display section
+P09-aspect	OK	Display > Aspect Ratio
+P10-video-zoom	OK	Display > Video zoom
+P11-audio-section	OK	drawer: Audio section
+P12-audio-track	OK	Audio > Audio Track (fixture has eng + tam)
+P13-equalizer	OK	Audio > Equalizer
+P14-subtitle-section	OK	drawer: Subtitle section
+P15-subtitle-panel	OK	Subtitle > Panel
+P16-tools-section	OK	drawer: Tools section
+P17-properties	OK	Tools > Properties
+P18-decoder	OK	toolbar: decoder chooser
+P19-playlist	OK	toolbar: playlist / queue
+P20-locked	OK	screen lock engaged from the left of the bottom bar
+P21-locked-tap	OK	tap while locked: unlock affordance only

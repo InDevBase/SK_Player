@@ -1,0 +1,7 @@
+name: P03-portrait-paused
+utc: 2026-12-12T08:45:30Z
+note: paused with playpause in the bottom bar
+focus: mCurrentFocus=Window{33ac654 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: f8e1b571da63a1de8d60ec0c81e2c5c53a78a527aebc32127f48b58c07b0e23a
+dumpsys_sha256: 5ec6ee1b741914339ac90cc09a971c1b002f4036fef67b0c48656dab07539261

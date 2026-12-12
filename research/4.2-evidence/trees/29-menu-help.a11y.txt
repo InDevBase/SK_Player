@@ -1,0 +1,14 @@
+ 5 | TextView           | title                        | Help                               |                                    | [607,114][1038,158]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,199][1080,325]    | enabled
+ 7 | TextView           | title                        | What's New                         |                                    | [607,236][1038,287]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,325][1080,451]    | enabled
+ 7 | TextView           | title                        | Features                           |                                    | [607,362][1038,413]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,451][1080,577]    | enabled
+ 7 | TextView           | title                        | FAQ                                |                                    | [607,488][1038,539]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,577][1080,703]    | enabled
+ 7 | TextView           | title                        | Check for updates                  |                                    | [607,614][1038,665]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,703][1080,829]    | enabled
+ 7 | TextView           | title                        | Bug Report                         |                                    | [607,740][1038,791]    | enabled
+ 5 | LinearLayout       | content                      |                                    |                                    | [565,829][1080,955]    | enabled
+ 7 | TextView           | title                        | About                              |                                    | [607,866][1038,917]    | enabled
+--- 13 nodes listed

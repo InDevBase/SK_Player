@@ -1,0 +1,7 @@
+name: L06-landscape-paused-chrome
+utc: 2026-12-12T09:01:01Z
+note: landscape paused, chrome up (same static frame)
+focus: mCurrentFocus=Window{fc26e13 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: dbbeaa4b210f4c907c97233822f551fabac8fee738de6c7ba1f0ddab57da075d
+dumpsys_sha256: 036d6e36646b4135af2ae7462af3c3eada3718d676dc2acd722c138f482ddff2

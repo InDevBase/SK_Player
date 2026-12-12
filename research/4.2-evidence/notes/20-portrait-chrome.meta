@@ -1,0 +1,7 @@
+name: 20-portrait-chrome
+utc: 2026-12-12T08:23:42Z
+note: tap to show chrome, portrait 411dp
+focus: mCurrentFocus=Window{78223da u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: bd9a155aad9df41849a294d64d49960c0a0428d7b729e76bc3b1f4ff5b7ee64a
+dumpsys_sha256: 85096312223453c9dcc83ad1c841942ac0ff29bb434e4a245e4bb334aa585b5a
