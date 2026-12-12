@@ -1,0 +1,386 @@
+{
+ "generated": "2026-12-12T11:10:21.548Z",
+ "mxSource": "research/4.2-evidence/trees/11-player-portrait-controls.viewall.txt",
+ "rows": [
+  {
+   "viewport": "360x800",
+   "control": "play centre (fraction of width)",
+   "got": 50,
+   "mx": 49.95,
+   "unit": "%",
+   "tol": 1,
+   "ok": true,
+   "note": "MX centres play at 50.0 %"
+  },
+  {
+   "viewport": "360x800",
+   "control": "prev offset from play",
+   "got": 56,
+   "mx": 56.8,
+   "unit": "dp",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX slot pitch"
+  },
+  {
+   "viewport": "360x800",
+   "control": "next offset from play",
+   "got": 56,
+   "mx": 56.8,
+   "unit": "dp",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX slot pitch"
+  },
+  {
+   "viewport": "360x800",
+   "control": "lock centre",
+   "got": 10,
+   "mx": 9.12,
+   "unit": "%",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX pins the lock at the left edge"
+  },
+  {
+   "viewport": "360x800",
+   "control": "seek-back centre",
+   "got": 79.4,
+   "mx": 77.08,
+   "unit": "%",
+   "tol": 3,
+   "ok": true,
+   "note": "MX puts the seek pair at the right edge; slot width compresses below 412 dp"
+  },
+  {
+   "viewport": "360x800",
+   "control": "seek-forward centre",
+   "got": 91.7,
+   "mx": 90.88,
+   "unit": "%",
+   "tol": 3,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "viewport": "360x800",
+   "control": "top band",
+   "got": 56,
+   "mx": 56,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX 56.0"
+  },
+  {
+   "viewport": "360x800",
+   "control": "seek row",
+   "got": 50,
+   "mx": 49.9,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX 49.9"
+  },
+  {
+   "viewport": "360x800",
+   "control": "transport row",
+   "got": 46,
+   "mx": 46.1,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX 46.1"
+  },
+  {
+   "viewport": "360x800",
+   "control": "seek slot width @412",
+   "got": 56,
+   "mx": 56,
+   "unit": "dp",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX 56.8"
+  },
+  {
+   "viewport": "360x800",
+   "control": "clock box",
+   "got": 46,
+   "mx": 46,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX clock/duration 46 dp"
+  },
+  {
+   "viewport": "360x800",
+   "control": "subtitle bottom offset",
+   "got": 112,
+   "mx": null,
+   "unit": "dp",
+   "tol": null,
+   "ok": true,
+   "note": "measured relative, see spec §7"
+  },
+  {
+   "viewport": "390x844",
+   "control": "play centre (fraction of width)",
+   "got": 50,
+   "mx": 49.95,
+   "unit": "%",
+   "tol": 1,
+   "ok": true,
+   "note": "MX centres play at 50.0 %"
+  },
+  {
+   "viewport": "390x844",
+   "control": "prev offset from play",
+   "got": 56,
+   "mx": 56.8,
+   "unit": "dp",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX slot pitch"
+  },
+  {
+   "viewport": "390x844",
+   "control": "next offset from play",
+   "got": 56,
+   "mx": 56.8,
+   "unit": "dp",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX slot pitch"
+  },
+  {
+   "viewport": "390x844",
+   "control": "lock centre",
+   "got": 9.2,
+   "mx": 9.12,
+   "unit": "%",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX pins the lock at the left edge"
+  },
+  {
+   "viewport": "390x844",
+   "control": "seek-back centre",
+   "got": 78.1,
+   "mx": 77.08,
+   "unit": "%",
+   "tol": 3,
+   "ok": true,
+   "note": "MX puts the seek pair at the right edge; slot width compresses below 412 dp"
+  },
+  {
+   "viewport": "390x844",
+   "control": "seek-forward centre",
+   "got": 91.3,
+   "mx": 90.88,
+   "unit": "%",
+   "tol": 3,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "viewport": "390x844",
+   "control": "top band",
+   "got": 56,
+   "mx": 56,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX 56.0"
+  },
+  {
+   "viewport": "390x844",
+   "control": "seek row",
+   "got": 50,
+   "mx": 49.9,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX 49.9"
+  },
+  {
+   "viewport": "390x844",
+   "control": "transport row",
+   "got": 46,
+   "mx": 46.1,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX 46.1"
+  },
+  {
+   "viewport": "390x844",
+   "control": "seek slot width @412",
+   "got": 56,
+   "mx": 56,
+   "unit": "dp",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX 56.8"
+  },
+  {
+   "viewport": "390x844",
+   "control": "clock box",
+   "got": 46,
+   "mx": 46,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX clock/duration 46 dp"
+  },
+  {
+   "viewport": "390x844",
+   "control": "subtitle bottom offset",
+   "got": 112,
+   "mx": null,
+   "unit": "dp",
+   "tol": null,
+   "ok": true,
+   "note": "measured relative, see spec §7"
+  },
+  {
+   "viewport": "412x915",
+   "control": "play centre (fraction of width)",
+   "got": 50,
+   "mx": 49.95,
+   "unit": "%",
+   "tol": 1,
+   "ok": true,
+   "note": "MX centres play at 50.0 %"
+  },
+  {
+   "viewport": "412x915",
+   "control": "prev offset from play",
+   "got": 56,
+   "mx": 56.8,
+   "unit": "dp",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX slot pitch"
+  },
+  {
+   "viewport": "412x915",
+   "control": "next offset from play",
+   "got": 56,
+   "mx": 56.8,
+   "unit": "dp",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX slot pitch"
+  },
+  {
+   "viewport": "412x915",
+   "control": "lock centre",
+   "got": 8.7,
+   "mx": 9.12,
+   "unit": "%",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX pins the lock at the left edge"
+  },
+  {
+   "viewport": "412x915",
+   "control": "seek-back centre",
+   "got": 77.7,
+   "mx": 77.08,
+   "unit": "%",
+   "tol": 3,
+   "ok": true,
+   "note": "MX puts the seek pair at the right edge; slot width compresses below 412 dp"
+  },
+  {
+   "viewport": "412x915",
+   "control": "seek-forward centre",
+   "got": 91.3,
+   "mx": 90.88,
+   "unit": "%",
+   "tol": 3,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "viewport": "412x915",
+   "control": "top band",
+   "got": 56,
+   "mx": 56,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX 56.0"
+  },
+  {
+   "viewport": "412x915",
+   "control": "seek row",
+   "got": 50,
+   "mx": 49.9,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX 49.9"
+  },
+  {
+   "viewport": "412x915",
+   "control": "transport row",
+   "got": 46,
+   "mx": 46.1,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX 46.1"
+  },
+  {
+   "viewport": "412x915",
+   "control": "seek slot width @412",
+   "got": 56,
+   "mx": 56.8,
+   "unit": "dp",
+   "tol": 1.5,
+   "ok": true,
+   "note": "MX 56.8"
+  },
+  {
+   "viewport": "412x915",
+   "control": "clock box",
+   "got": 46,
+   "mx": 46,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX clock/duration 46 dp"
+  },
+  {
+   "viewport": "412x915",
+   "control": "subtitle bottom offset",
+   "got": 112,
+   "mx": null,
+   "unit": "dp",
+   "tol": null,
+   "ok": true,
+   "note": "measured relative, see spec §7"
+  },
+  {
+   "viewport": "390x844",
+   "control": "drawer width",
+   "got": 196,
+   "mx": 196,
+   "unit": "dp",
+   "tol": 2,
+   "ok": true,
+   "note": "MX 196 dp"
+  },
+  {
+   "viewport": "390x844",
+   "control": "drawer row height",
+   "got": 48,
+   "mx": 48,
+   "unit": "dp",
+   "tol": 1,
+   "ok": true,
+   "note": "MX 48 dp"
+  }
+ ]
+}

@@ -1,0 +1,106 @@
+{
+ "round": "B",
+ "generated": "2026-12-12T11:08:40.536Z",
+ "contrast": [
+  {
+   "label": "folder name",
+   "fg": "rgb(247, 251, 255)",
+   "bg": "rgb(6, 13, 24)",
+   "size": 16,
+   "weight": "500",
+   "ratio": 18.73
+  },
+  {
+   "label": "folder count",
+   "fg": "rgb(159, 179, 200)",
+   "bg": "rgb(6, 13, 24)",
+   "size": 13,
+   "weight": "400",
+   "ratio": 9.05
+  },
+  {
+   "label": "library title",
+   "fg": "rgb(247, 251, 255)",
+   "bg": "rgb(6, 13, 24)",
+   "size": 17,
+   "weight": "600",
+   "ratio": 18.73
+  },
+  {
+   "label": "banner",
+   "fg": "rgb(159, 179, 200)",
+   "bg": "rgb(10, 20, 32)",
+   "size": 11,
+   "weight": "400",
+   "ratio": 8.6
+  },
+  {
+   "label": "clock",
+   "fg": "rgb(247, 251, 255)",
+   "bg": "rgb(0, 0, 0)",
+   "size": 12,
+   "weight": "500",
+   "ratio": 20.2
+  }
+ ],
+ "slider": {
+  "role": "slider",
+  "now": "30",
+  "max": "90",
+  "text": "0:30 of 1:30",
+  "label": "Seek"
+ },
+ "focus": {
+  "active": "slot",
+  "outline": "solid 2px",
+  "shadow": "none"
+ },
+ "motion": {
+  "transition": "1e-05s",
+  "animate": "none"
+ },
+ "scaled": {
+  "clipped": [],
+  "barH": 56,
+  "rowH": 72,
+  "textInside": true
+ },
+ "landscape": {
+  "video": {
+   "y": 0,
+   "h": 390
+  },
+  "sub": {
+   "x": 68,
+   "y": 232,
+   "w": 709,
+   "h": 46
+  },
+  "top": {
+   "x": 0,
+   "y": 0,
+   "w": 844,
+   "h": 56
+  },
+  "bottom": {
+   "x": 0,
+   "y": 294,
+   "w": 844,
+   "h": 96
+  },
+  "overflowY": 0,
+  "transport": {
+   "x": 0,
+   "y": 344,
+   "w": 844,
+   "h": 46
+  }
+ },
+ "counts": {
+  "P0": 0,
+  "P1": 0,
+  "P2": 0,
+  "P3": 0
+ },
+ "findings": []
+}

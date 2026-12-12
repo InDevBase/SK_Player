@@ -21,8 +21,18 @@ html = (src / "index.html").read_text()
 html = html.replace('href="style.css"', 'href="style.css?_fpf=1"')
 html = html.replace('src="app.js"', 'src="app.js?_fpf=1"')
 (dst / "index.html").write_text(html)
-shutil.copy2(src / "style.css", dst / "style.css")
-shutil.copy2(src / "app.js", dst / "app.js")
+for f in ("style.css", "app.js"):
+    shutil.copy2(src / f, dst / f)
+for f in ("compare.html",):
+    shutil.copy2(src / f, dst / f)
+shots = dst / "screens"
+if shots.exists():
+    shutil.rmtree(shots)
+shutil.copytree(src / "screens", shots)
+media = dst / "media"
+media.mkdir(exist_ok=True)
+for f in ("sample.webm", "sample.mp4", "sample.vtt", "LICENSE-media.txt"):
+    shutil.copy2(src / "media" / f, media / f)
 # the comparison page is hand-written in the site folder; keep it if present
 munge = (dst / "compare.html")
 if munge.exists():

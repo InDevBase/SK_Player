@@ -25,3 +25,7 @@ Thumbs.db
 # Built APKs are published as release assets, not committed
 artifacts/*.apk
 artifacts/**/*.apk
+
+# Served copy of the audit captures (source of truth: docs/4.2/screenshots/r2).
+# prototype/4.2/shots.js regenerates it; prototype/4.2/serve/ is the tunnel root.
+prototype/4.2/screens/

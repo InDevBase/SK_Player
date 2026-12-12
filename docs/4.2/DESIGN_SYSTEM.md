@@ -105,14 +105,16 @@ rows of three, which is SK's own fallback (MX was only measurable at 411 dp).
   The reading order is MX's: lock at the extreme left, the transport trio centred
   (centre of `play` at x = 205.5 dp), the two seek buttons at the right.
 * **One deviation from MX, on purpose:** MX puts `prev / play / next` in slots 2–4 and
-  pushes forward/back to the far right, so the three most-used controls are not
-  centred. SK centres `prev / play / next` and puts rewind/forward outboard of them
-  (MX's own *landscape* arrangement), because on a 411 dp phone the thumb rests at the
-  centre. Recorded as intentional difference D-01.
+  the transport row is `lock | prev | play | next | seek− | seek+` with **play exactly on
+  the screen centre** (measured x = 539.5 px of 1080) and the seek pair at the right
+  edge. Round 2 adopts that order verbatim: it is the layout returning users reach for.
+  The one departure is D-01′ — MX overlaps `next` and `seek−` by 5 px at 411 dp (24 dp
+  at 360 dp); SK compresses the two seek slots (56 → 44 dp) instead of overlapping.
 * The play button is **not** enlarged (`DESIGN_SYSTEM` §0 rule 1): MX keeps all six
   slots identical and the size difference is what makes SK feel "not quite MX".
   Contrast comes from the accent fill instead.
-* Toolbar: `back 56 dp` · title · `playlist 48` · `decoder 48` · `overflow 40×48`.
+* Toolbar: `back 56 dp` · title · `playlist 48` · `decoder 48` · `overflow 48` (a
+  measured 40 dp icon column inside a 48 dp touch target).
 * Safe areas: the top band starts at the status-bar inset (hidden by default, but a
   gesture-navigation device still reports one) and the transport row ends at the
   navigation-bar inset. Nothing is drawn under either.
@@ -196,7 +198,8 @@ library (OLED smear on scroll); the player's letterbox uses `BrandNavy`.
 
 | id | difference | why |
 |---|---|---|
-| D-01 | `prev / play / next` centred; rewind/forward outboard | thumb reach on 411 dp; MX's own landscape layout does the same |
+| ~~D-01~~ | **withdrawn in round 2** — the prototype now uses the measured MX order `lock | prev | play | next | seek− | seek+` | the previous reading of the dump was wrong: MX does centre play |
+| D-01′ | seek slots compress to as little as 44 dp below 412 dp so they never overlap the transport row | MX's own 411 dp layout overlaps by 5 px; an overlapping hit target is a defect, not a feature |
 | D-02 | accent `#43B5FF`, panels navy | SK brand, AA-verified, no asset reuse |
 | D-03 | seek buttons carry "10 s" labels and content-desc | MX's two buttons are unlabelled for TalkBack |
 | D-04 | aspect menu keeps SK's 4 modes **and** adds MX's numeric list | numeric ratios are genuinely useful for 21:9 content; 4 modes stay as the quick cycle |

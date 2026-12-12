@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SK Player 4.2 — MX Player reference vs SK prototype</title>
+<style>
+:root{--bg:#060D18;--panel:#0D1A2B;--panel2:#12233A;--text:#F7FBFF;--text2:#9FB3C8;--accent:#43B5FF;--ok:#3ED598;--bad:#FF6B6B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Roboto,sans-serif;
+  padding:20px 14px 60px;max-width:1200px;margin-inline:auto}
+h1{font-size:21px;margin:0 0 4px}
+.sub{color:var(--text2);font-size:13px;margin:0 0 22px}
+h2{font-size:16px;margin:34px 0 10px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.1)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--panel);border:1px solid rgba(255,255,255,.08);
+  border-radius:14px;padding:12px;margin-bottom:16px}
+.pair h3{grid-column:1/-1;margin:0 0 2px;font-size:14px;font-weight:600}
+.pair p{grid-column:1/-1;margin:0 0 6px;color:var(--text2);font-size:12.5px}
+figure{margin:0}
+figure img{width:100%;border-radius:10px;display:block;background:#000}
+figcaption{font-size:11px;color:var(--text2);margin-top:6px;text-align:center}
+.tag{display:inline-block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0 4px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.07)}
+th{color:var(--text2);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.ok td:last-child{color:var(--ok)}tr.bad td:last-child{color:var(--bad)}
+.wrap{overflow-x:auto}
+.pill{display:inline-block;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:1px 9px;font-size:11px;color:var(--text2);margin:0 6px 6px 0}
+a{color:var(--accent)}
+@media (max-width:520px){.pair{grid-template-columns:1fr}.pair figure{width:100%}}
+</style></head><body>
+<h1>SK Player 4.2 — reference vs prototype</h1>
+<p class="sub">Left: MX Player 3.7.1 captured on a 1080×1794 (411 dp) device during the observation phase.
+Right: the SK Player 4.2 prototype at 390 dp. SK uses its own icons, palette and code.</p>
+<p>
+  <span class="pill">45/45 behaviour checks</span>
+  <span class="pill">38 reference rows, 0 out of tolerance</span>
+  <span class="pill">round A findings: 0</span>
+  <span class="pill">round B findings: 0</span>
+</p>
+<p class="sub"><a href="./index.html">▶ open the live prototype</a></p>
+
+<div class="pair" id="portrait-chrome">
+  <h3>Portrait, chrome up</h3>
+  <p>Bands 56 / 50 / 46 dp. Play stays on the screen centre; lock pinned left; the seek pair sits at the right edge.</p>
+  <figure><img src="screens/mx-portrait-chrome.png" alt="MX reference: Portrait, chrome up" loading="lazy">
+    <figcaption><span class="tag">MX 3.7.1</span></figcaption></figure>
+  <figure><img src="screens/player-390x844.png" alt="SK prototype: Portrait, chrome up" loading="lazy">
+    <figcaption><span class="tag">SK 4.2</span></figcaption></figure>
+</div><div class="pair" id="chrome-hidden">
+  <h3>Portrait, chrome hidden</h3>
+  <p>Same 2.0 s auto-hide window; the SK capture below shows the visible state, the hide is verified by check.js.</p>
+  <figure><img src="screens/mx-chrome-hidden.png" alt="MX reference: Portrait, chrome hidden" loading="lazy">
+    <figcaption><span class="tag">MX 3.7.1</span></figcaption></figure>
+  <figure><img src="screens/player-390x844.png" alt="SK prototype: Portrait, chrome hidden" loading="lazy">
+    <figcaption><span class="tag">SK 4.2</span></figcaption></figure>
+</div><div class="pair" id="drawer">
+  <h3>Drawer</h3>
+  <p>196 dp right-anchored panel, 48 dp rows, no OK button; SK keeps the shape and its own palette.</p>
+  <figure><img src="screens/mx-drawer.png" alt="MX reference: Drawer" loading="lazy">
+    <figcaption><span class="tag">MX 3.7.1</span></figcaption></figure>
+  <figure><img src="screens/drawer-390x844.png" alt="SK prototype: Drawer" loading="lazy">
+    <figcaption><span class="tag">SK 4.2</span></figcaption></figure>
+</div><div class="pair" id="locked">
+  <h3>Locked</h3>
+  <p>Only the unlock chip remains; a tap does not wake the chrome.</p>
+  <figure><img src="screens/mx-locked.png" alt="MX reference: Locked" loading="lazy">
+    <figcaption><span class="tag">MX 3.7.1</span></figcaption></figure>
+  <figure><img src="screens/lock-390x844.png" alt="SK prototype: Locked" loading="lazy">
+    <figcaption><span class="tag">SK 4.2</span></figcaption></figure>
+</div><div class="pair" id="brightness">
+  <h3>Brightness gesture</h3>
+  <p>Right-edge HUD, value driven by the vertical drag in the left third.</p>
+  <figure><img src="screens/mx-brightness-hud.png" alt="MX reference: Brightness gesture" loading="lazy">
+    <figcaption><span class="tag">MX 3.7.1</span></figcaption></figure>
+  <figure><img src="screens/hud-brightness-390x844.png" alt="SK prototype: Brightness gesture" loading="lazy">
+    <figcaption><span class="tag">SK 4.2</span></figcaption></figure>
+</div><div class="pair" id="volume">
+  <h3>Volume gesture</h3>
+  <p>Left-edge HUD, right third of the screen.</p>
+  <figure><img src="screens/mx-volume-hud.png" alt="MX reference: Volume gesture" loading="lazy">
+    <figcaption><span class="tag">MX 3.7.1</span></figcaption></figure>
+  <figure><img src="screens/hud-volume-390x844.png" alt="SK prototype: Volume gesture" loading="lazy">
+    <figcaption><span class="tag">SK 4.2</span></figcaption></figure>
+</div><div class="pair" id="landscape">
+  <h3>Landscape</h3>
+  <p>Bands collapse to the same heights; the title keeps one line and the transport row keeps its 46 dp.</p>
+  <figure><img src="screens/mx-landscape.png" alt="MX reference: Landscape" loading="lazy">
+    <figcaption><span class="tag">MX 3.7.1</span></figcaption></figure>
+  <figure><img src="screens/player-844x390.png" alt="SK prototype: Landscape" loading="lazy">
+    <figcaption><span class="tag">SK 4.2</span></figcaption></figure>
+</div><div class="pair" id="library">
+  <h3>Media library</h3>
+  <p>MX shows a folder grid; SK keeps its list and its own identity — the owner accepted the concept, not the alignment.</p>
+  <figure><img src="screens/mx-library.png" alt="MX reference: Media library" loading="lazy">
+    <figcaption><span class="tag">MX 3.7.1</span></figcaption></figure>
+  <figure><img src="screens/library-390x844.png" alt="SK prototype: Media library" loading="lazy">
+    <figcaption><span class="tag">SK 4.2</span></figcaption></figure>
+</div>
+
+<h2>Measured geometry, every prototype width</h2>
+<div class="wrap"><table>
+<tr><th>viewport</th><th>device</th><th>seek row</th><th>transport</th><th>slot</th><th>overflow x / y</th><th>video</th></tr>
+<tr><td>360x800</td><td class="n">360×800</td>
+   <td class="n">50</td><td class="n">46</td>
+   <td class="n">56×46</td>
+   <td class="n">0 / 0</td>
+   <td class="n">1280×720</td></tr><tr><td>390x844</td><td class="n">390×844</td>
+   <td class="n">50</td><td class="n">46</td>
+   <td class="n">56×46</td>
+   <td class="n">0 / 0</td>
+   <td class="n">1280×720</td></tr><tr><td>412x915</td><td class="n">412×915</td>
+   <td class="n">50</td><td class="n">46</td>
+   <td class="n">56×46</td>
+   <td class="n">0 / 0</td>
+   <td class="n">1280×720</td></tr><tr><td>844x390</td><td class="n">844×390</td>
+   <td class="n">50</td><td class="n">46</td>
+   <td class="n">56×46</td>
+   <td class="n">0 / 0</td>
+   <td class="n">1280×720</td></tr><tr><td>915x412</td><td class="n">915×412</td>
+   <td class="n">50</td><td class="n">46</td>
+   <td class="n">56×46</td>
+   <td class="n">0 / 0</td>
+   <td class="n">1280×720</td></tr></table></div>
+
+<h2>Reference fidelity (round A)</h2>
+<p class="sub">Each row compares a live element against the uiautomator dump of MX Player 3.7.1
+(<code>trees/11-player-portrait-controls.viewall.txt</code>, 420 dpi so px ÷ 2.625 = dp).</p>
+<div class="wrap"><table>
+<tr><th>viewport</th><th>control</th><th>prototype</th><th>MX</th><th>verdict</th></tr>
+<tr class="ok"><td>360x800</td><td>play centre (fraction of width)</td>
+       <td class="n">50 %</td><td class="n">49.95</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>360x800</td><td>prev offset from play</td>
+       <td class="n">56 dp</td><td class="n">56.8</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>360x800</td><td>next offset from play</td>
+       <td class="n">56 dp</td><td class="n">56.8</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>360x800</td><td>lock centre</td>
+       <td class="n">10 %</td><td class="n">9.12</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>360x800</td><td>seek-back centre</td>
+       <td class="n">79.4 %</td><td class="n">77.08</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>360x800</td><td>seek-forward centre</td>
+       <td class="n">91.7 %</td><td class="n">90.88</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>360x800</td><td>top band</td>
+       <td class="n">56 dp</td><td class="n">56</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>360x800</td><td>seek row</td>
+       <td class="n">50 dp</td><td class="n">49.9</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>360x800</td><td>transport row</td>
+       <td class="n">46 dp</td><td class="n">46.1</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>360x800</td><td>seek slot width @412</td>
+       <td class="n">56 dp</td><td class="n">56</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>360x800</td><td>clock box</td>
+       <td class="n">46 dp</td><td class="n">46</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>360x800</td><td>subtitle bottom offset</td>
+       <td class="n">112 dp</td><td class="n">—</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>play centre (fraction of width)</td>
+       <td class="n">50 %</td><td class="n">49.95</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>prev offset from play</td>
+       <td class="n">56 dp</td><td class="n">56.8</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>next offset from play</td>
+       <td class="n">56 dp</td><td class="n">56.8</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>lock centre</td>
+       <td class="n">9.2 %</td><td class="n">9.12</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>seek-back centre</td>
+       <td class="n">78.1 %</td><td class="n">77.08</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>seek-forward centre</td>
+       <td class="n">91.3 %</td><td class="n">90.88</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>top band</td>
+       <td class="n">56 dp</td><td class="n">56</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>seek row</td>
+       <td class="n">50 dp</td><td class="n">49.9</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>transport row</td>
+       <td class="n">46 dp</td><td class="n">46.1</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>seek slot width @412</td>
+       <td class="n">56 dp</td><td class="n">56</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>clock box</td>
+       <td class="n">46 dp</td><td class="n">46</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>subtitle bottom offset</td>
+       <td class="n">112 dp</td><td class="n">—</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>play centre (fraction of width)</td>
+       <td class="n">50 %</td><td class="n">49.95</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>prev offset from play</td>
+       <td class="n">56 dp</td><td class="n">56.8</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>next offset from play</td>
+       <td class="n">56 dp</td><td class="n">56.8</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>lock centre</td>
+       <td class="n">8.7 %</td><td class="n">9.12</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>seek-back centre</td>
+       <td class="n">77.7 %</td><td class="n">77.08</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>seek-forward centre</td>
+       <td class="n">91.3 %</td><td class="n">90.88</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>top band</td>
+       <td class="n">56 dp</td><td class="n">56</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>seek row</td>
+       <td class="n">50 dp</td><td class="n">49.9</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>transport row</td>
+       <td class="n">46 dp</td><td class="n">46.1</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>seek slot width @412</td>
+       <td class="n">56 dp</td><td class="n">56.8</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>clock box</td>
+       <td class="n">46 dp</td><td class="n">46</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>412x915</td><td>subtitle bottom offset</td>
+       <td class="n">112 dp</td><td class="n">—</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>drawer width</td>
+       <td class="n">196 dp</td><td class="n">196</td>
+       <td>within tolerance</td></tr><tr class="ok"><td>390x844</td><td>drawer row height</td>
+       <td class="n">48 dp</td><td class="n">48</td>
+       <td>within tolerance</td></tr></table></div>
+
+<h2>Findings from both review rounds</h2>
+<p class="sub">Both rounds closed with zero open findings; the fix log is in
+<code>docs/4.2/VISUAL_AUDIT_ROUND2.md</code>.</p>
+
+<h2>What is real and what is specified</h2>
+<table>
+<tr><th>working in the prototype</th><th>structure only</th></tr>
+<tr><td>Real 90 s H.264/VP9 video with a CC0 subtitle track, play/pause, seek by drag and by tap,
+auto-hide, brightness and volume HUDs, double-tap seek, long-press 2×, lock and unlock, resume
+dialog, drawer navigation, aspect and speed changes, queue sheet, properties sheet</td>
+<td>Audio track switching, subtitle file loading, equalizer, A/V sync, sleep timer, delete and
+rename: the rows open a sheet that states the specified content and does not change media</td></tr>
+</table>
+<p class="sub">Media: <code>media/sample.webm</code> + <code>media/sample.mp4</code> rendered locally
+with ffmpeg, dedicated CC0 (<code>media/LICENSE-media.txt</code>). No MX asset, font or code is used.</p>
+</body></html>

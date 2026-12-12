@@ -1,8 +1,73 @@
 [
   {
-    "name": "phone frame is 411 x 891",
+    "name": "library renders 4 folders",
     "ok": true,
-    "detail": "[411,891]"
+    "detail": ""
+  },
+  {
+    "name": "library is full-bleed on a phone (device == viewport)",
+    "ok": true,
+    "detail": "{\"x\":0,\"y\":0,\"w\":390,\"h\":844}"
+  },
+  {
+    "name": "folder row is 72 dp",
+    "ok": true,
+    "detail": "72"
+  },
+  {
+    "name": "folder icon is 56 dp inside the 72 dp row",
+    "ok": true,
+    "detail": "{\"x\":16,\"y\":64,\"w\":56,\"h\":56}"
+  },
+  {
+    "name": "count badge sits on the icon, inside the row",
+    "ok": true,
+    "detail": "{\"x\":57,\"y\":59,\"w\":20,\"h\":20}"
+  },
+  {
+    "name": "folder opens 6 files",
+    "ok": true,
+    "detail": "6"
+  },
+  {
+    "name": "file row is 78 dp with a 100x60 dp thumb",
+    "ok": true,
+    "detail": "{\"frow\":78,\"thumb\":[100,60]}"
+  },
+  {
+    "name": "banner is full width at the bottom, 50 dp",
+    "ok": true,
+    "detail": "{\"x\":0,\"y\":794,\"w\":390,\"h\":50}"
+  },
+  {
+    "name": "no horizontal overflow at 360 dp",
+    "ok": true,
+    "detail": "overflow=0"
+  },
+  {
+    "name": "banner stays inside the viewport at 360 dp",
+    "ok": true,
+    "detail": "{\"x\":0,\"y\":794,\"w\":360,\"h\":50}"
+  },
+  {
+    "name": "no horizontal overflow at 412 dp",
+    "ok": true,
+    "detail": "overflow=0"
+  },
+  {
+    "name": "banner stays inside the viewport at 412 dp",
+    "ok": true,
+    "detail": "{\"x\":0,\"y\":794,\"w\":412,\"h\":50}"
+  },
+  {
+    "name": "a real video file is loaded and decodable",
+    "ok": true,
+    "detail": "{\"src\":\"sample.webm\",\"ready\":4,\"w\":1280,\"h\":720,\"paused\":false,\"t\":0.8,\"dur\":90}"
+  },
+  {
+    "name": "video plays after opening",
+    "ok": true,
+    "detail": "t=0.8"
   },
   {
     "name": "top band is 56 dp",
@@ -10,7 +75,7 @@
     "detail": "56"
   },
   {
-    "name": "bottom band is 96 dp",
+    "name": "bottom band is 96 dp (50 + 46)",
     "ok": true,
     "detail": "96"
   },
@@ -27,45 +92,30 @@
   {
     "name": "transport slot is 56 x 46 dp",
     "ok": true,
-    "detail": "[56,46]"
+    "detail": "{\"x\":8,\"y\":798,\"w\":56,\"h\":46}"
   },
   {
-    "name": "drawer is 196 dp wide",
+    "name": "play button is centred on the screen (MX 205.5 dp of 411)",
     "ok": true,
-    "detail": "196"
+    "detail": "play cx=195 screen=390"
   },
   {
-    "name": "library lists 4 folders",
+    "name": "lock sits at the left edge (8 dp inset)",
     "ok": true,
-    "detail": "4"
+    "detail": "x=8"
   },
   {
-    "name": "folder lists 6 files",
+    "name": "seek buttons sit at the right edge",
     "ok": true,
-    "detail": "6"
+    "detail": "rightEdge=382 screen=390"
   },
   {
-    "name": "tapping a file opens the player",
-    "ok": true,
-    "detail": ""
-  },
-  {
-    "name": "chrome is visible on open",
+    "name": "chrome is up right after the tap",
     "ok": true,
     "detail": ""
   },
   {
-    "name": "opening a partly watched file asks to resume",
-    "ok": true,
-    "detail": "Resume from 1:48?"
-  },
-  {
-    "name": "Start over closes the prompt and rewinds to 0:00",
-    "ok": true,
-    "detail": ""
-  },
-  {
-    "name": "chrome still up at 1.2 s",
+    "name": "chrome still up at 1.4 s",
     "ok": true,
     "detail": ""
   },
@@ -75,104 +125,44 @@
     "detail": ""
   },
   {
-    "name": "one tap shows the chrome again",
-    "ok": true,
-    "detail": ""
-  },
-  {
     "name": "chrome stays up while paused",
     "ok": true,
     "detail": ""
   },
   {
-    "name": "horizontal drag seeks 60 s per full width",
+    "name": "a 73 % horizontal drag seeks ~44 s (60 s per width)",
     "ok": true,
-    "detail": "Δ=43.8s expected≈43.8s"
+    "detail": "Δ=43.8s"
   },
   {
-    "name": "left-third drag raises brightness",
+    "name": "left-third drag raises brightness and shows a HUD",
     "ok": true,
-    "detail": "bri=0.72"
+    "detail": "value=70%"
   },
   {
-    "name": "right-third drag raises volume",
+    "name": "brightness HUD is on the RIGHT edge (MX slot)",
     "ok": true,
-    "detail": "vol=0.55"
+    "detail": "left=328"
   },
   {
-    "name": "centre-third drag is inert",
+    "name": "right-third drag changes volume",
+    "ok": true,
+    "detail": "video.volume=1.00"
+  },
+  {
+    "name": "volume HUD is on the LEFT edge (MX slot)",
+    "ok": true,
+    "detail": "left=14"
+  },
+  {
+    "name": "lock hides the chrome and shows the unlock chip",
+    "ok": true,
+    "detail": "{\"locked\":true,\"chrome\":false,\"chip\":true}"
+  },
+  {
+    "name": "a tap while locked does not bring the chrome back",
     "ok": true,
     "detail": ""
-  },
-  {
-    "name": "second pointer cancels the drag without committing",
-    "ok": true,
-    "detail": "{\"before\":46.1956204379562,\"dragged\":46.1956204379562,\"after\":46.1956204379562}"
-  },
-  {
-    "name": "all 6 transport slots carry an inline SVG icon",
-    "ok": true,
-    "detail": "[1,1,1,1,1,1]"
-  },
-  {
-    "name": "no emoji glyphs in control labels",
-    "ok": true,
-    "detail": "0"
-  },
-  {
-    "name": "icons come from the page's own sprite",
-    "ok": true,
-    "detail": ""
-  },
-  {
-    "name": "double tap on the right third seeks +10 s",
-    "ok": true,
-    "detail": "Δ=10.3s"
-  },
-  {
-    "name": "double tap shows the seek bubble",
-    "ok": true,
-    "detail": "opacity=1"
-  },
-  {
-    "name": "drawer shows 5 sections (D-06/D-07)",
-    "ok": true,
-    "detail": "5"
-  },
-  {
-    "name": "drawer has the footer rows",
-    "ok": true,
-    "detail": "Playback settings,About"
-  },
-  {
-    "name": "Play section has 6 rows",
-    "ok": true,
-    "detail": "6"
-  },
-  {
-    "name": "Speed opens the percentage sheet",
-    "ok": true,
-    "detail": ""
-  },
-  {
-    "name": "unimplemented rows open a labelled spec sheet, not a dead end",
-    "ok": true,
-    "detail": "{\"open\":true,\"label\":true,\"rows\":7}"
-  },
-  {
-    "name": "aspect list keeps 4 modes + numeric ratios",
-    "ok": true,
-    "detail": "14 rows"
-  },
-  {
-    "name": "lock hides the chrome",
-    "ok": true,
-    "detail": ""
-  },
-  {
-    "name": "lock shows the unlock chip",
-    "ok": true,
-    "detail": "opacity=1"
   },
   {
     "name": "unlock restores the chrome",
@@ -180,24 +170,54 @@
     "detail": ""
   },
   {
-    "name": "landscape frame is 731 x 411 dp",
+    "name": "a subtitle cue is rendered from the VTT track",
     "ok": true,
-    "detail": "[731,411]"
+    "detail": "Subtitles sit 72 dp above the transport "
   },
   {
-    "name": "landscape adds the aspect/orientation chips",
+    "name": "subtitle sits above the transport row",
     "ok": true,
-    "detail": "flex"
+    "detail": "{\"text\":\"Subtitles sit 72 dp above the transport row,\\nexactly where MX Player puts them.\",\"top\":663,\"bottomBar\":748}"
   },
   {
-    "name": "phone viewport: frame is scaled to fit (390x844)",
+    "name": "drawer has 5 sections",
     "ok": true,
-    "detail": "{\"w\":348,\"h\":754,\"vw\":390,\"vh\":844}"
+    "detail": "5"
   },
   {
-    "name": "phone viewport: a 73 % drag still seeks ~44 s",
+    "name": "Play section has 6 rows",
     "ok": true,
-    "detail": "Δ=43.8s"
+    "detail": ""
+  },
+  {
+    "name": "a spec-only row opens a labelled sheet",
+    "ok": true,
+    "detail": "{\"open\":true,\"label\":true,\"rows\":7}"
+  },
+  {
+    "name": "opening a partly watched file asks to resume",
+    "ok": true,
+    "detail": "Resume from 0:08?"
+  },
+  {
+    "name": "Resume jumps to the stored position",
+    "ok": true,
+    "detail": "t=8.015981"
+  },
+  {
+    "name": "no external URL is loaded",
+    "ok": true,
+    "detail": "0"
+  },
+  {
+    "name": "icons come from the page's own sprite",
+    "ok": true,
+    "detail": "22"
+  },
+  {
+    "name": "no emoji in the UI text",
+    "ok": true,
+    "detail": ""
   },
   {
     "name": "no uncaught page errors",

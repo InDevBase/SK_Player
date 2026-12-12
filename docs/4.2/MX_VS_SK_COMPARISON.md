@@ -90,3 +90,25 @@ unavailable in this environment (HTTP 403), so no screenshot was judged by eye.
 3. MX's drawer has no footer for player settings; SK links *Playback settings* and
    *About* from a stable footer.
 4. MX offers HW+ even when nothing backs it; SK disables the row with a reason.
+
+## Round 2 — playback order resolved
+
+The round-1 comparison recorded MX's portrait transport as "prev, play, next with the
+seek pair overlapping". Re-reading the dump settles it:
+
+| | MX 3.7.1 (px, 1080 wide) | MX (dp) | SK 4.2 prototype |
+|---|---|---|---|
+| lock | 24–173 | 9.1–65.9 | same position |
+| prev | 316–465 | 120.4–177.1 | same position |
+| play | 465–614 | 177.1–233.9 (centre 205.5 = screen centre) | same position |
+| next | 614–763 | 233.9–290.7 | same position |
+| seek− | 758–907 | 288.8–345.5 | same position, slot 44…56 dp wide |
+| seek+ | 907–1056 | 345.5–402.3 | same position, slot 44…56 dp wide |
+| overlap | `next` ends 763, `seek−` starts 758 | 1.9 dp | **none** (D-01′) |
+
+`play` is exactly on the screen centre in the reference, so the round-1 D-01 deviation
+was based on a misreading and is withdrawn. SK keeps every position and removes the
+5 px overlap by compressing the two seek slots.
+
+Side-by-side captures: `docs/4.2/screenshots/r2/` and the phone-friendly
+`/compare.html` on the published prototype.

@@ -29,23 +29,37 @@ overflow, and the sort keys a large collection needs.
 | search | 48 × 48 dp | expands the toolbar into a field (MX behaviour) |
 | view menu | 48 × 48 dp | opens the **View panel** (§2.6) |
 | sort | — | *inside* the view panel only (SK 4.1 fixed V01/V02 duplication; do not add a second entry point) |
-| overflow | 40 × 48 dp | settings, hidden folders, refresh, About |
+| overflow | 48 × 48 dp target (40 dp icon column) | settings, hidden folders, refresh, About |
 
-### 2.2 Folder row — 72 dp (measured MX)
+### 2.2 Folder row — 72 dp *(SK design value, provenance below)*
 
 ```
 ┌───────────────────────────────────────────────┐
-│ [ 72 dp icon ]  Folder name                 8 │   badge = item count
+│ [56 dp icon]⓷  Folder name                    │   72 dp row
 │                 9 videos                       │
 └───────────────────────────────────────────────┘
 ```
-* Icon: 72 dp rounded square (`BrandPanel`, 14 dp radius) with a folder glyph and a
-  **thumbnail mosaic** (up to 4 of its videos) once a thumbnail cache exists.
-* Title 15 sp/500, sub-label 12 sp `TextSecondary`.
-* Count badge top-right of the icon, 11 sp, `AccentCyan` on `BrandNavy`.
+* Icon: **56 dp** rounded square (`BrandPanel`, 12 dp radius) with a folder glyph, at
+  a 16 dp leading inset, vertically centred — 8 dp of air above and below inside the
+  72 dp row. A **thumbnail mosaic** (up to 4 of its videos) replaces the glyph once a
+  thumbnail cache exists.
+* Title 15 sp/600, sub-label 12 sp `TextSecondary`, both starting 12 dp after the icon.
+* Count badge **14 dp, overlapping the icon's top-trailing corner by 6 dp**, so it is
+  anchored to the icon and never collides with the title; 10 sp/700, `BrandNavy` on
+  `AccentCyan`, with a 2 dp `BrandNavy` ring so it reads on any thumbnail.
+* Row divider is the last 1 dp of the row, inset to match the text column (not under
+  the icon).
+
+**Provenance (corrected in round 2).** The 72 dp row height is an **SK value**, not a
+measured MX value: MX Player 3.7.1's library is a **folder grid**, so it has no list row
+to measure. A pixel probe of `research/4.2-evidence/screens/41-library-list.png` finds
+no stable 72 dp pitch (edges land at 45 / 43 / 54 / 40 / 42 / 39 dp). The earlier
+"(measured MX)" label on this heading was unsupported and is withdrawn. The 56 dp icon
++ 14 dp badge is what the round-2 alignment pass settled on, verified in
+`prototype/4.2/check.js` (icon inside the 72 dp row, badge inside the row bounds).
 * Long-press → selection (§2.5). Tap → open.
 
-### 2.3 File row — 78 dp (measured MX)
+### 2.3 File row — 78 dp *(SK design value, same provenance note as §2.2)*
 
 ```
 ┌───────────────────────────────────────────────┐

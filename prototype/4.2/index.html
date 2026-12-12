@@ -2,144 +2,116 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SK Player 4.2 — interaction prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060D18">
+<title>SK Player 4.2 — prototype</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <g id="i-back"><path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
-    <g id="i-play"><path d="M8 5 L19 12 L8 19 Z" fill="currentColor"/></g>
-    <g id="i-pause"><rect x="7" y="5" width="3.6" height="14" rx="1" fill="currentColor"/><rect x="13.4" y="5" width="3.6" height="14" rx="1" fill="currentColor"/></g>
-    <g id="i-prev"><rect x="5" y="6" width="2.6" height="12" rx="1" fill="currentColor"/><path d="M19 6 L9.5 12 L19 18 Z" fill="currentColor"/></g>
-    <g id="i-next"><rect x="16.4" y="6" width="2.6" height="12" rx="1" fill="currentColor"/><path d="M5 6 L14.5 12 L5 18 Z" fill="currentColor"/></g>
-    <g id="i-rew10"><path d="M11 6.5 L4 12 L11 17.5 Z" fill="currentColor"/><path d="M19 6.5 L12 12 L19 17.5 Z" fill="currentColor" opacity=".45"/></g>
-    <g id="i-fwd10"><path d="M13 6.5 L20 12 L13 17.5 Z" fill="currentColor"/><path d="M5 6.5 L12 12 L5 17.5 Z" fill="currentColor" opacity=".45"/></g>
-    <g id="i-lock"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.2 10.5 V7.6 a3.8 3.8 0 0 1 7.6 0 v2.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
-    <g id="i-unlock"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.2 10.5 V7.6 a3.8 3.8 0 0 1 7.4 -1.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
-    <g id="i-playlist"><path d="M4 7 h11 M4 12 h11 M4 17 h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 8 L15 11 L20 14 Z" fill="currentColor"/></g>
-    <g id="i-decoder"><rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 3.5 v2 M14.5 3.5 v2 M9.5 18.5 v2 M14.5 18.5 v2 M3.5 9.5 h2 M3.5 14.5 h2 M18.5 9.5 h2 M18.5 14.5 h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
-    <g id="i-overflow"><circle cx="12" cy="5.5" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="18.5" r="1.7" fill="currentColor"/></g>
-    <g id="i-search"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.6 15.6 L20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
-    <g id="i-view"><rect x="4" y="4" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="4" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="13" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="13" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/></g>
-    <g id="i-sun"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5 v2.2 M12 19.3 v2.2 M2.5 12 h2.2 M19.3 12 h2.2 M5.3 5.3 l1.6 1.6 M17.1 17.1 l1.6 1.6 M18.7 5.3 l-1.6 1.6 M6.9 17.1 l-1.6 1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
-    <g id="i-volume"><path d="M4 9.5 h3.2 L12 5.5 v13 L7.2 14.5 H4 Z" fill="currentColor"/><path d="M15.4 8.6 a4.8 4.8 0 0 1 0 6.8 M18 6 a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></g>
-    <g id="i-check"><path d="M5 12.6 L10 17.5 L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
-  </defs>
-</svg>
-<div class="stage" id="stageWrap">
-  <div class="phone" id="phone">
-    <!-- ---------------- library ---------------- -->
-    <section class="screen" id="screenLibrary">
-      <div class="lib-top">
-        <button class="iconbtn" id="libBack" title="Back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back"/></svg></button>
-        <div class="lib-title" id="libTitle">Library</div>
-        <button class="iconbtn" id="libSearch" title="Search" aria-label="Search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg></button>
-        <button class="iconbtn" id="libView" title="View menu" aria-label="View menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-view"/></svg></button>
-        <button class="iconbtn small" id="libMore" title="More" aria-label="More options"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-overflow"/></svg></button>
-      </div>
-      <div class="lib-list" id="libList"></div>
-      <div class="ad-slot">library banner — the only ad slot, never during playback</div>
-    </section>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="i-back"><path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="i-play"><path d="M8 5 L19 12 L8 19 Z" fill="currentColor"/></g>
+  <g id="i-pause"><rect x="7" y="5" width="3.6" height="14" rx="1" fill="currentColor"/><rect x="13.4" y="5" width="3.6" height="14" rx="1" fill="currentColor"/></g>
+  <g id="i-prev"><rect x="5" y="6" width="2.6" height="12" rx="1" fill="currentColor"/><path d="M19 6 L9.5 12 L19 18 Z" fill="currentColor"/></g>
+  <g id="i-next"><rect x="16.4" y="6" width="2.6" height="12" rx="1" fill="currentColor"/><path d="M5 6 L14.5 12 L5 18 Z" fill="currentColor"/></g>
+  <g id="i-rew"><path d="M11 6.5 L4 12 L11 17.5 Z" fill="currentColor"/><path d="M19 6.5 L12 12 L19 17.5 Z" fill="currentColor" opacity=".45"/></g>
+  <g id="i-fwd"><path d="M13 6.5 L20 12 L13 17.5 Z" fill="currentColor"/><path d="M5 6.5 L12 12 L5 17.5 Z" fill="currentColor" opacity=".45"/></g>
+  <g id="i-lock"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.2 10.5 V7.6 a3.8 3.8 0 0 1 7.6 0 v2.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+  <g id="i-unlock"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.2 10.5 V7.6 a3.8 3.8 0 0 1 7.4 -1.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+  <g id="i-playlist"><path d="M4 7 h11 M4 12 h11 M4 17 h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 8 L15 11 L20 14 Z" fill="currentColor"/></g>
+  <g id="i-decoder"><rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 3.5 v2 M14.5 3.5 v2 M9.5 18.5 v2 M14.5 18.5 v2 M3.5 9.5 h2 M3.5 14.5 h2 M18.5 9.5 h2 M18.5 14.5 h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+  <g id="i-overflow"><circle cx="12" cy="5.5" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="18.5" r="1.7" fill="currentColor"/></g>
+  <g id="i-search"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.6 15.6 L20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+  <g id="i-view"><rect x="4" y="4" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="4" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="13" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="13" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/></g>
+  <g id="i-sun"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5 v2.2 M12 19.3 v2.2 M2.5 12 h2.2 M19.3 12 h2.2 M5.3 5.3 l1.6 1.6 M17.1 17.1 l1.6 1.6 M18.7 5.3 l-1.6 1.6 M6.9 17.1 l-1.6 1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
+  <g id="i-volume"><path d="M4 9.5 h3.2 L12 5.5 v13 L7.2 14.5 H4 Z" fill="currentColor"/><path d="M15.4 8.6 a4.8 4.8 0 0 1 0 6.8 M18 6 a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></g>
+  <g id="i-check"><path d="M5 12.6 L10 17.5 L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="i-folder"><path d="M3 7.4 a1.6 1.6 0 0 1 1.6 -1.6 h4.1 l2 2.3 h7.7 a1.6 1.6 0 0 1 1.6 1.6 v8.4 a1.6 1.6 0 0 1 -1.6 1.6 h-13.8 a1.6 1.6 0 0 1 -1.6 -1.6 Z" fill="currentColor"/></g>
+  <g id="i-file"><rect x="5" y="3" width="14" height="18" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 9 v7 M8.8 12.2 L12 15.4 L15.2 12.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+</defs></svg>
 
-    <!-- ---------------- player ---------------- -->
-    <section class="screen hidden" id="screenPlayer">
-      <div class="video"></div>
-      <div id="subtitle" style="position:absolute;left:0;right:0;bottom:120px;text-align:center;
-           font-size:17px;text-shadow:0 2px 6px #000;pointer-events:none">Hello from the embedded SRT</div>
+<div class="device" id="device">
+  <!-- ============ library ============ -->
+  <section class="screen lib" id="screenLib">
+    <header class="appbar" id="libBar">
+      <button class="icon-btn" id="libBack" aria-label="Back" hidden><svg viewBox="0 0 24 24"><use href="#i-back"/></svg></button>
+      <h1 class="appbar-title" id="libTitle">Library</h1>
+      <button class="icon-btn" id="libSearch" aria-label="Search"><svg viewBox="0 0 24 24"><use href="#i-search"/></svg></button>
+      <button class="icon-btn" id="libView" aria-label="View options"><svg viewBox="0 0 24 24"><use href="#i-view"/></svg></button>
+      <button class="icon-btn narrow" id="libMore" aria-label="More options"><svg viewBox="0 0 24 24"><use href="#i-overflow"/></svg></button>
+    </header>
+    <main class="list" id="libList" role="list"></main>
+    <div class="banner" id="banner">Library banner · the only ad slot · never during playback</div>
+  </section>
 
-      <div class="band" id="topBand">
-        <button class="iconbtn" data-act="back" title="Back" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back"/></svg></button>
-        <div class="ttl">long_feature</div>
-        <button class="iconbtn" data-act="playlist" title="Playlist" aria-label="Playlist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-playlist"/></svg></button>
-        <button class="iconbtn" data-act="decoder" title="Decoder" aria-label="Decoder"><span class="pill">HW</span></button>
-        <button class="iconbtn small" data-act="drawer" title="More options" aria-label="More options"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-overflow"/></svg></button>
-      </div>
+  <!-- ============ player ============ -->
+  <section class="screen player" id="screenPlayer" hidden>
+    <video id="video" playsinline preload="auto" controlslist="nodownload" poster="">
+      <source src="media/sample.webm" type="video/webm">
+      <source src="media/sample.mp4" type="video/mp4">
+      <track id="subTrack" kind="subtitles" srclang="en" label="English" default src="media/sample.vtt">
+    </video>
+    <div class="video-fallback" id="videoFallback">sample video unavailable — run from a local server (file:// blocks media in some browsers)</div>
+    <div class="subline" id="subline" aria-live="off"></div>
 
-      <div id="brightnessHud" class="hud"><div class="val" id="briVal">50%</div><div class="track"><i id="briBar" style="height:50%"></i></div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sun"/></svg></div>
-      <div id="volumeHud" class="hud"><div class="val" id="volVal">33%</div><div class="track"><i id="volBar" style="height:33%"></i></div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-volume"/></svg></div>
-      <div id="seekBubble">0:00</div>
-      <div id="speedChip">2× (hold)</div>
-      <div id="lockChip" title="Unlock" role="button" aria-label="Unlock screen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-unlock"/></svg></div>
+    <!-- gesture HUDs: volume on the LEFT edge, brightness on the RIGHT edge (MX slots) -->
+    <div class="hud" id="hudVolume" aria-hidden="true">
+      <span class="hud-val" id="hudVolumeVal">33%</span>
+      <div class="hud-track"><i id="hudVolumeBar"></i></div>
+      <svg viewBox="0 0 24 24"><use href="#i-volume"/></svg>
+    </div>
+    <div class="hud right" id="hudBrightness" aria-hidden="true">
+      <span class="hud-val" id="hudBrightVal">50%</span>
+      <div class="hud-track"><i id="hudBrightBar"></i></div>
+      <svg viewBox="0 0 24 24"><use href="#i-sun"/></svg>
+    </div>
+    <div class="seek-bubble" id="seekBubble" aria-hidden="true">0:00</div>
+    <div class="speed-chip" id="speedChip" aria-hidden="true">2× (hold)</div>
+    <button class="unlock-chip" id="unlockChip" aria-label="Unlock screen" hidden><svg viewBox="0 0 24 24"><use href="#i-unlock"/></svg></button>
 
-      <div class="band" id="bottomBand">
-        <div class="seekrow">
-          <div class="clock" id="clockElapsed">0:00</div>
-          <div class="bar" id="seekBar">
-            <div class="track"></div><div class="buf" id="bufFill"></div>
-            <div class="fill" id="seekFill"></div><div class="thumb" id="seekThumb" style="left:0"></div>
-          </div>
-          <div class="clock" id="clockDuration">20:00</div>
+    <!-- top chrome: 56 dp band -->
+    <div class="chrome top" id="topBar">
+      <button class="icon-btn back" data-act="back" aria-label="Back"><svg viewBox="0 0 24 24"><use href="#i-back"/></svg></button>
+      <span class="title" id="playerTitle">sample</span>
+      <button class="icon-btn" data-act="playlist" aria-label="Playlist"><svg viewBox="0 0 24 24"><use href="#i-playlist"/></svg></button>
+      <button class="icon-btn" data-act="decoder" aria-label="Decoder"><span class="badge-hw" id="decoderBadge">HW</span></button>
+      <button class="icon-btn narrow" data-act="drawer" aria-label="More options"><svg viewBox="0 0 24 24"><use href="#i-overflow"/></svg></button>
+    </div>
+
+    <!-- bottom chrome: 50 dp seek row + 46 dp transport row -->
+    <div class="chrome bottom" id="bottomBar">
+      <div class="seek-row">
+        <button class="clock" id="clock" aria-label="Elapsed time. Activate to show remaining">0:00</button>
+        <div class="seek" id="seek" role="slider" aria-label="Seek" aria-valuemin="0" tabindex="0">
+          <div class="seek-track"></div><div class="seek-buffer" id="seekBuffer"></div>
+          <div class="seek-fill" id="seekFill"></div><div class="seek-thumb" id="seekThumb"></div>
         </div>
-        <div class="transport">
-          <button class="slot" data-act="lock" title="Lock screen" aria-label="Lock screen" id="lockBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg></button>
-          <button class="slot" data-act="prev" title="Previous" aria-label="Previous"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg></button>
-          <button class="slot" data-act="rew10" title="Rewind 10 seconds" aria-label="Rewind 10 seconds"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-rew10"/></svg><span class="ten">10</span></button>
-          <button class="slot play" data-act="toggle" title="Pause" aria-label="Pause"><span class="glyph" id="playGlyph"><svg class="ic lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pause"/></svg></span></button>
-          <button class="slot" data-act="fwd10" title="Forward 10 seconds" aria-label="Forward 10 seconds"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-fwd10"/></svg><span class="ten">10</span></button>
-          <button class="slot" data-act="next" title="Next" aria-label="Next"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
+        <span class="clock dur" id="duration">1:30</span>
+      </div>
+      <div class="transport" id="transport">
+        <div class="t-left">
+          <button class="slot" data-act="lock" id="lockBtn" aria-label="Lock screen"><svg viewBox="0 0 24 24"><use href="#i-lock"/></svg></button>
+        </div>
+        <div class="t-centre">
+          <button class="slot" data-act="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><use href="#i-prev"/></svg></button>
+          <button class="slot play" data-act="toggle" aria-label="Pause"><span class="glyph"><svg viewBox="0 0 24 24"><use href="#i-pause" id="playGlyph"/></svg></span></button>
+          <button class="slot" data-act="next" aria-label="Next"><svg viewBox="0 0 24 24"><use href="#i-next"/></svg></button>
+        </div>
+        <div class="t-right">
+          <button class="slot" data-act="rew" aria-label="Rewind 10 seconds"><svg viewBox="0 0 24 24"><use href="#i-rew"/></svg><span class="ten">10</span></button>
+          <button class="slot" data-act="fwd" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24"><use href="#i-fwd"/></svg><span class="ten">10</span></button>
         </div>
       </div>
+    </div>
 
-      <div id="landChips" style="position:absolute;right:10px;bottom:104px;display:none;gap:8px;z-index:5">
-    <button class="chipbtn" data-land="aspect" title="Aspect ratio">Aspect · <span id="landAspect">Fit</span></button>
-    <button class="chipbtn" data-land="orient" title="Orientation">Orientation · Auto</button>
-  </div>
-  <div id="drawer"></div>
-      <div id="sheet" class="sheet"></div>
-    </section>
-  </div>
-  <div class="meta" id="hint">Tap the video: chrome toggles. Drag horizontally: seek. Drag left third: brightness. Right third: volume. Hold: 2×.</div>
+    <div class="drawer" id="drawer" role="menu" hidden></div>
+    <div class="sheet" id="sheet" role="dialog" hidden></div>
+    <div class="toast" id="toast" hidden></div>
+  </section>
 </div>
 
-<div class="side">
-  <div class="card">
-    <h1>SK Player 4.2 — interaction prototype</h1>
-    <p>Original implementation. Geometry and timing follow the <b>measured</b> MX Player 3.7.1
-       values; colour, icons and copy are SK's own.</p>
-    <p><b>Reference:</b> 411 × 891 dp · transport slot 56 × 46 dp · bands 56 / 50 / 46 dp ·
-       seek window <b>60 s per full width</b> · auto-hide <b>2.0 s</b> while playing, never while paused.</p>
-  </div>
-  <div class="card">
-    <h2>Drive it</h2>
-    <div class="btns">
-      <button data-jump="library">Library</button>
-      <button data-jump="player">Player (portrait)</button>
-      <button data-jump="landscape">Player (landscape)</button>
-      <button data-jump="drawer">Drawer</button>
-      <button data-jump="lock">Lock</button>
-      <button data-jump="reset">Reset</button>
-    </div>
-    <p style="margin-top:10px">Landscape uses a 731 × 411 dp frame (the measured logical
-       display this study could produce).</p>
-  </div>
-  <div class="card">
-    <h2>Live state</h2>
-    <div class="kv"><span>position</span><span id="stPos">0:00</span></div>
-    <div class="kv"><span>duration</span><span id="stDur">20:00</span></div>
-    <div class="kv"><span>playing</span><span id="stPlaying">yes</span></div>
-    <div class="kv"><span>chrome</span><span id="stChrome">up</span></div>
-    <div class="kv"><span>locked</span><span id="stLocked">no</span></div>
-    <div class="kv"><span>brightness</span><span id="stBri">50%</span></div>
-    <div class="kv"><span>volume</span><span id="stVol">33%</span></div>
-    <div class="kv"><span>speed</span><span id="stSpeed">1×</span></div>
-    <div class="kv"><span>aspect</span><span id="stAspect">Fit</span></div>
-  </div>
-  <div class="card">
-    <h2>Intentional differences</h2>
-    <p><b>D-01</b> prev/play/next centred, rewind/forward outboard (MX pushes them right and overlaps by 5 px).</p>
-    <p><b>D-02</b> accent #43B5FF, navy panels — SK's own palette; the reference's colours were measured and deliberately not adopted (see docs/4.2/DESIGN_SYSTEM.md §10).</p>
-    <p><b>D-03</b> seek buttons labelled “10” with a11y text (MX: two unlabelled buttons).</p>
-    <p><b>D-09</b> each HUD sits on the side being touched (MX draws volume left, brightness right).</p>
-  </div>
-  <div class="card">
-    <h2>Not in the prototype</h2>
-    <p class="warn">Pinch zoom, real decoding, audio tracks, PiP and sensor rotation are absent.
-       <b>Aspect ratio is mocked</b> with a CSS scale, not a real surface resize. The
-       prototype demonstrates the interaction model and the measured geometry; it is
-       not a player.</p>
-  </div>
+<div class="hintbar" id="hintbar">
+  Tap video: chrome · drag: seek (60 s / width) · left third: brightness · right third: volume · hold: 2×
 </div>
 <script src="app.js"></script>
 </body>

@@ -131,3 +131,17 @@ Every row above maps to a section of `PLAYBACK_UI_SPEC.md`, `GESTURE_SPEC.md`,
 `MEDIA_LIBRARY_SPEC.md` or `FEATURE_PARITY_MATRIX.md`; every measured value maps to a
 capture in `research/4.2-evidence/INDEX.md`. A test that cannot name its spec row and
 its evidence does not belong in this matrix.
+
+## 9. Round-2 prototype harnesses (executable now, no device)
+
+| id | harness | assertions | last result |
+|---|---|---|---|
+| H2-1 | `prototype/4.2/check.js` — behaviour and geometry over CDP | 45 | **45/45 pass** (local, and again against the public HTTPS URL) |
+| H2-2 | `prototype/4.2/review.js` — layout panel at 360/390/412/844/915 dp | bounds, overlaps, target sizes, clipping | **P0 0 · P1 0 · P2 0 · P3 0** |
+| H2-3 | `prototype/4.2/audit_fidelity.js` — live geometry vs the MX uiautomator dump | 38 rows | **0 outside tolerance** |
+| H2-4 | `prototype/4.2/audit_craft.js` — contrast, names, slider semantics, focus, motion, 130 % text, landscape | 10 checks | **P0 0 · P1 0 · P2 0** |
+| H2-5 | `prototype/4.2/shots.js` — captures + `audit-geometry.json` | 16 states × 5 viewports | pass |
+| H2-6 | `prototype/4.2/make_compare.js` — regenerates `compare.html` from the JSON | — | pass |
+
+All six run headless against `http://127.0.0.1:8091` and need nothing but Node and
+Chromium; `H2-1` also accepts `URL=<public https url>`.

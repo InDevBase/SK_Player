@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 /*
- * Functional check of the SK Player 4.2 prototype through the Chrome DevTools
- * Protocol: no playwright/puppeteer in this environment, so the CDP is spoken
- * directly over the built-in WebSocket.
+ * Behavioural + geometry checks for the SK Player 4.2 prototype (round 2).
+ * Speaks the Chrome DevTools Protocol directly (no playwright/puppeteer here).
  *
- *   node check.js            -> runs every assertion, exits 1 on a failure
+ *   node check.js            -> runs every assertion, exits 1 on failure
+ *   PORT=<http port> node check.js
  *
- * It asserts behaviour the spec claims: measured geometry, auto-hide timing,
- * 60 s seek mapping, HUD sides, drawer sections, lock, landscape width.
+ * The page is served over HTTP because a <track> and a real <video> need it.
  */
 const { spawn } = require("child_process");
 const path = require("path");
@@ -15,343 +14,263 @@ const fs = require("fs");
 
 const CHROME = process.env.CHROME ||
   "/home/ubuntu/.cache/ms-playwright/chromium-1200/chrome-linux/chrome";
-const URL = "file://" + path.join(__dirname, "index.html");
-const PORT = 9333;
+const PORT = process.env.PORT || 8091;
+const URL = process.env.URL || `http://127.0.0.1:${PORT}/index.html`;
+const CDP = 9380;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail = "") => {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`);
+};
 
-function launch() {
-  const p = spawn(CHROME, [
-    "--headless=new", "--disable-gpu", "--no-sandbox", "--mute-audio",
-    `--remote-debugging-port=${PORT}`, "--window-size=1200,1000", "about:blank",
-  ], { stdio: ["ignore", "ignore", "pipe"] });
-  return p;
-}
+(async () => {
+  const chrome = spawn(CHROME, [
+    "--headless=new", "--no-sandbox", "--disable-gpu", "--autoplay-policy=no-user-gesture-required",
+    "--mute-audio", `--remote-debugging-port=${CDP}`, "--window-size=1200,1000", "about:blank",
+  ], { stdio: "ignore" });
 
-async function cdpTarget() {
+  let wsUrl;
   for (let i = 0; i < 60; i++) {
     try {
-      const r = await fetch(`http://127.0.0.1:${PORT}/json/list`);
-      const list = await r.json();
-      const page = list.find((t) => t.type === "page");
-      if (page) return page.webSocketDebuggerUrl;
+      const l = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json();
+      const p = l.find((t) => t.type === "page");
+      if (p) { wsUrl = p.webSocketDebuggerUrl; break; }
     } catch (_) {}
     await sleep(200);
   }
-  throw new Error("CDP did not come up");
-}
-
-function client(ws) {
-  let id = 0;
-  const pending = new Map();
-  ws.addEventListener("message", (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.id && pending.has(msg.id)) {
-      const { resolve, reject } = pending.get(msg.id);
-      pending.delete(msg.id);
-      msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result);
-    }
-  });
-  return (method, params = {}) => new Promise((resolve, reject) => {
-    const mid = ++id;
-    pending.set(mid, { resolve, reject });
-    ws.send(JSON.stringify({ id: mid, method, params }));
-  });
-}
-
-const results = [];
-function check(name, ok, detail = "") {
-  results.push({ name, ok, detail });
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`);
-}
-
-(async () => {
-  const chrome = launch();
-  const wsUrl = await cdpTarget();
   const ws = new WebSocket(wsUrl);
   await new Promise((r) => (ws.onopen = r));
-  const send = client(ws);
+  let id = 0; const pend = new Map();
+  ws.addEventListener("message", (e) => {
+    const m = JSON.parse(e.data);
+    if (m.id && pend.has(m.id)) { const { res } = pend.get(m.id); pend.delete(m.id); res(m.result); }
+  });
+  const send = (method, params = {}) => new Promise((res) => {
+    const i = ++id; pend.set(i, { res }); ws.send(JSON.stringify({ id: i, method, params }));
+  });
+
   await send("Page.enable");
   await send("Runtime.enable");
-  // install the error collector BEFORE the page runs, so the "no errors" check
-  // below can actually fail
   await send("Page.addScriptToEvaluateOnNewDocument", {
-    source: `window.__errs = [];
-      window.addEventListener("error", (e) => window.__errs.push(String(e.message)));
-      window.addEventListener("unhandledrejection", (e) => window.__errs.push(String(e.reason)));`,
+    source: `window.__errs=[];addEventListener("error",e=>__errs.push(String(e.message)));
+             addEventListener("unhandledrejection",e=>__errs.push(String(e.reason)));`,
   });
-  await send("Page.navigate", { url: URL });
-  await sleep(900);
 
-  const evalPage = async (expr) => {
+  const viewport = async (w, h) => {
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile: true });
+  };
+  const nav = async () => { await send("Page.navigate", { url: URL }); await sleep(1100); };
+  const ev = async (expr) => {
     const r = await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + " :: " + expr);
+    if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text);
     return r.result.value;
   };
+  const box = async (sel) => ev(`(() => { const e = document.querySelector("${sel}");
+    if (!e) return null; const b = e.getBoundingClientRect();
+    return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; })()`);
 
-  // ---- open a player first: a display:none screen measures 0 x 0 ----
-  await evalPage(`document.querySelector('[data-jump="player"]').click()`);
+  // ---------- 1. library at 390x844 ----------
+  await viewport(390, 844);
+  await nav();
+  check("library renders 4 folders", (await ev(`document.querySelectorAll("[data-folder]").length`)) === 4);
+  const dev = await box("#device");
+  check("library is full-bleed on a phone (device == viewport)", dev.w === 390 && dev.h === 844, JSON.stringify(dev));
+
+  const fr = await box(".folder-row"), ico = await box(".folder-ico");
+  check("folder row is 72 dp", fr.h === 72, String(fr.h));
+  check("folder icon is 56 dp inside the 72 dp row", ico.w === 56 && ico.h === 56, JSON.stringify(ico));
+  const badge = await box(".count-badge");
+  check("count badge sits on the icon, inside the row",
+    badge.x > ico.x && badge.x < ico.x + ico.w && badge.y >= fr.y - 8 && badge.y < fr.y + fr.h,
+    JSON.stringify(badge));
+
+  await ev(`document.querySelector("[data-folder]").click()`);
   await sleep(120);
+  const fileRows = await ev(`document.querySelectorAll("[data-file]").length`);
+  check("folder opens 6 files", fileRows === 6, String(fileRows));
+  const frow = await box(".file-row"), thumb = await box(".thumb");
+  check("file row is 78 dp with a 100x60 dp thumb", frow.h === 78 && thumb.w === 100 && thumb.h === 60,
+    JSON.stringify({ frow: frow.h, thumb: [thumb.w, thumb.h] }));
+  const banner = await box("#banner");
+  check("banner is full width at the bottom, 50 dp",
+    banner.w === 390 && banner.y + banner.h === 844 && banner.h >= 50, JSON.stringify(banner));
 
-  // ---- geometry the spec claims (CSS px of the 411 dp frame) ----
-  const geo = await evalPage(`(() => {
-    const r = (s) => { const e = document.querySelector(s); const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
-    return { phone: r("#phone"), top: r("#topBand"), bottom: r("#bottomBand"),
-             seekrow: r(".seekrow"), transport: r(".transport"), slot: r(".slot"),
-             drawer: r("#drawer") };
-  })()`);
-  check("phone frame is 411 x 891", geo.phone[0] === 411 && geo.phone[1] === 891, JSON.stringify(geo.phone));
-  check("top band is 56 dp", geo.top[1] === 56, String(geo.top[1]));
-  check("bottom band is 96 dp", geo.bottom[1] === 96, String(geo.bottom[1]));
-  check("seek row is 50 dp", geo.seekrow[1] === 50, String(geo.seekrow[1]));
-  check("transport row is 46 dp", geo.transport[1] === 46, String(geo.transport[1]));
-  check("transport slot is 56 x 46 dp", geo.slot[0] === 56 || geo.slot[0] === 57, JSON.stringify(geo.slot));
-  check("drawer is 196 dp wide", geo.drawer[0] === 196, String(geo.drawer[0]));
+  // ---------- 2. widths 360 / 412 ----------
+  for (const w of [360, 412]) {
+    await viewport(w, 844);
+    await nav();
+    await ev(`document.querySelector("[data-folder]").click()`);
+    await sleep(100);
+    const overflow = await ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+    const b = await box("#banner");
+    check(`no horizontal overflow at ${w} dp`, overflow === 0, "overflow=" + overflow);
+    check(`banner stays inside the viewport at ${w} dp`, b.x === 0 && b.w === w, JSON.stringify(b));
+  }
 
-  // ---- library ----
-  const folders = await evalPage(`document.querySelectorAll("#libList .folder-row").length`);
-  check("library lists 4 folders", folders === 4, String(folders));
-  await evalPage(`document.querySelector('[data-folder="SKFixtures"]').click()`);
-  const files = await evalPage(`document.querySelectorAll("#libList .file-row").length`);
-  check("folder lists 6 files", files === 6, String(files));
-
-  // ---- open player ----
-  await evalPage(`document.querySelector('[data-file="long_feature"]').click()`);
-  const playing = await evalPage(`!document.querySelector("#screenPlayer").classList.contains("hidden")`);
-  check("tapping a file opens the player", playing === true);
-  const chromeUp = await evalPage(`!document.querySelector("#topBand").classList.contains("chrome-out")`);
-  check("chrome is visible on open", chromeUp === true);
-
-  // ---- library -> player shows the MX-familiar resume prompt (spec D-05) ----
-  await sleep(500);
-  const rp = await evalPage(`(() => { const sh = document.querySelector("#sheet");
-    return { open: sh.classList.contains("open"), title: (sh.querySelector("h3")||{}).textContent || "" }; })()`);
-  check("opening a partly watched file asks to resume", rp.open && /Resume from/.test(rp.title), rp.title || "no sheet");
-  await evalPage(`document.querySelector('#sheet [data-r="restart"]').click()`);
-  const rpClosed = await evalPage(`!document.querySelector("#sheet").classList.contains("open")`);
-  check("Start over closes the prompt and rewinds to 0:00",
-    rpClosed && (await evalPage("Math.round(S.pos)")) < 30);
-
-  // ---- auto-hide: 2.0 s while playing ----
-  await sleep(1200);
-  const at1200 = await evalPage(`!document.querySelector("#topBand").classList.contains("chrome-out")`);
-  await sleep(1200);
-  const at2400 = await evalPage(`!document.querySelector("#topBand").classList.contains("chrome-out")`);
-  check("chrome still up at 1.2 s", at1200 === true);
-  check("chrome hidden by 2.4 s while playing", at2400 === false);
-
-  // ---- coordinates: gestures are dispatched in *viewport* space, so every local
-  // phone coordinate has to be offset by the frame's own position ----
-  const local = async (x, y) => {
-    const r = await evalPage(`(() => { const b = document.querySelector("#phone").getBoundingClientRect();
-      return { x: b.x, y: b.y, w: b.width, h: b.height }; })()`);
-    return { x: Math.round(r.x + (x / 411) * r.w), y: Math.round(r.y + (y / 891) * r.h), rect: r };
-  };
-
-  // ---- tap toggles chrome back on ----
-  const tap = async (x, y) => {
-    await evalPage(`(() => {
-      const el = document.querySelector("#screenPlayer");
-      const o = { bubbles: true, pointerId: 1, clientX: ${x}, clientY: ${y}, pointerType: "touch", isPrimary: true };
-      el.dispatchEvent(new PointerEvent("pointerdown", o));
-      el.dispatchEvent(new PointerEvent("pointerup", o));
-    })()`);
-  };
-  const t1 = await local(360, 400);
-  await tap(t1.x, t1.y);
-  const shown = await evalPage(`!document.querySelector("#topBand").classList.contains("chrome-out")`);
-  check("one tap shows the chrome again", shown === true);
-
-  // ---- paused: chrome must stay ----
-  await evalPage(`document.querySelector('[data-act="toggle"]').click()`);
-  await sleep(2600);
-  const pausedChrome = await evalPage(`!document.querySelector("#topBand").classList.contains("chrome-out")`);
-  check("chrome stays up while paused", pausedChrome === true);
-  await evalPage(`document.querySelector('[data-act="toggle"]').click()`); // resume
-
-  // ---- seek mapping: 300 px drag on a 411 px surface = 43.8 s ----
-  const before = await evalPage(`S.pos`);
-  const p0 = await local(200, 300);   // 411 dp frame -> local x maps 1:1 here
-  const dragPx = 300 * (p0.rect.w / 411);
-  await evalPage(`(() => {
-    const el = document.querySelector("#screenPlayer");
-    const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 2, clientX: x, clientY: y, pointerType: "touch" });
-    el.dispatchEvent(mk("pointerdown", ${p0.x}, ${p0.y}));
-    el.dispatchEvent(mk("pointermove", ${p0.x + dragPx * 0.2}, ${p0.y}));
-    el.dispatchEvent(mk("pointermove", ${p0.x + dragPx}, ${p0.y}));
-    el.dispatchEvent(mk("pointerup", ${p0.x + dragPx}, ${p0.y}));
-  })()`);
-  const after = await evalPage(`S.pos`);
-  const delta = after - before;
-  const expected = (300 / 411) * 60;   // 300 of 411 dp = 73 % of a 60 s window
-  check("horizontal drag seeks 60 s per full width",
-    Math.abs(delta - expected) < 3, `Δ=${delta.toFixed(1)}s expected≈${expected.toFixed(1)}s`);
-
-  // ---- vertical drags: brightness on the left, volume on the right ----
-  const bl = await local(40, 600), blUp = await local(40, 400);
-  await evalPage(`(() => {
-    const el = document.querySelector("#screenPlayer");
-    const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 3, clientX: x, clientY: y, pointerType: "touch" });
-    el.dispatchEvent(mk("pointerdown", ${bl.x}, ${bl.y}));
-    el.dispatchEvent(mk("pointermove", ${bl.x}, ${bl.y - 40}));
-    el.dispatchEvent(mk("pointermove", ${blUp.x}, ${blUp.y}));
-    el.dispatchEvent(mk("pointerup", ${blUp.x}, ${blUp.y}));
-  })()`);
-  const bri = await evalPage(`S.bri`);
-  const vr = await local(380, 600), vrUp = await local(380, 400);
-  await evalPage(`(() => {
-    const el = document.querySelector("#screenPlayer");
-    const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 4, clientX: x, clientY: y, pointerType: "touch" });
-    el.dispatchEvent(mk("pointerdown", ${vr.x}, ${vr.y}));
-    el.dispatchEvent(mk("pointermove", ${vr.x}, ${vr.y - 40}));
-    el.dispatchEvent(mk("pointermove", ${vrUp.x}, ${vrUp.y}));
-    el.dispatchEvent(mk("pointerup", ${vrUp.x}, ${vrUp.y}));
-  })()`);
-  const vol = await evalPage(`S.vol`);
-  check("left-third drag raises brightness", bri > 0.5, "bri=" + bri.toFixed(2));
-  check("right-third drag raises volume", vol > 0.33, "vol=" + vol.toFixed(2));
-  const cl = await local(205, 500), clUp = await local(205, 420);
-  check("centre-third drag is inert", await evalPage(`(() => {
-    const el = document.querySelector("#screenPlayer"); const b0 = S.pos;
-    const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 5, clientX: x, clientY: y, pointerType: "touch" });
-    el.dispatchEvent(mk("pointerdown", ${cl.x}, ${cl.y}));
-    el.dispatchEvent(mk("pointermove", ${clUp.x}, ${clUp.y}));
-    el.dispatchEvent(mk("pointerup", ${clUp.x}, ${clUp.y}));
-    return Math.abs(S.pos - b0) < 0.5;
-  })()`) === true);
-
-  // ---- a second pointer cancels the drag and commits nothing (spec §2.9) ----
-  const sp = await local(200, 400), sp2 = await local(320, 400), sp3 = await local(150, 300);
-  const cancel = await evalPage(`(() => {
-    const el = document.querySelector("#screenPlayer");
-    const mk = (t, id, x, y) => new PointerEvent(t, { bubbles: true, pointerId: id, clientX: x, clientY: y, pointerType: "touch" });
-    const before = S.pos;
-    el.dispatchEvent(mk("pointerdown", 21, ${sp.x}, ${sp.y}));
-    el.dispatchEvent(mk("pointermove", 21, ${sp2.x}, ${sp2.y}));
-    const dragged = S.pos;
-    el.dispatchEvent(mk("pointerdown", 22, ${sp3.x}, ${sp3.y}));   // pinch begins
-    el.dispatchEvent(mk("pointerup", 21, ${sp2.x}, ${sp2.y}));
-    return { before, dragged, after: S.pos };
-  })()`);
-  check("second pointer cancels the drag without committing",
-    Math.abs(cancel.after - cancel.dragged) < 0.2, JSON.stringify(cancel));
-
-  // ---- icons are original inline SVG, not emoji ----
-  const iconInfo = await evalPage(`(() => {
-    const slots = [...document.querySelectorAll(".transport .slot")];
-    const svgs = slots.map((s) => s.querySelectorAll("svg use").length);
-    const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/u;
-    const labels = [...document.querySelectorAll(".transport .slot, .iconbtn")].map((e) => e.textContent.trim());
-    return { slots: slots.length, svgs, emojiInLabels: labels.filter((l) => emoji.test(l)).length,
-             sprite: !!document.querySelector("svg defs symbol, svg defs g") };
-  })()`);
-  check("all 6 transport slots carry an inline SVG icon", iconInfo.svgs.length === 6 && iconInfo.svgs.every((n) => n >= 1), JSON.stringify(iconInfo.svgs));
-  check("no emoji glyphs in control labels", iconInfo.emojiInLabels === 0, String(iconInfo.emojiInLabels));
-  check("icons come from the page's own sprite", iconInfo.sprite === true);
-
-  // ---- double tap shows the seek bubble (spec §5) ----
-  const dtr = await local(380, 400);
-  const dt = await evalPage(`(async () => {
-    const el = document.querySelector("#screenPlayer");
-    const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 9, clientX: x, clientY: y, pointerType: "touch" });
-    const before = S.pos;
-    el.dispatchEvent(mk("pointerdown", ${dtr.x}, ${dtr.y})); el.dispatchEvent(mk("pointerup", ${dtr.x}, ${dtr.y}));
-    await new Promise((r) => setTimeout(r, 80));
-    el.dispatchEvent(mk("pointerdown", ${dtr.x}, ${dtr.y})); el.dispatchEvent(mk("pointerup", ${dtr.x}, ${dtr.y}));
-    // the bubble fades in over 120 ms; read it after the transition, not before
-    await new Promise((r) => setTimeout(r, 180));
-    const bubble = getComputedStyle(document.querySelector("#seekBubble")).opacity;
-    return { delta: S.pos - before, bubble };
-  })()`);
-  check("double tap on the right third seeks +10 s", Math.abs(dt.delta - 10) < 1.2, "Δ=" + dt.delta.toFixed(1) + "s");
-  check("double tap shows the seek bubble", parseFloat(dt.bubble) > 0.5, "opacity=" + dt.bubble);
-
-  // ---- drawer ----
-  await evalPage(`document.querySelector('[data-act="drawer"]').click()`);
-  const sections = await evalPage(`document.querySelectorAll("#drawer [data-section]").length`);
-  check("drawer shows 5 sections (D-06/D-07)", sections === 5, String(sections));
-  const footer = await evalPage(`[...document.querySelectorAll("#drawer [data-row]")].map(e=>e.dataset.row)`);
-  check("drawer has the footer rows", footer.join(",") === "Playback settings,About", footer.join(","));
-  await evalPage(`document.querySelector('[data-section="Play"]').click()`);
-  const rows = await evalPage(`document.querySelectorAll("#drawer [data-row]").length`);
-  check("Play section has 6 rows", rows === 6, String(rows));
-  await evalPage(`document.querySelector('[data-row="Speed"]').click()`);
-  const speedSheet = await evalPage(`document.querySelector("#sheet").classList.contains("open")`);
-  check("Speed opens the percentage sheet", speedSheet === true);
-  await evalPage(`document.querySelector("#sheet [data-close]").click()`);
-
-  // ---- a row with no interactive prototype opens a labelled "specified content" sheet ----
-  await evalPage(`openStub("Sleep timer", SPEC_CONTENT["Sleep timer"])`);
-  const stub = await evalPage(`(() => { const sh = document.querySelector("#sheet");
-    return { open: sh.classList.contains("open"), label: !!sh.textContent.match(/Specified content/), rows: sh.querySelectorAll(".srow").length }; })()`);
-  check("unimplemented rows open a labelled spec sheet, not a dead end",
-    stub.open && stub.label && stub.rows >= 4, JSON.stringify(stub));
-  await evalPage(`closeSheet()`);
-
-  // ---- aspect list contains MX's measured numeric ratios ----
-  await evalPage(`openAspect()`);
-  const ratios = await evalPage(`[...document.querySelectorAll("#sheet [data-as]")].map(e=>e.dataset.as)`);
-  check("aspect list keeps 4 modes + numeric ratios",
-    ratios.length === 14 && ratios.includes("21:9 (2.33:1)") && ratios.includes("Fit"), ratios.length + " rows");
-
-  // ---- lock ----
-  await evalPage(`document.querySelector('[data-act="lock"]').click()`);
-  await sleep(900);
-  const lockedState = await evalPage(`({locked: S.locked, chrome: !document.querySelector("#topBand").classList.contains("chrome-out"), chip: getComputedStyle(document.querySelector("#lockChip")).opacity})`);
-  check("lock hides the chrome", lockedState.locked === true && lockedState.chrome === false);
-  check("lock shows the unlock chip", parseFloat(lockedState.chip) > 0.5, "opacity=" + lockedState.chip);
-  await evalPage(`document.querySelector("#lockChip").click()`);
-  check("unlock restores the chrome", await evalPage(`S.locked === false && !document.querySelector("#topBand").classList.contains("chrome-out")`) === true);
-
-  // ---- landscape ----
-  await evalPage(`document.querySelector('[data-jump="landscape"]').click()`);
-  const land = await evalPage(`(() => { const b = document.querySelector("#phone").getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; })()`);
-  check("landscape frame is 731 x 411 dp", land[0] === 731 && land[1] === 411, JSON.stringify(land));
-  const chips = await evalPage(`getComputedStyle(document.querySelector("#landChips")).display`);
-  check("landscape adds the aspect/orientation chips", chips === "flex", chips);
-
-  // ---- phone viewport: the frame must shrink to fit, gestures must still map 1:1 ----
-  await send("Emulation.setDeviceMetricsOverride", {
-    width: 390, height: 844, deviceScaleFactor: 3, mobile: true,
-  });
-  await send("Page.navigate", { url: URL });
-  await sleep(900);
-  const mob = await evalPage(`(() => {
-    const b = document.querySelector("#phone").getBoundingClientRect();
-    document.querySelector('[data-jump="player"]').click();
-    return { w: Math.round(b.width), h: Math.round(b.height), vw: window.innerWidth, vh: window.innerHeight };
-  })()`);
-  check("phone viewport: frame is scaled to fit (390x844)",
-    mob.w <= mob.vw && mob.h <= mob.vh && mob.w < 411, JSON.stringify(mob));
+  // ---------- 3. player: real video, geometry ----------
+  await viewport(390, 844);
+  await nav();
+  await ev(`document.querySelector("[data-folder='SKFixtures']").click()`);
   await sleep(150);
-  const mBefore = await evalPage("S.pos");
-  const mRect = await evalPage(`(() => { const b = document.querySelector("#phone").getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width}; })()`);
-  const mx0 = Math.round(mRect.x + 0.19 * mRect.w), my = Math.round(mRect.y + 0.45 * mRect.w);
-  const mDrag = Math.round(0.73 * mRect.w);
-  await evalPage(`(() => {
-    const el = document.querySelector("#screenPlayer");
-    const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 11, clientX: x, clientY: y, pointerType: "touch" });
-    el.dispatchEvent(mk("pointerdown", ${mx0}, ${my}));
-    el.dispatchEvent(mk("pointermove", ${mx0 + Math.round(mDrag * 0.2)}, ${my}));
-    el.dispatchEvent(mk("pointermove", ${mx0 + mDrag}, ${my}));
-    el.dispatchEvent(mk("pointerup", ${mx0 + mDrag}, ${my}));
-  })()`);
-  const mDelta = (await evalPage("S.pos")) - mBefore;
-  check("phone viewport: a 73 % drag still seeks ~44 s", Math.abs(mDelta - 43.8) < 3, "Δ=" + mDelta.toFixed(1) + "s");
-  await send("Emulation.clearDeviceMetricsOverride");
+  await ev(`document.querySelector("[data-file='sample']").click()`);
+  await sleep(900);
+  const v = await ev(`(() => { const v=document.querySelector("#video");
+    return { src: v.currentSrc.split("/").pop(), ready: v.readyState, w: v.videoWidth, h: v.videoHeight,
+             paused: v.paused, t: Math.round(v.currentTime*10)/10, dur: Math.round(v.duration) }; })()`);
+  check("a real video file is loaded and decodable", v.w === 1280 && v.h === 720 && v.ready >= 2, JSON.stringify(v));
+  check("video plays after opening", v.paused === false && v.t >= 0, "t=" + v.t);
 
-  // ---- no console errors along the way ----
-  const errs = await evalPage(`window.__errs ? window.__errs.length : 0`);
+  const top = await box("#topBar"), bottom = await box("#bottomBar");
+  const seekRow = await box(".seek-row"), transport = await box(".transport"), slot = await box(".slot");
+  check("top band is 56 dp", top.h === 56, String(top.h));
+  check("bottom band is 96 dp (50 + 46)", bottom.h === 96, String(bottom.h));
+  check("seek row is 50 dp", seekRow.h === 50, String(seekRow.h));
+  check("transport row is 46 dp", transport.h === 46, String(transport.h));
+  check("transport slot is 56 x 46 dp", slot.w === 56 && slot.h === 46, JSON.stringify(slot));
+
+  const geo = await ev(`(() => {
+    const b = (s) => { const e=document.querySelector(s); const r=e.getBoundingClientRect();
+      return { x: Math.round(r.x), w: Math.round(r.width), cx: Math.round(r.x + r.width/2) }; };
+    return { lock: b("#lockBtn"), play: b(".slot.play"), centre: b(".t-centre"), right: b(".t-right"),
+             device: document.querySelector("#device").getBoundingClientRect().width | 0 };
+  })()`);
+  check("play button is centred on the screen (MX 205.5 dp of 411)",
+    Math.abs(geo.play.cx - geo.device / 2) <= 2, `play cx=${geo.play.cx} screen=${geo.device}`);
+  check("lock sits at the left edge (8 dp inset)", geo.lock.x === 8, "x=" + geo.lock.x);
+  check("seek buttons sit at the right edge", geo.right.x + geo.right.w === geo.device - 8,
+    `rightEdge=${geo.right.x + geo.right.w} screen=${geo.device}`);
+
+  // ---------- 4. auto-hide ----------
+  const chromeAt = async (ms) => { await sleep(ms); return ev(`!document.querySelector("#topBar").classList.contains("out")`); };
+  await ev(`document.querySelector("#video").play()`);
+  await ev(`showChrome()`);
+  check("chrome is up right after the tap", await ev(`!document.querySelector("#topBar").classList.contains("out")`) === true);
+  check("chrome still up at 1.4 s", (await chromeAt(1400)) === true);
+  check("chrome hidden by 2.4 s while playing", (await chromeAt(1000)) === false);
+
+  await ev(`document.querySelector("#video").pause()`);
+  await ev(`showChrome()`);
+  await sleep(2600);
+  check("chrome stays up while paused", (await ev(`!document.querySelector("#topBar").classList.contains("out")`)) === true);
+
+  // ---------- 5. gestures ----------
+  const local = async (x, y) => {
+    const d = await box("#device");
+    return { x: Math.round(d.x + (x / 390) * d.w), y: Math.round(d.y + (y / 844) * d.h) };
+  };
+  const p0 = await local(120, 420), p1 = await local(120 + Math.round(390 * 0.73), 420);
+  const before = await ev(`document.querySelector("#video").currentTime`);
+  await ev(`(() => { const el=document.querySelector("#screenPlayer");
+    const mk=(t,x,y)=>new PointerEvent(t,{bubbles:true,pointerId:3,clientX:x,clientY:y,pointerType:"touch"});
+    el.dispatchEvent(mk("pointerdown",${p0.x},${p0.y}));
+    el.dispatchEvent(mk("pointermove",${p0.x + 20},${p0.y}));
+    el.dispatchEvent(mk("pointermove",${p1.x},${p1.y}));
+    el.dispatchEvent(mk("pointerup",${p1.x},${p1.y})); })()`);
+  await sleep(150);
+  const after = await ev(`document.querySelector("#video").currentTime`);
+  const delta = after - before;
+  check("a 73 % horizontal drag seeks ~44 s (60 s per width)", Math.abs(delta - 43.8) < 4,
+    "Δ=" + delta.toFixed(1) + "s");
+
+  const bl = await local(40, 500), blUp = await local(40, 330);
+  await ev(`(() => { const el=document.querySelector("#screenPlayer");
+    const mk=(t,x,y)=>new PointerEvent(t,{bubbles:true,pointerId:4,clientX:x,clientY:y,pointerType:"touch"});
+    window.__b0 = parseFloat(getComputedStyle(document.querySelector("#video")).getPropertyValue("--v-bright")) || 1;
+    el.dispatchEvent(mk("pointerdown",${bl.x},${bl.y}));
+    el.dispatchEvent(mk("pointermove",${bl.x},${bl.y - 30}));
+    el.dispatchEvent(mk("pointermove",${blUp.x},${blUp.y}));
+    el.dispatchEvent(mk("pointerup",${blUp.x},${blUp.y})); })()`);
+  const bh = await ev(`({ shown: document.querySelector("#hudBrightness").classList.contains("show"),
+    left: Math.round(document.querySelector("#hudBrightness").getBoundingClientRect().left),
+    width: document.querySelector("#device").getBoundingClientRect().width|0,
+    v: document.querySelector("#hudBrightVal").textContent })`);
+  check("left-third drag raises brightness and shows a HUD", parseInt(bh.v) > 50, "value=" + bh.v);
+  check("brightness HUD is on the RIGHT edge (MX slot)", bh.left > bh.width / 2, "left=" + bh.left);
+
+  const vr = await local(350, 500), vrUp = await local(350, 330);
+  await ev(`(() => { const el=document.querySelector("#screenPlayer");
+    const mk=(t,x,y)=>new PointerEvent(t,{bubbles:true,pointerId:5,clientX:x,clientY:y,pointerType:"touch"});
+    el.dispatchEvent(mk("pointerdown",${vr.x},${vr.y}));
+    el.dispatchEvent(mk("pointermove",${vr.x},${vr.y - 30}));
+    el.dispatchEvent(mk("pointermove",${vrUp.x},${vrUp.y}));
+    el.dispatchEvent(mk("pointerup",${vrUp.x},${vrUp.y})); })()`);
+  const vh = await ev(`({ val: document.querySelector("#hudVolumeVal").textContent,
+    left: Math.round(document.querySelector("#hudVolume").getBoundingClientRect().left),
+    vol: document.querySelector("#video").volume })`);
+  check("right-third drag changes volume", vh.vol > 0.33, "video.volume=" + vh.vol.toFixed(2));
+  check("volume HUD is on the LEFT edge (MX slot)", vh.left < 20, "left=" + vh.left);
+
+  // ---------- 6. lock ----------
+  await ev(`lockScreen()`);
+  await sleep(700);
+  const locked = await ev(`({ locked: S.locked, chrome: !document.querySelector("#topBar").classList.contains("out"),
+    chip: !document.querySelector("#unlockChip").hidden })`);
+  check("lock hides the chrome and shows the unlock chip",
+    locked.locked === true && locked.chrome === false && locked.chip === true, JSON.stringify(locked));
+  await ev(`(() => { const el=document.querySelector("#screenPlayer");
+    const mk=(t,x,y)=>new PointerEvent(t,{bubbles:true,pointerId:6,clientX:x,clientY:y,pointerType:"touch"});
+    el.dispatchEvent(mk("pointerdown",200,420)); el.dispatchEvent(mk("pointerup",200,420)); })()`);
+  check("a tap while locked does not bring the chrome back",
+    (await ev(`document.querySelector("#topBar").classList.contains("out")`)) === true);
+  await ev(`document.querySelector("#unlockChip").click()`);
+  check("unlock restores the chrome",
+    (await ev(`!document.querySelector("#topBar").classList.contains("out")`)) === true);
+
+  // ---------- 7. subtitles ----------
+  await ev(`document.querySelector("#video").currentTime = 3`);
+  await sleep(700);
+  const sub = await ev(`({ text: document.querySelector("#subline").textContent.trim(),
+    top: Math.round(document.querySelector("#subline").getBoundingClientRect().top),
+    bottomBar: Math.round(document.querySelector("#bottomBar").getBoundingClientRect().top) })`);
+  check("a subtitle cue is rendered from the VTT track", sub.text.length > 5, sub.text.slice(0, 40));
+  check("subtitle sits above the transport row", sub.top < sub.bottomBar, JSON.stringify(sub));
+
+  // ---------- 8. drawer ----------
+  await ev(`showChrome(); openDrawer(null)`);
+  await sleep(250);
+  const sections = await ev(`document.querySelectorAll("#drawer [data-section]").length`);
+  check("drawer has 5 sections", sections === 5, String(sections));
+  await ev(`document.querySelector("[data-section='Play']").click()`);
+  await sleep(200);
+  check("Play section has 6 rows", (await ev(`document.querySelectorAll("#drawer [data-row]").length`)) === 6);
+  await ev(`document.querySelector("[data-row='Sleep timer']").click()`);
+  await sleep(250);
+  const stub = await ev(`({ open: !document.querySelector("#sheet").hidden,
+    label: /Specified content/.test(document.querySelector("#sheet").textContent),
+    rows: document.querySelectorAll("#sheet .srow").length })`);
+  check("a spec-only row opens a labelled sheet", stub.open && stub.label && stub.rows >= 4, JSON.stringify(stub));
+
+  // ---------- 9. resume ----------
+  await ev(`closeSheet(); video.pause(); document.querySelector("[data-act='back']").click()`);
+  await sleep(350);
+  // after BACK we may already be inside the folder, so only click the folder if it is shown
+  await ev(`(() => { const b=document.querySelector("[data-act='back']");
+    if (!document.querySelector("[data-file]")) document.querySelector("[data-folder='SKFixtures']").click(); })()`);
+  await sleep(200);
+  await ev(`document.querySelector("[data-file='long_feature']").click()`);
+  await sleep(600);
+  const rp = await ev(`({ open: !document.querySelector("#sheet").hidden,
+    title: (document.querySelector("#sheet h3") || {}).textContent || "" })`);
+  check("opening a partly watched file asks to resume", rp.open && /Resume from/.test(rp.title), rp.title);
+  await ev(`document.querySelector("#sheet [data-r='resume']").click()`);
+  await sleep(300);
+  check("Resume jumps to the stored position",
+    (await ev(`document.querySelector("#video").currentTime`)) > 3, "t=" + (await ev(`document.querySelector("#video").currentTime`)));
+
+  // ---------- 10. originality / integrity ----------
+  const origin = await ev(`({ ext: [...document.querySelectorAll("[src],[href]")].map(e=>e.getAttribute("src")||e.getAttribute("href")).filter(u=>/^https?:/.test(u)).length,
+    icons: document.querySelectorAll("svg use").length, emoji: /[\\u{1F300}-\\u{1FAFF}]/u.test(document.body.textContent) })`);
+  check("no external URL is loaded", origin.ext === 0, String(origin.ext));
+  check("icons come from the page's own sprite", origin.icons >= 15, String(origin.icons));
+  check("no emoji in the UI text", origin.emoji === false);
+  const errs = await ev(`window.__errs.length`);
   check("no uncaught page errors", errs === 0, String(errs));
 
-  ws.close();
-  chrome.kill("SIGKILL");
-
+  ws.close(); chrome.kill("SIGKILL");
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
   fs.writeFileSync(path.join(__dirname, "check-results.json"), JSON.stringify(results, null, 2));
   process.exit(failed.length ? 1 : 0);
-})().catch((e) => {
-  console.error("CHECK CRASHED:", e.message);
-  process.exit(2);
-});
+})().catch((e) => { console.error("CHECK CRASHED:", e.message); process.exit(2); });

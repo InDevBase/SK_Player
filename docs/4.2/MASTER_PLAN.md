@@ -102,3 +102,19 @@ this work: the only new files are `docs/4.2/`, `prototype/4.2/` and
   disagreements documented.
 * Branch pushed; 4.1 and the Play release untouched.
 * No production code changed.
+
+## Round-2 redesign status (prototype only)
+
+* Media library concept: **accepted** by the owner; alignment reworked (56 dp icons in
+  72 dp rows, badge anchored to the icon, full-bleed on phones, bottom banner flush).
+* Playback interface: **rebuilt** against the measured MX dump — bands 56 / 50 / 46 dp,
+  six 56 × 46 dp slots, `lock | prev | play | next | seek− | seek+`, play on the screen
+  centre, D-01 withdrawn, D-01′ (seek slot compression) added.
+* Real playback: a 90 s CC0 video with a CC0 WebVTT track replaces the gradient
+  placeholder; play/pause, seek, auto-hide, HUDs, lock, resume and the drawer are live.
+* Verification: 45/45 behaviour checks (also over the public HTTPS URL), 38 reference
+  rows at 0 tolerance violations, both review rounds at zero open findings.
+* **Production code untouched**: `git diff develop/4.1 -- app/` is still empty and
+  nothing is started from `IMPLEMENTATION_ROADMAP.md` until the owner approves.
+
+See `VISUAL_AUDIT_ROUND2.md` for the evidence and `screenshots/r2/` for the captures.

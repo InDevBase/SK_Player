@@ -56,8 +56,9 @@ when > 0 (11 sp, accent). Opens the queue sheet (§8.3). a11y: "Playlist, N item
 `HW+`, `SW`) in an 11 sp/700 pill, `TextPrimary` on `BrandPanel` 60 %. Tap opens the
 decoder chooser (§8.4). a11y: "Decoder: HW. Tap to change."
 
-**2.5 Overflow** — 40 × 48 dp, icon `overflow` (three dots, vertical), at the right
-edge with 8 dp inset. Opens the drawer (§9). a11y: "More options".
+**2.5 Overflow** — a 40 dp icon column inside a **48 × 48 dp touch target** (round B,
+B-02: 40 × 48 was below the minimum target), icon `overflow` (three dots, vertical), at
+the right edge with 8 dp inset. Opens the drawer (§9). a11y: "More options".
 
 ## 3. Seek row
 
@@ -87,10 +88,35 @@ Landscape: bar 624 dp (measured), clock boxes stay 46 dp.
 
 ## 4. Transport row
 
-Six slots, each **56 × 46 dp**. The **lock is pinned to the left edge** and the five
-transport slots sit in a **centred group of 280 dp** (5 × 56), which puts the centre of
-`play` at x = 205.5 dp — the measured MX centre — with 9.5 dp of air on each side of
-the group. Row height 46 dp. Measured MX slot width: 56.8 dp.
+Six slots, each **56 × 46 dp**, in the **observed MX order**:
+
+```
+lock        prev        play         next        seek−       seek+
+9.1–65.9    120.4–177.1 177.1–233.9  233.9–290.7 288.8–345.5 345.5–402.3   (dp, MX @411)
+```
+
+* `play` sits **exactly on the screen centre** (MX centre 205.5 dp of 411) — this is the
+  anchor a returning user reaches for, and it is not negotiable.
+* `lock` is pinned to the left edge with a 9 dp inset; the **seek pair is right-aligned**
+  with a 9 dp inset, which is where MX puts it.
+* Row height 46 dp. Measured MX slot width: 56.8 dp; SK uses 56 dp.
+* **D-01′ (the only geometric departure):** MX's own row overlaps — `next` ends at
+  290.7 dp while `seek−` starts at 288.8 dp (5 px at 411 dp, 24 dp at 360 dp), so one
+  tap can land on two controls. SK keeps every position and compresses the two seek
+  slots instead:
+
+  ```
+  seek slot width = clamp(44 dp, 25 % of screen width − 46 dp, 56 dp)
+                  = 56 dp at ≥ 412 dp, 51.5 dp at 390, 44 dp at 360
+  ```
+
+  The centred trio, the lock and the right-aligned pair never move; only the seek slots
+  narrow, and never below the 44 dp minimum target. From 412 dp upward the row is
+  pixel-identical to the reference.
+
+Round 2 withdrew the earlier D-01 ("centre prev/play/next, move rewind/forward
+outboard"): re-reading `trees/11-player-portrait-controls.viewall.txt` shows MX already
+centres the trio, so the earlier claim was wrong and the deviation was unnecessary.
 
 | slot | icon | action | long-press | state | a11y |
 |---|---|---|---|---|---|
@@ -101,9 +127,9 @@ the group. Row height 46 dp. Measured MX slot width: 56.8 dp.
 | 5 forward | `forward10` + "10" | +10 s | repeat fast-forward | disabled at end | "Forward 10 seconds" |
 | 6 next | `next` | next in queue | seek to end | disabled when no queue | "Next" |
 
-**D-01** places `prev / play / next` centred and rewind/forward outboard. The measured
-MX portrait order (`prev, play, next, ←seek, seek→` with 5 px overlap) is what SK
-must *not* copy: it is ambiguous to hit and leaves the trio off-centre.
+The observed MX portrait order (`lock, prev, play, next, ←seek, seek→`) is what SK
+copies, minus the 5 px overlap (D-01′ above). Measured evidence:
+`research/4.2-evidence/trees/11-player-portrait-controls.viewall.txt`.
 
 The play slot is the **only** control with a filled background: a 40 dp circle,
 `AccentCyan` at 90 % opacity, icon `BrandNavy`. Every other slot is an icon on the
