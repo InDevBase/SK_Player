@@ -1,0 +1,23 @@
+ 0 | LinearLayout               |                                | 0,0-1080,1920      | VISIBLE   | 
+ 1 | FrameLayout                |                                | 0,0-1080,1920      | VISIBLE   | 
+ 2 | FitWindowsFrameLayout      | action_bar_root                | 0,0-1080,1920      | VISIBLE   | 
+ 3 | ContentFrameLayout         | content                        | 0,0-1080,1920      | VISIBLE   | 
+ 4 | FrameLayout                |                                | 0,0-1080,1920      | VISIBLE   | 
+ 5 | ActivityScreen$TopLayout   | top_layout                     | 0,0-1080,1920      | VISIBLE   | 
+ 6 | SurfaceView                | surfaceView                    | 0,0-1080,1920      | VISIBLE   | 
+ 6 | RelativeLayout             | systemWindowFittable           | 0,0-1080,1920      | VISIBLE   | 
+ 7 | SubView                    | subtitleView                   | 0,1607-1080,1794   | VISIBLE   | 
+ 8 | SubText                    |                                | 0,1607-1080,1759   | VISIBLE   | 
+ 9 | qkm                        |                                | 94,1607-986,1759   | VISIBLE   | 
+ 7 | ScreenToolbar              | toolbar                        | 0,63-1080,210      | VISIBLE   | 
+ 8 | AppCompatImageButton       |                                | 0,63-147,210       | VISIBLE   | 
+ 8 | AppCompatTextView          |                                | 189,114-426,158    | VISIBLE   | 
+ 8 | ActionMenuView             |                                | 723,63-1080,210    | VISIBLE   | 
+ 9 | ActionMenuItemView         | playlist                       | 723,73-849,199     | VISIBLE   | 
+ 9 | ActionMenuItemView         | decoder                        | 849,73-975,199     | VISIBLE   | 
+ 9 | zg                         |                                | 975,73-1080,199    | VISIBLE   | 
+ 7 | ActivityScreen$UILayout    | ui_layout                      | 0,210-1080,1794    | VISIBLE   | 
+ 8 | RecyclerView               | screen_shortcut_list           | 0,210-1080,359     | VISIBLE   | 
+ 0 | View                       | navigationBarBackground        | 0,1794-1080,1920   | VISIBLE   | 
+ 0 | View                       | statusBarBackground            | 0,0-1080,63        | VISIBLE   | 
+--- 22 nodes

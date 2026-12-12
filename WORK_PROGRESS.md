@@ -1,5 +1,50 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 35 (develop/4.2) — independent audit round: evidence re-verified, prototype fixed
+
+Audit of the 4.2 research at baseline `145297e`. Two independent review cycles
+(evidence/claims, then interaction/product). **No production code changed**; 4.1 untouched.
+
+### Cycled findings (19, all recorded in `docs/4.2/FINAL_RESEARCH_AUDIT.md`)
+
+- **C-01** auto-hide was published as 1.9–2.15 s; a re-run on a restarted device shows
+  **1.35–2.16 s over 5 runs** and that every touch restarts the timer. Corrected in six
+  documents.
+- **C-02/C-06** the seek mapping and gesture numbers had no stored artefact: a new
+  `harness/verify_reference.sh` writes `notes/verify-{device,autohide,seek,vertical-gestures}.txt`
+  and four fresh reference frames `R01…R04`.
+- **C-03/C-04/C-05** nine evidence files removed: two were taken with the launcher in front
+  (so their INDEX claims were false), four were byte-identical duplicates under other
+  names, three were non-informative failed attempts. `INDEX.md` records each removal with
+  a `git show` recovery command; duplicates now 0.
+- **D-01…D-08** the prototype's emoji glyphs became 15 original SVG icons; dead-end drawer
+  rows now open a labelled "specified content" sheet; the MX-familiar resume prompt and the
+  second-pointer drag cancel were implemented; the landscape chips and the phone-viewport
+  fit were fixed; JS/CSS were split because the hosting sandbox strips inline scripts.
+
+### Verification
+
+| gate | result |
+|---|---|
+| `harness/audit_evidence.py` | duplicates 0, tree mismatch 0, measurements reproducible |
+| `harness/audit_claims.py` | CYCLE A PASS (46 references, 0 missing, 0 external URLs, 0 MX colours in code) |
+| `node prototype/4.2/check.js` | **41/41**, stable over three runs incl. a 390×844 viewport |
+| live phone link | HTTPS tunnel verified (`ssl_verify_result=0`), CDP-driven on a phone viewport |
+| `./gradlew testDebugUnitTest` | 335 tests, 0 failures, 0 skipped |
+
+### Repository findings
+
+The tracked tree is 53 MB, of which **27 MB is two `.aab` release bundles in
+`artifacts/4.1/`**. They are 4.1 release artefacts, so this round **flags** rather than
+deletes them; the recommended owner action is `git rm --cached` + `artifacts/**/*.aab`
+in `.gitignore`, keeping the bundles on the release page.
+
+### Next step
+
+Owner opens the prototype on a phone (link in `docs/4.2/FINAL_RESEARCH_AUDIT.md` §6),
+decides D-01 (transport order) and D-09 (HUD side), then approves P-1. Nothing in
+production starts before that.
+
 ## Session 34 (develop/4.2) — MX Player experience research and 4.2 design
 
 Branched `develop/4.2` from `develop/4.1` @ `6b441ac` into an isolated worktree

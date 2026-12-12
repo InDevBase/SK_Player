@@ -1,0 +1,7 @@
+name: R04-landscape-chrome
+utc: 2026-12-12T09:48:54Z
+note: re-verified landscape (1920x1080 logical display)
+focus: mCurrentFocus=Window{84656bb u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 2d53898450a97f4f479eae5cc58ebeffb2ff958ba95f2ab67a03192951df3cbe
+dumpsys_sha256: 81dae6a4f44ae5f09c6eea14bb2374db908bf2049548a1a90754bad043bbbfaa

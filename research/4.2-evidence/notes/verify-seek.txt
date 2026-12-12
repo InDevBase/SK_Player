@@ -1,0 +1,5 @@
+# horizontal seek: paused, posText read from the accessibility tree
+long_feature (declared duration 1200s): before=text="00:06" text="20:00"  after +900px=text="00:54" text="20:00"  after -900px=text="00:05" text="20:00" 
+feature_small (declared duration 90s): before=text="00:05" text="01:30"  after +900px=text="00:55" text="01:30"  after -900px=text="00:05" text="01:30" 
+
+mapping: 900 px of a 1080 px surface = 5/6 of the window

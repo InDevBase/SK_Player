@@ -1,0 +1,583 @@
+{
+ "classes": {
+  "00-first-launch": {
+   "class": "other",
+   "dark_ratio": 0.001,
+   "pink_ratio": 0.173,
+   "size": "1080x1920"
+  },
+  "01-welcome": {
+   "class": "other",
+   "dark_ratio": 0.002,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "02-folder-list": {
+   "class": "other",
+   "dark_ratio": 0.003,
+   "pink_ratio": 0.019,
+   "size": "1080x1920"
+  },
+  "10-player-portrait": {
+   "class": "other",
+   "dark_ratio": 0.34,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "11-player-portrait-controls": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "12-player-tap1": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "12-player-tap2": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.047,
+   "size": "1080x1920"
+  },
+  "12-player-tap3": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "20-portrait-chrome": {
+   "class": "dark-player",
+   "dark_ratio": 0.671,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "21-portrait-paused": {
+   "class": "dark-player",
+   "dark_ratio": 0.675,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "22-portrait-chrome-hidden": {
+   "class": "dark-player",
+   "dark_ratio": 0.675,
+   "pink_ratio": 0.049,
+   "size": "1080x1920"
+  },
+  "23-portrait-overflow": {
+   "class": "other",
+   "dark_ratio": 0.531,
+   "pink_ratio": 0.034,
+   "size": "1080x1920"
+  },
+  "24-menu-play": {
+   "class": "other",
+   "dark_ratio": 0.531,
+   "pink_ratio": 0.034,
+   "size": "1080x1920"
+  },
+  "25-menu-display": {
+   "class": "dark-player",
+   "dark_ratio": 0.687,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "25-menu-display-2": {
+   "class": "other",
+   "dark_ratio": 0.531,
+   "pink_ratio": 0.044,
+   "size": "1080x1920"
+  },
+  "25b-menu-display": {
+   "class": "other",
+   "dark_ratio": 0.531,
+   "pink_ratio": 0.023,
+   "size": "1080x1920"
+  },
+  "25c-menu-display": {
+   "class": "dark-player",
+   "dark_ratio": 0.687,
+   "pink_ratio": 0.049,
+   "size": "1080x1920"
+  },
+  "25d-menu-display": {
+   "class": "other",
+   "dark_ratio": 0.531,
+   "pink_ratio": 0.046,
+   "size": "1080x1920"
+  },
+  "26-menu-audio": {
+   "class": "other",
+   "dark_ratio": 0.531,
+   "pink_ratio": 0.023,
+   "size": "1080x1920"
+  },
+  "27-menu-subtitle": {
+   "class": "other",
+   "dark_ratio": 0.531,
+   "pink_ratio": 0.025,
+   "size": "1080x1920"
+  },
+  "28-menu-tools": {
+   "class": "other",
+   "dark_ratio": 0.531,
+   "pink_ratio": 0.023,
+   "size": "1080x1920"
+  },
+  "29-menu-help": {
+   "class": "other",
+   "dark_ratio": 0.531,
+   "pink_ratio": 0.023,
+   "size": "1080x1920"
+  },
+  "30-play-speed": {
+   "class": "dark-player",
+   "dark_ratio": 0.663,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "31-play-ab": {
+   "class": "dark-player",
+   "dark_ratio": 0.643,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "32-display-aspect": {
+   "class": "dark-player",
+   "dark_ratio": 0.743,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "40-library-folders": {
+   "class": "dark-player",
+   "dark_ratio": 0.588,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "40b-library-folders": {
+   "class": "other",
+   "dark_ratio": 0.002,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "41-library-list": {
+   "class": "dark-player",
+   "dark_ratio": 0.588,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "41b-library-list": {
+   "class": "other",
+   "dark_ratio": 0.003,
+   "pink_ratio": 0.019,
+   "size": "1080x1920"
+  },
+  "42-player-open": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "43-portrait-chrome": {
+   "class": "dark-player",
+   "dark_ratio": 0.671,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "45-portrait-paused": {
+   "class": "dark-player",
+   "dark_ratio": 0.671,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "50-speed-2": {
+   "class": "dark-player",
+   "dark_ratio": 0.659,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "50-speed-3": {
+   "class": "dark-player",
+   "dark_ratio": 0.659,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "50-speed-4": {
+   "class": "dark-player",
+   "dark_ratio": 0.673,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "50b-speed": {
+   "class": "other",
+   "dark_ratio": 0.527,
+   "pink_ratio": 0.033,
+   "size": "1080x1920"
+  },
+  "51-aspect-2": {
+   "class": "other",
+   "dark_ratio": 0.127,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "51-aspect-3": {
+   "class": "other",
+   "dark_ratio": 0.128,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "52-videzoom": {
+   "class": "dark-player",
+   "dark_ratio": 0.586,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "91-after-reset": {
+   "class": "dark-player",
+   "dark_ratio": 0.743,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "92-drawer": {
+   "class": "other",
+   "dark_ratio": 0.527,
+   "pink_ratio": 0.022,
+   "size": "1080x1920"
+  },
+  "G01-brightness-after": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "G01-brightness-hud": {
+   "class": "dark-player",
+   "dark_ratio": 0.667,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "G02-volume-after": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "G02-volume-hud": {
+   "class": "dark-player",
+   "dark_ratio": 0.679,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "G03-seek-hud": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "G04-doubletap-left": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "G05-doubletap-right": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "G06-longpress-speed": {
+   "class": "dark-player",
+   "dark_ratio": 0.679,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "G07-chrome-after-gestures": {
+   "class": "dark-player",
+   "dark_ratio": 0.671,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "G11-brightness-hud": {
+   "class": "dark-player",
+   "dark_ratio": 0.675,
+   "pink_ratio": 0.047,
+   "size": "1080x1920"
+  },
+  "G12-volume-hud": {
+   "class": "dark-player",
+   "dark_ratio": 0.679,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "G13-volume-mid": {
+   "class": "dark-player",
+   "dark_ratio": 0.679,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "G14-seek-mid": {
+   "class": "dark-player",
+   "dark_ratio": 0.671,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "L01-landscape-base": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "L02-landscape-chrome": {
+   "class": "other",
+   "dark_ratio": 0.172,
+   "pink_ratio": 0.106,
+   "size": "1920x1080"
+  },
+  "L03-landscape-hidden": {
+   "class": "other",
+   "dark_ratio": 0.172,
+   "pink_ratio": 0.106,
+   "size": "1920x1080"
+  },
+  "L04-landscape-chrome": {
+   "class": "other",
+   "dark_ratio": 0.172,
+   "pink_ratio": 0.107,
+   "size": "1920x1080"
+  },
+  "L05-landscape-paused-hidden": {
+   "class": "other",
+   "dark_ratio": 0.003,
+   "pink_ratio": 0.151,
+   "size": "1920x1080"
+  },
+  "L06-landscape-paused-chrome": {
+   "class": "other",
+   "dark_ratio": 0.173,
+   "pink_ratio": 0.109,
+   "size": "1920x1080"
+  },
+  "Lib01-folders": {
+   "class": "other",
+   "dark_ratio": 0.003,
+   "pink_ratio": 0.019,
+   "size": "1080x1920"
+  },
+  "Lib02-view-menu": {
+   "class": "other",
+   "dark_ratio": 0.006,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "Lib03-grid": {
+   "class": "other",
+   "dark_ratio": 0.006,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "Lib06-grid-verified": {
+   "class": "other",
+   "dark_ratio": 0.006,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "Lib07-grid-applied": {
+   "class": "other",
+   "dark_ratio": 0.003,
+   "pink_ratio": 0.019,
+   "size": "1080x1920"
+  },
+  "Lib08-multiselect": {
+   "class": "other",
+   "dark_ratio": 0.005,
+   "pink_ratio": 0.014,
+   "size": "1080x1920"
+  },
+  "Lib11-root": {
+   "class": "other",
+   "dark_ratio": 0.002,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "Lib12-search": {
+   "class": "other",
+   "dark_ratio": 0.064,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "Lib13-nav-drawer": {
+   "class": "other",
+   "dark_ratio": 0.0,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "P01-portrait-chrome": {
+   "class": "dark-player",
+   "dark_ratio": 0.667,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "P02-portrait-chrome-hidden": {
+   "class": "dark-player",
+   "dark_ratio": 0.671,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "P03-portrait-paused": {
+   "class": "dark-player",
+   "dark_ratio": 0.671,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "P04-drawer-sections": {
+   "class": "other",
+   "dark_ratio": 0.528,
+   "pink_ratio": 0.024,
+   "size": "1080x1920"
+  },
+  "P05-play-section": {
+   "class": "other",
+   "dark_ratio": 0.528,
+   "pink_ratio": 0.035,
+   "size": "1080x1920"
+  },
+  "P06-speed": {
+   "class": "dark-player",
+   "dark_ratio": 0.659,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "P07-ab-repeat": {
+   "class": "dark-player",
+   "dark_ratio": 0.639,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "P08-display-section": {
+   "class": "other",
+   "dark_ratio": 0.528,
+   "pink_ratio": 0.044,
+   "size": "1080x1920"
+  },
+  "P09-aspect": {
+   "class": "other",
+   "dark_ratio": 0.127,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "P10-video-zoom": {
+   "class": "dark-player",
+   "dark_ratio": 0.586,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "P11-audio-section": {
+   "class": "other",
+   "dark_ratio": 0.528,
+   "pink_ratio": 0.024,
+   "size": "1080x1920"
+  },
+  "P12-audio-track": {
+   "class": "dark-player",
+   "dark_ratio": 0.646,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "P13-equalizer": {
+   "class": "other",
+   "dark_ratio": 0.415,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "P14-subtitle-section": {
+   "class": "other",
+   "dark_ratio": 0.528,
+   "pink_ratio": 0.024,
+   "size": "1080x1920"
+  },
+  "P15-subtitle-panel": {
+   "class": "dark-player",
+   "dark_ratio": 0.667,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "P16-tools-section": {
+   "class": "other",
+   "dark_ratio": 0.528,
+   "pink_ratio": 0.024,
+   "size": "1080x1920"
+  },
+  "P17-properties": {
+   "class": "other",
+   "dark_ratio": 0.361,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "P18-decoder": {
+   "class": "dark-player",
+   "dark_ratio": 0.674,
+   "pink_ratio": 0.0,
+   "size": "1080x1920"
+  },
+  "P19-playlist": {
+   "class": "dark-player",
+   "dark_ratio": 0.689,
+   "pink_ratio": 0.026,
+   "size": "1080x1920"
+  },
+  "P20-locked": {
+   "class": "dark-player",
+   "dark_ratio": 0.685,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "P21-locked-tap": {
+   "class": "dark-player",
+   "dark_ratio": 0.671,
+   "pink_ratio": 0.048,
+   "size": "1080x1920"
+  },
+  "R01-portrait-chrome": {
+   "class": "other",
+   "dark_ratio": 0.097,
+   "pink_ratio": 0.123,
+   "size": "1080x1920"
+  },
+  "R02-portrait-paused": {
+   "class": "other",
+   "dark_ratio": 0.097,
+   "pink_ratio": 0.125,
+   "size": "1080x1920"
+  },
+  "R03-drawer": {
+   "class": "other",
+   "dark_ratio": 0.097,
+   "pink_ratio": 0.052,
+   "size": "1080x1920"
+  },
+  "R04-landscape-chrome": {
+   "class": "other",
+   "dark_ratio": 0.172,
+   "pink_ratio": 0.105,
+   "size": "1920x1080"
+  }
+ },
+ "counts": {
+  "classes": {
+   "dark-player": 48,
+   "other": 46
+  },
+  "dumpsys": 75,
+  "screens": 94,
+  "trees": 329
+ },
+ "duplicates": [],
+ "measurements": {
+  "regenerated_matches_committed": true
+ },
+ "sizes": {},
+ "tree_mismatch": []
+}

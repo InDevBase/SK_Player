@@ -1,0 +1,8 @@
+# vertical gestures: window brightness (sbrt) and STREAM_MUSIC index
+start: sbrt=0.5 vol=(default): 5
+after left-third drag up:   sbrt=0.5 vol=(default): 5
+after left-third drag down: sbrt=0.5 vol=(default): 5
+after right-third drag up:  sbrt=0.5 vol=(default): 5
+# HUD views in the hierarchy right after a drag:
+com.mxtech.videoplayer.widget.SoundBar{51f7f9f I.E...... ......ID 48,721-173,1199 #7f0b13f7 app:id/soundBar}
+com.mxtech.videoplayer.widget.BrightnessBar{d8676bb I.E...... ......ID 907,721-1032,1199 #7f0b02cf app:id/brightnessBar}

@@ -1,0 +1,10 @@
+ 4 | FrameLayout        | action_bar_root              |                                    |                                    | [0,0][1080,1794]       | enabled
+ 5 | FrameLayout        | content                      |                                    |                                    | [0,0][1080,1794]       | enabled
+ 7 | RelativeLayout     | top_layout                   |                                    |                                    | [0,0][1080,1794]       | enabled
+ 8 | View               | surfaceView                  |                                    |                                    | [0,0][1080,1794]       | enabled
+ 8 | RelativeLayout     | systemWindowFittable         |                                    |                                    | [0,0][1080,1794]       | enabled
+ 9 | RelativeLayout     | ui_layout                    |                                    |                                    | [0,0][1080,1794]       | enabled
+10 | RecyclerView       | screen_shortcut_list         |                                    |                                    | [0,0][1080,149]        | focusable,enabled
+ 9 | ViewSwitcher       | subtitleView                 |                                    |                                    | [0,1733][1080,1794]    | enabled
+11 | TextView           |                              | ‎Subtitle line two                 |                                    | [94,1733][986,1794]    | enabled
+--- 9 nodes listed

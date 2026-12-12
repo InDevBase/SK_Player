@@ -23,7 +23,7 @@ here can regress the shipped app.
 |---|---|---|---|---|
 | A-01 | high | The drawer spec anchored the panel **below** the toolbar (56 + 8 dp), but the measurement is unambiguous: MX's first drawer row starts at y = 73 px on a device whose status bar ends at 63 px, i.e. the panel **covers the toolbar's right side**. A spec that contradicts its own evidence is worse than no spec. | CONFIRMED | `PLAYBACK_UI_SPEC.md` §5 rewritten to "top = status-bar inset + 4 dp", with the measurement quoted; the prototype moved from `top:64px` to `top:6px` and now hides the overflow button exactly as MX does. |
 | A-02 | medium | **D-09** asserted that MX draws the volume HUD on the left and brightness on the right — but neither HUD was ever made visible. The two views exist in the hierarchy with those names; the *mapping to gestures* was never observed. | CONFIRMED | Claim demoted to "the mapping is unknown"; SK's rule (HUD on the touched side) kept as an explicit design choice; observation report §9 step 1–2 records what settles it. |
-| A-03 | medium | The prototype was missing two things its own spec requires: the drawer's footer rows (`Playback settings`, `About`) and the landscape `aspect` / `orientation` chips. | CONFIRMED | Both implemented; `check.js` grew two checks (footer rows, landscape chips) — now 30/30. |
+| A-03 | medium | The prototype was missing two things its own spec requires: the drawer's footer rows (`Playback settings`, `About`) and the landscape `aspect` / `orientation` chips. | CONFIRMED | Both implemented; `check.js` grew two checks (footer rows, landscape chips). Superseded by `FINAL_RESEARCH_AUDIT.md`, where the harness reaches **41/41**. |
 | A-04 | medium | The transport row was specified as "six equal slots edge-to-edge", which at 411 dp yields 68.5 dp per slot, not the measured 56.8 dp. The measured frame has the lock **pinned to the left edge** and the five transport slots in a centred 280 dp group (play centre at 205.5 dp). | CONFIRMED | Spec and design system rewritten; prototype geometry changed; two new tests (`G-09`, `G-10`) pin it. The prototype check now measures a real 56 dp slot. |
 | A-05 | low | SK's play button is no longer larger than its neighbours (4.1 used 64/72 dp), which could look like a regression to an SK user. | ACCEPTED AS DESIGNED | The measured MX band keeps every slot equal; the accent-filled circle supplies the emphasis. Recorded in `DESIGN_SYSTEM.md` §4 and pinned by `G-10`. |
 | A-06 | low | MX's double-tap window (ms) and its long-press release semantics could not be measured; SK keeps its own (280 ms, release does not toggle). | OPEN | Device checklist step 4. Until then the parity matrix marks both as `HD`, not "matches MX". |
@@ -77,7 +77,7 @@ it starts with a behaviour-preserving extraction.
 
 | check | command | result |
 |---|---|---|
-| prototype behaviour | `node prototype/4.2/check.js` | **30/30 PASS** |
+| prototype behaviour | `node prototype/4.2/check.js` | **30/30 PASS** at this round; **41/41** after the post-audit round (`FINAL_RESEARCH_AUDIT.md`) |
 | the error-collector check can fail | deliberate top-level throw in a copy of the page | **collected** `Uncaught Error: deliberate-top-level` |
 | no production code changed | `git diff --stat develop/4.1 -- app/` | empty |
 | test baseline recounted | `grep -rc @Test app/src/test` | 335 in 25 files |

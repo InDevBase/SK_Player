@@ -1,0 +1,7 @@
+name: R03-drawer
+utc: 2026-12-12T09:48:27Z
+note: re-verified drawer
+focus: mCurrentFocus=Window{38b4287 u0 PopupWindow:285872d}
+rotation: mCurrentOrientation=0
+png_sha256: 0d12452fc73f5c5435c8ed2d138bc610abf98378feaa44410282a150d3b26c9e
+dumpsys_sha256: e03ea84248661b10cf0376899838e84d78e20a6924fc2aaa1cf791923a084041

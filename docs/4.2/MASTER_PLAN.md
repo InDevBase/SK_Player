@@ -35,8 +35,9 @@ they are, what a drag does, how long the chrome stays, where the menu lives. It 
 | design system | `DESIGN_SYSTEM.md` | measured tokens + SK brand, contrast computed |
 | implementation roadmap | `IMPLEMENTATION_ROADMAP.md` | file-by-file, 5 phases |
 | test matrix | `TEST_MATRIX.md` | regression + performance gates |
-| interactive prototype | `prototype/4.2/index.html` (+ `check.js`) | 28/28 behavioural checks |
+| interactive prototype | `prototype/4.2/` (`index.html` + `style.css` + `app.js`, `check.js`) | **41/41** behavioural checks; phone link in `FINAL_RESEARCH_AUDIT.md` §6 |
 | audit | `DESIGN_AUDIT_REPORT.md` | two independent reviews, 14 findings |
+| final audit | `FINAL_RESEARCH_AUDIT.md` | post-audit round: two more cycles, 19 findings, corrected numbers, cleaned evidence, phone link |
 
 ## 3. The five findings that drive everything
 
@@ -47,7 +48,8 @@ they are, what a drag does, how long the chrome stays, where the menu lives. It 
    familiarity gap.
 3. **Horizontal seek is ~60 s per full screen width, duration-independent**
    (measured on 20:00 and 1:30 media). SK 4.1 uses 90 s.
-4. **Auto-hide is 1.9–2.15 s while playing and never while paused** (measured).
+4. **Auto-hide happens 1.35–2.16 s after the last touch while playing, and never while
+   paused** (measured, 5 runs; a touch restarts the timer).
 5. **The lock is a transport slot that gates all chrome**, and two of MX's transport
    buttons are unlabelled for TalkBack (measured). SK keeps the position and fixes
    the label.
@@ -58,7 +60,7 @@ they are, what a drag does, how long the chrome stays, where the menu lives. It 
 |---|---|---|
 | **P0** repository protection | done: branch + worktree + baseline recorded | clean tree, no branch touched |
 | **P1** device capture | done for 4.2-relevant surfaces on a redroid Android 11 container | every claim has a capture in `research/4.2-evidence/` |
-| **P2** docs + prototype | this set | two audits, prototype 28/28 |
+| **P2** docs + prototype | this set | two audits (plus the post-audit round in `FINAL_RESEARCH_AUDIT.md`), prototype 41/41 |
 | **P3** owner approval | **owner decides; production code stays frozen until then** | explicit approval of `PLAYBACK_UI_SPEC` + `DESIGN_SYSTEM` |
 | **P4** production implementation | `IMPLEMENTATION_ROADMAP.md` P-1…P-5 | every existing test still passes; new tests from `TEST_MATRIX.md` |
 | **P5** device verification | the 10-step device checklist, then the 4.1 acceptance run | measured numbers replace every "expected" |
@@ -94,7 +96,8 @@ this work: the only new files are `docs/4.2/`, `prototype/4.2/` and
 
 * 10 documents in `docs/4.2/`, each cross-referencing evidence files.
 * Every measured number traceable to a capture in `research/4.2-evidence/INDEX.md`.
-* Prototype runs and passes its own behavioural checks (28/28).
+* Prototype runs and passes its own behavioural checks (41/41) and is reachable from a
+  phone over HTTPS (`FINAL_RESEARCH_AUDIT.md` §6).
 * Two independent review passes recorded, every confirmed defect fixed, remaining
   disagreements documented.
 * Branch pushed; 4.1 and the Play release untouched.

@@ -1,0 +1,7 @@
+# auto-hide while playing: device-side sampling loop, no adb round trip
+run 1: never hidden in the window
+run 2: last VISIBLE at 2085 ms, first GONE at 2163 ms
+run 3: last VISIBLE at 1353 ms, first GONE at 1653 ms
+
+# paused: same loop, after tapping playpause
+paused: 45 VISIBLE, 0 GONE out of 45 samples

@@ -1,0 +1,7 @@
+name: R01-portrait-chrome
+utc: 2026-12-12T09:48:17Z
+note: re-verified portrait chrome (audit round)
+focus: mCurrentFocus=Window{c9f0893 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 1223dc1c925e30847091292b4873af577b6587d19bcde7c6d9d381855cc8c03e
+dumpsys_sha256: 3b0a62c68f875eeda847a5d1db7e6db2e9b1c6286a3441963930287ed0aee820

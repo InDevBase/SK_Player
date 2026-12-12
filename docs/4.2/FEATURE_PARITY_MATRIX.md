@@ -86,7 +86,7 @@ whole of Phase 1 of the 4.2 plan (§`IMPLEMENTATION_ROADMAP.md`).
 
 | # | behaviour | MX observed | SK 4.1 | class |
 |---|---|---|---|---|
-| V1 | auto-hide while playing | **1.9–2.15 s** | `PlaybackPolicy` auto-hide | **NR** if SK's value differs by more than ±0.3 s (verify in tests; target 2.0 s) |
+| V1 | auto-hide while playing | **1.35–2.16 s** over 5 runs (timer resets on each touch) | `PlaybackPolicy` auto-hide | **NR** if SK's value differs by more than ±0.3 s from 2.0 s (verify in tests) |
 | V2 | chrome while paused | stays up (45/45 samples) | stays up | AI |
 | V3 | chrome during a horizontal drag | shown for the whole drag | shown | AI |
 | V4 | first tap after open | toggles (no "first tap only shows") | toggles | AI |

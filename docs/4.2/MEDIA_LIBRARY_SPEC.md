@@ -11,7 +11,7 @@ overflow, and the sort keys a large collection needs.
 | toolbar | `Folders` title · search 126×126 px (48 dp) · View Menu 126×126 · overflow 105×126 | `01-welcome`, `Lib01` |
 | content start | y = 210 px (80 dp) below the top of the screen | `01-welcome` |
 | folder row | **72 dp** tall; folder icon **72 × 72 dp**; title 16.8 dp; sub-label `9 videos` 14.5 dp; count badge on the icon | `01-welcome` |
-| file row | **78 dp** tall; thumbnail **100.5 × 59.8 dp** (16:9) at x = 14 dp; title at x = 123 dp; `SRT` chip; duration badge inside the thumb's bottom-right; `NEW` badge inside the thumb's top-left; per-row `more` button 40 × 38 dp | `02-folder-list`, `Lib04` |
+| file row | **78 dp** tall; thumbnail **100.5 × 59.8 dp** (16:9) at x = 14 dp; title at x = 123 dp; `SRT` chip; duration badge inside the thumb's bottom-right; `NEW` badge inside the thumb's top-left; per-row `more` button 40 × 38 dp | `02-folder-list`, `41-library-list` |
 | selection | long-press → 24 dp check badge at the thumb's top-right + action bar with `Done` at 0,73–147,199 | `Lib08` |
 | view menu | one panel, no OK: View Mode (All folders / Files / Folders) · Layout (List / Grid) · Sort (11 keys) · Fields | `Lib02` |
 | sort keys | Title, Date, Played time, Status, Length, Size, Resolution, Path, Frame rate | `Lib02` |

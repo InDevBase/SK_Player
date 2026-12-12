@@ -55,6 +55,16 @@
     "detail": ""
   },
   {
+    "name": "opening a partly watched file asks to resume",
+    "ok": true,
+    "detail": "Resume from 1:48?"
+  },
+  {
+    "name": "Start over closes the prompt and rewinds to 0:00",
+    "ok": true,
+    "detail": ""
+  },
+  {
     "name": "chrome still up at 1.2 s",
     "ok": true,
     "detail": ""
@@ -95,6 +105,36 @@
     "detail": ""
   },
   {
+    "name": "second pointer cancels the drag without committing",
+    "ok": true,
+    "detail": "{\"before\":46.1956204379562,\"dragged\":46.1956204379562,\"after\":46.1956204379562}"
+  },
+  {
+    "name": "all 6 transport slots carry an inline SVG icon",
+    "ok": true,
+    "detail": "[1,1,1,1,1,1]"
+  },
+  {
+    "name": "no emoji glyphs in control labels",
+    "ok": true,
+    "detail": "0"
+  },
+  {
+    "name": "icons come from the page's own sprite",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "double tap on the right third seeks +10 s",
+    "ok": true,
+    "detail": "Δ=10.3s"
+  },
+  {
+    "name": "double tap shows the seek bubble",
+    "ok": true,
+    "detail": "opacity=1"
+  },
+  {
     "name": "drawer shows 5 sections (D-06/D-07)",
     "ok": true,
     "detail": "5"
@@ -115,6 +155,11 @@
     "detail": ""
   },
   {
+    "name": "unimplemented rows open a labelled spec sheet, not a dead end",
+    "ok": true,
+    "detail": "{\"open\":true,\"label\":true,\"rows\":7}"
+  },
+  {
     "name": "aspect list keeps 4 modes + numeric ratios",
     "ok": true,
     "detail": "14 rows"
@@ -127,7 +172,7 @@
   {
     "name": "lock shows the unlock chip",
     "ok": true,
-    "detail": "opacity=0.996114"
+    "detail": "opacity=1"
   },
   {
     "name": "unlock restores the chrome",
@@ -143,6 +188,16 @@
     "name": "landscape adds the aspect/orientation chips",
     "ok": true,
     "detail": "flex"
+  },
+  {
+    "name": "phone viewport: frame is scaled to fit (390x844)",
+    "ok": true,
+    "detail": "{\"w\":348,\"h\":754,\"vw\":390,\"vh\":844}"
+  },
+  {
+    "name": "phone viewport: a 73 % drag still seeks ~44 s",
+    "ok": true,
+    "detail": "Δ=43.8s"
   },
   {
     "name": "no uncaught page errors",

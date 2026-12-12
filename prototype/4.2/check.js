@@ -122,6 +122,16 @@ function check(name, ok, detail = "") {
   const chromeUp = await evalPage(`!document.querySelector("#topBand").classList.contains("chrome-out")`);
   check("chrome is visible on open", chromeUp === true);
 
+  // ---- library -> player shows the MX-familiar resume prompt (spec D-05) ----
+  await sleep(500);
+  const rp = await evalPage(`(() => { const sh = document.querySelector("#sheet");
+    return { open: sh.classList.contains("open"), title: (sh.querySelector("h3")||{}).textContent || "" }; })()`);
+  check("opening a partly watched file asks to resume", rp.open && /Resume from/.test(rp.title), rp.title || "no sheet");
+  await evalPage(`document.querySelector('#sheet [data-r="restart"]').click()`);
+  const rpClosed = await evalPage(`!document.querySelector("#sheet").classList.contains("open")`);
+  check("Start over closes the prompt and rewinds to 0:00",
+    rpClosed && (await evalPage("Math.round(S.pos)")) < 30);
+
   // ---- auto-hide: 2.0 s while playing ----
   await sleep(1200);
   const at1200 = await evalPage(`!document.querySelector("#topBand").classList.contains("chrome-out")`);
@@ -129,6 +139,14 @@ function check(name, ok, detail = "") {
   const at2400 = await evalPage(`!document.querySelector("#topBand").classList.contains("chrome-out")`);
   check("chrome still up at 1.2 s", at1200 === true);
   check("chrome hidden by 2.4 s while playing", at2400 === false);
+
+  // ---- coordinates: gestures are dispatched in *viewport* space, so every local
+  // phone coordinate has to be offset by the frame's own position ----
+  const local = async (x, y) => {
+    const r = await evalPage(`(() => { const b = document.querySelector("#phone").getBoundingClientRect();
+      return { x: b.x, y: b.y, w: b.width, h: b.height }; })()`);
+    return { x: Math.round(r.x + (x / 411) * r.w), y: Math.round(r.y + (y / 891) * r.h), rect: r };
+  };
 
   // ---- tap toggles chrome back on ----
   const tap = async (x, y) => {
@@ -139,7 +157,8 @@ function check(name, ok, detail = "") {
       el.dispatchEvent(new PointerEvent("pointerup", o));
     })()`);
   };
-  await tap(360, 400);
+  const t1 = await local(360, 400);
+  await tap(t1.x, t1.y);
   const shown = await evalPage(`!document.querySelector("#topBand").classList.contains("chrome-out")`);
   check("one tap shows the chrome again", shown === true);
 
@@ -152,49 +171,100 @@ function check(name, ok, detail = "") {
 
   // ---- seek mapping: 300 px drag on a 411 px surface = 43.8 s ----
   const before = await evalPage(`S.pos`);
+  const p0 = await local(200, 300);   // 411 dp frame -> local x maps 1:1 here
+  const dragPx = 300 * (p0.rect.w / 411);
   await evalPage(`(() => {
     const el = document.querySelector("#screenPlayer");
     const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 2, clientX: x, clientY: y, pointerType: "touch" });
-    el.dispatchEvent(mk("pointerdown", 200, 300));
-    el.dispatchEvent(mk("pointermove", 260, 300));
-    el.dispatchEvent(mk("pointermove", 500, 300));
-    el.dispatchEvent(mk("pointerup", 500, 300));
+    el.dispatchEvent(mk("pointerdown", ${p0.x}, ${p0.y}));
+    el.dispatchEvent(mk("pointermove", ${p0.x + dragPx * 0.2}, ${p0.y}));
+    el.dispatchEvent(mk("pointermove", ${p0.x + dragPx}, ${p0.y}));
+    el.dispatchEvent(mk("pointerup", ${p0.x + dragPx}, ${p0.y}));
   })()`);
   const after = await evalPage(`S.pos`);
   const delta = after - before;
-  const expected = (300 / 411) * 60;
+  const expected = (300 / 411) * 60;   // 300 of 411 dp = 73 % of a 60 s window
   check("horizontal drag seeks 60 s per full width",
     Math.abs(delta - expected) < 3, `Δ=${delta.toFixed(1)}s expected≈${expected.toFixed(1)}s`);
 
   // ---- vertical drags: brightness on the left, volume on the right ----
+  const bl = await local(40, 600), blUp = await local(40, 400);
   await evalPage(`(() => {
     const el = document.querySelector("#screenPlayer");
     const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 3, clientX: x, clientY: y, pointerType: "touch" });
-    el.dispatchEvent(mk("pointerdown", 40, 600));
-    el.dispatchEvent(mk("pointermove", 40, 560));
-    el.dispatchEvent(mk("pointermove", 40, 400));
-    el.dispatchEvent(mk("pointerup", 40, 400));
+    el.dispatchEvent(mk("pointerdown", ${bl.x}, ${bl.y}));
+    el.dispatchEvent(mk("pointermove", ${bl.x}, ${bl.y - 40}));
+    el.dispatchEvent(mk("pointermove", ${blUp.x}, ${blUp.y}));
+    el.dispatchEvent(mk("pointerup", ${blUp.x}, ${blUp.y}));
   })()`);
   const bri = await evalPage(`S.bri`);
+  const vr = await local(380, 600), vrUp = await local(380, 400);
   await evalPage(`(() => {
     const el = document.querySelector("#screenPlayer");
     const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 4, clientX: x, clientY: y, pointerType: "touch" });
-    el.dispatchEvent(mk("pointerdown", 380, 600));
-    el.dispatchEvent(mk("pointermove", 380, 560));
-    el.dispatchEvent(mk("pointermove", 380, 400));
-    el.dispatchEvent(mk("pointerup", 380, 400));
+    el.dispatchEvent(mk("pointerdown", ${vr.x}, ${vr.y}));
+    el.dispatchEvent(mk("pointermove", ${vr.x}, ${vr.y - 40}));
+    el.dispatchEvent(mk("pointermove", ${vrUp.x}, ${vrUp.y}));
+    el.dispatchEvent(mk("pointerup", ${vrUp.x}, ${vrUp.y}));
   })()`);
   const vol = await evalPage(`S.vol`);
   check("left-third drag raises brightness", bri > 0.5, "bri=" + bri.toFixed(2));
   check("right-third drag raises volume", vol > 0.33, "vol=" + vol.toFixed(2));
+  const cl = await local(205, 500), clUp = await local(205, 420);
   check("centre-third drag is inert", await evalPage(`(() => {
     const el = document.querySelector("#screenPlayer"); const b0 = S.pos;
     const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 5, clientX: x, clientY: y, pointerType: "touch" });
-    el.dispatchEvent(mk("pointerdown", 205, 500));
-    el.dispatchEvent(mk("pointermove", 205, 420));
-    el.dispatchEvent(mk("pointerup", 205, 420));
+    el.dispatchEvent(mk("pointerdown", ${cl.x}, ${cl.y}));
+    el.dispatchEvent(mk("pointermove", ${clUp.x}, ${clUp.y}));
+    el.dispatchEvent(mk("pointerup", ${clUp.x}, ${clUp.y}));
     return Math.abs(S.pos - b0) < 0.5;
   })()`) === true);
+
+  // ---- a second pointer cancels the drag and commits nothing (spec §2.9) ----
+  const sp = await local(200, 400), sp2 = await local(320, 400), sp3 = await local(150, 300);
+  const cancel = await evalPage(`(() => {
+    const el = document.querySelector("#screenPlayer");
+    const mk = (t, id, x, y) => new PointerEvent(t, { bubbles: true, pointerId: id, clientX: x, clientY: y, pointerType: "touch" });
+    const before = S.pos;
+    el.dispatchEvent(mk("pointerdown", 21, ${sp.x}, ${sp.y}));
+    el.dispatchEvent(mk("pointermove", 21, ${sp2.x}, ${sp2.y}));
+    const dragged = S.pos;
+    el.dispatchEvent(mk("pointerdown", 22, ${sp3.x}, ${sp3.y}));   // pinch begins
+    el.dispatchEvent(mk("pointerup", 21, ${sp2.x}, ${sp2.y}));
+    return { before, dragged, after: S.pos };
+  })()`);
+  check("second pointer cancels the drag without committing",
+    Math.abs(cancel.after - cancel.dragged) < 0.2, JSON.stringify(cancel));
+
+  // ---- icons are original inline SVG, not emoji ----
+  const iconInfo = await evalPage(`(() => {
+    const slots = [...document.querySelectorAll(".transport .slot")];
+    const svgs = slots.map((s) => s.querySelectorAll("svg use").length);
+    const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/u;
+    const labels = [...document.querySelectorAll(".transport .slot, .iconbtn")].map((e) => e.textContent.trim());
+    return { slots: slots.length, svgs, emojiInLabels: labels.filter((l) => emoji.test(l)).length,
+             sprite: !!document.querySelector("svg defs symbol, svg defs g") };
+  })()`);
+  check("all 6 transport slots carry an inline SVG icon", iconInfo.svgs.length === 6 && iconInfo.svgs.every((n) => n >= 1), JSON.stringify(iconInfo.svgs));
+  check("no emoji glyphs in control labels", iconInfo.emojiInLabels === 0, String(iconInfo.emojiInLabels));
+  check("icons come from the page's own sprite", iconInfo.sprite === true);
+
+  // ---- double tap shows the seek bubble (spec §5) ----
+  const dtr = await local(380, 400);
+  const dt = await evalPage(`(async () => {
+    const el = document.querySelector("#screenPlayer");
+    const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 9, clientX: x, clientY: y, pointerType: "touch" });
+    const before = S.pos;
+    el.dispatchEvent(mk("pointerdown", ${dtr.x}, ${dtr.y})); el.dispatchEvent(mk("pointerup", ${dtr.x}, ${dtr.y}));
+    await new Promise((r) => setTimeout(r, 80));
+    el.dispatchEvent(mk("pointerdown", ${dtr.x}, ${dtr.y})); el.dispatchEvent(mk("pointerup", ${dtr.x}, ${dtr.y}));
+    // the bubble fades in over 120 ms; read it after the transition, not before
+    await new Promise((r) => setTimeout(r, 180));
+    const bubble = getComputedStyle(document.querySelector("#seekBubble")).opacity;
+    return { delta: S.pos - before, bubble };
+  })()`);
+  check("double tap on the right third seeks +10 s", Math.abs(dt.delta - 10) < 1.2, "Δ=" + dt.delta.toFixed(1) + "s");
+  check("double tap shows the seek bubble", parseFloat(dt.bubble) > 0.5, "opacity=" + dt.bubble);
 
   // ---- drawer ----
   await evalPage(`document.querySelector('[data-act="drawer"]').click()`);
@@ -209,6 +279,14 @@ function check(name, ok, detail = "") {
   const speedSheet = await evalPage(`document.querySelector("#sheet").classList.contains("open")`);
   check("Speed opens the percentage sheet", speedSheet === true);
   await evalPage(`document.querySelector("#sheet [data-close]").click()`);
+
+  // ---- a row with no interactive prototype opens a labelled "specified content" sheet ----
+  await evalPage(`openStub("Sleep timer", SPEC_CONTENT["Sleep timer"])`);
+  const stub = await evalPage(`(() => { const sh = document.querySelector("#sheet");
+    return { open: sh.classList.contains("open"), label: !!sh.textContent.match(/Specified content/), rows: sh.querySelectorAll(".srow").length }; })()`);
+  check("unimplemented rows open a labelled spec sheet, not a dead end",
+    stub.open && stub.label && stub.rows >= 4, JSON.stringify(stub));
+  await evalPage(`closeSheet()`);
 
   // ---- aspect list contains MX's measured numeric ratios ----
   await evalPage(`openAspect()`);
@@ -231,6 +309,36 @@ function check(name, ok, detail = "") {
   check("landscape frame is 731 x 411 dp", land[0] === 731 && land[1] === 411, JSON.stringify(land));
   const chips = await evalPage(`getComputedStyle(document.querySelector("#landChips")).display`);
   check("landscape adds the aspect/orientation chips", chips === "flex", chips);
+
+  // ---- phone viewport: the frame must shrink to fit, gestures must still map 1:1 ----
+  await send("Emulation.setDeviceMetricsOverride", {
+    width: 390, height: 844, deviceScaleFactor: 3, mobile: true,
+  });
+  await send("Page.navigate", { url: URL });
+  await sleep(900);
+  const mob = await evalPage(`(() => {
+    const b = document.querySelector("#phone").getBoundingClientRect();
+    document.querySelector('[data-jump="player"]').click();
+    return { w: Math.round(b.width), h: Math.round(b.height), vw: window.innerWidth, vh: window.innerHeight };
+  })()`);
+  check("phone viewport: frame is scaled to fit (390x844)",
+    mob.w <= mob.vw && mob.h <= mob.vh && mob.w < 411, JSON.stringify(mob));
+  await sleep(150);
+  const mBefore = await evalPage("S.pos");
+  const mRect = await evalPage(`(() => { const b = document.querySelector("#phone").getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width}; })()`);
+  const mx0 = Math.round(mRect.x + 0.19 * mRect.w), my = Math.round(mRect.y + 0.45 * mRect.w);
+  const mDrag = Math.round(0.73 * mRect.w);
+  await evalPage(`(() => {
+    const el = document.querySelector("#screenPlayer");
+    const mk = (t, x, y) => new PointerEvent(t, { bubbles: true, pointerId: 11, clientX: x, clientY: y, pointerType: "touch" });
+    el.dispatchEvent(mk("pointerdown", ${mx0}, ${my}));
+    el.dispatchEvent(mk("pointermove", ${mx0 + Math.round(mDrag * 0.2)}, ${my}));
+    el.dispatchEvent(mk("pointermove", ${mx0 + mDrag}, ${my}));
+    el.dispatchEvent(mk("pointerup", ${mx0 + mDrag}, ${my}));
+  })()`);
+  const mDelta = (await evalPage("S.pos")) - mBefore;
+  check("phone viewport: a 73 % drag still seeks ~44 s", Math.abs(mDelta - 43.8) < 3, "Δ=" + mDelta.toFixed(1) + "s");
+  await send("Emulation.clearDeviceMetricsOverride");
 
   // ---- no console errors along the way ----
   const errs = await evalPage(`window.__errs ? window.__errs.length : 0`);

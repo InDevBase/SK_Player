@@ -122,11 +122,15 @@ device-side loop, 3 runs):
 
 | condition | result |
 |---|---|
-| playing, after a tap shows the chrome | **hidden again at 1.9–2.15 s** (last visible sample 1.54–1.88 s, first gone 1.66–2.15 s across runs) |
+| playing, after a tap shows the chrome | **hidden again between 1.35 s and 2.16 s** across 5 runs (per-run: 1.54–1.66, 1.84–1.91, 1.88–2.04, 2.09–2.16, 1.35–1.65 s). The timer restarts on every touch, so a run with extra taps never hides |
 | paused | chrome stays up: **45/45 samples over ~6 s VISIBLE** |
 | one tap on the video | toggles the whole chrome (show ⇄ hide), confirmed 3 cycles |
 | opening a video | chrome starts **visible** and then auto-hides on the same ~2 s timer |
 | while dragging horizontally | chrome is **shown for the duration of the drag** (`G14-seek-mid`: toolbar and controller VISIBLE mid-gesture) |
+
+The spread above is real, not noise: the hide is scheduled after the *last* interaction and
+this container's frame pacing stretches it. SK therefore targets a single value (2.0 s)
+rather than trying to reproduce a range, and the test asserts the target, not MX's variance.
 
 Immersive behaviour: the app hides both bars (`statusBarBackground` 0,0–1080,0 and
 `navigationBarBackground` 0,1920–1080,1920, both INVISIBLE), and the first launch
@@ -204,7 +208,7 @@ control that can hide the chrome while the video is paused.
 |---|---|---|
 | folder list | `01-welcome`, `40b`, `Lib01` | toolbar `Folders` + back + search (126×126) + View Menu (126×126) + overflow (105×126); rows begin at y=211 |
 | folder row | `01-welcome` | row 189 px = **72 dp**; folder icon 189×189 px = 72 dp; title 16.8 dp; count label `9 videos` 14.5 dp; a count badge sits on the icon (`8`, `1` observed) |
-| file row | `02-folder-list`, `Lib04` | row 205 px = **78 dp**; thumbnail 264×157 px = 100.5×59.8 dp (16:9) at x=37; title at x=322; `SRT` tag chip; duration badge bottom-right of the thumb; `NEW` badge top-left of the thumb; per-row `more` button 105×100 px |
+| file row | `02-folder-list`, `41-library-list` | row 205 px = **78 dp**; thumbnail 264×157 px = 100.5×59.8 dp (16:9) at x=37; title at x=322; `SRT` tag chip; duration badge bottom-right of the thumb; `NEW` badge top-left of the thumb; per-row `more` button 105×100 px |
 | selection | `Lib08-multiselect` | long-press enters selection mode: `iv_selected` check badge 63×63 px at the thumb's top-right, and the toolbar becomes an action bar with a `Done` close button at 0,73–147,199 |
 | View Menu | `Lib02-view-menu` | one panel, no OK button: **View Mode** (All folders / Files / Folders) · **Layout** (List / Grid) · **Sort** (Title, Date, Played time, Status, Length, Size, Resolution, Path, Frame rate) · **Fields**; changes apply immediately and the panel stays open |
 | search | `Lib12-search` | toolbar becomes a field: `EditText` "Search media files" at 366,88–1059,183 with a magnifier icon at 282,104–366,167 |

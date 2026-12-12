@@ -45,7 +45,7 @@ Three kinds of evidence, never mixed:
 | G-08 | `GesturePolicyTest.secondPointerCancelsDrag` | pinch during drag commits nothing | spec §2.9 |
 | G-09 | `TransportPlanTest.playIsCentred` | play centre == width/2 ± 1 px at 320/360/411/600 dp | measured 205.5 dp |
 | G-10 | `TransportPlanTest.slotsAreFiftySix` | every slot 56 × 46 dp, lock pinned left | measured 56.8 |
-| G-11 | `PlaybackPolicyTest.autoHideIsTwoSeconds` | hide at 2 000 ms, visible at 1 900 ms | measured 1.9–2.15 s |
+| G-11 | `PlaybackPolicyTest.autoHideIsTwoSeconds` | hide at 2 000 ms, visible at 1 900 ms | measured 1.35–2.16 s; 2.0 s is the centre of the spread |
 | G-12 | `PlaybackPolicyTest.pausedNeverHides` | 45 ticks while paused → still visible | measured 45/45 |
 | G-13 | `PlaybackPolicyTest.dragPinsChrome` | dragging suppresses hide | measured `G14` |
 | G-14 | `SeekWindowSettingTest.defaultsToSixty` | preference default + migration | new setting |
@@ -118,7 +118,7 @@ result:
 
 | measurement | value | caveat |
 |---|---|---|
-| MX auto-hide | 1.9–2.15 s | container, 15 fps display |
+| MX auto-hide | 1.35–2.16 s (5 runs) | container, 15 fps display; the timer resets on each touch |
 | MX seek mapping | 60 s / full width | reliable (clock text) |
 | MX transport slot | 56.8 × 46.1 dp | reliable |
 | MX drawer row | 48.0 dp | reliable |

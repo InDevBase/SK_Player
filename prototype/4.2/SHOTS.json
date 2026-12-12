@@ -1,0 +1,22 @@
+{
+ "library": {
+  "width": 822,
+  "height": 1782,
+  "file": "prototype-library.png"
+ },
+ "portrait-player": {
+  "width": 822,
+  "height": 1782,
+  "file": "prototype-portrait-player.png"
+ },
+ "drawer": {
+  "width": 822,
+  "height": 1782,
+  "file": "prototype-drawer.png"
+ },
+ "landscape-player": {
+  "width": 1462,
+  "height": 822,
+  "file": "prototype-landscape-player.png"
+ }
+}

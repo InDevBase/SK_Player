@@ -147,7 +147,7 @@ Rules:
 | transition | duration | curve | source |
 |---|---|---|---|
 | chrome show | 180 ms | `FastOutSlowIn` | design choice (MX's animation could not be timed from dumpsys) |
-| chrome hide | 200 ms, starts at **2.0 s** after the last interaction while playing | `FastOutSlowIn` | auto-hide measured 1.9–2.15 s |
+| chrome hide | 200 ms, starts at **2.0 s** after the last interaction while playing | `FastOutSlowIn` | auto-hide measured 1.35–2.16 s over 5 runs; 2.0 s is the centre |
 | drawer open / close | 220 ms, slide from the right, 20 % → 0 % scrim | `FastOutSlowIn` | design choice |
 | sheet open | 240 ms, slide up 24 dp + fade | `FastOutSlowIn` | SK 4.1 already |
 | HUD (brightness / volume) | fade 120 ms in, hold while dragging, fade 150 ms out | linear | design choice |

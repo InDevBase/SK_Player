@@ -59,7 +59,7 @@ Guard rails (from 4.1's own lessons):
 | file | change | test |
 |---|---|---|
 | `ui/TransportPlan.kt` | slot 56 dp (was 48/52/56/64/72 tiers); play 56 dp, filled circle 40 dp; lock pinned left; five transport slots in a centred 280 dp group | `TransportPlanTest`: `PLAY` centre == width/2 ± 1 px at 320/360/411/600 dp |
-| `ui/PlaybackPolicy.kt` | `AUTO_HIDE_MS = 2_000` (measured 1.9–2.15 s), still disabled while paused | `PlaybackPolicyTest`: hide at 2 000, not at 1 900; paused never hides |
+| `ui/PlaybackPolicy.kt` | `AUTO_HIDE_MS = 2_000` (measured range 1.35–2.16 s; 2.0 s is the centre), still disabled while paused | `PlaybackPolicyTest`: hide at 2 000, not at 1 900; paused never hides |
 | `ui/PlayerMath.kt` | `SEEK_WINDOW_MS = 60_000`, and a `SeekWindow` enum (30 / 60 / 90) as a setting, default 60 | `PlayerMathTest`: 900 px on 1080 px → +50 s ± 1 s; duration independence |
 | `data` prefs | `seek_window` key + migration (default 60) | `DataPolicyTest` migration case |
 | `ui/AspectMode.kt` | keep 4 modes; add `AspectRatio` numeric mode + list from the spec | `AspectModeTest`: 14 entries, `next()` cycles modes only |

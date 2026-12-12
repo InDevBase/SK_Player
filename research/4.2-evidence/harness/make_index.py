@@ -76,7 +76,10 @@ WHY = {
     "Lib12-search": "search field: EditText 'Search media files'",
     "Lib13-nav-drawer": "nav drawer attempt (selection mode instead)",
     "Lib14-resume-marker": "resume marker attempt",
-    "90-state": "debug frame during the earlier experiment",
+    "R01-portrait-chrome": "audit round: re-verified portrait chrome with every control",
+    "R02-portrait-paused": "audit round: paused keeps the chrome up",
+    "R03-drawer": "audit round: re-verified drawer (5 sections + footer)",
+    "R04-landscape-chrome": "audit round: landscape on a 1920x1080 logical display",
 }
 
 
@@ -117,6 +120,25 @@ def main():
         out.append("| %d | `%s` | %s | `%s` | %s | %s |" % (i, r[0], r[1], r[2], r[3], r[4]))
     out.append("")
     out.append("Total captures listed: %d. Missing files: %d." % (len(rows), len(missing)))
+    out.append("")
+    out.append("## Removed by the audit round (2026-12-12)")
+    out.append("")
+    out.append("These files existed in the first commit and were **deleted** because they were")
+    out.append("either byte-identical to another capture under a different name, or taken while")
+    out.append("the launcher - not MX Player - was in front. Each is recoverable from git history")
+    out.append("(`git show 145297e:research/4.2-evidence/screens/<name>.png`).")
+    out.append("")
+    out.append("| removed capture | reason | surviving evidence |")
+    out.append("|---|---|---|")
+    out.append("| `50-speed.png` | launcher was focused (meta says so); not the speed sheet | `P06-speed` |")
+    out.append("| `51-aspect.png` | byte-identical to `50-speed`; launcher | `P09-aspect` |")
+    out.append("| `Lib04-folder-list.png` | byte-identical to `Lib02-view-menu` (the panel was still open) | `41-library-list` |")
+    out.append("| `Lib05-folder-grid.png` | byte-identical to `Lib03-grid` | `41-library-list` |")
+    out.append("| `Lib03-grid-2.png` | byte-identical to `Lib06-grid-verified` | `Lib06-grid-verified` |")
+    out.append("| `Lib09-search.png` | failed attempt: shows the plain folder list, no search | `Lib12-search` |")
+    out.append("| `Lib10-nav-drawer.png` | failed attempt: the drawer never opened | none (drawer not observed) |")
+    out.append("| `Lib14-resume-marker.png` | failed attempt: no resume marker visible | `91-after-reset` |")
+    out.append("| `90-state.png` | byte-identical to `91-after-reset` | `91-after-reset` |")
     open(os.path.join(EV, "INDEX.md"), "w").write("\n".join(out) + "\n")
     print("\n".join(out[:12]))
     print("...")

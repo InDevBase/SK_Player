@@ -1,0 +1,7 @@
+name: R02-portrait-paused
+utc: 2026-12-12T09:48:23Z
+note: re-verified portrait, paused (chrome stays)
+focus: mCurrentFocus=Window{c9f0893 u0 com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityScreen}
+rotation: mCurrentOrientation=0
+png_sha256: 50f0ded8678ce939fd3037a8e01f211cf25b4e90293861f8f4c83a3453452b05
+dumpsys_sha256: ae88acac6954649a55af7734c7ffe25a2a5eb8033161ecd0335683a35896885c
