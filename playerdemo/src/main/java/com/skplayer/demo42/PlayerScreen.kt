@@ -118,6 +118,8 @@ fun PlayerScreen(
     // The padding fraction must use the display height, not the view's height at the
     // moment of the update: during the first layout frames the PlayerView is still short,
     // which clamped the fraction to 0.6 and parked the subtitle near the middle.
+    val subSidePx = with(density) { MX.SubtitleSideInset.toPx().toInt() }
+    val subOverlapPx = with(density) { 8.dp.toPx() }
     val screenHeightPx = with(density) {
         configuration.screenHeightDp.dp.toPx().coerceAtLeast(1f)
     }
@@ -205,8 +207,13 @@ fun PlayerScreen(
                             val vh = if (state.videoHeightPx > 0f) state.videoHeightPx else screenHeightPx
                             val bottom = if (state.videoBottomPx > 0f) state.videoBottomPx else screenHeightPx
                             val top = if (state.chromeTopPx > 0f) state.chromeTopPx else screenHeightPx - chromePx
-                            val fraction = ((bottom - top) / vh).coerceIn(0f, 0.6f)
+                            // the reference's subtitle box ends 21 px inside the band
+                            // (569-723 with the chrome up), so the reserve is 8 dp short
+                            val bandPx = (bottom - top) - subOverlapPx
+                            val fraction = (bandPx / vh).coerceIn(0f, 0.6f)
                             setBottomPaddingFraction(fraction)
+                            // 36 dp side inset, measured in both orientations
+                            setPadding(subSidePx, 0, subSidePx, 0)
                             state.subtitlePadFraction = fraction
                         }
                     },

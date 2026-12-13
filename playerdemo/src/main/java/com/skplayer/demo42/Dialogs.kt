@@ -65,14 +65,23 @@ fun DrawerOverlay(state: PlayerState) {
             Column(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 8.dp, end = 8.dp, bottom = 8.dp)
+                    // anchored like the reference: first row at 63 px (24 dp) and the panel
+                    // 10 px (4 dp) from the right edge, instead of an 8 dp margin on both
+                    .padding(top = 24.dp, end = 4.dp, bottom = 8.dp)
                     .width(MX.DrawerWidth)
                     .heightIn(max = 640.dp)
                     .background(BrandPanel.copy(alpha = 0.98f), RoundedCornerShape(MX.DrawerRadius))
             ) {
                 val section = state.drawerSection
                 if (section == null) {
-                    DrawerRowItem("Select subtitle", false) { state.showDialog(PlayerDialog.SubtitleTrack) }
+                    // In landscape the reference does not repeat "Select subtitle" here: the
+                    // toolbar already carries that action, and the drawer is six rows tall
+                    // (63-819 px). Portrait keeps the row.
+                    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+                        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                    if (!landscape) {
+                        DrawerRowItem("Select subtitle", false) { state.showDialog(PlayerDialog.SubtitleTrack) }
+                    }
                     DrawerSection.entries.forEach { s ->
                         DrawerRowItem(s.title, true) { state.openDrawer(s) }
                     }
