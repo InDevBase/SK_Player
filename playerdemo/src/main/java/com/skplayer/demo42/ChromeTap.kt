@@ -48,9 +48,9 @@ fun chromeTap(
         val pairLeft = w - edge - lockW * 2
         when {
             x < edge + lockW -> state.toggleLock()
-            x in trioLeft..(trioLeft + slot) -> state.seekTo(0)
+            x in trioLeft..(trioLeft + slot) -> state.previousClip()
             x in (trioLeft + slot)..(trioLeft + slot * 2) -> state.togglePlay()
-            x in (trioLeft + slot * 2)..(trioLeft + slot * 3) -> state.seekTo(state.durationMs)
+            x in (trioLeft + slot * 2)..(trioLeft + slot * 3) -> state.nextClip()
             seekButtonsVisible && x in pairLeft..(pairLeft + lockW) -> state.seekBy(-state.seekStepS)
             seekButtonsVisible && x > pairLeft + lockW -> state.seekBy(state.seekStepS)
             else -> Unit   // empty part of the row: swallow it, do not toggle the chrome

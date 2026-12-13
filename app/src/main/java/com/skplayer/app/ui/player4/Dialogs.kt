@@ -1,0 +1,565 @@
+package com.skplayer.app.ui.player4
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlin.math.roundToInt
+
+/** Right-anchored overflow drawer: 196 dp wide, 48 dp rows, sections in the measured order. */
+@Composable
+fun DrawerOverlay(state: Player4State) {
+    AnimatedVisibility(
+        visible = state.drawerOpen,
+        enter = slideInHorizontally(tween(220)) { it },
+        exit = slideOutHorizontally(tween(180)) { it },
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = Tokens.DrawerScrim))
+                    .clickable { state.closeDrawer() }
+            )
+            Column(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    // anchored like the reference: first row at 63 px (24 dp) and the panel
+                    // 10 px (4 dp) from the right edge, instead of an 8 dp margin on both
+                    .padding(top = 24.dp, end = 4.dp, bottom = 8.dp)
+                    .width(MX.DrawerWidth)
+                    .heightIn(max = 640.dp)
+                    .background(BrandPanel.copy(alpha = Tokens.DrawerPanel), RoundedCornerShape(MX.DrawerRadius))
+            ) {
+                val section = state.drawerSection
+                if (section == null) {
+                    // In landscape the reference does not repeat "Select subtitle" here: the
+                    // toolbar already carries that action, and the drawer is six rows tall
+                    // (63-819 px). Portrait keeps the row.
+                    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+                        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                    if (!landscape) {
+                        DrawerRowItem("Select subtitle", false) { state.showDialog(PlayerDialog.SubtitleTrack) }
+                    }
+                    DrawerSection.entries.forEach { s ->
+                        DrawerRowItem(s.title, true) { state.openDrawer(s) }
+                    }
+                    DrawerRowItem("Help", false) {
+                        state.closeDrawer()
+                        state.showDialog(PlayerDialog.SpecOnly("Help", "SK Player 4.2 prototype. Playback behaviour follows the measured MX Player 3.7.1 reference; the settings sheet lists what is wired and what is specified only."))
+                    }
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().height(MX.DrawerRow).clickable { state.openDrawer(null) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.KeyboardArrowLeft, contentDescription = "Back",
+                            tint = TextSecondary, modifier = Modifier.padding(start = 8.dp).size(20.dp)
+                        )
+                        Text(
+                            section.title, color = TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                    section.rows.forEach { row ->
+                        DrawerRowItem(row, false) { onDrawerRow(state, section, row) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerRowItem(label: String, chevron: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(MX.DrawerRow)
+            .clickable(onClick = onClick)
+            .padding(start = 16.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label, color = BrandText, fontSize = Tokens.DialogRowLabelSp.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (chevron) Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+    }
+}
+
+private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String) {
+    state.closeDrawer()
+    when (row) {
+        "Speed" -> state.showDialog(PlayerDialog.Speed)
+        "Loop one" -> state.chooseLoop(if (state.loopMode == LoopMode.ONE) LoopMode.OFF else LoopMode.ONE)
+        "Loop All" -> state.chooseLoop(if (state.loopMode == LoopMode.ALL) LoopMode.OFF else LoopMode.ALL)
+        "Shuffle" -> state.toggleShuffle()
+        "A - B Repeat" -> state.showDialog(PlayerDialog.SpecOnly("A - B Repeat", if (state.abStartMs < 0) "Tap Set A to mark the start, then Set B. The prototype loops between them." else "A at ${Player4State.format(state.abStartMs)}. Set B next."))
+        "Video zoom" -> state.showDialog(PlayerDialog.VideoZoom)
+        "Aspect Ratio" -> state.showDialog(PlayerDialog.AspectRatio)
+        "Video information" -> state.showDialog(PlayerDialog.VideoInfo)
+        "Audio Track" -> state.showDialog(PlayerDialog.AudioTrack)
+        "Sound Boost" -> state.showDialog(PlayerDialog.SoundBoost)
+        "Equalizer" -> state.showDialog(PlayerDialog.Equalizer)
+        "Style" -> state.showDialog(PlayerDialog.SubtitleStyle)
+        "Open" -> state.showDialog(PlayerDialog.SpecOnly("Open", "Picks a subtitle or audio file from storage. The prototype ships its subtitle tracks inside the media, so the picker is specified but not wired."))
+        "Stereo mode" -> state.showDialog(PlayerDialog.SpecOnly("Stereo mode", "Media3 does not expose channel mixing on the audio sink in this version, so the control is listed but not available. Audio track selection above does work."))
+        "AV sync" -> state.showDialog(PlayerDialog.SpecOnly("AV sync", "A/V offset needs the renderer's media clock offset, which Media3 1.4.1 does not expose publicly. Listed as unavailable rather than faked."))
+        "Synchronization", "Speed" -> state.showDialog(PlayerDialog.SubtitleTrack)
+        "Panel" -> state.showDialog(PlayerDialog.SubtitlePanel)
+        "Online subtitles" -> state.showDialog(PlayerDialog.SpecOnly("Online subtitles", "Downloads a subtitle by file hash. Out of scope for the prototype: it needs a network service."))
+        "Sleep Timer" -> state.showDialog(PlayerDialog.SleepTimer)
+        "Properties" -> state.showDialog(PlayerDialog.Properties)
+        "Settings" -> state.showDialog(PlayerDialog.Settings)
+        "Share" -> state.shareCurrent()
+        "Delete" -> state.showDialog(PlayerDialog.SpecOnly("Delete", "Deletes the file after a confirmation that names it. Not wired: the demo media is read-only inside the APK."))
+        "Rename" -> state.showDialog(PlayerDialog.SpecOnly("Rename", "Renames the file in place. Not wired: the demo media is read-only inside the APK."))
+        else -> state.showDialog(PlayerDialog.SpecOnly(row, "Specified in PLAYBACK_ARCHITECTURE_SPEC.md."))
+    }
+}
+
+@Composable
+fun PlayerDialogs(state: Player4State) {
+    val dialog = state.dialog ?: return
+    when (dialog) {
+        PlayerDialog.Speed -> SpeedDialog(state)
+        PlayerDialog.AspectRatio -> AspectDialog(state)
+        PlayerDialog.VideoZoom -> VideoZoomDialog(state)
+        PlayerDialog.AudioTrack -> TrackDialog(
+            title = "Select audio track",
+            tracks = state.audioGroups,
+            selected = state.selectedAudio,
+            onPick = { state.selectAudio(it) },
+            onOff = { state.selectAudio(null) },
+            footer = "Use SW audio decoder",
+            onClose = { state.dismissDialog() },
+        )
+        PlayerDialog.SubtitleTrack -> TrackDialog(
+            title = "Select subtitle track",
+            tracks = state.subtitleGroups,
+            selected = state.selectedSubtitle,
+            onPick = { state.selectSubtitle(it) },
+            onOff = { state.selectSubtitle(null) },
+            footer = null,
+            onClose = { state.dismissDialog() },
+        )
+        PlayerDialog.Decoder -> DecoderDialog(state)
+        PlayerDialog.SoundBoost -> SoundBoostDialog(state)
+        PlayerDialog.Equalizer -> EqualizerDialog(state)
+        PlayerDialog.SubtitleStyle -> SubtitleStyleDialog(state)
+        PlayerDialog.VideoInfo -> VideoInfoDialog(state)
+        PlayerDialog.SubtitlePanel -> SubtitlePanelDialog(state)
+        PlayerDialog.Properties -> PropertiesDialog(state)
+        PlayerDialog.Settings -> SettingsScreen(state)
+        PlayerDialog.SleepTimer -> SleepTimerDialog(state)
+        PlayerDialog.Queue -> QueueDialog(state)
+        is PlayerDialog.SpecOnly -> SpecDialog(dialog.title, dialog.detail) { state.dismissDialog() }
+    }
+}
+
+/**
+ * Decoder choice, from the toolbar slot the reference uses. The prototype has one real
+ * decode path (Media3 hardware); the software row is listed as unavailable rather than
+ * pretending to switch.
+ */
+@Composable
+private fun DecoderDialog(state: Player4State) {
+    DialogShell("Decoder", onClose = { state.dismissDialog() }) {
+        Column {
+            val name = state.decoderName ?: "not started yet"
+            val kind = state.decoderKind
+            OptionRow("Active decoder", true, trailing = kind.label) {}
+            Text(
+                name,
+                color = BrandText,
+                fontSize = Tokens.DialogRowLabelSp.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+            )
+            Text(
+                "This is the component Media3/ExoPlayer selected for the running video, read from the " +
+                    "codec selector - not a label. The prototype does not switch decoders at runtime.",
+                color = TextSecondary, fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun DialogShell(title: String, onClose: () -> Unit, content: @Composable ColumnScopeHolder.() -> Unit) {
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            Modifier
+                .width(340.dp)
+                .background(BrandPanel, RoundedCornerShape(16.dp))
+                .padding(vertical = 12.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = BrandText, fontSize = Tokens.DialogTitleSp.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = TextSecondary)
+                }
+            }
+            Column(Modifier.heightIn(max = 620.dp).verticalScroll(rememberScrollState())) {
+                ColumnScopeHolder.content()
+            }
+        }
+    }
+}
+
+/** Tiny receiver so the shell can host arbitrary rows without a BoxScope clash. */
+object ColumnScopeHolder
+
+@Composable
+internal fun OptionRow(label: String, selected: Boolean, trailing: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onClick).padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = BrandText, fontSize = Tokens.DialogRowLabelSp.sp, modifier = Modifier.weight(1f))
+        if (trailing != null) Text(trailing, color = TextSecondary, fontSize = 13.sp)
+        if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = BrandCyan, modifier = Modifier.padding(start = 8.dp).size(20.dp))
+    }
+}
+
+@Composable
+private fun SpeedDialog(state: Player4State) {
+    DialogShell("Playback Speed", { state.dismissDialog() }) {
+        Text(
+            "${(state.speed * 100).roundToInt()} %",
+            color = BrandText, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+        )
+        Slider(
+            value = state.speed,
+            onValueChange = { state.applySpeed(it) },
+            valueRange = Behaviour.SPEED_MIN..Behaviour.SPEED_MAX,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf(0.5f, 1f, 1.5f, 2f).forEach { v ->
+                Text(
+                    "${v}×", color = if (state.speed == v) BrandCyan else TextSecondary, fontSize = 13.sp,
+                    modifier = Modifier.clickable { state.applySpeed(v) }.padding(6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AspectDialog(state: Player4State) {
+    Dialog(
+        onDismissRequest = { state.dismissDialog() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth(0.92f)
+                .fillMaxHeight(0.98f)
+                .background(BrandPanel, RoundedCornerShape(16.dp))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().height(48.dp).padding(start = 18.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Aspect Ratio", color = BrandText, fontSize = Tokens.DialogTitleSp.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { state.dismissDialog() }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = TextSecondary, modifier = Modifier.size(20.dp))
+                }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                AspectOption.entries.forEach { option ->
+                    OptionRow(option.label, state.aspect == option) {
+                        state.chooseAspect(option)
+                        state.showToast("Aspect: ${option.label}")
+                        state.dismissDialog()
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = state.prefs.aspectForAll == state.aspect.name,
+                    onCheckedChange = { on ->
+                        // Real persistence: the choice is stored and applied on the next open.
+                        state.prefs.aspectForAll = if (on) state.aspect.name else null
+                        state.showToast(
+                            if (on) "Applying ${state.aspect.label} to every video" else "Aspect applies to this video only",
+                        )
+                    },
+                )
+                Text("Apply to all videos", color = TextSecondary, fontSize = Tokens.DialogRowLabelSp.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoZoomDialog(state: Player4State) {
+    DialogShell("Video zoom", { state.dismissDialog() }) {
+        ZoomMode.entries.forEach { mode ->
+            OptionRow(mode.label, state.zoomMode == mode) {
+                state.chooseZoomMode(mode)
+                state.showToast("Zoom: ${mode.label}")
+                state.dismissDialog()
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackDialog(
+    title: String,
+    tracks: List<Player4State.TrackChoice>,
+    selected: Int?,
+    onPick: (Player4State.TrackChoice) -> Unit,
+    onOff: () -> Unit,
+    footer: String?,
+    onClose: () -> Unit,
+) {
+    DialogShell(title, onClose) {
+        if (tracks.isEmpty()) {
+            Text("No tracks in this clip", color = TextSecondary, fontSize = Tokens.DialogRowLabelSp.sp, modifier = Modifier.padding(18.dp))
+        }
+        tracks.forEachIndexed { index, track ->
+            OptionRow(track.label, selected == index) { onPick(track) }
+        }
+        OptionRow("Disable", false) { onOff() }
+        if (footer != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = false, onCheckedChange = null)
+                Text(footer, color = TextSecondary, fontSize = Tokens.DialogRowLabelSp.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubtitlePanelDialog(state: Player4State) {
+    DialogShell("Subtitle panel", { state.dismissDialog() }) {
+        Text("Text size", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp))
+        Slider(
+            value = state.subtitleSize,
+            onValueChange = { state.chooseSubtitleSize(it) },
+            valueRange = 0.75f..1.6f,
+            modifier = Modifier.padding(horizontal = 18.dp),
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.8f, 1f, 1.2f, 1.4f).forEach { v ->
+                Text(
+                    "${(v * 100).roundToInt()}%", color = if (state.subtitleSize == v) BrandCyan else TextSecondary,
+                    fontSize = 13.sp, modifier = Modifier.clickable { state.chooseSubtitleSize(v) }.padding(6.dp),
+                )
+            }
+        }
+        OptionRow("Turn subtitles off", false) { state.selectSubtitle(null) }
+        Text(
+            "Subtitle position follows the chrome: it sits above the bottom band while the chrome is up, and drops toward the bottom when it hides.",
+            color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(18.dp),
+        )
+    }
+}
+
+@Composable
+private fun PropertiesDialog(state: Player4State) {
+    DialogShell("Properties", { state.dismissDialog() }) {
+        val rows = listOf(
+            "File" to "${state.clip.title}.${if (state.clip.asset.endsWith("mkv")) "mkv" else "mp4"}",
+            "Location" to "assets:// ${state.clip.asset}",
+            "Size" to "${state.clip.description}",
+            "Duration" to Player4State.format(state.durationMs),
+            "Video" to "H.264 / avc1",
+            "Audio" to "${state.audioGroups.size.coerceAtLeast(1)} track(s)",
+            "Subtitles" to if (state.subtitleGroups.isEmpty()) "none" else "${state.subtitleGroups.size} track(s)",
+            "Decoder" to "Media3 ExoPlayer, hardware surface",
+        )
+        rows.forEach { (name, value) ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
+                Text(name, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.width(88.dp))
+                Text(value, color = BrandText, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepTimerDialog(state: Player4State) {
+    DialogShell("Sleep Timer", { state.dismissDialog() }) {
+        listOf(0, 15, 30, 45, 60, 90).forEach { minutes ->
+            OptionRow(
+                if (minutes == 0) "Off" else "$minutes min",
+                state.sleepTimerMinutes == minutes,
+            ) { state.setSleepTimer(minutes); state.dismissDialog() }
+        }
+    }
+}
+
+@Composable
+private fun QueueDialog(state: Player4State) {
+    DialogShell("Queue · ${DEMO_CLIPS.size} clips", { state.dismissDialog() }) {
+        DEMO_CLIPS.forEach { clip ->
+            OptionRow(clip.title, clip.id == state.clip.id) {
+                state.open(clip)
+                state.dismissDialog()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpecDialog(title: String, detail: String, onClose: () -> Unit) {
+    DialogShell(title, onClose) {
+        Text(detail, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+        Text(
+            "Specified in PLAYBACK_ARCHITECTURE_SPEC.md · not wired in this prototype.",
+            color = BrandCyan, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/** Full-screen settings, mirroring the measured reference section list. */
+@Composable
+private fun SettingsScreen(state: Player4State) {
+    Dialog(
+        onDismissRequest = { state.dismissDialog() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(BrandNavy)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().height(56.dp).background(BrandPanel),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { state.dismissDialog() }) {
+                    Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Back", tint = BrandText)
+                }
+                Text("Settings", color = BrandText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                SettingsGroup("Player")
+                OptionRow("Auto-hide controls", false, trailing = "${state.autoHideMs / 1000f} s") {}
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1500L, 2000L, 3000L).forEach { ms ->
+                        Chip("${ms / 1000f} s", state.autoHideMs == ms) { state.autoHideMs = ms }
+                    }
+                }
+                Text("Seek step", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5, 10, 15, 30).forEach { s ->
+                        Chip("$s s", state.seekStepS == s) { state.seekStepS = s }
+                    }
+                }
+                SettingsGroup("Playback")
+                OptionRow(
+                    "Landscape seek buttons", state.landscapeSeekButtons,
+                    trailing = if (state.landscapeSeekButtons) "shown" else "hidden",
+                ) { state.landscapeSeekButtons = !state.landscapeSeekButtons }
+                OptionRow("Keep the screen on", state.keepScreenOn) { state.keepScreenOn = !state.keepScreenOn }
+                Text("Orientation", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Auto", state.orientationLock == 0) { state.orientationLock = 0 }
+                    Chip("Portrait", state.orientationLock == 1) { state.orientationLock = 1 }
+                    Chip("Landscape", state.orientationLock == 2) { state.orientationLock = 2 }
+                }
+                SettingsGroup("Subtitle")
+                Text("Text size", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
+                Slider(
+                    value = state.subtitleSize,
+                    onValueChange = { state.chooseSubtitleSize(it) },
+                    valueRange = 0.75f..1.6f,
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                )
+                SettingsGroup("Decoder")
+                OptionRow(
+                    "Active decoder", false,
+                    trailing = state.decoderKind.label + " · " + (state.decoderName ?: "—"),
+                ) {}
+                OptionRow("Audio output", false, trailing = "PCM stereo") {}
+                SettingsGroup("General")
+                OptionRow("Reset zoom", false) { state.resetZoom() }
+                OptionRow(
+                    "Resume where I stopped",
+                    false,
+                    trailing = if (state.prefs.resumeEnabled) "on" else "off",
+                ) {
+                    state.prefs.resumeEnabled = !state.prefs.resumeEnabled
+                    state.showToast(if (state.prefs.resumeEnabled) "Resume on" else "Resume off")
+                    state.refreshDialog()
+                }
+                SettingsGroup("Development")
+                OptionRow("Prototype build", false, trailing = "4.2-demo") {}
+                OptionRow("Geometry source", false, trailing = "MX 3.7.1 dump") {}
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroup(title: String) {
+    Text(
+        title.uppercase(), color = BrandCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 18.dp, top = 18.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .background(if (selected) BrandCyan else BrandPanel2, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    ) {
+        Text(label, color = if (selected) BrandNavy else BrandText, fontSize = 12.sp)
+    }
+}

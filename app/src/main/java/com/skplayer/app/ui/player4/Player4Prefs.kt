@@ -1,0 +1,94 @@
+package com.skplayer.app.ui.player4
+
+import android.content.Context
+
+/**
+ * Small persistent store for the integrated player.
+ *
+ * Two things here are real user state, so they live across process restarts rather than in the
+ * composition: the last position of each clip (resume/history) and the player preferences that the
+ * Settings sheet offers. Keys are the clip key (`demo42/demo_16x9.mp4`, or a content uri string).
+ *
+ * Values are written on a throttle (every 2 s while playing and once on release) so playback does
+ * not hammer the disk.
+ */
+class Player4Prefs(context: Context) {
+
+    private val prefs = context.applicationContext.getSharedPreferences("sk_player_p4", Context.MODE_PRIVATE)
+
+    // ---- resume / history -------------------------------------------------------------
+
+    fun positionMs(key: String): Long = prefs.getLong("pos:$key", 0L)
+    fun durationMs(key: String): Long = prefs.getLong("dur:$key", 0L)
+
+    /**
+     * Where playback should start.
+     *
+     * A clip is only resumed when the saved point is past [RESUME_MIN_MS] and before the end
+     * guard, so a finished clip starts over instead of replaying its last two seconds.
+     */
+    fun resumeAt(key: String): Long {
+        val pos = positionMs(key)
+        val dur = durationMs(key)
+        return if (shouldResume(pos, dur, resumeEnabled)) pos else 0L
+    }
+
+    fun savePosition(key: String, positionMs: Long, durationMs: Long) {
+        prefs.edit().putLong("pos:$key", positionMs).putLong("dur:$key", durationMs).apply()
+    }
+
+    fun clearPosition(key: String) {
+        prefs.edit().remove("pos:$key").remove("dur:$key").apply()
+    }
+
+    /** First N clips we watched, most recent first: the history list. */
+    fun markWatched(key: String) {
+        val list = prefs.getString("history", "").orEmpty().split('\n').filter { it.isNotBlank() }
+        val updated = (listOf(key) + list.filter { it != key }).take(MAX_HISTORY)
+        prefs.edit().putString("history", updated.joinToString("\n")).apply()
+    }
+
+    fun history(): List<String> = prefs.getString("history", "").orEmpty().split('\n').filter { it.isNotBlank() }
+
+    // ---- preferences --------------------------------------------------------------------
+
+    var resumeEnabled: Boolean
+        get() = prefs.getBoolean("resume", true)
+        set(value) = prefs.edit().putBoolean("resume", value).apply()
+
+    /** Aspect chosen for "apply to all videos"; null means each clip keeps its default. */
+    var aspectForAll: String?
+        get() = prefs.getString("aspect_all", null)
+        set(value) = prefs.edit().putString("aspect_all", value).apply()
+
+    /** Software decoder preference for the next engine construction (Media3 renderer order). */
+    var preferSoftwareDecoder: Boolean
+        get() = prefs.getBoolean("prefer_sw", false)
+        set(value) = prefs.edit().putBoolean("prefer_sw", value).apply()
+
+    var autoHideMs: Long
+        get() = prefs.getLong("auto_hide_ms", MX.AUTO_HIDE_MS)
+        set(value) = prefs.edit().putLong("auto_hide_ms", value).apply()
+
+    var seekStepS: Int
+        get() = prefs.getInt("seek_step_s", Behaviour.SEEK_STEP_S)
+        set(value) = prefs.edit().putInt("seek_step_s", value).apply()
+
+    var keepScreenOn: Boolean
+        get() = prefs.getBoolean("keep_screen_on", true)
+        set(value) = prefs.edit().putBoolean("keep_screen_on", value).apply()
+
+    companion object {
+        const val RESUME_MIN_MS = 5_000L
+        const val END_GUARD_MS = 5_000L
+        const val MAX_HISTORY = 20
+
+        /**
+         * The resume rule, pure so it is testable: past the minimum, not inside the end guard,
+         * and never when the user turned resume off.
+         */
+        fun shouldResume(positionMs: Long, durationMs: Long, enabled: Boolean): Boolean =
+            enabled && positionMs >= RESUME_MIN_MS &&
+                (durationMs <= 0L || positionMs < durationMs - END_GUARD_MS)
+    }
+}

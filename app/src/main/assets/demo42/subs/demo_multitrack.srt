@@ -1,0 +1,23 @@
+1
+00:00:01,000 --> 00:00:04,500
+SK Player 4.2 · subtitle positioned on the chrome edge
+
+2
+00:00:05,000 --> 00:00:09,000
+Second cue, so the box can be measured at two timestamps
+
+3
+00:00:10,000 --> 00:00:14,000
+Two audio tracks are available in this file
+
+4
+00:00:15,000 --> 00:00:19,500
+Subtitle line three for the landscape capture
+
+5
+00:00:20,000 --> 00:00:25,000
+Long line to check that the text wraps inside the 36 dp side inset and never touches the band
+
+6
+00:00:26,000 --> 00:00:29,500
+Last cue before the clip ends

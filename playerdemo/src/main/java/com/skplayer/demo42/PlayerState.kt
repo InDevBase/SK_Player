@@ -341,15 +341,17 @@ class PlayerState(
                 // With the chrome hidden nothing on screen shows the clock, so publishing a new
                 // position every 200 ms only invalidated the composition (the audit measured
                 // these as needless frames). Gestures refresh the position when they start.
+                // A-B repeat is a playback rule, not a UI rule: it must run while the keys are
+                // hidden too, so the check sits outside the visibility guard.
+                val p = exo.currentPosition
+                if (abStartMs >= 0 && abEndMs > abStartMs && p >= abEndMs) exo.seekTo(abStartMs)
                 val visible = chromeVisible || seekPreviewMs >= 0 || holdSpeed || doubleTapFlash != null
                 if (!visible) continue
-                val p = exo.currentPosition
                 if (p != positionMs) {
                     positionMs = p
                     bufferedMs = exo.bufferedPosition
                     if (durationMs == 0L) durationMs = exo.duration.coerceAtLeast(0L)
                 }
-                if (abStartMs >= 0 && abEndMs > abStartMs && p >= abEndMs) exo.seekTo(abStartMs)
             }
         }
     }

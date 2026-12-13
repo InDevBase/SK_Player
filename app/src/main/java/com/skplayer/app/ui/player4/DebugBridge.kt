@@ -1,0 +1,114 @@
+package com.skplayer.app.ui.player4
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
+
+/**
+ * Debug-only test bridge for the integrated player.
+ *
+ * Real UI interactions are the primary test path (see `harness/p4_hit_test.sh`); this bridge
+ * exists for the states a blind `adb input` cannot reach reliably (multi-finger pinch, a hidden
+ * chrome that would otherwise auto-hide mid-capture, and exact dialog states). It is registered
+ * only when `BuildConfig.DEBUG` is true, and it can only drive the player it belongs to.
+ */
+object DebugBridge {
+    var handler: ((String) -> Boolean)? = null
+
+    fun action(packageName: String) = "$packageName.DEBUG"
+}
+
+fun registerDebugBridge(context: Context, onCommand: (String) -> Boolean): BroadcastReceiver {
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            intent?.getStringExtra("cmd")?.let(onCommand)
+        }
+    }
+    ContextCompat.registerReceiver(
+        context.applicationContext,
+        receiver,
+        IntentFilter(DebugBridge.action(context.packageName)),
+        ContextCompat.RECEIVER_EXPORTED,
+    )
+    return receiver
+}
+
+/** Applies one debug command to the player state. Returns true when it was understood. */
+fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
+    val (verb, arg) = if (cmd.contains(':')) cmd.substringBefore(':') to cmd.substringAfter(':') else cmd to ""
+    when (verb) {
+        "open" -> open(DEMO_CLIPS[(arg.toIntOrNull() ?: 0).coerceIn(0, DEMO_CLIPS.lastIndex)])
+        "hold" -> { holdChrome = true; showChrome() }
+        "release" -> { holdChrome = false; showChrome() }
+        "chrome" -> showChrome()
+        "hide" -> hideChrome()
+        "play" -> if (!exo.isPlaying) togglePlay()
+        "pause" -> if (exo.isPlaying) togglePlay()
+        "lock" -> if (!locked) toggleLock()
+        "unlock" -> if (locked) toggleLock()
+        "seek" -> seekTo(arg.toLongOrNull() ?: 0L)
+        "drawer" -> if (arg.isEmpty() || arg == "root") openDrawer(null)
+        else openDrawer(DrawerSection.entries.getOrNull(arg.toIntOrNull() ?: 0))
+        "closedrawer" -> closeDrawer()
+        "dialog" -> when (arg) {
+            "aspect" -> showDialog(PlayerDialog.AspectRatio)
+            "audio" -> showDialog(PlayerDialog.AudioTrack)
+            "subtitle" -> showDialog(PlayerDialog.SubtitleTrack)
+            "subtitlepanel" -> showDialog(PlayerDialog.SubtitlePanel)
+            "speed" -> showDialog(PlayerDialog.Speed)
+            "properties" -> showDialog(PlayerDialog.Properties)
+            "settings" -> showDialog(PlayerDialog.Settings)
+            "sleeptimer" -> showDialog(PlayerDialog.SleepTimer)
+            "queue" -> showDialog(PlayerDialog.Queue)
+            "zoom" -> showDialog(PlayerDialog.VideoZoom)
+            "decoder" -> showDialog(PlayerDialog.Decoder)
+            "videoinfo" -> showDialog(PlayerDialog.VideoInfo)
+            "soundboost" -> showDialog(PlayerDialog.SoundBoost)
+            "equalizer" -> showDialog(PlayerDialog.Equalizer)
+            "substyle" -> showDialog(PlayerDialog.SubtitleStyle)
+            else -> Unit
+        }
+        "closedialog" -> dismissDialog()
+        "hud" -> when (arg) {
+            "volume" -> { onGestureBegin(); onVolume(0.35f) }
+            "brightness" -> { onGestureBegin(); onBrightness(-0.30f) }
+            "seek" -> { onSeekStart(); onSeekMove(24f, (positionMs + 24_000L).coerceAtMost(durationMs)) }
+            "clear" -> onGestureEnd()
+            else -> Unit
+        }
+        "hold2x" -> startHold()
+        "release2x" -> endHold()
+        "aspect" -> AspectOption.entries.firstOrNull { it.name.equals(arg, true) || it.label == arg }?.let { chooseAspect(it) }
+        "zoom" -> chooseZoomMode(ZoomMode.entries.firstOrNull { it.name.equals(arg, true) } ?: ZoomMode.FIT)
+        "seekbtns" -> landscapeSeekButtons = arg.equals("on", true)
+        "boost" -> setBoostDb(arg.toFloatOrNull() ?: 0f)
+        "eqpreset" -> chooseEqPreset(arg.toIntOrNull() ?: 0)
+        "subcolor" -> chooseSubtitleColor(arg.toIntOrNull() ?: 0)
+        "subbg" -> chooseSubtitleBackground(arg.toIntOrNull() ?: 0)
+        "subraise" -> subtitleRaised = arg.equals("on", true)
+        "next" -> nextClip()
+        "prev" -> previousClip()
+        "queue" -> playQueueItem(arg.toIntOrNull() ?: 0)
+        "pan" -> debugPan(arg.substringBefore(',').toFloatOrNull() ?: 0f, arg.substringAfter(',', "0").toFloatOrNull() ?: 0f)
+        "scale" -> zoomScale = (arg.toFloatOrNull() ?: 1f).coerceIn(1f, 4f)
+        "loop" -> chooseLoop(LoopMode.entries.firstOrNull { it.name.equals(arg, true) } ?: LoopMode.OFF)
+        "shuffle" -> toggleShuffle()
+        "ab" -> { if (abStartMs < 0) setAbStart() else if (abEndMs < 0) setAbEnd() else clearAb() }
+        "sleep" -> setSleepTimer(arg.toIntOrNull() ?: 0)
+        "pip" -> pip?.invoke()
+        "report" -> android.util.Log.i(
+            "SKSTATE",
+            "playing=$isPlaying locked=$locked chrome=$chromeVisible drawer=$drawerOpen " +
+                "pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} " +
+                "orientation=${orientationLock} scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons " +
+                "pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
+                "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +
+                "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
+                "tracks=${tracksSummary()}",
+        )
+        else -> return false
+    }
+    return true
+}

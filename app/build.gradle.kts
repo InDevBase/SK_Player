@@ -25,6 +25,15 @@ android {
             versionNameSuffix = "-dev"
         }
 
+        // Isolated test build id for the 4.2 integrated player: installable next to both the
+        // published app (com.skplayer.app) and the 4.1 dev build (com.skplayer.app.debug).
+        create("preview") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            matchingFallbacks += listOf("debug")
+        }
+
         release {
             isMinifyEnabled = false
         }
@@ -39,6 +48,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // Debug-only test bridge in the 4.2 player checks BuildConfig.DEBUG.
+        buildConfig = true
     }
 
     lint {
