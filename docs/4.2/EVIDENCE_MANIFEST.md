@@ -113,3 +113,30 @@ Repository evidence for this release: `research/4.2-evidence/land/sk4/` (19 land
 `research/4.2-evidence/apk/` (44 portrait states), `research/4.2-evidence/apk/audit-landscape.json`
 (14/14), `audit-portrait.json` (29/29), `hit-tests.tsv` (12/12),
 `playerdemo/build/test-results/` (13 JVM tests).
+
+## preview.3 — feature round (commit `1657a00`)
+
+Release: https://github.com/InDevBase/SK_Player/releases/tag/v4.2.0-preview.3
+All assets re-downloaded after upload; sizes and hashes below are from the download, not the build.
+
+| asset | bytes | SHA-256 (first 16) | note |
+|---|---|---|---|
+| `sk-player-4.2-feature-preview3.apk` | 26,996,622 | `fe68ad16eaed7796` | debug APK, `com.skplayer.demo42`, installable |
+| `sk-landscape-walkthrough.mp4` | 7,242,226 | `c848a8711f803c59` | 24 s: chrome → drawer → Sound Boost → equalizer → subtitle style → video info → PiP |
+| `pip-demo.mp4` | 2,300,385 | `20e219cd64048ecb` | PiP entry, pause/play action, return to fullscreen |
+| `mx-vs-sk-comparison.mp4` | 1,420,526 | `b2a40727a82de1d5` | unchanged from preview.2: chrome geometry did not change in this round |
+| `feature-menus-screenshots.zip` | 3,142,490 | `de1e22e6e27873dd` | 10 screenshots + 4 evidence notes (`F01`…`F10`) |
+| `test-logs.zip` | 1,934 | `8f7bcae6de6625ab` | prototype XML, hit-test TSV, gate summary |
+| `MX_VS_SK_LANDSCAPE_FINAL.pdf` | 15,246,502 | `74afd56b18ce7d5b` | unchanged from preview.2 (same chrome geometry) |
+| `COMPLETE_FEATURE_INVENTORY.md` | 8,649 | `2b7593fa22e8c5ca` | 52 feature rows with status |
+| `FEATURE_PARITY_MATRIX_V2.md` | 4,838 | `f3dc8a36e631ceb1` | F/P/M/U/H counts + ranked gaps |
+| `FINAL_VERIFICATION_REPORT.md` | 5,225 | `9d29b911a6cd6997` | gates, open items, hardware blockers |
+| `GLM_AUDIT_FINDINGS.md` | 5,956 | `6ca249e991cb9b7d` | reviewer availability stated honestly + G-01…G-10 |
+| `AUDIT_FIX_HISTORY.md` | 2,688 | `9ef3c091a6275ef3` | defect → root cause → fix → verification |
+| `DEEPSEEK_DEVELOPMENT_REPORT.md` | 3,350 | `21cbefadd30d0e35` | dev model report |
+| `PERFORMANCE_REPORT.md` | 5,367 | `1a15776d5e678a1f` | PiP/boost measurements with method caveats |
+| `SKILL_USAGE_REPORT.md` | 10,485 | `b3f96655c54d0099` | round 3: skill → change, and why others were not used |
+
+Verification method: `gh release download v4.2.0-preview.3` into an empty directory, then
+`sha256sum *`. The APK hash equals the local build hash
+(`fe68ad16eaed77963e915951dee03af8718c0ad9279b4b08838ccc1b476b38e0`).
