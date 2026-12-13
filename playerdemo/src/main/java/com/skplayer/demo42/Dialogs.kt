@@ -140,18 +140,21 @@ private fun onDrawerRow(state: PlayerState, section: DrawerSection, row: String)
         "A - B Repeat" -> state.showDialog(PlayerDialog.SpecOnly("A - B Repeat", if (state.abStartMs < 0) "Tap Set A to mark the start, then Set B. The prototype loops between them." else "A at ${PlayerState.format(state.abStartMs)}. Set B next."))
         "Video zoom" -> state.showDialog(PlayerDialog.VideoZoom)
         "Aspect Ratio" -> state.showDialog(PlayerDialog.AspectRatio)
+        "Video information" -> state.showDialog(PlayerDialog.VideoInfo)
         "Audio Track" -> state.showDialog(PlayerDialog.AudioTrack)
+        "Sound Boost" -> state.showDialog(PlayerDialog.SoundBoost)
+        "Equalizer" -> state.showDialog(PlayerDialog.Equalizer)
+        "Style" -> state.showDialog(PlayerDialog.SubtitleStyle)
         "Open" -> state.showDialog(PlayerDialog.SpecOnly("Open", "Picks a subtitle or audio file from storage. The prototype ships its subtitle tracks inside the media, so the picker is specified but not wired."))
-        "Equalizer" -> state.showDialog(PlayerDialog.SpecOnly("Equalizer", "5-band equalizer with presets (Flat, Vocal, Bass). Specified; it needs an audio session id from the renderer."))
-        "Stereo mode" -> state.showDialog(PlayerDialog.SpecOnly("Stereo mode", "Stereo, Mono, Left, Right, Reverse. Specified; Media3 exposes it on the audio renderer."))
-        "AV sync" -> state.showDialog(PlayerDialog.SpecOnly("AV sync", "Audio/video offset -2000..+2000 ms. Specified; applied on the renderer, not on the timeline."))
+        "Stereo mode" -> state.showDialog(PlayerDialog.SpecOnly("Stereo mode", "Media3 does not expose channel mixing on the audio sink in this version, so the control is listed but not available. Audio track selection above does work."))
+        "AV sync" -> state.showDialog(PlayerDialog.SpecOnly("AV sync", "A/V offset needs the renderer's media clock offset, which Media3 1.4.1 does not expose publicly. Listed as unavailable rather than faked."))
         "Synchronization", "Speed" -> state.showDialog(PlayerDialog.SubtitleTrack)
         "Panel" -> state.showDialog(PlayerDialog.SubtitlePanel)
         "Online subtitles" -> state.showDialog(PlayerDialog.SpecOnly("Online subtitles", "Downloads a subtitle by file hash. Out of scope for the prototype: it needs a network service."))
         "Sleep Timer" -> state.showDialog(PlayerDialog.SleepTimer)
         "Properties" -> state.showDialog(PlayerDialog.Properties)
         "Settings" -> state.showDialog(PlayerDialog.Settings)
-        "Share" -> state.showDialog(PlayerDialog.SpecOnly("Share", "Opens the system share sheet with the clip reference."))
+        "Share" -> state.shareCurrent()
         "Delete" -> state.showDialog(PlayerDialog.SpecOnly("Delete", "Deletes the file after a confirmation that names it. Not wired: the demo media is read-only inside the APK."))
         "Rename" -> state.showDialog(PlayerDialog.SpecOnly("Rename", "Renames the file in place. Not wired: the demo media is read-only inside the APK."))
         else -> state.showDialog(PlayerDialog.SpecOnly(row, "Specified in PLAYBACK_ARCHITECTURE_SPEC.md."))
@@ -184,6 +187,10 @@ fun PlayerDialogs(state: PlayerState) {
             onClose = { state.dismissDialog() },
         )
         PlayerDialog.Decoder -> DecoderDialog(state)
+        PlayerDialog.SoundBoost -> SoundBoostDialog(state)
+        PlayerDialog.Equalizer -> EqualizerDialog(state)
+        PlayerDialog.SubtitleStyle -> SubtitleStyleDialog(state)
+        PlayerDialog.VideoInfo -> VideoInfoDialog(state)
         PlayerDialog.SubtitlePanel -> SubtitlePanelDialog(state)
         PlayerDialog.Properties -> PropertiesDialog(state)
         PlayerDialog.Settings -> SettingsScreen(state)
@@ -222,7 +229,7 @@ private fun DecoderDialog(state: PlayerState) {
 }
 
 @Composable
-private fun DialogShell(title: String, onClose: () -> Unit, content: @Composable ColumnScopeHolder.() -> Unit) {
+internal fun DialogShell(title: String, onClose: () -> Unit, content: @Composable ColumnScopeHolder.() -> Unit) {
     Dialog(onDismissRequest = onClose) {
         Column(
             Modifier
@@ -247,7 +254,7 @@ private fun DialogShell(title: String, onClose: () -> Unit, content: @Composable
 object ColumnScopeHolder
 
 @Composable
-private fun OptionRow(label: String, selected: Boolean, trailing: String? = null, onClick: () -> Unit) {
+internal fun OptionRow(label: String, selected: Boolean, trailing: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onClick).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,

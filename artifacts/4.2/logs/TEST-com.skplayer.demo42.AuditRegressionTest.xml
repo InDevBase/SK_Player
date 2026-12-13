@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.skplayer.demo42.AuditRegressionTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-13T18:29:36" hostname="instance-20261127-1908" time="0.303">
+  <properties/>
+  <testcase name="dialogTypeIsAtLeastFourteenSp" classname="com.skplayer.demo42.AuditRegressionTest" time="0.008"/>
+  <testcase name="portraitRowUsesTwoActions" classname="com.skplayer.demo42.AuditRegressionTest" time="0.01"/>
+  <testcase name="unknownAndMissingDecodersAreNotClaimedAsHardware" classname="com.skplayer.demo42.AuditRegressionTest" time="0.056"/>
+  <testcase name="toolbarActionsAreAtLeast48dp" classname="com.skplayer.demo42.AuditRegressionTest" time="0.0"/>
+  <testcase name="panelAlphasStayInRange" classname="com.skplayer.demo42.AuditRegressionTest" time="0.093"/>
+  <testcase name="subtitleLandsOnTheReferenceLine" classname="com.skplayer.demo42.AuditRegressionTest" time="0.001"/>
+  <testcase name="scrimsAreOrderedAndOpaqueEnoughAtTheBottom" classname="com.skplayer.demo42.AuditRegressionTest" time="0.117"/>
+  <testcase name="softwareDecodersAreClassifiedAsSoftware" classname="com.skplayer.demo42.AuditRegressionTest" time="0.001"/>
+  <testcase name="narrowFrameKeepsTheTitleColumnPositive" classname="com.skplayer.demo42.AuditRegressionTest" time="0.0"/>
+  <testcase name="subtitleFractionIsClampedAndSafe" classname="com.skplayer.demo42.AuditRegressionTest" time="0.001"/>
+  <testcase name="toolbarFitsInsideTheFrame" classname="com.skplayer.demo42.AuditRegressionTest" time="0.0"/>
+  <testcase name="vendorDecodersAreClassifiedAsHardware" classname="com.skplayer.demo42.AuditRegressionTest" time="0.0"/>
+  <testcase name="seekBarMatchesTheMeasuredBounds" classname="com.skplayer.demo42.AuditRegressionTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -22,6 +22,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:screenOrientation="unspecified"
             android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

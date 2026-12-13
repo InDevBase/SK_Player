@@ -66,3 +66,30 @@ adb shell dumpsys gfxinfo com.skplayer.demo42 | grep -E "Total frames|Janky|50th
 | Is there an application performance problem? | Yes, one: duplicated position publication causing needless recomposition. Fixed, and halved the janky-frame count on the same workload. |
 | Is the remaining jank the app's fault? | Not established. It tracks a software decoder in a container; a physical-device run is required before any further change. |
 | Any regression from the fix? | No: 12/12 touch tests, subtitle anchor, seek-from-hidden-chrome and A-B repeat all still behave (see `FINAL_VERIFICATION_REPORT.md`). |
+
+## Feature round (preview.3) — did PiP and the audio effects cost anything?
+
+Measured on the same container, landscape 1920×1080, clip 1 (854×480 H.264, software decoder),
+`dumpsys gfxinfo com.skplayer.demo42` reset immediately before each 10 s run.
+
+| workload | total UI frames | janky | p50 | note |
+|---|---|---|---|---|
+| chrome shown, playing, +4 dB boost + equalizer active | 52 | 15 (28.85 %) | 57 ms | same ballpark as the 29.1 % measured before the feature round |
+| chrome hidden, playing | 4 | 0 (0.00 %) | 17 ms | video goes straight to the `SurfaceView`, so almost no UI frames are produced |
+| in PiP, chrome hidden, playing | 3 | 0 (0.00 %) | 5 ms | same reason, plus a smaller surface |
+
+Method note, stated plainly: `gfxinfo` counts **UI-thread** frames only. The video itself is drawn
+on the `SurfaceView`, so a small frame count is expected and is *not* a claim about video smoothness.
+The video-smoothness number from the previous round (29.1 % janky, p50 48 ms, measured over 112
+UI frames with the chrome animating) is the comparable figure, and the audio effects did not move it.
+
+What this does and does not prove:
+
+- **Proves**: attaching `LoudnessEnhancer` + `Equalizer` to the live session added no measurable
+  UI cost, and PiP does not add any either (it removes chrome drawing).
+- **Does not prove**: audio output quality, clipping behaviour on real content, or video pacing on a
+  device with a hardware decoder. The residual jank is still attributed to
+  `OMX.google.h264.decoder` in the container and remains **unverified**, not fixed.
+- Memory: `dumpsys meminfo` reported TOTAL PSS 188 MB after the screenshots, recordings and PiP round
+  trip in one session; no growth pattern was measured over time.
+- Long-duration (>1 h) playback, thermal behaviour and battery: **BLOCKED** — no hardware.

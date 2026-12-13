@@ -179,8 +179,13 @@ fun PlayerScreen(
                             setShutterBackgroundColor(android.graphics.Color.BLACK)
                             subtitleView?.setStyle(
                                 CaptionStyleCompat(
-                                    android.graphics.Color.WHITE,
-                                    android.graphics.Color.TRANSPARENT,
+                                    when (state.subtitleColorIndex) {
+                                        1 -> android.graphics.Color.YELLOW
+                                        2 -> android.graphics.Color.CYAN
+                                        else -> android.graphics.Color.WHITE
+                                    },
+                                    if (state.subtitleBackgroundIndex == 1) android.graphics.Color.BLACK
+                                    else android.graphics.Color.TRANSPARENT,
                                     android.graphics.Color.TRANSPARENT,
                                     CaptionStyleCompat.EDGE_TYPE_OUTLINE,
                                     android.graphics.Color.BLACK,
@@ -209,7 +214,8 @@ fun PlayerScreen(
                             val top = if (state.chromeTopPx > 0f) state.chromeTopPx else screenHeightPx - chromePx
                             // the reference's subtitle box ends 21 px inside the band
                             // (569-723 with the chrome up), so the reserve is 8 dp short
-                            val fraction = PlayerMath.subtitlePadFraction(bottom, top, subOverlapPx, vh)
+                            val raisePx = if (state.subtitleRaised) with(density) { 24.dp.toPx() } else 0f
+                            val fraction = PlayerMath.subtitlePadFraction(bottom, top, subOverlapPx + raisePx, vh)
                             setBottomPaddingFraction(fraction)
                             // 36 dp side inset, measured in both orientations
                             setPadding(subSidePx, 0, subSidePx, 0)
@@ -254,7 +260,7 @@ fun PlayerScreen(
         // content measured to zero height, so the bands drew (overflow) but their buttons
         // were never hit-testable. A graphicsLayer alpha keeps the same 220 ms fade.
         val chromeAlpha by androidx.compose.animation.core.animateFloatAsState(
-            targetValue = if (state.chromeVisible && !state.locked) 1f else 0f,
+            targetValue = if (state.chromeVisible && !state.locked && !MainActivity.inPip.value) 1f else 0f,
             animationSpec = tween(MX.HUD_FADE_MS),
             label = "chromeAlpha",
         )
@@ -506,14 +512,14 @@ private fun TransportRow(state: PlayerState, landscape: Boolean, onExit: () -> U
                 if (state.locked) Icons.Filled.LockOpen else Icons.Filled.Lock,
             )
             if (leftGap > 0.dp) Spacer(Modifier.width(leftGap))
-            LabeledIcon("Previous", slot, MX.Transport, { state.seekTo(0) }, Icons.Filled.SkipPrevious, MX.IconPrimary)
+            LabeledIcon("Previous", slot, MX.Transport, { state.previousClip() }, Icons.Filled.SkipPrevious, MX.IconPrimary)
             LabeledIcon(
                 if (state.isPlaying) "Pause" else "Play",
                 slot, MX.Transport, { android.util.Log.i("SKTAP", "play"); state.togglePlay() },
                 if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 MX.IconPlay,
             )
-            LabeledIcon("Next", slot, MX.Transport, { state.seekTo(state.durationMs) }, Icons.Filled.SkipNext)
+            LabeledIcon("Next", slot, MX.Transport, { state.nextClip() }, Icons.Filled.SkipNext)
             // MX's landscape row stops after `next`: no -10/+10 buttons. SK follows that
             // by default and keeps the pair available as an opt-in preference.
             if (showSeekPair) {

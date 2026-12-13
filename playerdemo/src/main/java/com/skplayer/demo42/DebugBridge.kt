@@ -96,6 +96,19 @@ fun PlayerState.handleDebug(cmd: String): Boolean {
         "aspect" -> AspectOption.entries.firstOrNull { it.name.equals(arg, true) || it.label == arg }?.let { chooseAspect(it) }
         "zoom" -> chooseZoomMode(ZoomMode.entries.firstOrNull { it.name.equals(arg, true) } ?: ZoomMode.FIT)
         "seekbtns" -> landscapeSeekButtons = arg.equals("on", true)
+        "boost" -> setBoostDb(arg.toFloatOrNull() ?: 0f)
+        "eqpreset" -> chooseEqPreset(arg.toIntOrNull() ?: 0)
+        "eqband" -> setEqBand(arg.substringBefore(',').toIntOrNull() ?: 0, (arg.substringAfter(',').toIntOrNull() ?: 0).toShort())
+        "subcolor" -> chooseSubtitleColor(arg.toIntOrNull() ?: 0)
+        "subbg" -> chooseSubtitleBackground(arg.toIntOrNull() ?: 0)
+        "subraise" -> subtitleRaised = arg.equals("on", true)
+        "next" -> nextClip()
+        "prev" -> previousClip()
+        "queue" -> playQueueItem(arg.toIntOrNull() ?: 0)
+        "videoinfo" -> showDialog(PlayerDialog.VideoInfo)
+        "soundboost" -> showDialog(PlayerDialog.SoundBoost)
+        "equalizer" -> showDialog(PlayerDialog.Equalizer)
+        "substyle" -> showDialog(PlayerDialog.SubtitleStyle)
         "pan" -> debugPan(arg.substringBefore(',').toFloatOrNull() ?: 0f, arg.substringAfter(',', "0").toFloatOrNull() ?: 0f)
         "scale" -> { zoomScale = (arg.toFloatOrNull() ?: 1f).coerceIn(1f, 4f) }
         "loop" -> chooseLoop(LoopMode.entries.firstOrNull { it.name.equals(arg, true) } ?: LoopMode.OFF)
@@ -112,7 +125,9 @@ fun PlayerState.handleDebug(cmd: String): Boolean {
                 "sub=${debugPlayerView?.subtitleView?.let { it.left.toString() + "," + it.top + "-" + it.right + "," + it.bottom }} " +
                 "viewH=${debugPlayerView?.height} pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
                 "subtitleLeft=${(subtitlePadFraction * (debugPlayerView?.height ?: 0)).toInt()} " +
-                "decoder=${decoderName ?: "none"} kind=${decoderKind.label}"
+                "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +
+                "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} " +
+                "pip=${MainActivity.inPip.value} eqPreset=${audioFx.eqPreset}"
         )
         else -> return false
     }

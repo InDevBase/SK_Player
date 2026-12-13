@@ -71,3 +71,30 @@ corrections rather than to find them.
 The four project skills also gained two new pure-function modules they can lean on in future
 rounds: `ToolbarMath.kt` and `PlayerMath.kt`, both covered by `AuditRegressionTest.kt`
 (13 JVM tests, 0 failures).
+
+## Round 3 — feature round (PiP, Sound Boost, menus)
+
+Skills actually applied this round (and the change each one produced):
+
+| skill | where it changed the work |
+|---|---|
+| `sk-android-player-audit` | its evidence-first rule turned "boost works" into `readBack=4.0`; the audit checklist also forced the `session=0` defect into the open instead of shipping a slider with no effect |
+| `sk-media3-playback-review` | the Media3 checklist is what showed `onAudioSessionIdChanged` alone is enough only *after* the listener exists; led to attaching on `STATE_READY` and after `prepare()`, and to using `setAudioAttributes(..., handleAudioFocus = true)` |
+| `sk-touch-and-gesture-review` | kept the 48 dp floors intact while the toolbar gained a PiP entry path; hit tests re-run (12/12) |
+| `sk-visual-performance-check` | no new frame-pacing regression: chrome stand-down in PiP uses the existing alpha animation instead of a new timer; the audit was re-run after the build |
+| `ux-flow` | the flow questions "what does the owner press to find Sound Boost?" produced the **Drawer → Audio → Sound Boost** placement and the drawer screenshot as evidence |
+| `ux-paths` | produced the journey list that the video walkthrough follows (chrome → drawer → boost → equalizer → subtitle style → video info → PiP) |
+| `frontend-design` | restraint on the new dialogs: one column, one primary control each, no decorative chrome inside a player menu |
+| `ux-visual` | not re-run in full this round (no layout change to the audited surfaces); the numeric audit scripts (`apk_audit.py` portrait 29/29, landscape 14/14) covered the checks it would have made |
+
+Skills mentioned but **not** used this round, with the reason:
+
+| skill | reason |
+|---|---|
+| `ux-walker` | needs a story catalog run in a real browser; this round changed Android UI, not the web prototype |
+| `documents-pdf`, `presentations`, `spreadsheets-finance` | no document/deck/workbook deliverable in this round |
+| `data-models` | no analysis deliverable |
+
+Evidence that the skills were applied, not just named: the defect list in
+`AUTONOMOUS_WORK_PROGRESS.md` maps one-to-one onto the checklist items above, and every row cites a
+file or a captured value.

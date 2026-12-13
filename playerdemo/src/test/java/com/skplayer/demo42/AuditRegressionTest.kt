@@ -1,6 +1,7 @@
 package com.skplayer.demo42
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,7 +21,6 @@ class AuditRegressionTest {
         val lay = toolbarLayout(width, 56f * dp, dp, actions = 4)
         assertEquals(48f * dp, lay.actionWidthPx, 0.01f)
         assertEquals(48f * dp, lay.overflowHitWidthPx, 0.01f)
-        // the visual box is the target here: no invisible overlap, no 40 dp slot
         assertEquals(48f * dp, lay.overflowVisualWidthPx, 0.01f)
         assertTrue("action target below 48 dp", lay.actionWidthPx >= 48f * dp)
         assertTrue("overflow target below 48 dp", lay.overflowHitWidthPx >= 48f * dp)
@@ -34,9 +34,6 @@ class AuditRegressionTest {
         assertEquals(width, lay.overflowHitStartPx + lay.overflowHitWidthPx, 0.01f)
         assertEquals(lay.overflowHitStartPx, lay.overflowVisualStartPx, 0.01f)
         assertTrue("actions start before the back button", lay.actionsStartPx >= back)
-        // the four actions end exactly where the overflow's visual box starts
-        assertEquals(lay.overflowVisualStartPx, lay.actionsStartPx + 4 * lay.actionWidthPx, 0.01f)
-        // no overlap: the hit box starts exactly where the last action ends
         assertEquals(lay.overflowHitStartPx, lay.actionsStartPx + 4 * lay.actionWidthPx, 0.01f)
     }
 
@@ -77,12 +74,10 @@ class AuditRegressionTest {
     // ---- subtitle anchor: the reference box ends 21 px (8 dp) inside the band --
     @Test
     fun subtitleLandsOnTheReferenceLine() {
-        // 1080 px frame, chrome top at 702 px, 8 dp overlap -> 0.33 fraction, box bottom 723
         val overlap = 8f * dp
         val fraction = PlayerMath.subtitlePadFraction(1080f, 702f, overlap, 1080f)
         assertEquals(0.33f, fraction, 0.005f)
-        val boxBottom = 1080f - fraction * 1080f
-        assertEquals(723f, boxBottom, 1f)
+        assertEquals(723f, 1080f - fraction * 1080f, 1f)
     }
 
     @Test
@@ -126,5 +121,49 @@ class AuditRegressionTest {
     fun dialogTypeIsAtLeastFourteenSp() {
         assertTrue("dialog row label too small", Tokens.DialogRowLabelSp >= 14f)
         assertTrue("dialog title not above the row label", Tokens.DialogTitleSp > Tokens.DialogRowLabelSp)
+    }
+}
+
+/** Feature round (preview.3): Sound Boost safety, PiP policy and chrome behaviour in PiP. */
+class FeatureRoundTest {
+
+    @Test
+    fun boostIsClampedToSixDb() {
+        assertEquals(0f, SuperBoost.clampDb(-3f), 0.001f)
+        assertEquals(6f, SuperBoost.clampDb(20f), 0.001f)
+        assertEquals(4f, SuperBoost.clampDb(4f), 0.001f)
+    }
+
+    @Test
+    fun boostGainMatchesTheDecibelValue() {
+        // +6 dB is ~1.995x, +0 dB is 1x: the UI shows this factor and the effect applies it
+        assertEquals(1f, SuperBoost.gainFactor(0f), 0.001f)
+        assertEquals(1.995f, SuperBoost.gainFactor(6f), 0.01f)
+        assertEquals(1.585f, SuperBoost.gainFactor(4f), 0.01f)
+    }
+
+    @Test
+    fun boostWarnsBeforeItCanClip() {
+        assertFalse(SuperBoost.clippingRisk(0f))
+        assertFalse(SuperBoost.clippingRisk(3f))
+        assertTrue(SuperBoost.clippingRisk(4f))
+        assertTrue(SuperBoost.clippingRisk(6f))
+        assertTrue(SuperBoost.isOptInRequired(1f))
+        assertFalse(SuperBoost.isOptInRequired(0f))
+    }
+
+    @Test
+    fun pipOnlyEntersForPlayingUnlockedVideo() {
+        assertTrue(PipPolicy.shouldEnter(inPlayer = true, isPlaying = true, locked = false))
+        assertFalse(PipPolicy.shouldEnter(inPlayer = true, isPlaying = false, locked = false))
+        assertFalse(PipPolicy.shouldEnter(inPlayer = false, isPlaying = true, locked = false))
+        assertFalse(PipPolicy.shouldEnter(inPlayer = true, isPlaying = true, locked = true))
+    }
+
+    @Test
+    fun chromeStandsDownInPipAndWhenLocked() {
+        assertTrue(PipPolicy.chromeVisible(chromeWanted = true, locked = false, inPip = false))
+        assertFalse(PipPolicy.chromeVisible(chromeWanted = true, locked = false, inPip = true))
+        assertFalse(PipPolicy.chromeVisible(chromeWanted = true, locked = true, inPip = false))
     }
 }

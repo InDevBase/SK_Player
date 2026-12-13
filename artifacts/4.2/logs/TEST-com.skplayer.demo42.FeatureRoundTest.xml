@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.skplayer.demo42.FeatureRoundTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-13T18:29:36" hostname="instance-20261127-1908" time="0.014">
+  <properties/>
+  <testcase name="boostWarnsBeforeItCanClip" classname="com.skplayer.demo42.FeatureRoundTest" time="0.006"/>
+  <testcase name="boostGainMatchesTheDecibelValue" classname="com.skplayer.demo42.FeatureRoundTest" time="0.001"/>
+  <testcase name="chromeStandsDownInPipAndWhenLocked" classname="com.skplayer.demo42.FeatureRoundTest" time="0.003"/>
+  <testcase name="boostIsClampedToSixDb" classname="com.skplayer.demo42.FeatureRoundTest" time="0.0"/>
+  <testcase name="pipOnlyEntersForPlayingUnlockedVideo" classname="com.skplayer.demo42.FeatureRoundTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

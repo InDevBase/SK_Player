@@ -3,7 +3,7 @@ play-toggle-on	PASS	playing: false -> true
 play-toggle-off	PASS	playing: true -> false
 lock	PASS	locked: false -> true
 unlock	PASS	locked: true -> false
-seek-pair-hidden	PASS	pos stays 4406
+seek-pair-hidden	PASS	pos stays 9605
 seek-pair-visible	PASS	node at 1820 892
 seek-forward	PASS	pos 8000 -> 18000
 overflow	PASS	drawer: false -> true

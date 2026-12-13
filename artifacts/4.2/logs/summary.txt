@@ -1,0 +1,6 @@
+SK Player 4.2 preview.3 — gate summary
+production :app:testDebugUnitTest  suites=25 tests=335 failures=0
+prototype  :playerdemo:testDebugUnitTest tests=18 failures=0
+hit tests  apk_hit_test.sh 12/12 PASS
+audit      portrait 29/29 · landscape 14/14
+production diff (develop/4.1 -- app/) = 0 files

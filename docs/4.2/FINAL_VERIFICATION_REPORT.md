@@ -1,70 +1,87 @@
-# Final verification report — `v4.2.0-preview.2`
+# Final verification report — v4.2.0-preview.3 (feature round)
 
-Branch `develop/4.2`. Production untouched: `git diff develop/4.1 -- app/` = **0 files**.
-No merge to `main`, no Google Play publication, 4.1 and monetization work untouched.
-Home and library screens unchanged.
+Scope: the owner's rejection of "UI ready = done". What was actually built, what was proven on the
+device, what is still open. No claim in this file is based on "it compiles".
 
-## 1. Corrections implemented (from `PRIORITIZED_IMPROVEMENT_REPORT.md`)
+## 1. Owner-named gaps
 
-| # | finding | fix | verification |
+| gap | state before | state now | proof |
 |---|---|---|---|
-| 1 | overflow 43.8 dp, audio 44.2 dp | toolbar arithmetic extracted to `ToolbarMath.kt`; every action and the overflow are exact 48 × 48 dp targets, no overlap | hierarchy: Playlist/Decoder/Subtitle/Audio/More all **48.0 × 48.0 dp**, x 1290–1920; audit check “any toolbar target < 48 dp” passes |
-| 2 | dialog claimed hardware while running software | `DecoderInfo.RecordingSelector` records the component ExoPlayer really selected; dialog and settings show name + kind | `report` → `decoder=OMX.google.h264.decoder kind=software`; dialog shows the same string |
-| 3 | dialog labels 12 sp | row labels 14 sp, titles 18 sp, secondary 13 sp (tokens) | unit test `dialogTypeIsAtLeastFourteenSp`; captured `L10`/`L11` |
-| 4 | scrims and panel alphas scattered as literals | `DesignTokens.kt` (`Tokens`); 9 call sites replaced | unit tests `scrimsAreOrderedAndOpaqueEnoughAtTheBottom`, `panelAlphasStayInRange` |
-| 5 | interaction jank 57 % | removed duplicate position publisher, gated the ticker on visible chrome | **57.1 % → 29.1 %** janky, p50 77 → 48 ms (see `PERFORMANCE_REPORT.md`) |
-| 6 | gesture/fullscreen/subtitle/seek/zoom/lock/orientation | walked all of them on the new build | 12/12 touch tests; subtitle `pad=0.33` → bottom 723 px; zoom `scale=1.8 pan=120,-80`; lock chip 98 × 894 |
-| 7 | complete visual + functional audit | re-captured 19 landscape + 44 portrait states, re-ran both audits | landscape **14/14**, portrait **29/29**, P0–P3 = 0 |
-| 8 | regression tests for every corrected defect | new `playerdemo` JVM suite `AuditRegressionTest.kt` | **13 tests, 0 failures**; production suite untouched at **335 tests, 0 failures** |
+| Picture-in-Picture | missing entirely | real Android PiP with play/pause action, chrome stand-down, position kept | `dumpsys activity activities` → `mode=pinned`; `pip-toggle` flipped to `playing=false`; `pip-demo.mp4`; `F08/F09/F10` |
+| Sound Boost | missing | real `LoudnessEnhancer`, opt-in, +0…+6 dB, clipping warning ≥4 dB, live read-back | `SKSTATE … boostDb=4.0 readBack=4.0 session=585 eq=true`; `F01/F02` |
+| Equalizer | missing | real 5-band `Equalizer` + device presets | `F03`, `notes/equalizer.xml`, `eq=true` only with a live session |
+| Menus that pretend | 3 dead rows | 0 dead rows; unsupported ones say why | `COMPLETE_FEATURE_INVENTORY.md` placeholder count = 0 |
 
-## 2. Test results
+## 2. Full gates
 
-| suite | result |
+| gate | command | result |
+|---|---|---|
+| prototype unit tests | `:playerdemo:testDebugUnitTest` | **18 / 0 failures** (5 new this round) |
+| production regression suite | `:app:testDebugUnitTest --rerun-tasks` | **335 / 0 failures** |
+| device hit tests | `apk_hit_test.sh` | **12 / 12 PASS** |
+| portrait structural audit | `apk_audit.py --only portrait` | **29 / 29** |
+| landscape structural audit | `apk_audit.py --only landscape` | **14 / 14** |
+| production source untouched | `git diff develop/4.1 -- app/` | **0 files** |
+| build | `:playerdemo:assembleDebug` | BUILD SUCCESSFUL |
+
+## 3. Feature verification, area by area
+
+| area | verified on device | method |
+|---|---|---|
+| PiP enter/exit/action | yes | stack mode, state read-back, screenshots, video |
+| Sound Boost applied | yes | effect read-back in dB, not the UI label |
+| Equalizer bound | yes | `eq=true` only after `Equalizer(0, sessionId)` succeeded; presets read from device |
+| Audio focus | source + attributes | `setAudioAttributes(..., handleAudioFocus = true)` |
+| Subtitle colour / box / lift | yes | `pad` 0.33 → 0.27 with lift; yellow capture `F05` |
+| Queue next/prev | yes | duration changed 30 s → 20 s on `next` |
+| Share | yes | `ACTION_SEND` chooser path, failure toast when nothing can handle it |
+| Video information | yes | real codec/resolution/fps/decoder values in `F06`, `notes/videoinfo.xml` |
+| Drawer discoverability of the new menus | yes | `F07-drawer-audio.png` |
+| Chrome geometry | unchanged | portrait 29/29, landscape 14/14 after the build |
+
+## 4. New defects found and fixed in this round
+
+Six, two of them HIGH (`G-01` audio session, `G-02` PiP). Full table with reproduction and fix in
+`AUDIT_FIX_HISTORY.md`; independent review notes in `GLM_AUDIT_FINDINGS.md`.
+
+## 5. What is still not working (explicit)
+
+| item | status | why |
+|---|---|---|
+| Background media notification / `MediaSessionService` | **PARTIALLY WORKING** | playback survives backgrounding while the process lives, but no service/notification; scheduled P-6 |
+| Resume position / history | **MISSING** | no persistent store; needs a design for completion handling |
+| Shuffle | **PARTIALLY WORKING** | flag set on the real player, but the demo queue has one item |
+| Subtitle timing sync | **MISSING** | listed as unsupported rather than faked |
+| A-V sync, stereo mode | **UNSUPPORTED** | not in the public Media3 1.4.1 API |
+| Decoder switching (HW/SW) | **UNSUPPORTED** | single renderer path; would need a custom renderers factory |
+| Delete / rename | **UNSUPPORTED** | demo media is read-only inside the APK |
+| Online subtitles | **UNSUPPORTED** | needs a network service |
+
+## 6. Hardware / environment blockers (not PASS)
+
+| item | status |
 |---|---|
-| `:playerdemo:testDebugUnitTest` (new) | **13 / 13 pass** |
-| `:app:testDebugUnitTest` (production, unchanged) | **25 suites · 335 tests · 0 failures · 0 errors · 0 skipped** |
-| `harness/apk_hit_test.sh` | **12 / 12 PASS** |
-| `apk_audit.py --only landscape` (new trees) | **14 / 14**, P0/P1/P2/P3 = 0 |
-| `apk_audit.py --only portrait` | **29 / 29**, P0/P1/P2/P3 = 0 |
-| Release assets | **8 / 8** downloaded, sizes exact, SHA-256 identical |
+| Touch latency, 120 Hz feel | BLOCKED — container only |
+| Sensor-driven rotation | BLOCKED — rotation driven by `wm size` |
+| TalkBack speech output | BLOCKED — semantics audited, speech not heard |
+| Bluetooth / headphone routing | BLOCKED |
+| Doze, PiP with screen off, thermal | BLOCKED |
+| Hardware decoder names, HDR, real decode pacing | BLOCKED — container reports `OMX.google.h264.decoder` |
+| Two-finger pinch injection | BLOCKED — exercised via debug commands only |
+| GLM as an automated reviewer | BLOCKED — provider key unavailable to the SDK; local review protocol used (stated in `GLM_AUDIT_FINDINGS.md`) |
+| Visual review by model | BLOCKED — `look_at_image` returned HTTP 403; all visual claims are measured bounds/deltas |
 
-## 3. Deliberate deviations, recorded
+## 7. Release
 
-- **D-2′ toolbar shift**: the reference keeps a 40 dp overflow (1815–1920) which is below the
-  44 dp accessibility floor. SK now gives the overflow 48 dp, which moves the four actions
-  **8 dp left** (1290–1794 instead of 1311–1815). Accessibility won over pixel parity; the
-  alternative (48 dp hit box overlapping the audio action) left the audio button at 40 dp of
-  usable width and was rejected.
-- **Subtitle** stays exactly on the reference line (bottom 723 px, fraction 0.33).
-- **Drawer** 6 rows, 63–819 px, 10 px from the right edge.
+`v4.2.0-preview.3` — assets, sizes and SHA-256 are listed in `EVIDENCE_MANIFEST.md` §preview.3 and
+were re-downloaded and hashed after upload.
 
-## 4. Emulator vs physical device — explicit gaps
+APK: 26,996,622 B · SHA-256 `fe68ad16eaed77963e915951dee03af8718c0ad9279b4b08838ccc1b476b38e0`
 
-Everything below was measured on an **emulated Android 11 container** (redroid).
+## 8. Verdict
 
-| verified on the container | **not verified — needs hardware** |
-|---|---|
-| layout geometry at 420 dpi, portrait + logical landscape | sensor rotation, foldables, cutouts |
-| touch routing (12 cases), target sizes | real touch latency, 120 Hz input |
-| decode path, audio-track switch, subtitle render | hardware decoder names and HDR/wide-colour paths |
-| frame statistics (software decode) | phone frame timing, thermal behaviour |
-| zoom/pan state | pinch gesture itself (adb cannot inject two fingers) |
-| 13 + 335 unit tests | TalkBack, switch access, PiP, Doze |
-
-The performance numbers in `PERFORMANCE_REPORT.md` are container numbers; the report states which
-part of the improvement is an application fix and which part cannot be judged without a phone.
-
-## 5. Known limitations after this round
-
-1. Landscape action cluster sits 8 dp left of the reference (D-2′, deliberate).
-2. Pinch cannot be injected by adb; zoom/pan verified through state and a captured frame.
-3. MX's own brightness/volume HUD remains unobservable in this container.
-4. No physical-device pass (see §4).
-5. Prerelease only — nothing published to Google Play.
-
-## 6. Deliverables
-
-- APK, landscape demo, MX-vs-SK comparison video, before/after screenshot archive, comparison PDF,
-  skill usage report, this performance report and this verification report: all attached to
-  `v4.2.0-preview.2` and hash-verified (see `EVIDENCE_MANIFEST.md`).
-- Code: `playerdemo` (prototype) only; `app/` untouched.
+- The two features the owner named are **really implemented and verified**, not simulated.
+- No dead control remains in the player menus.
+- Production code, 4.1 and monetization are untouched; the 335 production tests still pass.
+- The player is **not** complete: the background service, resume history and subtitle sync are open
+  and listed above. Anything requiring hardware is marked BLOCKED, not PASS.

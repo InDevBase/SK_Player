@@ -55,9 +55,9 @@ sealed interface PlayerAction {
 
 enum class DrawerSection(val title: String, val rows: List<String>) {
     PLAY("Play", listOf("Speed", "Loop one", "Loop All", "Shuffle", "A - B Repeat")),
-    DISPLAY("Display", listOf("Video zoom", "Aspect Ratio", "Settings")),
-    AUDIO("Audio", listOf("Equalizer", "Open", "Audio Track", "Stereo mode", "AV sync", "Synchronization")),
-    SUBTITLE("Subtitle", listOf("Open", "Online subtitles", "Synchronization", "Speed", "Panel", "Settings")),
+    DISPLAY("Display", listOf("Video zoom", "Aspect Ratio", "Video information", "Settings")),
+    AUDIO("Audio", listOf("Sound Boost", "Equalizer", "Audio Track", "Stereo mode", "AV sync", "Synchronization")),
+    SUBTITLE("Subtitle", listOf("Open", "Online subtitles", "Style", "Synchronization", "Panel", "Settings")),
     TOOLS("Tools", listOf("Share", "Delete", "Rename", "Sleep Timer", "Properties", "Settings")),
 }
 
@@ -68,6 +68,10 @@ sealed interface PlayerDialog {
     data object VideoZoom : PlayerDialog
     data object AudioTrack : PlayerDialog
     data object Decoder : PlayerDialog
+    data object SoundBoost : PlayerDialog
+    data object Equalizer : PlayerDialog
+    data object SubtitleStyle : PlayerDialog
+    data object VideoInfo : PlayerDialog
     data object SubtitleTrack : PlayerDialog
     data object SubtitlePanel : PlayerDialog
     data object SleepTimer : PlayerDialog
@@ -140,7 +144,82 @@ class PlayerState(
         .setSeekBackIncrementMs(Behaviour.SEEK_STEP_S * 1000L)
         .setSeekForwardIncrementMs(Behaviour.SEEK_STEP_S * 1000L)
         .build()
-        .apply { playWhenReady = true }
+        .apply {
+            // Media3 takes audio focus for us with these attributes; a phone call or a navigation
+            // prompt pauses/ducks playback instead of fighting it.
+            setAudioAttributes(
+                androidx.media3.common.AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(),
+                true,
+            )
+            playWhenReady = true
+        }
+
+    /** Real audio post-processing bound to the renderer's session (see AudioEnhance). */
+    val audioFx = AudioEnhance()
+
+    val boostDb: Float get() = audioFx.boostDb
+    val boostAvailable: Boolean get() = audioFx.boostAvailable
+    val eqAvailable: Boolean get() = audioFx.eqAvailable
+
+    /** Last audio session the renderer reported; 0 until playback starts. */
+    var audioSessionId by mutableIntStateOf(0)
+        private set
+
+    fun audioFxError(): String? = audioFx.boostError ?: audioFx.eqError
+    fun setBoostDb(db: Float) = audioFx.setBoostDb(db)
+    fun chooseEqPreset(index: Int) = audioFx.choosePreset(index)
+    fun setEqBand(band: Int, level: Short) = audioFx.setBandLevel(band, level)
+
+    // subtitle appearance chosen in the style dialog, applied by PlayerScreen
+    var subtitleColorIndex by mutableIntStateOf(0)
+        private set
+    var subtitleBackgroundIndex by mutableIntStateOf(0)
+        private set
+    var subtitleRaised by mutableStateOf(false)
+
+    fun chooseSubtitleColor(index: Int) { subtitleColorIndex = index.coerceIn(0, 2) }
+    fun chooseSubtitleBackground(index: Int) { subtitleBackgroundIndex = index.coerceIn(0, 1) }
+
+    /** Playlist the queue dialog and next/previous act on. */
+    var queueIndex by mutableIntStateOf(0)
+        private set
+
+    fun nextClip() {
+        if (DEMO_CLIPS.isEmpty()) return
+        queueIndex = (queueIndex + 1) % DEMO_CLIPS.size
+        open(DEMO_CLIPS[queueIndex])
+    }
+
+    fun previousClip() {
+        if (DEMO_CLIPS.isEmpty()) return
+        queueIndex = (queueIndex - 1 + DEMO_CLIPS.size) % DEMO_CLIPS.size
+        open(DEMO_CLIPS[queueIndex])
+    }
+
+    /** Real share sheet for the current clip reference. */
+    fun shareCurrent() {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, clip.title)
+            putExtra(
+                android.content.Intent.EXTRA_TEXT,
+                "SK Player 4.2 prototype · ${clip.title} (${clip.description})",
+            )
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching {
+            context.startActivity(android.content.Intent.createChooser(send, "Share clip").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { showToast("No app can share this clip") }
+    }
+
+    fun playQueueItem(index: Int) {
+        if (index !in DEMO_CLIPS.indices) return
+        queueIndex = index
+        open(DEMO_CLIPS[index])
+    }
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
@@ -236,6 +315,13 @@ class PlayerState(
                 if (state == Player.STATE_READY) {
                     durationMs = exo.duration.coerceAtLeast(0L)
                     refreshTracks()
+                    // The renderer may have created its audio session before this listener
+                    // existed, so take it from the player as soon as it is ready.
+                    val sid = runCatching { exo.audioSessionId }.getOrDefault(0)
+                    if (sid != 0 && sid != audioSessionId) {
+                        audioSessionId = sid
+                        audioFx.attach(sid)
+                    }
                 }
                 if (state == Player.STATE_ENDED) {
                     isPlaying = false
@@ -244,6 +330,10 @@ class PlayerState(
                 }
             }
             override fun onTracksChanged(tracks: Tracks) { refreshTracks() }
+            override fun onAudioSessionIdChanged(sessionId: Int) {
+                audioSessionId = sessionId
+                audioFx.attach(sessionId)
+            }
         })
         ticker = scope.launch {
             while (true) {
@@ -287,6 +377,11 @@ class PlayerState(
         exo.setMediaItem(item, startMs)
         exo.prepare()
         exo.playWhenReady = true
+        // attach the audio effects to the session of this item (a new item gets a new one)
+        runCatching { exo.audioSessionId }.getOrDefault(0).takeIf { it != 0 }?.let {
+            audioSessionId = it
+            audioFx.attach(it)
+        }
         zoomScale = 1f; panX = 0f; panY = 0f
         abStartMs = -1; abEndMs = -1
         showChrome()
