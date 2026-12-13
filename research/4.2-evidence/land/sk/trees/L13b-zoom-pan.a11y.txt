@@ -1,0 +1,25 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [0,0][1920,954]        | enabled
+ 8 | FrameLayout        | exo_ad_overlay               |                                    |                                    | [0,0][1920,954]        | enabled
+ 8 | FrameLayout        | exo_overlay                  |                                    |                                    | [0,0][1920,954]        | enabled
+ 8 | FrameLayout        | exo_content_frame            |                                    |                                    | [0,0][1920,954]        | enabled
+ 9 | FrameLayout        | exo_subtitles                |                                    |                                    | [0,0][1920,954]        | enabled
+ 6 | View               |                              |                                    | Back                               | [0,63][147,189]        | clickable,enabled
+ 6 | TextView           |                              | demo_multitrack                    |                                    | [147,95][1290,158]     | enabled
+ 6 | View               |                              |                                    | Playlist                           | [1311,63][1437,189]    | clickable,enabled
+ 6 | TextView           |                              | HW                                 |                                    | [1476,95][1525,158]    | enabled
+ 6 | View               |                              |                                    | Subtitle                           | [1563,63][1689,189]    | clickable,enabled
+ 6 | View               |                              |                                    | Audio track                        | [1689,63][1805,189]    | clickable,enabled
+ 6 | View               |                              |                                    | More options                       | [1805,63][1920,189]    | clickable,enabled
+ 6 | TextView           |                              | 0:30                               |                                    | [0,736][104,799]       | enabled
+ 6 | View               |                              |                                    | Seek bar                           | [120,702][1800,833]    | enabled
+ 6 | TextView           |                              | 0:30                               |                                    | [1816,736][1920,799]   | enabled
+ 6 | View               |                              |                                    | Lock screen                        | [24,831][173,954]      | clickable,enabled
+ 6 | View               |                              |                                    | Previous                           | [556,831][825,954]     | clickable,enabled
+ 6 | View               |                              |                                    | Pause                              | [825,831][1094,954]    | clickable,enabled
+ 6 | View               |                              |                                    | Next                               | [1094,831][1363,954]   | clickable,enabled
+ 6 | View               |                              |                                    | Rewind 10 seconds                  | [1597,831][1746,954]   | clickable,enabled
+ 6 | View               |                              |                                    | Forward 10 seconds                 | [1746,831][1895,954]   | clickable,enabled
+ 6 | TextView           |                              | 0:30                               |                                    | [806,199][889,262]     | enabled
+ 6 | TextView           |                              | / 0:30                             |                                    | [915,199][1004,262]    | enabled
+ 6 | TextView           |                              | +0:24                              |                                    | [1030,199][1115,262]   | enabled
+--- 24 nodes listed

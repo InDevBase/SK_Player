@@ -1,0 +1,15 @@
+step	status	note
+L01-chrome	OK	fullscreen playback, controls visible
+L02-hidden	OK	controls hidden
+L03-paused	OK	paused with controls visible
+L04-seekbar-drag	OK	seekbar drag with transport visible (mid-drag capture)
+L05-brightness	OK	brightness gesture, left third (mid-drag capture)
+L06-volume	OK	volume gesture, right third (mid-drag capture)
+L07-seek-gesture	OK	horizontal seek on the video area (mid-drag capture)
+L08-locked	OK	screen locked
+L09-subtitle	OK	subtitle above the chrome
+L09b-subtitle-hidden	OK	subtitle at the bottom edge, chrome hidden
+L12-overflow	OK	overflow drawer, root rows
+L11-aspect	OK	aspect ratio dialog
+L13-zoom	OK	video zoom dialog
+L10-audio-track	OK	audio track list

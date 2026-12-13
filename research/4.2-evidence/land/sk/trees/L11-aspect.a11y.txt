@@ -1,0 +1,20 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [77,41][1842,913]      | enabled
+ 7 | TextView           |                              | Aspect Ratio                       |                                    | [124,73][1707,136]     | enabled
+ 7 | View               |                              |                                    |                                    | [1707,43][1833,167]    | clickable,focusable,enabled
+ 8 | View               |                              |                                    | Close                              | [1743,79][1796,132]    | enabled
+ 7 | ScrollView         |                              |                                    |                                    | [77,167][1842,797]     | scrollable,enabled
+ 8 | View               |                              |                                    |                                    | [77,167][1842,293]     | clickable,focusable,enabled
+ 9 | TextView           |                              | Default                            |                                    | [124,199][1721,262]    | enabled
+ 9 | View               |                              |                                    | Selected                           | [1742,204][1795,257]   | enabled
+ 8 | View               |                              |                                    |                                    | [77,293][1842,419]     | clickable,focusable,enabled
+ 9 | TextView           |                              | 1:1                                |                                    | [124,325][1795,388]    | enabled
+ 8 | View               |                              |                                    |                                    | [77,419][1842,545]     | clickable,focusable,enabled
+ 9 | TextView           |                              | 4:3                                |                                    | [124,451][1795,514]    | enabled
+ 8 | View               |                              |                                    |                                    | [77,545][1842,671]     | clickable,focusable,enabled
+ 9 | TextView           |                              | 16:9                               |                                    | [124,577][1795,640]    | enabled
+ 8 | View               |                              |                                    |                                    | [77,671][1842,797]     | clickable,focusable,enabled
+ 9 | TextView           |                              | 16:10                              |                                    | [124,703][1795,766]    | enabled
+ 8 | View               |                              |                                    |                                    | [77,797][1842,860]     | clickable,focusable,enabled
+ 7 | CheckBox           |                              |                                    |                                    | [125,793][251,913]     | clickable,focusable,enabled
+ 7 | TextView           |                              | Apply to all videos                |                                    | [250,824][547,887]     | enabled
+--- 19 nodes listed

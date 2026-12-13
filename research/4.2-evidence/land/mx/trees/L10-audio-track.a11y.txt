@@ -1,0 +1,11 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [540,240][1380,777]    | enabled
+ 7 | TextView           |                              | Select audio track                 |                                    | [587,304][1233,367]    | enabled
+ 7 | View               |                              |                                    |                                    | [1234,273][1360,398]   | clickable,focusable,enabled
+ 8 | View               |                              |                                    | Close                              | [1265,304][1328,367]   | enabled
+ 8 | View               |                              |                                    |                                    | [540,398][1380,524]    | clickable,focusable,enabled
+ 9 | TextView           |                              | und                                |                                    | [587,430][1259,493]    | enabled
+ 9 | View               |                              |                                    | Selected                           | [1280,435][1333,488]   | enabled
+ 8 | View               |                              |                                    |                                    | [540,524][1380,650]    | clickable,focusable,enabled
+ 9 | TextView           |                              | Disable                            |                                    | [587,556][1333,619]    | enabled
+ 8 | TextView           |                              | Use SW audio decoder               |                                    | [650,666][1017,729]    | enabled
+--- 10 nodes listed
