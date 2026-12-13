@@ -1,0 +1,165 @@
+{
+ "tokens": {
+  "primary": 16.83,
+  "secondary": 8.13,
+  "accent": 7.75,
+  "primary-on-video": 20.2
+ },
+ "targets": [
+  {
+   "desc": "Back",
+   "dp": [
+    56.0,
+    48.0
+   ],
+   "px": [
+    147,
+    126
+   ]
+  },
+  {
+   "desc": "Playlist",
+   "dp": [
+    48.0,
+    48.0
+   ],
+   "px": [
+    126,
+    126
+   ]
+  },
+  {
+   "desc": "Decoder",
+   "dp": [
+    48.0,
+    48.0
+   ],
+   "px": [
+    126,
+    126
+   ]
+  },
+  {
+   "desc": "Subtitle",
+   "dp": [
+    48.0,
+    48.0
+   ],
+   "px": [
+    126,
+    126
+   ]
+  },
+  {
+   "desc": "Audio track",
+   "dp": [
+    44.2,
+    48.0
+   ],
+   "px": [
+    116,
+    126
+   ],
+   "flag": "below 48 dp"
+  },
+  {
+   "desc": "More options",
+   "dp": [
+    43.8,
+    48.0
+   ],
+   "px": [
+    115,
+    126
+   ],
+   "flag": "below 44 dp"
+  },
+  {
+   "desc": "Lock screen",
+   "dp": [
+    56.8,
+    46.9
+   ],
+   "px": [
+    149,
+    123
+   ],
+   "flag": "below 48 dp"
+  },
+  {
+   "desc": "Previous",
+   "dp": [
+    102.5,
+    46.9
+   ],
+   "px": [
+    269,
+    123
+   ],
+   "flag": "below 48 dp"
+  },
+  {
+   "desc": "Pause",
+   "dp": [
+    102.5,
+    46.9
+   ],
+   "px": [
+    269,
+    123
+   ],
+   "flag": "below 48 dp"
+  },
+  {
+   "desc": "Next",
+   "dp": [
+    102.5,
+    46.9
+   ],
+   "px": [
+    269,
+    123
+   ],
+   "flag": "below 48 dp"
+  }
+ ],
+ "type": [
+  {
+   "text": "demo_multitrack",
+   "cap_px": 63,
+   "approx_sp": 17.8
+  },
+  {
+   "text": "0:30",
+   "cap_px": 63,
+   "approx_sp": 17.8
+  }
+ ],
+ "alignment": {
+  "toolbar_tops": [],
+  "toolbar": {
+   "y1": [
+    63
+   ],
+   "y2": [
+    189
+   ],
+   "x_edges": [
+    0,
+    1311,
+    1437,
+    1563,
+    1689,
+    1805
+   ]
+  }
+ },
+ "notes": [
+  "subtitle padding fraction on the capture: 0.33"
+ ],
+ "bands": {
+  "toolbar_mean": 107.8,
+  "video_mean": 126.3,
+  "transport_mean": 89.1
+ }
+}
