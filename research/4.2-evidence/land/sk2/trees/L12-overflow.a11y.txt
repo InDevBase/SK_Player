@@ -1,0 +1,17 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [0,0][1920,954]        | enabled
+ 6 | View               |                              |                                    |                                    | [0,0][1920,954]        | clickable,focusable,enabled
+ 6 | View               |                              |                                    |                                    | [1384,21][1899,147]    | clickable,focusable,enabled
+ 7 | TextView           |                              | Select subtitle                    |                                    | [1426,53][1867,116]    | enabled
+ 6 | View               |                              |                                    |                                    | [1384,147][1899,273]   | clickable,focusable,enabled
+ 7 | TextView           |                              | Play                               |                                    | [1426,179][1820,242]   | enabled
+ 6 | View               |                              |                                    |                                    | [1384,273][1899,399]   | clickable,focusable,enabled
+ 7 | TextView           |                              | Display                            |                                    | [1426,305][1820,368]   | enabled
+ 6 | View               |                              |                                    |                                    | [1384,399][1899,525]   | clickable,focusable,enabled
+ 7 | TextView           |                              | Audio                              |                                    | [1426,431][1820,494]   | enabled
+ 6 | View               |                              |                                    |                                    | [1384,525][1899,651]   | clickable,focusable,enabled
+ 7 | TextView           |                              | Subtitle                           |                                    | [1426,557][1820,620]   | enabled
+ 6 | View               |                              |                                    |                                    | [1384,651][1899,777]   | clickable,focusable,enabled
+ 7 | TextView           |                              | Tools                              |                                    | [1426,683][1820,746]   | enabled
+ 6 | View               |                              |                                    |                                    | [1384,777][1899,903]   | clickable,focusable,enabled
+ 7 | TextView           |                              | Help                               |                                    | [1426,809][1867,872]   | enabled
+--- 16 nodes listed

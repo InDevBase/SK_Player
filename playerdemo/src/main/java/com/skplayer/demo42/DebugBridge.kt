@@ -78,6 +78,7 @@ fun PlayerState.handleDebug(cmd: String): Boolean {
                 "sleeptimer" -> PlayerDialog.SleepTimer
                 "queue" -> PlayerDialog.Queue
                 "zoom" -> PlayerDialog.VideoZoom
+                "decoder" -> PlayerDialog.Decoder
                 else -> null
             }
             d?.let { showDialog(it) }
@@ -94,6 +95,8 @@ fun PlayerState.handleDebug(cmd: String): Boolean {
         "release2x" -> endHold()
         "aspect" -> AspectOption.entries.firstOrNull { it.name.equals(arg, true) || it.label == arg }?.let { chooseAspect(it) }
         "zoom" -> chooseZoomMode(ZoomMode.entries.firstOrNull { it.name.equals(arg, true) } ?: ZoomMode.FIT)
+        "seekbtns" -> landscapeSeekButtons = arg.equals("on", true)
+        "pan" -> debugPan(arg.substringBefore(',').toFloatOrNull() ?: 0f, arg.substringAfter(',', "0").toFloatOrNull() ?: 0f)
         "scale" -> { zoomScale = (arg.toFloatOrNull() ?: 1f).coerceIn(1f, 4f) }
         "loop" -> chooseLoop(LoopMode.entries.firstOrNull { it.name.equals(arg, true) } ?: LoopMode.OFF)
         "shuffle" -> toggleShuffle()
@@ -103,8 +106,12 @@ fun PlayerState.handleDebug(cmd: String): Boolean {
         "report" -> android.util.Log.i(
             "SKSTATE",
             "playing=$isPlaying locked=$locked chrome=$chromeVisible drawer=$drawerOpen " +
+                "inPlayer=$inPlayer " +
                 "pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} " +
-                "orientation=${orientationLock} scale=$zoomScale"
+                "orientation=${orientationLock} scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons " +
+                "sub=${debugPlayerView?.subtitleView?.let { it.left.toString() + "," + it.top + "-" + it.right + "," + it.bottom }} " +
+                "viewH=${debugPlayerView?.height} pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
+                "subtitleLeft=${(subtitlePadFraction * (debugPlayerView?.height ?: 0)).toInt()}"
         )
         else -> return false
     }

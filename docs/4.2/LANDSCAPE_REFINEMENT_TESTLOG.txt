@@ -1,0 +1,8 @@
+# regression log, 2026-12-13T10:27:04Z
+$ ./gradlew :app:testDebugUnitTest --rerun-tasks
+> Task :app:testDebugUnitTest
+
+BUILD SUCCESSFUL in 1m 53s
+22 actionable tasks: 22 executed
+
+results: 25 suites, 335 tests, 0 failures, 0 errors, 0 skipped

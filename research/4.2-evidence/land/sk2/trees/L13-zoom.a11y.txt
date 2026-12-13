@@ -1,0 +1,16 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [540,67][1380,887]     | enabled
+ 7 | TextView           |                              | Video zoom                         |                                    | [587,131][1233,194]    | enabled
+ 7 | View               |                              |                                    |                                    | [1234,100][1360,225]   | clickable,focusable,enabled
+ 8 | View               |                              |                                    | Close                              | [1265,131][1328,194]   | enabled
+ 8 | View               |                              |                                    |                                    | [540,225][1380,351]    | clickable,focusable,enabled
+ 9 | TextView           |                              | Fit to screen                      |                                    | [587,257][1259,320]    | enabled
+ 9 | View               |                              |                                    | Selected                           | [1280,262][1333,315]   | enabled
+ 8 | View               |                              |                                    |                                    | [540,351][1380,477]    | clickable,focusable,enabled
+ 9 | TextView           |                              | Stretch                            |                                    | [587,383][1333,446]    | enabled
+ 8 | View               |                              |                                    |                                    | [540,477][1380,603]    | clickable,focusable,enabled
+ 9 | TextView           |                              | Crop                               |                                    | [587,509][1333,572]    | enabled
+ 8 | View               |                              |                                    |                                    | [540,603][1380,729]    | clickable,focusable,enabled
+ 9 | TextView           |                              | 100%                               |                                    | [587,635][1333,698]    | enabled
+ 8 | View               |                              |                                    |                                    | [540,729][1380,855]    | clickable,focusable,enabled
+ 9 | TextView           |                              | Custom                             |                                    | [587,761][1333,824]    | enabled
+--- 15 nodes listed

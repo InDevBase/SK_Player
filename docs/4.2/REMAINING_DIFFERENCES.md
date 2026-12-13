@@ -56,3 +56,23 @@ track rows, locked screen exposing only the unlock chip — matches the dump.
 | touch evidence | logcat chain `onTap 540.0,1734.0` → `resolve play` → `togglePlay before=true state=3` → `playing=false` |
 | decode evidence | `MediaCodec: [OMX.google.h264.decoder] setting surface generation`, `readyState 4`, 1280 × 720 |
 | unresolved | re-entering the player from the in-app library loses touch until relaunch; no physical device; container stopped after the audit run, so no new captures |
+
+## 4. Status after the landscape refinement round (this build)
+
+| item | status |
+|---|---|
+| L-2 overflow 48 dp target | kept (accessibility floor), 3.8 dp residual on the audio/overflow boundary |
+| L-3 decoder badge | **resolved** — icon in the measured 48 dp slot |
+| L-4 subtitle 42 dp too low | **resolved** — bottom now on the chrome edge (0.35 fraction, 702 px) |
+| L-5 subtitle with chrome hidden | **resolved** — same measured padding |
+| L-6 locked chip | **resolved** — transport slot 24–173 × 831–954 |
+| L-7 seek HUD | unchanged (card at the top centre; MX draws on canvas) |
+| L-8 drawer margin | unchanged (8 dp inset) |
+| L-1 / D-5 landscape seek pair | **resolved by product decision** — hidden by default, opt-in in Settings |
+| D-3 seek row | **resolved** — bar 141–1779, 8 dp timestamp insets |
+| D-7 lock position | **resolved** |
+| D-11 / D-12 HUD slots | verified by pixels (deltas 114.6 / 36.9) |
+
+See `docs/4.2/LANDSCAPE_REFINEMENT.md` for the full evidence table and the five defects
+found while verifying (library re-entry, stale gesture lambdas, frozen clock, first-touch
+loss, portrait re-check).

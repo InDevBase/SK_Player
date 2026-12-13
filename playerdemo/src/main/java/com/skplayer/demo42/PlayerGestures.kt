@@ -32,12 +32,20 @@ import kotlin.math.hypot
  *  - tap toggles the chrome after the double-tap window; double tap seeks +/-10 s or
  *    toggles play in the centre.
  */
+@androidx.compose.runtime.Composable
 fun Modifier.playerGestures(
     state: PlayerState,
     chromeVisible: Boolean,
     scope: CoroutineScope,
     onChromeTap: (pig: androidx.compose.ui.geometry.Offset, w: Float, h: Float) -> Boolean,
-): Modifier = this
+): Modifier {
+    // `pointerInput(key)` captures its lambda once per key: reading `chromeVisible` or the
+    // resolver directly meant every tap after the first was resolved with the values from
+    // the first composition (stale chrome flag, stale seek-button preference). The updated
+    // state keeps the gesture scope stable while always reading the current values.
+    val chrome = androidx.compose.runtime.rememberUpdatedState(chromeVisible)
+    val resolver = androidx.compose.runtime.rememberUpdatedState(onChromeTap)
+    return this
     .pointerInput(state.locked) {
         if (state.locked) return@pointerInput
         detectTapGestures(
@@ -62,9 +70,10 @@ fun Modifier.playerGestures(
             // resolver over the whole surface is deterministic and keeps a single
             // gesture vocabulary.
             onTap = { offset ->
+                android.util.Log.i("SKTAP", "onTap " + offset.x + "," + offset.y + " chrome=" + chrome.value)
                 if (!state.locked) {
-                    val handled = chromeVisible &&
-                        onChromeTap(offset, size.width.toFloat(), size.height.toFloat())
+                    val handled = chrome.value &&
+                        resolver.value(offset, size.width.toFloat(), size.height.toFloat())
                     if (!handled) state.toggleChrome()
                 }
             },
@@ -150,5 +159,6 @@ fun Modifier.playerGestures(
             state.endHold()
         }
     }
+}
 
-private enum class Mode { NONE, SEEK, BRIGHTNESS, VOLUME, ZOOM, PAN }
+enum class Mode { NONE, SEEK, BRIGHTNESS, VOLUME, ZOOM, PAN }

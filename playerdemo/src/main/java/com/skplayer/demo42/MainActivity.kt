@@ -3,6 +3,7 @@ package com.skplayer.demo42
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
@@ -69,6 +70,17 @@ private fun AppRoot(
     val state = remember { PlayerState(context.applicationContext, scope) }
     val inPlayer = state.inPlayer
 
+    // Library -> player navigation. It used to be an empty default lambda: tapping a row
+    // in the library after Back did nothing, which read as "the player stopped taking
+    // touches". Both directions are wired here now.
+    val openClip: (Int) -> Unit = { index ->
+        DEMO_CLIPS.getOrNull(index)?.let { clip ->
+            state.open(clip)
+            state.inPlayer = true
+        }
+    }
+    val exitPlayer: () -> Unit = { state.inPlayer = false }
+
     // deep link: open a clip straight from the launcher intent (also used by the audit)
     LaunchedEffect(startClip) {
         if (startClip in DEMO_CLIPS.indices) {
@@ -99,6 +111,17 @@ private fun AppRoot(
             DebugBridge.handler = null
             runCatching { host.unregisterReceiver(receiver) }
             state.release()
+        }
+    }
+
+    // System Back: player -> library, library -> exit. Without this the whole activity
+    // finished from the player, so the library was never reached by a back press.
+    BackHandler(enabled = true) {
+        if (state.inPlayer) {
+            state.exo.pause()
+            state.inPlayer = false
+        } else {
+            activity?.finish()
         }
     }
 
@@ -135,12 +158,12 @@ private fun AppRoot(
         androidx.compose.runtime.key("player") {
         PlayerScreen(state = state, systemBarPaddingDp = windowInsetsDp, onExit = {
             state.exo.pause()
-            onExitPlayer()
+            exitPlayer()
         })
         }
     } else {
         androidx.compose.runtime.key("library") {
-            DemoLibrary(onOpen = { clip -> onOpenClip(DEMO_CLIPS.indexOf(clip)) })
+            DemoLibrary(onOpen = { clip -> openClip(DEMO_CLIPS.indexOf(clip)) })
         }
     }
 }

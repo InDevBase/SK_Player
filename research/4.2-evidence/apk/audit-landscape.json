@@ -1,0 +1,185 @@
+{
+ "counts": {
+  "P0": 0,
+  "P1": 0,
+  "P2": 0,
+  "P3": 0
+ },
+ "findings": [
+  {
+   "sev": "P0",
+   "area": "landscape",
+   "msg": "landscape seek pair is still visible by default",
+   "ok": true,
+   "evidence": [
+    null,
+    null
+   ]
+  },
+  {
+   "sev": "P0",
+   "area": "landscape",
+   "msg": "seek bar is not at the measured 141-1779",
+   "ok": true,
+   "evidence": [
+    141,
+    702,
+    1779,
+    833
+   ]
+  },
+  {
+   "sev": "P1",
+   "area": "landscape",
+   "msg": "decoder action is not a 48 dp icon in the measured slot",
+   "ok": true,
+   "evidence": [
+    1437,
+    63,
+    1563,
+    189
+   ]
+  },
+  {
+   "sev": "P1",
+   "area": "landscape",
+   "msg": "overflow does not end at the screen edge with the measured width",
+   "ok": true,
+   "evidence": [
+    1805,
+    63,
+    1920,
+    189
+   ]
+  },
+  {
+   "sev": "P0",
+   "area": "landscape",
+   "msg": "landscape toolbar is not 48 dp at the measured place",
+   "ok": true,
+   "evidence": [
+    0,
+    63,
+    147,
+    189
+   ]
+  },
+  {
+   "sev": "P0",
+   "area": "landscape",
+   "msg": "play is not on the screen centre in landscape",
+   "ok": true,
+   "evidence": [
+    825,
+    831,
+    1094,
+    954
+   ]
+  },
+  {
+   "sev": "P1",
+   "area": "landscape",
+   "msg": "landscape transport pitch is not 102.5 dp",
+   "ok": true,
+   "evidence": 269.0
+  },
+  {
+   "sev": "P1",
+   "area": "landscape",
+   "msg": "landscape toolbar action missing: Playlist",
+   "ok": true,
+   "evidence": [
+    "Back",
+    "Playlist",
+    "Decoder",
+    "Subtitle",
+    "Audio track",
+    "More options",
+    "Seek bar",
+    "Lock screen",
+    "Previous",
+    "Pause",
+    "Next"
+   ]
+  },
+  {
+   "sev": "P1",
+   "area": "landscape",
+   "msg": "landscape toolbar action missing: Subtitle",
+   "ok": true,
+   "evidence": [
+    "Back",
+    "Playlist",
+    "Decoder",
+    "Subtitle",
+    "Audio track",
+    "More options",
+    "Seek bar",
+    "Lock screen",
+    "Previous",
+    "Pause",
+    "Next"
+   ]
+  },
+  {
+   "sev": "P1",
+   "area": "landscape",
+   "msg": "landscape toolbar action missing: Audio track",
+   "ok": true,
+   "evidence": [
+    "Back",
+    "Playlist",
+    "Decoder",
+    "Subtitle",
+    "Audio track",
+    "More options",
+    "Seek bar",
+    "Lock screen",
+    "Previous",
+    "Pause",
+    "Next"
+   ]
+  },
+  {
+   "sev": "P1",
+   "area": "landscape",
+   "msg": "landscape toolbar action missing: More options",
+   "ok": true,
+   "evidence": [
+    "Back",
+    "Playlist",
+    "Decoder",
+    "Subtitle",
+    "Audio track",
+    "More options",
+    "Seek bar",
+    "Lock screen",
+    "Previous",
+    "Pause",
+    "Next"
+   ]
+  },
+  {
+   "sev": "P1",
+   "area": "landscape",
+   "msg": "landscape drawer does not open",
+   "ok": true,
+   "evidence": [
+    "Select subtitle",
+    "Play",
+    "Display",
+    "Audio",
+    "Subtitle",
+    "Tools",
+    "Help"
+   ]
+  },
+  {
+   "sev": "P0",
+   "area": "landscape",
+   "msg": "landscape chrome does not hide",
+   "ok": true,
+   "evidence": []
+  }
+ ]
+}

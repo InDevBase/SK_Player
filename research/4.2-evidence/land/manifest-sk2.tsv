@@ -1,0 +1,24 @@
+step	status	note
+L01-chrome	OK	fullscreen playback, controls visible
+L02-hidden	OK	controls hidden
+L03-paused	OK	paused with controls visible
+L04-transport	OK	seekbar and transport controls
+L07-seek-preview	OK	horizontal seeking, preview card
+L05-brightness	OK	brightness gesture feedback
+L06-volume	OK	volume gesture feedback
+L08-locked	OK	screen locked
+L09-subtitle	OK	subtitle above the chrome
+L09b-subtitle-hidden	OK	subtitle at the bottom edge, chrome hidden
+L10-audio-track	OK	audio track list
+L11-aspect	OK	aspect ratio dialog
+L12-overflow	OK	overflow drawer, root rows
+L13-zoom	OK	video zoom dialog
+L13b-zoom-pan	OK	zoomed 1.8x, pan active
+L14-decoder	OK	decoder dialog from the toolbar slot
+L13b-zoom-pan	OK	zoomed 1.8x and panned, chrome up
+L15-anim-090ms	OK	chrome fade at 90 ms of 220 ms
+L16-anim-200ms	OK	chrome fade at 200 ms of 220 ms
+L17-anim-done	OK	chrome fully visible
+L05-brightness	OK	brightness HUD (re-captured)
+L06-volume	OK	volume HUD (re-captured)
+L07-seek-preview	OK	seek preview (re-captured)

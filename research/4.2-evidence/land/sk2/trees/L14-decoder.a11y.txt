@@ -1,0 +1,13 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [540,172][1380,782]    | enabled
+ 7 | TextView           |                              | Decoder                            |                                    | [587,236][1233,299]    | enabled
+ 7 | View               |                              |                                    |                                    | [1234,205][1360,330]   | clickable,focusable,enabled
+ 8 | View               |                              |                                    | Close                              | [1265,236][1328,299]   | enabled
+ 8 | View               |                              |                                    |                                    | [540,330][1380,456]    | clickable,focusable,enabled
+ 9 | TextView           |                              | HW decoder (Media3)                |                                    | [587,362][1168,425]    | enabled
+ 9 | TextView           |                              | active                             |                                    | [1168,362][1259,425]   | enabled
+ 9 | View               |                              |                                    | Selected                           | [1280,367][1333,420]   | enabled
+ 8 | View               |                              |                                    |                                    | [540,456][1380,582]    | clickable,focusable,enabled
+ 9 | TextView           |                              | SW decoder                         |                                    | [587,488][1161,551]    | enabled
+ 9 | TextView           |                              | unavailable                        |                                    | [1161,488][1333,551]   | enabled
+ 8 | TextView           |                              | The prototype keeps Media3's hardw |                                    | [587,603][1333,729]    | enabled
+--- 12 nodes listed

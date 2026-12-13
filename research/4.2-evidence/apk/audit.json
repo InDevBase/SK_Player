@@ -1,8 +1,8 @@
 {
  "counts": {
-  "P0": 0,
-  "P1": 0,
-  "P2": 0,
+  "P0": 15,
+  "P1": 5,
+  "P2": 2,
   "P3": 0
  },
  "findings": [
@@ -10,99 +10,22 @@
    "sev": "P1",
    "area": "toolbar",
    "msg": "back control is not inside the 56 dp toolbar at the measured place",
-   "ok": true,
-   "evidence": [
-    0,
-    63,
-    147,
-    210
-   ]
+   "ok": false,
+   "evidence": null
   },
   {
    "sev": "P0",
    "area": "transport",
    "msg": "lock is not pinned at the measured left slot",
-   "ok": true,
-   "evidence": [
-    24,
-    1671,
-    173,
-    1794
-   ]
+   "ok": false,
+   "evidence": null
   },
   {
    "sev": "P0",
    "area": "transport",
    "msg": "play is not on the screen centre",
-   "ok": true,
-   "evidence": [
-    465,
-    1671,
-    614,
-    1794
-   ]
-  },
-  {
-   "sev": "P1",
-   "area": "transport",
-   "msg": "prev/play/next pitch is not 56.8 dp",
-   "ok": true,
-   "evidence": [
-    149.0,
-    149.0
-   ]
-  },
-  {
-   "sev": "P1",
-   "area": "transport",
-   "msg": "seek pair is not at the measured right-edge position",
-   "ok": true,
-   "evidence": [
-    [
-     763,
-     1671,
-     912,
-     1794
-    ],
-    [
-     912,
-     1671,
-     1061,
-     1794
-    ]
-   ]
-  },
-  {
-   "sev": "P2",
-   "area": "transport",
-   "msg": "seek slots overlap each other",
-   "ok": true,
-   "evidence": [
-    [
-     763,
-     1671,
-     912,
-     1794
-    ],
-    [
-     912,
-     1671,
-     1061,
-     1794
-    ]
-   ]
-  },
-  {
-   "sev": "P2",
-   "area": "transport",
-   "msg": "transport row is not at the measured y (above the navigation bar)",
-   "ok": true,
-   "evidence": [
-    465,
-    1671,
-    614,
-    1794
-   ]
+   "ok": false,
+   "evidence": null
   },
   {
    "sev": "P0",
@@ -115,161 +38,71 @@
    "sev": "P0",
    "area": "chrome",
    "msg": "chrome disappeared while paused",
-   "ok": true,
+   "ok": false,
    "evidence": null
   },
   {
    "sev": "P0",
    "area": "drawer",
    "msg": "drawer row missing: Select subtitle",
-   "ok": true,
-   "evidence": [
-    "Select subtitle",
-    "Play",
-    "Display",
-    "Audio",
-    "Subtitle",
-    "Tools",
-    "Help"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P0",
    "area": "drawer",
    "msg": "drawer row missing: Play",
-   "ok": true,
-   "evidence": [
-    "Select subtitle",
-    "Play",
-    "Display",
-    "Audio",
-    "Subtitle",
-    "Tools",
-    "Help"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P0",
    "area": "drawer",
    "msg": "drawer row missing: Display",
-   "ok": true,
-   "evidence": [
-    "Select subtitle",
-    "Play",
-    "Display",
-    "Audio",
-    "Subtitle",
-    "Tools",
-    "Help"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P0",
    "area": "drawer",
    "msg": "drawer row missing: Audio",
-   "ok": true,
-   "evidence": [
-    "Select subtitle",
-    "Play",
-    "Display",
-    "Audio",
-    "Subtitle",
-    "Tools",
-    "Help"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P0",
    "area": "drawer",
    "msg": "drawer row missing: Subtitle",
-   "ok": true,
-   "evidence": [
-    "Select subtitle",
-    "Play",
-    "Display",
-    "Audio",
-    "Subtitle",
-    "Tools",
-    "Help"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P0",
    "area": "drawer",
    "msg": "drawer row missing: Tools",
-   "ok": true,
-   "evidence": [
-    "Select subtitle",
-    "Play",
-    "Display",
-    "Audio",
-    "Subtitle",
-    "Tools",
-    "Help"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P0",
    "area": "drawer",
    "msg": "drawer row missing: Help",
-   "ok": true,
-   "evidence": [
-    "Select subtitle",
-    "Play",
-    "Display",
-    "Audio",
-    "Subtitle",
-    "Tools",
-    "Help"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P1",
    "area": "drawer",
    "msg": "drawer is not anchored on the right",
-   "ok": true,
-   "evidence": [
-    [
-     586,
-     179,
-     980,
-     242
-    ]
-   ]
-  },
-  {
-   "sev": "P1",
-   "area": "drawer",
-   "msg": "drawer row pitch is not 48 dp",
-   "ok": true,
-   "evidence": [
-    126,
-    126,
-    126,
-    126
-   ]
-  },
-  {
-   "sev": "P2",
-   "area": "drawer",
-   "msg": "drawer is wider than 196 dp",
-   "ok": true,
-   "evidence": 394
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P0",
    "area": "aspect",
    "msg": "aspect dialog rows missing",
-   "ok": true,
-   "evidence": []
-  },
-  {
-   "sev": "P2",
-   "area": "aspect",
-   "msg": "footer checkbox missing",
-   "ok": true,
+   "ok": false,
    "evidence": [
-    "Aspect Ratio",
     "Default",
     "1:1",
     "4:3",
@@ -281,97 +114,116 @@
     "2.35:1",
     "2.39:1",
     "5:4",
-    "Custom",
-    "Apply to all videos"
+    "Custom"
    ]
+  },
+  {
+   "sev": "P2",
+   "area": "aspect",
+   "msg": "footer checkbox missing",
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P0",
    "area": "tracks",
    "msg": "real audio tracks are not listed",
-   "ok": true,
-   "evidence": [
-    "Select audio track",
-    "English",
-    "Tamil",
-    "Disable",
-    "Use SW audio decoder"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P2",
    "area": "tracks",
    "msg": "Disable row missing",
-   "ok": true,
-   "evidence": [
-    "Select audio track",
-    "English",
-    "Tamil",
-    "Disable",
-    "Use SW audio decoder"
-   ]
+   "ok": false,
+   "evidence": []
+  },
+  {
+   "sev": "P0",
+   "area": "lock",
+   "msg": "unlock chip is not in the measured transport slot",
+   "ok": false,
+   "evidence": null
   },
   {
    "sev": "P0",
    "area": "lock",
    "msg": "locked screen exposes more than the unlock chip",
-   "ok": true,
-   "evidence": [
-    "Unlock screen"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P0",
    "area": "lock",
    "msg": "unlock does not restore the chrome",
-   "ok": true,
-   "evidence": [
-    "demo_16x9",
-    "HW",
-    "0:07",
-    "0:45"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P1",
    "area": "hud",
    "msg": "seek preview did not render",
-   "ok": true,
-   "evidence": [
-    "demo_16x9",
-    "HW",
-    "0:31",
-    "0:45",
-    "0:31",
-    "/ 0:45"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P1",
    "area": "hud",
    "msg": "volume HUD did not render",
-   "ok": true,
-   "evidence": [
-    "demo_16x9",
-    "HW",
-    "0:31",
-    "0:45",
-    "100%",
-    "0:31"
-   ]
+   "ok": false,
+   "evidence": []
   },
   {
    "sev": "P1",
    "area": "hud",
    "msg": "brightness HUD did not render",
+   "ok": false,
+   "evidence": []
+  },
+  {
+   "sev": "P0",
+   "area": "landscape",
+   "msg": "landscape seek pair is still visible by default",
    "ok": true,
    "evidence": [
-    "demo_16x9",
-    "HW",
-    "0:31",
-    "0:45",
-    "19%",
-    "0:31"
+    null,
+    null
+   ]
+  },
+  {
+   "sev": "P0",
+   "area": "landscape",
+   "msg": "seek bar is not at the measured 141-1779",
+   "ok": true,
+   "evidence": [
+    141,
+    702,
+    1779,
+    833
+   ]
+  },
+  {
+   "sev": "P1",
+   "area": "landscape",
+   "msg": "decoder action is not a 48 dp icon in the measured slot",
+   "ok": true,
+   "evidence": [
+    1437,
+    63,
+    1563,
+    189
+   ]
+  },
+  {
+   "sev": "P1",
+   "area": "landscape",
+   "msg": "overflow does not end at the screen edge with the measured width",
+   "ok": true,
+   "evidence": [
+    1805,
+    63,
+    1920,
+    189
    ]
   },
   {
@@ -408,31 +260,12 @@
   {
    "sev": "P1",
    "area": "landscape",
-   "msg": "landscape seek pair is not at the measured right edge",
-   "ok": true,
-   "evidence": [
-    [
-     1597,
-     831,
-     1746,
-     954
-    ],
-    [
-     1746,
-     831,
-     1895,
-     954
-    ]
-   ]
-  },
-  {
-   "sev": "P1",
-   "area": "landscape",
    "msg": "landscape toolbar action missing: Playlist",
    "ok": true,
    "evidence": [
     "Back",
     "Playlist",
+    "Decoder",
     "Subtitle",
     "Audio track",
     "More options",
@@ -440,9 +273,7 @@
     "Lock screen",
     "Previous",
     "Pause",
-    "Next",
-    "Rewind 10 seconds",
-    "Forward 10 seconds"
+    "Next"
    ]
   },
   {
@@ -453,6 +284,7 @@
    "evidence": [
     "Back",
     "Playlist",
+    "Decoder",
     "Subtitle",
     "Audio track",
     "More options",
@@ -460,9 +292,7 @@
     "Lock screen",
     "Previous",
     "Pause",
-    "Next",
-    "Rewind 10 seconds",
-    "Forward 10 seconds"
+    "Next"
    ]
   },
   {
@@ -473,6 +303,7 @@
    "evidence": [
     "Back",
     "Playlist",
+    "Decoder",
     "Subtitle",
     "Audio track",
     "More options",
@@ -480,9 +311,7 @@
     "Lock screen",
     "Previous",
     "Pause",
-    "Next",
-    "Rewind 10 seconds",
-    "Forward 10 seconds"
+    "Next"
    ]
   },
   {
@@ -493,6 +322,7 @@
    "evidence": [
     "Back",
     "Playlist",
+    "Decoder",
     "Subtitle",
     "Audio track",
     "More options",
@@ -500,9 +330,7 @@
     "Lock screen",
     "Previous",
     "Pause",
-    "Next",
-    "Rewind 10 seconds",
-    "Forward 10 seconds"
+    "Next"
    ]
   },
   {

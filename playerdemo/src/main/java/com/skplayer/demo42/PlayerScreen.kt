@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -54,6 +55,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -106,7 +109,18 @@ fun PlayerScreen(
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val chromePx = with(density) { (chromeHeight + 4.dp).toPx() }
+    // no extra gap: MX's subtitle box ends exactly on the chrome edge (723 px with the
+    // chrome up in landscape, 1542 px in portrait), so the reserved space is the bands
+    // themselves and nothing else
+    // reserved space = the two bands plus the navigation inset, so the subtitle bottom
+    // lands on the chrome edge (MX: 1542 px in portrait, 702 px in landscape)
+    val chromePx = with(density) { (chromeHeight + systemBarPaddingDp[3].dp).toPx() }
+    // The padding fraction must use the display height, not the view's height at the
+    // moment of the update: during the first layout frames the PlayerView is still short,
+    // which clamped the fraction to 0.6 and parked the subtitle near the middle.
+    val screenHeightPx = with(density) {
+        configuration.screenHeightDp.dp.toPx().coerceAtLeast(1f)
+    }
 
     // screen brightness is a window property, so it is applied here and not in the state
     val activity = context as? android.app.Activity
@@ -134,6 +148,10 @@ fun PlayerScreen(
             Box(
                 modifier = Modifier
                     .then(if (ratio != null) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize())
+                    .onGloballyPositioned { c ->
+                        state.videoBottomPx = c.positionInRoot().y + c.size.height
+                        state.videoHeightPx = c.size.height.toFloat()
+                    }
                     .graphicsLayer(
                         scaleX = state.zoomScale,
                         scaleY = state.zoomScale,
@@ -146,7 +164,15 @@ fun PlayerScreen(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         PlayerView(ctx).apply {
+                            state.debugPlayerView = this
                             useController = false
+                            // A native child view is dispatched before the Compose canvas,
+                            // so a clickable PlayerView swallowed every tap meant for the
+                            // chrome (play/lock/seek became dead after a relayout). Not
+                            // clickable => touches fall through to the Compose layer.
+                            isClickable = false
+                            isFocusable = false
+                            isFocusableInTouchMode = false
                             setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                             setShutterBackgroundColor(android.graphics.Color.BLACK)
                             subtitleView?.setStyle(
@@ -173,7 +199,15 @@ fun PlayerScreen(
                         view.subtitleView?.apply {
                             setFractionalTextSize(0.048f * state.subtitleSize)
                             val h = view.height.coerceAtLeast(1)
-                            setBottomPaddingFraction((chromePx / h).coerceIn(0f, 0.6f))
+                            // reserve exactly the pixels the bands cover under the video:
+                            // the band top is measured at layout, so the subtitle bottom
+                            // lands on the chrome edge in portrait and landscape alike
+                            val vh = if (state.videoHeightPx > 0f) state.videoHeightPx else screenHeightPx
+                            val bottom = if (state.videoBottomPx > 0f) state.videoBottomPx else screenHeightPx
+                            val top = if (state.chromeTopPx > 0f) state.chromeTopPx else screenHeightPx - chromePx
+                            val fraction = ((bottom - top) / vh).coerceIn(0f, 0.6f)
+                            setBottomPaddingFraction(fraction)
+                            state.subtitlePadFraction = fraction
                         }
                     },
                 )
@@ -190,8 +224,10 @@ fun PlayerScreen(
         val lockPx = with(densityForTap) { MX.LockWidth.toPx() }
         val edgePx = with(densityForTap) { MX.Edge.toPx() }
         val clockPx = with(densityForTap) { MX.ClockBox.toPx() }
+        val seekInsetPx = with(densityForTap) { MX.SeekInset.toPx() }
+        val actionPx = with(densityForTap) { MX.ToolbarAction.toPx() }
         val topPx = with(densityForTap) { topBand.toPx() }
-        val overflowPx = with(densityForTap) { 40.dp.toPx() }
+        val overflowPx = with(densityForTap) { MX.ToolbarOverflow.toPx() }
         val backPx = with(densityForTap) { 56.dp.toPx() }
         val navPx = with(densityForTap) { systemBarPaddingDp[3].dp.toPx() }
         val statusPx = with(densityForTap) { systemBarPaddingDp[1].dp.toPx() }
@@ -199,8 +235,11 @@ fun PlayerScreen(
             { offset, wpx, hpx ->
                 chromeTap(
                     state, offset.x, offset.y, wpx, hpx,
-                    seekPx, transportPx, slotPx, lockPx, edgePx, clockPx,
-                    topPx + statusPx, overflowPx, backPx, navPx, onExit,
+                    seekPx, transportPx, slotPx, lockPx, edgePx, clockPx, seekInsetPx,
+                    actionPx, overflowPx, backPx, topPx + statusPx, navPx,
+                    seekButtonsVisible = !landscape || state.landscapeSeekButtons,
+                    landscape = landscape,
+                    onExit = onExit,
                 )
             }
 
@@ -227,7 +266,14 @@ fun PlayerScreen(
                 Box(Modifier.align(Alignment.TopCenter).padding(top = statusInset)) {
                     TopBand(state, landscape, topBand, onExit)
                 }
-                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = navInset)) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = navInset)
+                        // measured, not derived from the insets: the subtitle reserves the
+                        // space that is really covered, whatever the system bars report
+                        .onGloballyPositioned { coords -> state.chromeTopPx = coords.positionInRoot().y }
+                ) {
                     BottomBand(state, landscape, onExit)
                 }
             }
@@ -260,7 +306,7 @@ fun PlayerScreen(
                 Pill(text = "2× speed", modifier = Modifier.padding(top = topBand + 16.dp))
             }
         }
-        if (state.locked) UnlockChip { state.toggleLock() }
+        if (state.locked) UnlockChip({ state.toggleLock() }, navInset = systemBarPaddingDp[3].dp)
 
         // ---- drawer + dialogs ----
         DrawerOverlay(state)
@@ -321,30 +367,28 @@ private fun TopBand(state: PlayerState, landscape: Boolean, height: Dp, onExit: 
             .background(Brush.verticalGradient(listOf(ScrimTop, ScrimMid))),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LabeledIcon("Back", 56.dp, 56.dp, onExit, Icons.Filled.ArrowBack)
+        LabeledIcon("Back", 56.dp, 56.dp, onExit, Icons.Filled.ArrowBack, MX.IconPrimary)
         Text(
             text = state.clip.title,
             color = BrandText,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.1.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(end = 8.dp),
         )
-        LabeledIcon("Playlist", 48.dp, 48.dp, { state.showDialog(PlayerDialog.Queue) }, Icons.Filled.PlaylistPlay)
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            Text(
-                "HW", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .background(BrandPanel.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
-                    .padding(horizontal = 5.dp, vertical = 2.dp)
-            )
-        }
+        LabeledIcon("Playlist", MX.ToolbarAction, 48.dp, { state.showDialog(PlayerDialog.Queue) }, Icons.Filled.PlaylistPlay, MX.IconSecondary)
+        // decoder: an icon, not a text badge, in the same 48 dp slot the reference uses
+        LabeledIcon(
+            "Decoder", MX.ToolbarAction, 48.dp,
+            { state.showDialog(PlayerDialog.Decoder) }, Icons.Filled.Memory, MX.IconSecondary,
+        )
         if (landscape) {
-            LabeledIcon("Subtitle", 48.dp, 48.dp, { state.showDialog(PlayerDialog.SubtitleTrack) }, Icons.Filled.Subtitles)
-            LabeledIcon("Audio track", 48.dp, 48.dp, { state.showDialog(PlayerDialog.AudioTrack) }, Icons.Filled.VolumeUp)
+            LabeledIcon("Subtitle", MX.ToolbarAction, 48.dp, { state.showDialog(PlayerDialog.SubtitleTrack) }, Icons.Filled.Subtitles, MX.IconSecondary)
+            LabeledIcon("Audio track", MX.ToolbarAction, 48.dp, { state.showDialog(PlayerDialog.AudioTrack) }, Icons.Filled.VolumeUp, MX.IconSecondary)
         }
-        LabeledIcon("More options", 40.dp, 48.dp, { state.openDrawer(null) }, Icons.Filled.MoreVert)
+        LabeledIcon("More options", MX.ToolbarOverflow, 48.dp, { state.openDrawer(null) }, Icons.Filled.MoreVert, MX.IconSecondary)
     }
 }
 
@@ -363,7 +407,8 @@ private fun BottomBand(state: PlayerState, landscape: Boolean, onExit: () -> Uni
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .height(MX.SeekRow),
+                .height(MX.SeekRow)
+                .padding(horizontal = MX.SeekInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -407,6 +452,7 @@ private fun BottomBand(state: PlayerState, landscape: Boolean, onExit: () -> Uni
 @Composable
 private fun TransportRow(state: PlayerState, landscape: Boolean, onExit: () -> Unit) {
     val slot = MX.slot(landscape)
+    val showSeekPair = !landscape || state.landscapeSeekButtons
     // One row for all six controls. The gaps are computed from the measured anchors:
     // lock 9.1 dp from the left, the trio centred on the screen (play at exactly 50 %),
     // and the seek pair 9.1 dp from the right. Different Rows inside a Box left the
@@ -425,16 +471,21 @@ private fun TransportRow(state: PlayerState, landscape: Boolean, onExit: () -> U
                 if (state.locked) Icons.Filled.LockOpen else Icons.Filled.Lock,
             )
             if (leftGap > 0.dp) Spacer(Modifier.width(leftGap))
-            LabeledIcon("Previous", slot, MX.Transport, { state.seekTo(0) }, Icons.Filled.SkipPrevious)
+            LabeledIcon("Previous", slot, MX.Transport, { state.seekTo(0) }, Icons.Filled.SkipPrevious, MX.IconPrimary)
             LabeledIcon(
                 if (state.isPlaying) "Pause" else "Play",
                 slot, MX.Transport, { android.util.Log.i("SKTAP", "play"); state.togglePlay() },
                 if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                MX.IconPlay,
             )
             LabeledIcon("Next", slot, MX.Transport, { state.seekTo(state.durationMs) }, Icons.Filled.SkipNext)
-            if (rightGap > 0.dp) Spacer(Modifier.width(rightGap))
-            LabeledIcon("Rewind 10 seconds", MX.LockWidth, MX.Transport, { state.seekBy(-state.seekStepS) }, Icons.Filled.Replay10)
-            LabeledIcon("Forward 10 seconds", MX.LockWidth, MX.Transport, { state.seekBy(state.seekStepS) }, Icons.Filled.Forward10)
+            // MX's landscape row stops after `next`: no -10/+10 buttons. SK follows that
+            // by default and keeps the pair available as an opt-in preference.
+            if (showSeekPair) {
+                if (rightGap > 0.dp) Spacer(Modifier.width(rightGap))
+                LabeledIcon("Rewind 10 seconds", MX.LockWidth, MX.Transport, { state.seekBy(-state.seekStepS) }, Icons.Filled.Replay10)
+                LabeledIcon("Forward 10 seconds", MX.LockWidth, MX.Transport, { state.seekBy(state.seekStepS) }, Icons.Filled.Forward10)
+            }
             Spacer(Modifier.width(MX.Edge))
         }
     }
@@ -571,21 +622,29 @@ private fun DoubleTapFlashView(flash: PlayerState.DoubleTapFlash, landscape: Boo
     }
 }
 
+/**
+ * Locked state: one chip, in the same slot the lock button occupies in the transport row
+ * (MX measures 24,833-173,954 in landscape). It used to sit at the left centre, 356 px
+ * above the reference position.
+ */
 @Composable
-private fun UnlockChip(onUnlock: () -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+private fun UnlockChip(onUnlock: () -> Unit, navInset: Dp) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val navPx = with(density) { navInset.toPx() }
+    Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
-                .padding(start = 24.dp)
-                .size(48.dp)
-                .background(BrandPanel.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+                .align(Alignment.BottomStart)
+                .padding(start = MX.Edge, bottom = navInset)
+                .size(MX.LockWidth, MX.Transport)
+                .background(BrandPanel.copy(alpha = 0.78f), RoundedCornerShape(12.dp))
         ) {
             IconButton(onClick = onUnlock, modifier = Modifier.fillMaxSize()) {
                 Icon(
                     Icons.Filled.LockOpen,
                     contentDescription = "Unlock screen",
                     tint = BrandText,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(MX.IconPrimary),
                 )
             }
         }

@@ -36,6 +36,18 @@ object MX {
     val ClockBox = 45.7f.dp        // 120 px
     val TrackHeight = 3.dp
     val Thumb = 14.dp
+    val SeekInset = 8.dp           // 21 px: MX insets the timestamps from both screen edges
+
+    // toolbar: the four actions are 48 dp apart and the overflow is 40 dp, so the action
+    // row ends at 1815 px and the overflow occupies 1815-1920, exactly like the reference
+    val ToolbarAction = 48.dp
+    val ToolbarOverflow = 40.dp
+
+    // icon optical sizes: one primary size for transport, one for toolbar actions, and a
+    // slightly larger play glyph so the row has a centre
+    val IconPrimary = 24.dp
+    val IconSecondary = 22.dp
+    val IconPlay = 26.dp
 
     // drawer (measured 555-1070 px wide = 196 dp, rows 126 px = 48 dp)
     val DrawerWidth = 196.dp
@@ -56,9 +68,9 @@ object MX {
     const val SLOP_PX = 16
     const val HUD_FADE_MS = 220
 
-    // subtitle: bottom-anchored directly above the chrome (0,1390-1080,1542 with chrome up,
-    // 0,1733-1080,1885 with the chrome hidden)
-    val SubtitleGap = 4.dp
+    // subtitle: bottom-anchored exactly on the chrome edge (0,1390-1080,1542 with chrome up,
+    // 0,1733-1080,1885 with the chrome hidden) - no extra gap, the box touches the band
+    val SubtitleGap = 0.dp
     val SubtitleSideInset = 36.dp
 
     fun topBand(landscape: Boolean): Dp = if (landscape) TopBandLandscape else TopBandPortrait

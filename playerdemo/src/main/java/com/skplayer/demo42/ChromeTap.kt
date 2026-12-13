@@ -9,6 +9,12 @@ package com.skplayer.demo42
  * surface is deterministic, keeps a single gesture vocabulary, and uses exactly the same
  * measured rectangles the bands are laid out with.
  *
+ * Geometry (1920 x 1080 landscape): seek row 702-833 with 21 px side insets and 120 px
+ * timestamp boxes, so the bar runs 141-1779; transport 833-954 with lock 24-173,
+ * prev/play/next 102.5 dp each centred on the screen, and - when they are enabled - the
+ * seek pair 1597-1895. Toolbar 0,63-1920,189: back 0-147, then four 48 dp actions ending
+ * at 1815, then the 40 dp overflow.
+ *
  * Returns true when the tap was inside the chrome and has been handled.
  */
 fun chromeTap(
@@ -23,15 +29,20 @@ fun chromeTap(
     lockW: Float,
     edge: Float,
     clockW: Float,
-    topPx: Float,
+    seekInset: Float,
+    actionW: Float,
     overflowPx: Float,
     backPx: Float,
+    topPx: Float,
     navPx: Float,
+    seekButtonsVisible: Boolean,
+    landscape: Boolean,
     onExit: () -> Unit,
 ): Boolean {
+    android.util.Log.i("SKTAP", "resolve " + x + "," + y + " h=" + h + " bandTop=" + (h - navPx - seek - transport))
     val bandTop = h - navPx - seek - transport
 
-    // transport row
+    // ---- transport row ----
     if (y >= bandTop + seek) {
         val trioLeft = w / 2 - slot * 1.5f
         val pairLeft = w - edge - lockW * 2
@@ -40,32 +51,42 @@ fun chromeTap(
             x in trioLeft..(trioLeft + slot) -> state.seekTo(0)
             x in (trioLeft + slot)..(trioLeft + slot * 2) -> state.togglePlay()
             x in (trioLeft + slot * 2)..(trioLeft + slot * 3) -> state.seekTo(state.durationMs)
-            x in pairLeft..(pairLeft + lockW) -> state.seekBy(-state.seekStepS)
-            x > pairLeft + lockW -> state.seekBy(state.seekStepS)
-            else -> return false
+            seekButtonsVisible && x in pairLeft..(pairLeft + lockW) -> state.seekBy(-state.seekStepS)
+            seekButtonsVisible && x > pairLeft + lockW -> state.seekBy(state.seekStepS)
+            else -> Unit   // empty part of the row: swallow it, do not toggle the chrome
         }
         return true
     }
 
-    // seek row: a tap anywhere on the bar seeks to that fraction
+    // ---- seek row: a tap on the bar seeks to that fraction ----
     if (y >= bandTop) {
-        val barLeft = clockW
-        val barRight = w - barLeft
+        val barLeft = seekInset + clockW
+        val barRight = w - seekInset - clockW
         if (x in barLeft..barRight && state.durationMs > 0) {
             val fraction = ((x - barLeft) / (barRight - barLeft)).coerceIn(0f, 1f)
             state.seekTo((state.durationMs * fraction).toLong())
             return true
         }
+        // tapping a timestamp flips the remaining-time display, like the reference
+        if (x < barLeft || x > barRight) {
+            state.toggleRemaining()
+            return true
+        }
         return false
     }
 
-    // toolbar
+    // ---- toolbar: back, then actions anchored to the right ----
     if (y <= topPx) {
-        when {
-            x < backPx -> onExit()
-            x > w - overflowPx -> state.openDrawer(null)
-            else -> state.showDialog(PlayerDialog.Queue)
-        }
+        val overflowLeft = w - overflowPx
+        if (x < backPx) { onExit(); return true }
+        if (x > overflowLeft) { state.openDrawer(null); return true }
+        // actions sit 48 dp apart, immediately left of the overflow
+        val index = ((overflowLeft - x) / actionW).toInt()   // 0 = rightmost action
+        val order = if (landscape)
+            listOf(PlayerDialog.AudioTrack, PlayerDialog.SubtitleTrack, PlayerDialog.Decoder, PlayerDialog.Queue)
+        else
+            listOf(PlayerDialog.Decoder, PlayerDialog.Queue)
+        state.showDialog(order.getOrElse(index) { PlayerDialog.Queue })
         return true
     }
     return false

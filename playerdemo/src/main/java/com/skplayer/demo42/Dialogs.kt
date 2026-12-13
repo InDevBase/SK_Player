@@ -174,12 +174,33 @@ fun PlayerDialogs(state: PlayerState) {
             footer = null,
             onClose = { state.dismissDialog() },
         )
+        PlayerDialog.Decoder -> DecoderDialog(state)
         PlayerDialog.SubtitlePanel -> SubtitlePanelDialog(state)
         PlayerDialog.Properties -> PropertiesDialog(state)
         PlayerDialog.Settings -> SettingsScreen(state)
         PlayerDialog.SleepTimer -> SleepTimerDialog(state)
         PlayerDialog.Queue -> QueueDialog(state)
         is PlayerDialog.SpecOnly -> SpecDialog(dialog.title, dialog.detail) { state.dismissDialog() }
+    }
+}
+
+/**
+ * Decoder choice, from the toolbar slot the reference uses. The prototype has one real
+ * decode path (Media3 hardware); the software row is listed as unavailable rather than
+ * pretending to switch.
+ */
+@Composable
+private fun DecoderDialog(state: PlayerState) {
+    DialogShell("Decoder", onClose = { state.dismissDialog() }) {
+        Column {
+            OptionRow("HW decoder (Media3)", true, trailing = "active") {}
+            OptionRow("SW decoder", false, trailing = "unavailable") {}
+            Text(
+                "The prototype keeps Media3's hardware path; switching restarts playback.",
+                color = TextSecondary, fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 
@@ -445,6 +466,10 @@ private fun SettingsScreen(state: PlayerState) {
                     }
                 }
                 SettingsGroup("Playback")
+                OptionRow(
+                    "Landscape seek buttons", state.landscapeSeekButtons,
+                    trailing = if (state.landscapeSeekButtons) "shown" else "hidden",
+                ) { state.landscapeSeekButtons = !state.landscapeSeekButtons }
                 OptionRow("Keep the screen on", state.keepScreenOn) { state.keepScreenOn = !state.keepScreenOn }
                 Text("Orientation", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

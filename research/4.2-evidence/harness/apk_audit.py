@@ -17,6 +17,9 @@ import sys
 
 EV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TREES = os.path.join(EV, "apk", "trees")
+for i, a in enumerate(sys.argv):
+    if a == "--trees" and i + 1 < len(sys.argv):
+        TREES = sys.argv[i + 1]
 DP = 2.625
 findings = []
 
@@ -24,6 +27,8 @@ findings = []
 def nodes(name):
     """[(text, desc, x1, y1, x2, y2)] for one capture, in document order."""
     path = os.path.join(TREES, name + ".xml")
+    if not os.path.exists(path):
+        path = os.path.join(TREES, name + ".a11y.xml")
     if not os.path.exists(path):
         return []
     doc = open(path, encoding="utf-8", errors="ignore").read()
@@ -40,6 +45,24 @@ def nodes(name):
     return out
 
 
+def find_in(folder, name, desc=None, text=None):
+    path = os.path.join(folder, name + ".xml")
+    if not os.path.exists(path):
+        path = os.path.join(folder, name + ".a11y.xml")
+    if not os.path.exists(path):
+        return None
+    doc = open(path, encoding="utf-8", errors="ignore").read()
+    for tag in re.findall(r"<node\b[^>]*>", doc):
+        def attr(k):
+            m = re.search(k + r'="([^"]*)"', tag)
+            return m.group(1) if m else ""
+        if (desc and attr("content-desc") == desc) or (text and attr("text") == text):
+            b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+            if b:
+                return tuple(int(v) for v in b.groups())
+    return None
+
+
 def find(name, desc=None, text=None):
     for t, d, x1, y1, x2, y2 in nodes(name):
         if desc and d == desc:
@@ -47,6 +70,15 @@ def find(name, desc=None, text=None):
         if text and t == text:
             return (x1, y1, x2, y2)
     return None
+
+
+def resolve(*names):
+    """First capture name that exists in the current tree folder."""
+    for nm in names:
+        for suffix in (".xml", ".a11y.xml"):
+            if os.path.exists(os.path.join(TREES, nm + suffix)):
+                return nm
+    return names[0]
 
 
 def texts(name):
@@ -132,6 +164,9 @@ def audit_portrait():
     check(any("Disable" in t for t in audio), "P2", "tracks", "Disable row missing", audio)
 
     # lock: no controls, only the unlock chip
+    chip = find("P15-locked", desc="Unlock screen")
+    check(chip is not None and near((chip[0] + chip[2]) / 2, 98.5, 4) and near((chip[1] + chip[3]) / 2, 1733.5, 8),
+          "P0", "lock", "unlock chip is not in the measured transport slot", chip)
     locked_desc = [d for t, d, *_ in nodes("P15-locked") if d]
     check(locked_desc == ["Unlock screen"], "P0", "lock",
           "locked screen exposes more than the unlock chip", locked_desc)
@@ -149,13 +184,27 @@ def audit_portrait():
 
 # ---------------------------------------------------------------- landscape
 def audit_landscape():
-    n = "S01-landscape-chrome"
+    n = resolve("S01-landscape-chrome", "L01-chrome")
+    n_hidden = resolve("S02-landscape-hidden", "L02-hidden")
+    n_drawer = resolve("S03-landscape-drawer", "L12-overflow")
     back = find(n, desc="Back")
     play = find(n, desc="Pause") or find(n, desc="Play")
     prev = find(n, desc="Previous")
     nxt = find(n, desc="Next")
     rew = find(n, desc="Rewind 10 seconds")
     fwd = find(n, desc="Forward 10 seconds")
+    # round 3: the -10/+10 pair is hidden in landscape by default, like the reference
+    check(rew is None and fwd is None, "P0", "landscape",
+          "landscape seek pair is still visible by default", (rew, fwd))
+    bar = find(n, desc="Seek bar")
+    check(bar is not None and bar[0] == 141 and bar[2] == 1779, "P0", "landscape",
+          "seek bar is not at the measured 141-1779", bar)
+    decoder = find(n, desc="Decoder")
+    check(decoder is not None and (decoder[0], decoder[2]) == (1437, 1563), "P1", "landscape",
+          "decoder action is not a 48 dp icon in the measured slot", decoder)
+    more = find(n, desc="More options")
+    check(more is not None and more[2] == 1920 and near(more[2] - more[0], 105, 12), "P1", "landscape",
+          "overflow does not end at the screen edge with the measured width", more)
     check(back is not None and near((back[1] + back[3]) / 2, 126, 6), "P0", "landscape",
           "landscape toolbar is not 48 dp at the measured place", back)
     check(play is not None and near((play[0] + play[2]) / 2, 960, 4), "P0", "landscape",
@@ -164,16 +213,14 @@ def audit_landscape():
         pitch = (play[0] + play[2]) / 2 - (prev[0] + prev[2]) / 2
         check(near(pitch, 269, 6), "P1", "landscape",
               "landscape transport pitch is not 102.5 dp", pitch)
-    if rew and fwd:
-        check(near((fwd[0] + fwd[2]) / 2, 1821.5, 5), "P1", "landscape",
-              "landscape seek pair is not at the measured right edge", (rew, fwd))
+
     spotify = [d for t, d, *_ in nodes(n) if d]
     for control in ["Playlist", "Subtitle", "Audio track", "More options"]:
         check(control in spotify, "P1", "landscape",
               f"landscape toolbar action missing: {control}", spotify)
-    drawer = texts("S03-landscape-drawer")
+    drawer = texts(n_drawer)
     check("Tools" in drawer, "P1", "landscape", "landscape drawer does not open", drawer)
-    hidden = [d for t, d, *_ in nodes("S02-landscape-hidden") if d]
+    hidden = [d for t, d, *_ in nodes(n_hidden) if d]
     check(len(hidden) == 0, "P0", "landscape", "landscape chrome does not hide", hidden[:4])
 
 
@@ -181,15 +228,22 @@ def main():
     if not os.path.isdir(TREES):
         print("no captures in", TREES)
         return 2
-    audit_portrait()
-    audit_landscape()
+    only = None
+    for i, a in enumerate(sys.argv):
+        if a == "--only" and i + 1 < len(sys.argv):
+            only = sys.argv[i + 1]
+    if only in (None, "portrait"):
+        audit_portrait()
+    if only in (None, "landscape"):
+        audit_landscape()
     counts = {s: sum(1 for f in findings if f["sev"] == s and not f["ok"]) for s in ["P0", "P1", "P2", "P3"]}
     failures = [f for f in findings if not f["ok"]]
     print(json.dumps(counts))
     for f in failures:
         print(f"{f['sev']} {f['area']}: {f['msg']}  {str(f['evidence'])[:160]}")
     print(f"\n{len(findings) - len(failures)}/{len(findings)} checks passed")
-    out = os.path.join(EV, "apk", "audit.json")
+    suffix = f"-{only}" if only else ""
+    out = os.path.join(EV, "apk", "audit" + suffix + ".json")
     json.dump({"counts": counts, "findings": findings}, open(out, "w"), indent=1)
     return 1 if any(f["sev"] in ("P0", "P1") and not f["ok"] for f in findings) else 0
 

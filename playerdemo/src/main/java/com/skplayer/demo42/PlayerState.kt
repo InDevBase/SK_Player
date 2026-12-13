@@ -41,7 +41,7 @@ data class DemoClip(
 
 val DEMO_CLIPS = listOf(
     DemoClip("16x9", "demo_16x9", "demo_16x9.mp4", "subs/demo.srt", "854 × 480 · 45 s · H.264 + AAC + SRT", 0xFF1B3A5C.toInt(), 0xFF0A1826.toInt()),
-    DemoClip("multi", "demo_multitrack", "demo_multitrack.mkv", null, "640 × 360 · 30 s · 2 audio tracks + embedded subtitle", 0xFF2C3E60.toInt(), 0xFF121A2E.toInt()),
+    DemoClip("multi", "demo_multitrack", "demo_multitrack.mkv", "subs/demo_multitrack.srt", "640 × 360 · 30 s · 2 audio tracks + embedded subtitle", 0xFF2C3E60.toInt(), 0xFF121A2E.toInt()),
     DemoClip("4x3", "demo_4x3", "demo_4x3.mp4", null, "640 × 480 · 20 s · 4:3 source, for the aspect ratios", 0xFF3A2A4A.toInt(), 0xFF16101F.toInt()),
 )
 
@@ -67,6 +67,7 @@ sealed interface PlayerDialog {
     data object AspectRatio : PlayerDialog
     data object VideoZoom : PlayerDialog
     data object AudioTrack : PlayerDialog
+    data object Decoder : PlayerDialog
     data object SubtitleTrack : PlayerDialog
     data object SubtitlePanel : PlayerDialog
     data object SleepTimer : PlayerDialog
@@ -107,6 +108,19 @@ class PlayerState(
     private val context: Context,
     private val scope: CoroutineScope,
 ) {
+    /** Top edge of the bottom chrome band in root coordinates, measured at layout. */
+    var chromeTopPx by mutableFloatStateOf(0f)
+
+    /** Bottom edge and height of the video surface in root coordinates. */
+    var videoBottomPx by mutableFloatStateOf(0f)
+    var videoHeightPx by mutableFloatStateOf(0f)
+
+    /** Bottom padding applied to the subtitle view, as a fraction of the view height. */
+    var subtitlePadFraction by mutableFloatStateOf(0f)
+
+    /** Debug-only handle on the media view so the harness can read the subtitle box. */
+    var debugPlayerView: androidx.media3.ui.PlayerView? = null
+
     val exo: ExoPlayer = ExoPlayer.Builder(context)
         .setTrackSelector(DefaultTrackSelector(context))
         .setSeekBackIncrementMs(Behaviour.SEEK_STEP_S * 1000L)
@@ -167,6 +181,9 @@ class PlayerState(
     var seekStepS by mutableIntStateOf(Behaviour.SEEK_STEP_S)
     var keepScreenOn by mutableStateOf(true)
     var orientationLock by mutableIntStateOf(0)   // 0 auto, 1 portrait, 2 landscape
+    // MX's landscape row has no -10/+10 buttons; SK keeps that default and offers the
+    // pair as an opt-in for people who want it back
+    var landscapeSeekButtons by mutableStateOf(false)
 
     fun chooseAspect(option: AspectOption) { aspect = option }
     fun chooseSubtitleSize(size: Float) { subtitleSize = size.coerceIn(0.6f, 2f) }
@@ -228,10 +245,13 @@ class PlayerState(
         ticker = scope.launch {
             while (true) {
                 delay(200)
-                if (exo.isPlaying) {
-                    positionMs = exo.currentPosition
-                    bufferedMs = exo.bufferedPosition
-                    if (durationMs == 0L) durationMs = exo.duration.coerceAtLeast(0L)
+                // also refresh while paused, so an external seek or a decoder jump shows
+                if (exo.isPlaying || exo.playbackState == Player.STATE_READY) {
+                    if (exo.isPlaying || positionMs != exo.currentPosition) {
+                        positionMs = exo.currentPosition
+                        bufferedMs = exo.bufferedPosition
+                        if (durationMs == 0L) durationMs = exo.duration.coerceAtLeast(0L)
+                    }
                 }
             }
         }
@@ -271,11 +291,19 @@ class PlayerState(
         } else if (exo.isPlaying) exo.pause() else exo.play()
     }
 
-    fun seekTo(ms: Long) { exo.seekTo(ms.coerceIn(0L, durationMs.coerceAtLeast(0L))) }
+    fun seekTo(ms: Long) {
+        val target = ms.coerceIn(0L, durationMs.coerceAtLeast(0L))
+        exo.seekTo(target)
+        // The exposed position has to move immediately: `snapshotFlow(currentPosition)` is
+        // not a snapshot state, so while paused the clock used to stay on the old value
+        // until playback resumed (and a seek-by then computed from a stale position).
+        positionMs = target
+    }
 
     fun seekBy(seconds: Int = seekStepS) {
         val target = (positionMs + seconds * 1000L).coerceIn(0L, durationMs.coerceAtLeast(0L))
         exo.seekTo(target)
+        positionMs = target
         flashSeek(seconds, target)
     }
 
@@ -399,6 +427,9 @@ class PlayerState(
     }
 
     fun toggleRemaining() { showRemaining = !showRemaining }
+
+    /** Debug-only: move the pan offset so the harness can prove pan handling. */
+    fun debugPan(x: Float, y: Float) { panX = x; panY = y }
 
     // ---------------------------------------------------------------- gestures
     fun onSeekStart() { seekPreviewMs = positionMs; hideJob?.cancel() }

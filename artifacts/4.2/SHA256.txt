@@ -1,1 +1,1 @@
-89db8cb48dc7ccc6d5b9a0aa8e0f821a19e83704c0d0a8c517edf8956de4807d  playerdemo/build/outputs/apk/debug/playerdemo-debug.apk
+8197e845bcb4485ad5ef51b7c63229142a4848b737ff094de3af9590f873876b  artifacts/4.2/sk-player-4.2-playback-demo-debug.apk

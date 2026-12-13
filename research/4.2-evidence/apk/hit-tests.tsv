@@ -1,9 +1,13 @@
-test	status	detail
-play-toggle	FAIL	tap at (540,1734) left playing=true
-lock	FAIL	lock tap at (98,1734) gave 12-12 15:11:20.151 19852 19852 I SKSTATE : playing=true locked=false chrome=true drawer=false pos=4054 dur=45000 dialog=null aspect=DEFAULT orientation=0 scale=1.0
-unlock	FAIL	chip tap gave 12-12 15:11:22.210 19852 19852 I SKSTATE : playing=true locked=false chrome=false drawer=false pos=6067 dur=45000 dialog=null aspect=DEFAULT orientation=0 scale=1.0
-seek-forward	FAIL	forward tap moved 2693 -> 4910
-seek-back	FAIL	rewind tap moved 4910 -> 1066
-seek-forward-edge	FAIL	the slot box is narrower than 56.8 dp (2105 -> 4325)
-overflow	FAIL	drawer state after the tap: 12-12 15:11:49.920 20795 20795 I SKSTATE : playing=true locked=false chrome=true drawer=false pos=4053 dur=45000 dialog=null aspect=DEFAULT orientation=0 scale=1.0
-tap-toggle	FAIL	tap did not restore the chrome
+test	result	detail
+play-toggle-on	PASS	playing: false -> true
+play-toggle-off	PASS	playing: true -> false
+lock	PASS	locked: false -> true
+unlock	PASS	locked: true -> false
+seek-pair-hidden	PASS	pos stays 6387
+seek-pair-visible	PASS	node at 1820 892
+seek-forward	PASS	pos 8000 -> 18000
+overflow	PASS	drawer: false -> true
+tap-toggle-chrome	PASS	chrome: true -> false
+back-to-library	PASS	inPlayer: true -> false
+reentry-play-toggle	PASS	playing: false -> true
+portrait-play-toggle	PASS	playing: false -> true

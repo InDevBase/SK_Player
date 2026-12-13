@@ -27,12 +27,3 @@ P19-volume-hud	OK	right drag: volume HUD, drawn on the left edge
 P20-hold-speed	OK	long press: 2x chip
 P21-multitrack-audio	OK	MKV clip: two real audio tracks
 P22-multitrack-subtitle	OK	MKV clip: embedded subtitle track
-P28-zoomed	OK	pinch zoom state (scale 1.8)
-S01-landscape-chrome	OK	landscape: 48 dp toolbar, five toolbar actions
-S02-landscape-hidden	OK	landscape: chrome hidden
-S03-landscape-drawer	OK	landscape: drawer keeps 196 dp
-S04-landscape-aspect	OK	landscape: aspect dialog
-S05-landscape-speed	OK	landscape: speed sheet
-S06-landscape-audio	OK	landscape: audio track dialog
-S07-landscape-seek	OK	landscape: seek preview
-S08-landscape-locked	OK	landscape: locked
