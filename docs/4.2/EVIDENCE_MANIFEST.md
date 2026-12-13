@@ -90,3 +90,26 @@ relevant, and a `meta`/manifest entry.
 | Production code untouched (`git diff develop/4.1 -- app/`) | **verified**, 0 files |
 | Physical-device behaviour (sensor rotation, TalkBack, PiP, HDR, Doze) | **not verified** — no hardware |
 | Vision-based appearance judgement | **not verified** — `look_at_image` returns HTTP 403 |
+
+---
+
+# Release `v4.2.0-preview.2` (audit corrections)
+
+Commit: `52fd074` on `develop/4.2`. Capture environment unchanged (Android 11 container,
+1920 × 1080 logical landscape, 420 dpi, `demo_multitrack.mkv`, software decoder).
+
+| asset | URL | size (B) | SHA-256 | verification |
+|---|---|---|---|---|
+| debug APK | https://github.com/InDevBase/SK_Player/releases/download/v4.2.0-preview.2/sk-player-4.2-playback-demo-debug.apk | 24,594,590 | `5147730eb35d2537a1fc843a050f388be041cc7d03af9af024d38b106b16b6c8` | downloaded: HTTP 200, size exact, hash identical |
+| SK landscape demo | https://github.com/InDevBase/SK_Player/releases/download/v4.2.0-preview.2/sk-landscape-demo.mp4 | 4,203,784 | `19ed15fab04f815af768dc090b8c0ddf86b26ba6d4fece53434c703a91dd079e` | downloaded: HTTP 200, size exact, hash identical |
+| MX vs SK comparison | https://github.com/InDevBase/SK_Player/releases/download/v4.2.0-preview.2/mx-vs-sk-comparison.mp4 | 1,420,526 | `b2a40727a82de1d5233114b3340f51e724bb06bf70a627a0b2ad90c1cbc6ddc7` | downloaded: HTTP 200, size exact, hash identical, 960×1080 stacked |
+| before/after screenshots | https://github.com/InDevBase/SK_Player/releases/download/v4.2.0-preview.2/before-after-screenshots.zip | 10,425,681 | `fabae56660eec83e2631b0ad4299021fa09b8338add786780942e6513fb6f8b2` | downloaded: HTTP 200, size exact, hash identical; 38 PNG + README |
+| comparison PDF | https://github.com/InDevBase/SK_Player/releases/download/v4.2.0-preview.2/MX_VS_SK_LANDSCAPE_FINAL.pdf | 15,246,502 | `74afd56b18ce7d5bb3e3393a3ce9282007f1428c1bc21fba67de7115ba9b0c39` | downloaded: HTTP 200, hash identical; 13 pages, 39 images, `%%EOF` |
+| skill usage report | https://github.com/InDevBase/SK_Player/releases/download/v4.2.0-preview.2/SKILL_USAGE_REPORT.md | 8,254 | `9cc213f9b916c03a1e2b526e110023ba85e7d337b6c84677d04480b68b1fb377` | downloaded: HTTP 200, hash identical |
+| performance report | https://github.com/InDevBase/SK_Player/releases/download/v4.2.0-preview.2/PERFORMANCE_REPORT.md | 3,532 | `2af5fd16d5f19cf39492ccbc2a0c61de2e2e9d8f6915c2b1916e63c55c999838` | downloaded: HTTP 200, hash identical |
+| final verification report | https://github.com/InDevBase/SK_Player/releases/download/v4.2.0-preview.2/FINAL_VERIFICATION_REPORT.md | 4,781 | `502bc51babdef17bfb96d96c84af97ae1c7f7934eb7045a99bd2d34f9aa948a0` | downloaded: HTTP 200, hash identical |
+
+Repository evidence for this release: `research/4.2-evidence/land/sk4/` (19 landscape states),
+`research/4.2-evidence/apk/` (44 portrait states), `research/4.2-evidence/apk/audit-landscape.json`
+(14/14), `audit-portrait.json` (29/29), `hit-tests.tsv` (12/12),
+`playerdemo/build/test-results/` (13 JVM tests).
