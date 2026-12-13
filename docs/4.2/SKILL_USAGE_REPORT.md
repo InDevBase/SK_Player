@@ -52,3 +52,22 @@ plus gated `create-video`. MCP: `mcp__rea` (reverse-engineering toolset), `mcp__
 - `ux-paths` → two previously untested journeys now have passing regression tests.
 - `long-jobs` → no lost builds after the `pkill` incident; every long job has a log.
 - `knowledge-work` → every deliverable is bound to a path, hash and verification status instead of a promise.
+
+---
+
+# Round 2 usage — audit corrections (release `v4.2.0-preview.2`)
+
+All five configured skills were used again, this time to implement and verify the audit's
+corrections rather than to find them.
+
+| skill | task in this round | finding it produced | improvement shipped |
+|---|---|---|---|
+| `sk-android-player-audit` | measured the toolbar hierarchy after the width change; captured `land/sk4` (19 landscape states) and the portrait set | the first width fix (48 dp overflow overlapping the audio slot) left the audio action at 40 dp of usable width | reverted to a no-overlap layout: all five targets 48 × 48 dp, cluster moved 8 dp left (recorded as D-2′) |
+| `sk-touch-and-gesture-review` | re-ran the 12-case suite on the new build; added overflow/seek-pair coverage that existed already | nothing new broken by the layout change | 12/12 PASS retained |
+| `sk-media3-playback-review` | confirmed the decoder identity through the running player, not the label | the dialog said “HW decoder (Media3) — active” while the runtime used `OMX.google.h264.decoder` | decoder dialog/settings now show the live component name and its hardware/software kind, read from ExoPlayer's codec selector |
+| `sk-visual-performance-check` | repeated the 12 s interaction burst and the idle measurement on both builds | position was published twice (snapshotFlow + ticker) and the ticker ran with the chrome hidden | duplicate collector removed, ticker gated on visible chrome: janky frames 57.1 % → 29.1 %, p50 77 → 48 ms |
+| `frontend-design` | judged the dialog typography and the scrim set against its “type scale follows role” and “motion answers an action” rules | dialog labels at 12 sp were the smallest step in the densest list; panel alphas were literals in five places | dialog labels 12 → 14 sp, titles 16 → 18 sp; all scrims/alphas moved into `Tokens` and covered by a unit test |
+
+The four project skills also gained two new pure-function modules they can lean on in future
+rounds: `ToolbarMath.kt` and `PlayerMath.kt`, both covered by `AuditRegressionTest.kt`
+(13 JVM tests, 0 failures).

@@ -111,7 +111,8 @@ fun PlayerState.handleDebug(cmd: String): Boolean {
                 "orientation=${orientationLock} scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons " +
                 "sub=${debugPlayerView?.subtitleView?.let { it.left.toString() + "," + it.top + "-" + it.right + "," + it.bottom }} " +
                 "viewH=${debugPlayerView?.height} pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
-                "subtitleLeft=${(subtitlePadFraction * (debugPlayerView?.height ?: 0)).toInt()}"
+                "subtitleLeft=${(subtitlePadFraction * (debugPlayerView?.height ?: 0)).toInt()} " +
+                "decoder=${decoderName ?: "none"} kind=${decoderKind.label}"
         )
         else -> return false
     }

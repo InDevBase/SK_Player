@@ -1,0 +1,25 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [0,0][1920,954]        | enabled
+ 8 | FrameLayout        | exo_ad_overlay               |                                    |                                    | [120,0][1920,954]      | enabled
+ 8 | FrameLayout        | exo_overlay                  |                                    |                                    | [120,0][1920,954]      | enabled
+ 8 | FrameLayout        | exo_content_frame            |                                    |                                    | [120,0][1920,954]      | enabled
+ 9 | FrameLayout        | exo_subtitles                |                                    |                                    | [120,0][1920,954]      | enabled
+ 6 | View               |                              |                                    | Back                               | [0,63][147,189]        | clickable,enabled
+ 6 | TextView           |                              | demo_16x9                          |                                    | [147,95][1269,158]     | enabled
+ 6 | View               |                              |                                    | Playlist                           | [1290,63][1416,189]    | clickable,enabled
+ 6 | View               |                              |                                    | Decoder                            | [1416,63][1542,189]    | clickable,enabled
+ 6 | View               |                              |                                    | Subtitle                           | [1542,63][1668,189]    | clickable,enabled
+ 6 | View               |                              |                                    | Audio track                        | [1668,63][1794,189]    | clickable,enabled
+ 6 | View               |                              |                                    | More options                       | [1794,63][1920,189]    | clickable,enabled
+ 6 | TextView           |                              | 0:30                               |                                    | [21,736][125,799]      | enabled
+ 6 | View               |                              |                                    | Seek bar                           | [141,702][1779,833]    | enabled
+ 6 | TextView           |                              | 0:45                               |                                    | [1795,736][1899,799]   | enabled
+ 6 | View               |                              |                                    | Lock screen                        | [24,831][173,954]      | clickable,enabled
+ 6 | View               |                              |                                    | Previous                           | [556,831][825,954]     | clickable,enabled
+ 6 | View               |                              |                                    | Pause                              | [825,831][1094,954]    | clickable,enabled
+ 6 | View               |                              |                                    | Next                               | [1094,831][1363,954]   | clickable,enabled
+ 6 | ImageView          |                              |                                    | Brightness                         | [1780,614][1840,674]   | enabled
+ 6 | TextView           |                              | 2%                                 |                                    | [1791,695][1829,758]   | enabled
+ 6 | TextView           |                              | 0:30                               |                                    | [806,199][889,262]     | enabled
+ 6 | TextView           |                              | / 0:45                             |                                    | [915,199][1004,262]    | enabled
+ 6 | TextView           |                              | +0:24                              |                                    | [1030,199][1115,262]   | enabled
+--- 24 nodes listed

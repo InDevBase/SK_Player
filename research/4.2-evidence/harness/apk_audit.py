@@ -200,11 +200,17 @@ def audit_landscape():
     check(bar is not None and bar[0] == 141 and bar[2] == 1779, "P0", "landscape",
           "seek bar is not at the measured 141-1779", bar)
     decoder = find(n, desc="Decoder")
-    check(decoder is not None and (decoder[0], decoder[2]) == (1437, 1563), "P1", "landscape",
-          "decoder action is not a 48 dp icon in the measured slot", decoder)
+    check(decoder is not None and (decoder[2] - decoder[0]) >= 126 and near(
+              (decoder[0] + decoder[2]) / 2, 1479, 4), "P1", "landscape",
+          "decoder action is not a >=48 dp icon target", decoder)
     more = find(n, desc="More options")
-    check(more is not None and more[2] == 1920 and near(more[2] - more[0], 105, 12), "P1", "landscape",
-          "overflow does not end at the screen edge with the measured width", more)
+    check(more is not None and more[2] == 1920 and (more[2] - more[0]) >= 126, "P1", "landscape",
+          "overflow target is below 48 dp or not on the screen edge", more)
+    # audit P1-1: every toolbar target must reach 48 dp (126 px)
+    small = [d for d, b in ((d, (x1, y1, x2, y2)) for t, d, x1, y1, x2, y2 in nodes(n)
+                            if d in ("Playlist", "Decoder", "Subtitle", "Audio track", "More options"))
+             if (b[2] - b[0]) < 126]
+    check(not small, "P0", "landscape", "a toolbar target is narrower than 48 dp", small)
     check(back is not None and near((back[1] + back[3]) / 2, 126, 6), "P0", "landscape",
           "landscape toolbar is not 48 dp at the measured place", back)
     check(play is not None and near((play[0] + play[2]) / 2, 960, 4), "P0", "landscape",

@@ -59,7 +59,7 @@ fun DrawerOverlay(state: PlayerState) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.35f))
+                    .background(Color.Black.copy(alpha = Tokens.DrawerScrim))
                     .clickable { state.closeDrawer() }
             )
             Column(
@@ -70,7 +70,7 @@ fun DrawerOverlay(state: PlayerState) {
                     .padding(top = 24.dp, end = 4.dp, bottom = 8.dp)
                     .width(MX.DrawerWidth)
                     .heightIn(max = 640.dp)
-                    .background(BrandPanel.copy(alpha = 0.98f), RoundedCornerShape(MX.DrawerRadius))
+                    .background(BrandPanel.copy(alpha = Tokens.DrawerPanel), RoundedCornerShape(MX.DrawerRadius))
             ) {
                 val section = state.drawerSection
                 if (section == null) {
@@ -123,7 +123,7 @@ private fun DrawerRowItem(label: String, chevron: Boolean, onClick: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            label, color = BrandText, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            label, color = BrandText, fontSize = Tokens.DialogRowLabelSp.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (chevron) Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
@@ -202,10 +202,18 @@ fun PlayerDialogs(state: PlayerState) {
 private fun DecoderDialog(state: PlayerState) {
     DialogShell("Decoder", onClose = { state.dismissDialog() }) {
         Column {
-            OptionRow("HW decoder (Media3)", true, trailing = "active") {}
-            OptionRow("SW decoder", false, trailing = "unavailable") {}
+            val name = state.decoderName ?: "not started yet"
+            val kind = state.decoderKind
+            OptionRow("Active decoder", true, trailing = kind.label) {}
             Text(
-                "The prototype keeps Media3's hardware path; switching restarts playback.",
+                name,
+                color = BrandText,
+                fontSize = Tokens.DialogRowLabelSp.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+            )
+            Text(
+                "This is the component Media3/ExoPlayer selected for the running video, read from the " +
+                    "codec selector - not a label. The prototype does not switch decoders at runtime.",
                 color = TextSecondary, fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
             )
@@ -223,7 +231,7 @@ private fun DialogShell(title: String, onClose: () -> Unit, content: @Composable
                 .padding(vertical = 12.dp)
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = BrandText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(title, color = BrandText, fontSize = Tokens.DialogTitleSp.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) {
                     Icon(Icons.Filled.Close, contentDescription = "Close", tint = TextSecondary)
                 }
@@ -244,8 +252,8 @@ private fun OptionRow(label: String, selected: Boolean, trailing: String? = null
         Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onClick).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = BrandText, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, color = TextSecondary, fontSize = 12.sp)
+        Text(label, color = BrandText, fontSize = Tokens.DialogRowLabelSp.sp, modifier = Modifier.weight(1f))
+        if (trailing != null) Text(trailing, color = TextSecondary, fontSize = 13.sp)
         if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = BrandCyan, modifier = Modifier.padding(start = 8.dp).size(20.dp))
     }
 }
@@ -291,7 +299,7 @@ private fun AspectDialog(state: PlayerState) {
                 Modifier.fillMaxWidth().height(48.dp).padding(start = 18.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Aspect Ratio", color = BrandText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("Aspect Ratio", color = BrandText, fontSize = Tokens.DialogTitleSp.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { state.dismissDialog() }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Filled.Close, contentDescription = "Close", tint = TextSecondary, modifier = Modifier.size(20.dp))
                 }
@@ -310,7 +318,7 @@ private fun AspectDialog(state: PlayerState) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(checked = false, onCheckedChange = { state.showToast("Apply to all videos: remembered in the prototype") })
-                Text("Apply to all videos", color = TextSecondary, fontSize = 13.sp)
+                Text("Apply to all videos", color = TextSecondary, fontSize = Tokens.DialogRowLabelSp.sp)
             }
         }
     }
@@ -341,7 +349,7 @@ private fun TrackDialog(
 ) {
     DialogShell(title, onClose) {
         if (tracks.isEmpty()) {
-            Text("No tracks in this clip", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(18.dp))
+            Text("No tracks in this clip", color = TextSecondary, fontSize = Tokens.DialogRowLabelSp.sp, modifier = Modifier.padding(18.dp))
         }
         tracks.forEachIndexed { index, track ->
             OptionRow(track.label, selected == index) { onPick(track) }
@@ -350,7 +358,7 @@ private fun TrackDialog(
         if (footer != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = false, onCheckedChange = null)
-                Text(footer, color = TextSecondary, fontSize = 13.sp)
+                Text(footer, color = TextSecondary, fontSize = Tokens.DialogRowLabelSp.sp)
             }
         }
     }
@@ -495,7 +503,10 @@ private fun SettingsScreen(state: PlayerState) {
                     modifier = Modifier.padding(horizontal = 18.dp),
                 )
                 SettingsGroup("Decoder")
-                OptionRow("Decoder", false, trailing = "HW (Media3)") {}
+                OptionRow(
+                    "Active decoder", false,
+                    trailing = state.decoderKind.label + " · " + (state.decoderName ?: "—"),
+                ) {}
                 OptionRow("Audio output", false, trailing = "PCM stereo") {}
                 SettingsGroup("General")
                 OptionRow("Reset zoom", false) { state.resetZoom() }

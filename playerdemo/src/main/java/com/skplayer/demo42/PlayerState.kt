@@ -121,7 +121,21 @@ class PlayerState(
     /** Debug-only handle on the media view so the harness can read the subtitle box. */
     var debugPlayerView: androidx.media3.ui.PlayerView? = null
 
-    val exo: ExoPlayer = ExoPlayer.Builder(context)
+    /** The selector ExoPlayer reports its real decoder through (see DecoderInfo). */
+    private val decoderSelector = DecoderInfo.RecordingSelector()
+
+    /** Component name of the decoder actually in use, e.g. "OMX.google.h264.decoder". */
+    val decoderName: String?
+        get() = decoderSelector.activeName
+
+    val decoderKind: DecoderInfo.Kind
+        get() = DecoderInfo.classify(decoderSelector.activeName)
+
+    val exo: ExoPlayer = ExoPlayer.Builder(
+        context,
+        androidx.media3.exoplayer.DefaultRenderersFactory(context)
+            .setMediaCodecSelector(decoderSelector),
+    )
         .setTrackSelector(DefaultTrackSelector(context))
         .setSeekBackIncrementMs(Behaviour.SEEK_STEP_S * 1000L)
         .setSeekForwardIncrementMs(Behaviour.SEEK_STEP_S * 1000L)
@@ -231,28 +245,21 @@ class PlayerState(
             }
             override fun onTracksChanged(tracks: Tracks) { refreshTracks() }
         })
-        scope.launch {
-            snapshotFlow { exo.currentPosition }.collect { p ->
-                positionMs = p
-                if (durationMs == 0L) durationMs = exo.duration.coerceAtLeast(0L)
-                val buffered = exo.bufferedPosition
-                if (buffered > bufferedMs) bufferedMs = buffered
-                if (abStartMs >= 0 && abEndMs > abStartMs && p >= abEndMs) {
-                    exo.seekTo(abStartMs)
-                }
-            }
-        }
         ticker = scope.launch {
             while (true) {
                 delay(200)
-                // also refresh while paused, so an external seek or a decoder jump shows
-                if (exo.isPlaying || exo.playbackState == Player.STATE_READY) {
-                    if (exo.isPlaying || positionMs != exo.currentPosition) {
-                        positionMs = exo.currentPosition
-                        bufferedMs = exo.bufferedPosition
-                        if (durationMs == 0L) durationMs = exo.duration.coerceAtLeast(0L)
-                    }
+                // With the chrome hidden nothing on screen shows the clock, so publishing a new
+                // position every 200 ms only invalidated the composition (the audit measured
+                // these as needless frames). Gestures refresh the position when they start.
+                val visible = chromeVisible || seekPreviewMs >= 0 || holdSpeed || doubleTapFlash != null
+                if (!visible) continue
+                val p = exo.currentPosition
+                if (p != positionMs) {
+                    positionMs = p
+                    bufferedMs = exo.bufferedPosition
+                    if (durationMs == 0L) durationMs = exo.duration.coerceAtLeast(0L)
                 }
+                if (abStartMs >= 0 && abEndMs > abStartMs && p >= abEndMs) exo.seekTo(abStartMs)
             }
         }
     }
@@ -432,7 +439,12 @@ class PlayerState(
     fun debugPan(x: Float, y: Float) { panX = x; panY = y }
 
     // ---------------------------------------------------------------- gestures
-    fun onSeekStart() { seekPreviewMs = positionMs; hideJob?.cancel() }
+    fun onSeekStart() {
+        // the ticker skips updates while the chrome is hidden, so read the truth here
+        positionMs = exo.currentPosition
+        seekPreviewMs = positionMs
+        hideJob?.cancel()
+    }
 
     fun onSeekMove(deltaSeconds: Float, targetMs: Long) {
         this.seekDeltaSeconds = deltaSeconds

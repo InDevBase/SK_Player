@@ -1,0 +1,13 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [540,145][1380,808]    | enabled
+ 7 | TextView           |                              | Select audio track                 |                                    | [587,209][1233,272]    | enabled
+ 7 | View               |                              |                                    |                                    | [1234,178][1360,303]   | clickable,focusable,enabled
+ 8 | View               |                              |                                    | Close                              | [1265,209][1328,272]   | enabled
+ 8 | View               |                              |                                    |                                    | [540,303][1380,429]    | clickable,focusable,enabled
+ 9 | TextView           |                              | English                            |                                    | [587,335][1259,398]    | enabled
+ 9 | View               |                              |                                    | Selected                           | [1280,340][1333,393]   | enabled
+ 8 | View               |                              |                                    |                                    | [540,429][1380,555]    | clickable,focusable,enabled
+ 9 | TextView           |                              | Tamil                              |                                    | [587,461][1333,524]    | enabled
+ 8 | View               |                              |                                    |                                    | [540,555][1380,681]    | clickable,focusable,enabled
+ 9 | TextView           |                              | Disable                            |                                    | [587,587][1333,650]    | enabled
+ 8 | TextView           |                              | Use SW audio decoder               |                                    | [650,697][1038,760]    | enabled
+--- 12 nodes listed

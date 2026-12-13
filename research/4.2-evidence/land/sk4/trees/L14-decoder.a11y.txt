@@ -1,0 +1,11 @@
+ 3 | FrameLayout        | content                      |                                    |                                    | [540,129][1380,824]    | enabled
+ 7 | TextView           |                              | Decoder                            |                                    | [587,193][1233,256]    | enabled
+ 7 | View               |                              |                                    |                                    | [1234,162][1360,287]   | clickable,focusable,enabled
+ 8 | View               |                              |                                    | Close                              | [1265,193][1328,256]   | enabled
+ 8 | View               |                              |                                    |                                    | [540,287][1380,413]    | clickable,focusable,enabled
+ 9 | TextView           |                              | Active decoder                     |                                    | [587,319][1112,382]    | enabled
+ 9 | TextView           |                              | software                           |                                    | [1112,319][1259,382]   | enabled
+ 9 | View               |                              |                                    | Selected                           | [1280,324][1333,377]   | enabled
+ 8 | TextView           |                              | OMX.google.h264.decoder            |                                    | [587,424][1047,487]    | enabled
+ 8 | TextView           |                              | This is the component Media3/ExoPl |                                    | [587,519][1333,771]    | enabled
+--- 10 nodes listed

@@ -209,8 +209,7 @@ fun PlayerScreen(
                             val top = if (state.chromeTopPx > 0f) state.chromeTopPx else screenHeightPx - chromePx
                             // the reference's subtitle box ends 21 px inside the band
                             // (569-723 with the chrome up), so the reserve is 8 dp short
-                            val bandPx = (bottom - top) - subOverlapPx
-                            val fraction = (bandPx / vh).coerceIn(0f, 0.6f)
+                            val fraction = PlayerMath.subtitlePadFraction(bottom, top, subOverlapPx, vh)
                             setBottomPaddingFraction(fraction)
                             // 36 dp side inset, measured in both orientations
                             setPadding(subSidePx, 0, subSidePx, 0)
@@ -234,7 +233,7 @@ fun PlayerScreen(
         val seekInsetPx = with(densityForTap) { MX.SeekInset.toPx() }
         val actionPx = with(densityForTap) { MX.ToolbarAction.toPx() }
         val topPx = with(densityForTap) { topBand.toPx() }
-        val overflowPx = with(densityForTap) { MX.ToolbarOverflow.toPx() }
+        val overflowPx = with(densityForTap) { 48.dp.toPx() }   // the hit box, not the visual box
         val backPx = with(densityForTap) { 56.dp.toPx() }
         val navPx = with(densityForTap) { systemBarPaddingDp[3].dp.toPx() }
         val statusPx = with(densityForTap) { systemBarPaddingDp[1].dp.toPx() }
@@ -347,6 +346,8 @@ fun LabeledIcon(
     onClick: () -> Unit,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     iconSize: Dp = 24.dp,
+    // the accessible/touch target is `width`; the icon may sit in a narrower visual box
+    visualWidth: Dp = width,
 ) {
     // No IconButton here on purpose. On this platform a tap inside the band is delivered
     // to the gesture resolver (see ChromeTap.kt), and a second clickable on the same spot
@@ -361,41 +362,68 @@ fun LabeledIcon(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = BrandText, modifier = Modifier.size(iconSize))
+        Box(Modifier.size(visualWidth, height), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = BrandText, modifier = Modifier.size(iconSize))
+        }
     }
 }
 
 @Composable
 private fun TopBand(state: PlayerState, landscape: Boolean, height: Dp, onExit: () -> Unit) {
-    Row(
-        modifier = Modifier
+    val actions = if (landscape) 4 else 2
+    BoxWithConstraints(
+        Modifier
             .fillMaxWidth()
             .height(height)
-            .background(Brush.verticalGradient(listOf(ScrimTop, ScrimMid))),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(Brush.verticalGradient(listOf(Tokens.ScrimTop, Tokens.ScrimMid)))
     ) {
-        LabeledIcon("Back", 56.dp, 56.dp, onExit, Icons.Filled.ArrowBack, MX.IconPrimary)
-        Text(
-            text = state.clip.title,
-            color = BrandText,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.1.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(end = 8.dp),
-        )
-        LabeledIcon("Playlist", MX.ToolbarAction, 48.dp, { state.showDialog(PlayerDialog.Queue) }, Icons.Filled.PlaylistPlay, MX.IconSecondary)
-        // decoder: an icon, not a text badge, in the same 48 dp slot the reference uses
-        LabeledIcon(
-            "Decoder", MX.ToolbarAction, 48.dp,
-            { state.showDialog(PlayerDialog.Decoder) }, Icons.Filled.Memory, MX.IconSecondary,
-        )
-        if (landscape) {
-            LabeledIcon("Subtitle", MX.ToolbarAction, 48.dp, { state.showDialog(PlayerDialog.SubtitleTrack) }, Icons.Filled.Subtitles, MX.IconSecondary)
-            LabeledIcon("Audio track", MX.ToolbarAction, 48.dp, { state.showDialog(PlayerDialog.AudioTrack) }, Icons.Filled.VolumeUp, MX.IconSecondary)
+        // Visual boxes stay on the measured reference positions; the overflow target is wider
+        // than its visual box and overlaps the audio slot by 8 dp (see ToolbarMath).
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        val lay = with(d) { toolbarLayout(maxWidth.toPx(), 56.dp.toPx(), density, actions) }
+        val actionW = with(d) { lay.actionWidthPx.toDp() }
+        val overflowHit = with(d) { lay.overflowHitWidthPx.toDp() }
+        val overflowVisual = with(d) { lay.overflowVisualWidthPx.toDp() }
+        Row(
+            Modifier.fillMaxSize().padding(end = overflowVisual),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LabeledIcon("Back", 56.dp, height, onExit, Icons.Filled.ArrowBack, MX.IconPrimary)
+            Text(
+                text = state.clip.title,
+                color = BrandText,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.1.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+            )
+            LabeledIcon("Playlist", actionW, height, { state.showDialog(PlayerDialog.Queue) }, Icons.Filled.PlaylistPlay, MX.IconSecondary)
+            LabeledIcon(
+                "Decoder", actionW, height,
+                { state.showDialog(PlayerDialog.Decoder) }, Icons.Filled.Memory, MX.IconSecondary,
+            )
+            if (landscape) {
+                LabeledIcon("Subtitle", actionW, height, { state.showDialog(PlayerDialog.SubtitleTrack) }, Icons.Filled.Subtitles, MX.IconSecondary)
+                LabeledIcon("Audio track", actionW, height, { state.showDialog(PlayerDialog.AudioTrack) }, Icons.Filled.VolumeUp, MX.IconSecondary)
+            }
         }
-        LabeledIcon("More options", MX.ToolbarOverflow, 48.dp, { state.openDrawer(null) }, Icons.Filled.MoreVert, MX.IconSecondary)
+        // overflow: 48 dp hit box ending on the frame edge, 40 dp visual inside it
+        Box(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .size(overflowHit, height)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = "More options"
+                    onClick(label = "More options") { state.openDrawer(null); true }
+                },
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Box(Modifier.size(overflowVisual, height), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.MoreVert, contentDescription = null, tint = BrandText, modifier = Modifier.size(MX.IconSecondary))
+            }
+        }
     }
 }
 
@@ -408,7 +436,7 @@ private fun BottomBand(state: PlayerState, landscape: Boolean, onExit: () -> Uni
         Modifier
             .fillMaxWidth()
             .height(MX.SeekRow + MX.Transport)
-            .background(Brush.verticalGradient(listOf(ScrimMid, ScrimBottom)))
+            .background(Brush.verticalGradient(listOf(Tokens.ScrimMid, Tokens.ScrimBottom)))
     ) {
         Row(
             modifier = Modifier
@@ -542,7 +570,7 @@ private fun VerticalHud(
                 .padding(horizontal = MX.HudInset)
                 .width(MX.HudWidth)
                 .height(MX.HudHeight)
-                .background(BrandPanel.copy(alpha = 0.82f), RoundedCornerShape(10.dp)),
+                .background(BrandPanel.copy(alpha = Tokens.HudSurface), RoundedCornerShape(10.dp)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.weight(1f).width(MX.HudBar).padding(top = 8.dp), contentAlignment = Alignment.BottomCenter) {
@@ -572,7 +600,7 @@ private fun SeekHud(targetMs: Long, deltaSeconds: Float, durationMs: Long, lands
         Column(
             modifier = Modifier
                 .padding(top = MX.topBand(landscape) + 18.dp)
-                .background(BrandPanel.copy(alpha = 0.9f), RoundedCornerShape(10.dp))
+                .background(BrandPanel.copy(alpha = Tokens.HudCard), RoundedCornerShape(10.dp))
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -614,7 +642,7 @@ private fun DoubleTapFlashView(flash: PlayerState.DoubleTapFlash, landscape: Boo
             Modifier
                 .padding(horizontal = 24.dp)
                 .size(if (landscape) 96.dp else 120.dp)
-                .background(BrandPanel.copy(alpha = 0.55f), CircleShape),
+                .background(BrandPanel.copy(alpha = Tokens.RippleDisc), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -644,7 +672,7 @@ private fun UnlockChip(onUnlock: () -> Unit, navInset: Dp) {
                 .align(Alignment.BottomStart)
                 .padding(start = MX.Edge, bottom = navInset)
                 .size(MX.LockWidth, MX.Transport)
-                .background(BrandPanel.copy(alpha = 0.78f), RoundedCornerShape(12.dp))
+                .background(BrandPanel.copy(alpha = Tokens.UnlockChip), RoundedCornerShape(12.dp))
         ) {
             IconButton(onClick = onUnlock, modifier = Modifier.fillMaxSize()) {
                 Icon(
@@ -662,7 +690,7 @@ private fun UnlockChip(onUnlock: () -> Unit, navInset: Dp) {
 fun Pill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .background(BrandPanel.copy(alpha = 0.94f), RoundedCornerShape(10.dp))
+            .background(BrandPanel.copy(alpha = Tokens.Toast), RoundedCornerShape(10.dp))
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Text(text, color = BrandText, fontSize = 13.sp)

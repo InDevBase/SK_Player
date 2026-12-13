@@ -31,26 +31,33 @@
   {
    "sev": "P1",
    "area": "landscape",
-   "msg": "decoder action is not a 48 dp icon in the measured slot",
+   "msg": "decoder action is not a >=48 dp icon target",
    "ok": true,
    "evidence": [
-    1437,
+    1416,
     63,
-    1563,
+    1542,
     189
    ]
   },
   {
    "sev": "P1",
    "area": "landscape",
-   "msg": "overflow does not end at the screen edge with the measured width",
+   "msg": "overflow target is below 48 dp or not on the screen edge",
    "ok": true,
    "evidence": [
-    1805,
+    1794,
     63,
     1920,
     189
    ]
+  },
+  {
+   "sev": "P0",
+   "area": "landscape",
+   "msg": "a toolbar target is narrower than 48 dp",
+   "ok": true,
+   "evidence": []
   },
   {
    "sev": "P0",
