@@ -702,6 +702,9 @@ class Player4State(
                 if (playing) scheduleHide() else showChrome(keep = true)
             }
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
+                    onPlayStateChanged?.invoke(runCatching { exo.isPlaying }.getOrDefault(false))
+                }
                 if (state == Player.STATE_READY) {
                     // Background audio: the media service is only promoted once there is something
                     // to play. Starting it earlier tripped Android's startForeground deadline.
@@ -868,6 +871,9 @@ class Player4State(
         lastError = message
         showToast(message)
     }
+
+    /** Called when the play state changes, so the activity can keep PiP auto-enter honest. */
+    var onPlayStateChanged: ((Boolean) -> Unit)? = null
 
     /** Called once per prepared item; the activity uses it to promote the media service. */
     var onReady: (() -> Unit)? = null

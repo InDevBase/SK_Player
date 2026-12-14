@@ -376,8 +376,12 @@ class Player4Activity : ComponentActivity() {
 
     // ---- Picture-in-Picture -------------------------------------------------------
 
-    private fun pipParams(): PictureInPictureParams = PictureInPictureParams.Builder()
+    private fun pipParams(autoEnter: Boolean? = null): PictureInPictureParams =
+        PictureInPictureParams.Builder()
         .setAspectRatio(Rational(16, 9))
+        // Android 12+ can enter PiP by itself when the user leaves; the flag follows the same rule
+        // the older onUserLeaveHint path uses, so a paused player never opens an empty window.
+        .apply { if (autoEnter != null && Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(autoEnter) }
         .apply {
             if (Build.VERSION.SDK_INT >= 26) {
                 val playing = state?.isPlaying == true
@@ -414,8 +418,29 @@ class Player4Activity : ComponentActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         val st = state ?: return
+        // Android 12+ enters PiP through setAutoEnterEnabled (refreshed below); calling
+        // enterPictureInPictureMode here as well would race that transition.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
         if (PipPolicy.shouldEnter(inPlayer = true, isPlaying = st.isPlaying, locked = st.locked)) {
             enterPipNow()
+        }
+    }
+
+    /**
+     * Keeps PiP auto-enter in step with the real playback state on Android 12+, so leaving the app
+     * while paused does not open an empty PiP window.
+     */
+    private fun refreshAutoEnterPip() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val st = state ?: return
+        runCatching {
+            setPictureInPictureParams(
+                pipParams(
+                    autoEnter = PipPolicy.shouldEnter(
+                        inPlayer = true, isPlaying = st.isPlaying, locked = st.locked,
+                    ),
+                ),
+            )
         }
     }
 
