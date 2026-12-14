@@ -143,6 +143,10 @@ class Player4Activity : ComponentActivity() {
         setContent {
             SKPlayerTheme {
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
+                // G13-02: composition stays side-effect free. The state object is just built here;
+                // the engine bring-up (prefs, service, queue, PiP flag) runs once in a
+                // LaunchedEffect, so a discarded composition cannot start playback or attach a
+                // listener nothing will remove.
                 val playerState = remember {
                     Player4State(
                         context = applicationContext,
@@ -154,51 +158,43 @@ class Player4Activity : ComponentActivity() {
                         startIndex = startIndex,
                         startPositionMs = startMs,
                     )
-                        .also { st ->
-                            // G4-04: a process-owned engine reads the holder's offsets, so the sync
-                            // dialogs must write there too instead of only to this screen.
-                            if (holder != null) {
-                                val (sub, aud) = holder.currentOffsets()
-                                offsets.subtitleMs = sub
-                                offsets.audioMs = aud
-                                st.syncWriter = { s, a -> holder.setOffsets(s, a) }
-                                // G5-09: the dialogs read the state fields, so seed them too or they
-                                // showed 0 while the renderer applied a stored offset.
-                                st.restoreOffsets(sub, aud)
-                                // G5-02: the holder owns the session's effects in this mode.
-                                st.externalAudioFx = true
-                            }
-                            // G4-06: the sheet's orientation chips now move the real window.
-                            st.orientationWriter = { lock ->
-                                requestedOrientation = when (lock) {
-                                    1 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                                    2 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                                    else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                                }
-                            }
-                            st.applyPreferences()
-                            // G4-01: the media service must exist for background audio to survive
-                            // the task. startService (not startForegroundService) is deliberate:
-                            // the app is visible here, and MediaSessionService promotes itself to
-                            // the foreground when it posts its notification. Starting it as a
-                            // foreground service before the notification exists made Android kill
-                            // the process for missing its startForeground deadline.
-                            if (holder != null) {
-                                st.onReady = {
-                                    // Background audio: one engine (the holder's) plus a
-                                    // notification this app owns and controls
-                                    // (Player4NotificationService takes the foreground itself).
-                                    Player4NotificationService.show(applicationContext)
-                                }
-                            }
-                            st.openRequested()
-                            // G12-01: keep the Android 12+ PiP auto-enter flag in step with the
-                            // real play state; without a caller the flag was never set.
-                            st.onPlayStateChanged = { refreshAutoEnterPip() }
-                            refreshAutoEnterPip()
-                        }
                 }
                 state = playerState
+
+                androidx.compose.runtime.LaunchedEffect(playerState) {
+                    // G4-04: a process-owned engine reads the holder's offsets, so the sync dialogs
+                    // must write there too instead of only to this screen.
+                    if (holder != null) {
+                        val (sub, aud) = holder.currentOffsets()
+                        offsets.subtitleMs = sub
+                        offsets.audioMs = aud
+                        playerState.syncWriter = { s, a -> holder.setOffsets(s, a) }
+                        // G5-09: the dialogs read the state fields, so seed them too.
+                        playerState.restoreOffsets(sub, aud)
+                        // G5-02: the holder owns the session's effects in this mode.
+                        playerState.externalAudioFx = true
+                    }
+                    // G4-06: the sheet's orientation chips move the real window.
+                    playerState.orientationWriter = { lock ->
+                        requestedOrientation = when (lock) {
+                            1 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                            2 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                            else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                        }
+                    }
+                    playerState.applyPreferences()
+                    if (holder != null) {
+                        playerState.onReady = {
+                            // Background audio: one engine plus a notification this app owns.
+                            Player4NotificationService.show(applicationContext)
+                        }
+                    }
+                    playerState.openRequested()
+                    // G13-01: the PiP flag is refreshed for this exact instance, never through the
+                    // field that is still null on the first composition.
+                    playerState.onPlayStateChanged = { refreshAutoEnterPip(playerState) }
+                    refreshAutoEnterPip(playerState)
+                }
 
                 BackHandler { if (playerState.locked) playerState.showUnlockHint() else exitToLibrary() }
 
@@ -306,7 +302,7 @@ class Player4Activity : ComponentActivity() {
         if (newEntries.isEmpty()) return
         val st = state ?: return
         st.setQueue(newEntries, newIndex, intent.getLongExtra(EXTRA_START_MS, 0L))
-        refreshAutoEnterPip()
+        refreshAutoEnterPip(st)
     }
 
     private fun exitToLibrary() {
@@ -435,9 +431,11 @@ class Player4Activity : ComponentActivity() {
      * Keeps PiP auto-enter in step with the real playback state on Android 12+, so leaving the app
      * while paused does not open an empty PiP window.
      */
-    private fun refreshAutoEnterPip() {
+    private fun refreshAutoEnterPip(stateOverride: Player4State? = null) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val st = state ?: return
+        // G13-01: callers pass the instance they are working with; the field is still null while
+        // the first composition builds the state.
+        val st = stateOverride ?: state ?: return
         runCatching {
             setPictureInPictureParams(
                 pipParams(
