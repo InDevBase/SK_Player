@@ -10,7 +10,6 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.drawable.Icon
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
@@ -86,8 +85,8 @@ class Player4Activity : ComponentActivity() {
 
         val clipIndex = intent.getIntExtra(EXTRA_CLIP, 0).coerceIn(0, DEMO_CLIPS.lastIndex)
         val clip = DEMO_CLIPS[clipIndex]
-        val uri = intent.getStringExtra(EXTRA_URI)?.let(Uri::parse) ?: Uri.parse("asset:///${clip.asset}")
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: clip.title
+        // G8-06: EXTRA_URI/EXTRA_TITLE were parsed here and then ignored; they are listed below as
+        // reserved for a future deep-link entry point instead of pretending to be honoured.
 
         // Engine selection follows the production rule: with background audio enabled the engine
         // belongs to the process (PlaybackEngineHolder + PlaybackService, which shows the media
@@ -120,10 +119,10 @@ class Player4Activity : ComponentActivity() {
                         context = applicationContext,
                         scope = scope,
                         backend = engine,
+                        processOwned = holder != null,
                         offsets = offsets,
                     )
                         .also { st ->
-                            st.processOwned = holder != null
                             // G4-04: a process-owned engine reads the holder's offsets, so the sync
                             // dialogs must write there too instead of only to this screen.
                             if (holder != null) {

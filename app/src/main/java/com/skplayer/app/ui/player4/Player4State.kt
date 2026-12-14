@@ -115,6 +115,8 @@ class Player4State(
     private val context: Context,
     private val scope: CoroutineScope,
     private val backend: com.skplayer.app.playback.Media3Backend,
+    /** True when the engine outlives this screen (background audio). */
+    val processOwned: Boolean = false,
     /** Live sync offsets shared with the renderer (see playback.SyncOffsets). */
     private val offsets: com.skplayer.app.playback.SyncOffsets = com.skplayer.app.playback.SyncOffsets(),
 ) {
@@ -168,8 +170,6 @@ class Player4State(
      */
     private lateinit var playerListener: Player.Listener
 
-    /** True when the engine outlives this screen (background audio); set before open(). */
-    var processOwned: Boolean = false
 
     /** Persistent resume positions, history and player preferences. */
     val prefs = Player4Prefs(context)
@@ -995,8 +995,10 @@ class Player4State(
     fun detach() {
         // G7-04: the A-B loop is enforced by the ticker, and with a process-owned engine playback
         // continues after this screen is gone, so the ticker stays when a loop is armed.
-        val keepTicker = processOwned && abStartMs >= 0 && abEndMs > abStartMs
-        if (!keepTicker) ticker?.cancel()
+        // G8-03: the ticker runs in this screen's composition scope, so it cannot outlive the
+        // screen no matter what this code does. Playback continues in background-audio mode, but
+        // the A-B loop is screen-scoped and stops with it - stated instead of implied.
+        ticker?.cancel()
         sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
         if (this::playerListener.isInitialized) runCatching { exo.removeListener(playerListener) }
         // G5-02: a screen's effects must not be left to the finaliser (or fight the engine's).

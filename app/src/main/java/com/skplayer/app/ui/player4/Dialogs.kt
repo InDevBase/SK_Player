@@ -574,6 +574,12 @@ private fun SettingsScreen(state: Player4State) {
                     "Prefer software decoder", false,
                     trailing = if (state.prefs.preferSoftwareDecoder) "next video" else "off",
                 ) {
+                    if (state.processOwned) {
+                        // G8-02: the process engine's renderers are fixed at construction, and this
+                        // screen cannot rebuild it, so the row says so instead of doing nothing.
+                        state.showToast("Background audio keeps this engine - turn it off to change the decoder")
+                        return@OptionRow
+                    }
                     state.prefs.preferSoftwareDecoder = !state.prefs.preferSoftwareDecoder
                     // G4-07: Media3 picks renderers once, so the row must actually rebuild the
                     // engine instead of promising an effect only a process restart delivers.

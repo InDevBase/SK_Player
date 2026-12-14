@@ -260,8 +260,11 @@ fun PlayerScreen(
                             val bottom = if (state.videoBottomPx > 0f) state.videoBottomPx else screenHeightPx
                             // G5-06: with the chrome hidden the caption drops into the space the
                             // band freed, instead of staying parked at the stale measured edge.
+                            // G8-04: both branches used to compute the same edge, so hiding the
+                            // chrome never moved the caption. Hidden chrome keeps only the
+                            // navigation inset as reserve.
                             val top = if (state.chromeVisible && state.chromeTopPx > 0f) state.chromeTopPx
-                            else screenHeightPx - chromePx
+                            else screenHeightPx - with(density) { systemBarPaddingDp[3].dp.toPx() }
                             // the reference's subtitle box ends 21 px inside the band
                             // (569-723 with the chrome up), so the reserve is 8 dp short
                             val raisePx = if (state.subtitleRaised) with(density) { 24.dp.toPx() } else 0f
@@ -297,6 +300,8 @@ fun PlayerScreen(
         // finger instead of moving by the 60 s window the free-surface gesture uses.
         val chromeTapResolver: (androidx.compose.ui.geometry.Offset, Float, Float) -> Boolean =
             { offset, wpx, hpx ->
+                // G8-05: the seek row is the top part of the band; the layout publisher below
+                // must not disagree with this number.
                 state.seekRowTopPx = hpx - navPx - seekPx - transportPx
                 state.seekRowHeightPx = seekPx
                 state.seekBarLeftPx = seekInsetPx + clockPx
@@ -345,7 +350,7 @@ fun PlayerScreen(
                             // G5-07: publish the seek row here, at layout, not from the tap
                             // resolver - otherwise the first drag on the bar was still relative.
                             state.seekRowTopPx = coords.positionInRoot().y
-                            state.seekRowHeightPx = seekPx + transportPx
+                            state.seekRowHeightPx = seekPx
                             state.seekBarLeftPx = seekInsetPx + clockPx
                             state.seekBarRightPx = coords.size.width - seekInsetPx - clockPx
                         }

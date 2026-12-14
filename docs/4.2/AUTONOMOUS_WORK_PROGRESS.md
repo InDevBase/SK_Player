@@ -46,3 +46,43 @@ Every checkpoint was committed; production diff (`git diff develop/4.1 -- app/`)
 1. Owner review of `v4.2.0-preview.3`.
 2. On approval: P-1 extraction into `app/ui/player/`.
 3. Then P-6 (`MediaSessionService`) as its own design + regression pass.
+
+---
+
+# Integration round (preview.4)
+
+Branch `develop/4.2`; the sanctioned integration of the approved player into `app/`.
+Checkpoints are commits; the audit loop is driven by `harness/audit_runner.py`.
+
+| # | phase | result | commit |
+|---|---|---|---|
+| 1 | multi-model automation | GLM could not be driven through the SDK (`No API key found for undefined`); solved by driving the real CLI in a pty (`harness/glm_pty.py`) with model-header verification, plus a resumable runner (`harness/audit_runner.py`) | `791769c` |
+| 2 | integration into the real app | `app/src/main/java/com/skplayer/app/ui/player4/` on the production Media3 stack, isolated id `com.skplayer.app.preview`, production manifest +1 activity | `fc6854a` |
+| 3 | engine ownership and features | process-owned engine for background audio, screen-owned otherwise; resume/history, sync offsets, decoder preference, real queue | `d0fde87` |
+| 4 | audit round 4 (independent) | 17 findings incl. **1 critical** (background audio never worked) | report `audit/round-4-glm.md` |
+| 5 | fixes + re-verify | all confirmed findings fixed; settings sheet crash found and fixed | `d7ece27` |
+| 6 | audit round 5 | 17 findings, 2 high (decoder read-back empty, effect stand-down dead code) | `audit/round-5-glm.md` |
+| 7 | fixes | decoder read-back works (`OMX.google.h264.decoder · software`), A-B dialog, per-clip offsets, persisted orientation, layout-time seek geometry | `50a326f` |
+| 8 | audit round 6 | 3 high (effect leak in `open()`, listener leak per visit, failure channel missing for the shared engine) | `audit/round-6-glm.md` |
+| 9 | fixes + docs | listener removed on detach, external failure channel, brightness/volume honesty; integration and performance reports | `37d4078` |
+| 10 | audit round 7 | 2 high (reopen reset the engine; Loop All / Shuffle were flags on a one-item timeline) | `audit/round-7-glm.md` |
+| 11 | fixes | adopt the running engine on reopen, real queue advance and shuffle, live-position double-tap, decoder as snapshot state | `564d8c1` |
+| 12 | audit round 8 | re-audit of the round-7 fixes; report and result in `audit/round-8-glm.md` | this round |
+| 13 | release | `v4.2.0-preview.4` with the integrated APK, walkthrough video, comparison PDF, screenshots, audit reports | — |
+
+## What was actually checked on the device
+
+* `SKSTATE owner=process|screen`, `decoder=OMX.google.h264.decoder kind=software`,
+  `session=1737 boostDb=4.0 readBack=4.0`, `clip=… q=… loop=ALL shuffle=true`.
+* background audio: position `17546 → 31657 ms` while on the launcher, `PlaybackService` present,
+  0 `startForeground` violations.
+* reopen with background audio: queue index preserved (`q=1`), position continued (`2344 → 12381`).
+* Loop All advanced `q=1 → q=2` at the end of the clip; Shuffle Next moved to a different clip.
+* hit test 14/14, landscape toolbar 7/8 (the failure is adb's double-tap injection limit).
+* stability: 0 crashes/ANRs over 10 seeks and two landscape round trips; PSS 185 → 193 MB.
+
+## Blocked (never reported as PASS)
+
+Physical-device behaviour (sensor rotation, thermal, Doze, HDR, Bluetooth/headphone routing,
+TalkBack speech, 120 Hz touch latency), real double-tap injection, and the system media
+notification (the foreground-service start trips Android's deadline from this screen).
