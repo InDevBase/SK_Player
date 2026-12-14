@@ -201,7 +201,7 @@ fun VideoInfoDialog(state: Player4State) {
     val a = state.exo.audioFormat
     val rows = listOf(
         "Clip" to state.clip.title,
-        "Source" to state.clip.asset,
+        "Source" to state.clip.uri,
         "Duration" to Player4State.format(state.durationMs),
         "Video codec" to (v?.codecs ?: v?.sampleMimeType ?: "—"),
         "Resolution" to (if (v != null && v.width > 0) "${v.width} × ${v.height}" else "—"),

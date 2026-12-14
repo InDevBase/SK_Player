@@ -11,7 +11,7 @@ mkdir -p "$VID"
 $A shell wm size 1920x1080 >/dev/null 2>&1
 sleep 2.5
 $A shell am force-stop $PKG; sleep 0.8
-$A shell am start -n $ACT --ei clip 1 >/dev/null 2>&1
+$A shell am start -n $ACT --ei demoClip 1 --ez demo true >/dev/null 2>&1
 sleep 4.0
 $A shell rm -f /sdcard/p4_walk.mp4
 ( $A shell screenrecord --time-limit 30 --size 1280x720 --bit-rate 5500000 /sdcard/p4_walk.mp4 >/dev/null 2>&1 ) &
@@ -44,7 +44,7 @@ pcmd "unlock" 0.6
 pcmd play 0.4
 $A shell input keyevent KEYCODE_HOME >/dev/null 2>&1
 sleep 2.5
-$A shell am start -n $ACT --ei clip 1 >/dev/null 2>&1
+$A shell am start -n $ACT --ei demoClip 1 --ez demo true >/dev/null 2>&1
 sleep 2.0
 pcmd hold 0.8
 wait

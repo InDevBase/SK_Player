@@ -39,8 +39,12 @@ fun chromeTap(
     landscape: Boolean,
     onExit: () -> Unit,
 ): Boolean {
-    TapLog.d("resolve " + x + "," + y + " h=" + h + " w=" + w + " bandTop=" + (h - navPx - seek - transport))
-    val bandTop = h - navPx - seek - transport
+    // Measure, do not assume: the band's own layout publishes its top edge, and the transport
+    // row is a touch taller than the 46 dp visual constant (48 dp accessibility floor). Using
+    // the constant here made the last 2 dp of the row fall into the seek row, so a play tap
+    // seeked instead of pausing.
+    val bandTop = if (state.seekRowTopPx > 0f) state.seekRowTopPx else h - navPx - seek - transport
+    TapLog.d("resolve " + x + "," + y + " h=" + h + " w=" + w + " bandTop=" + bandTop)
 
     // ---- transport row ----
     if (y >= bandTop + seek) {

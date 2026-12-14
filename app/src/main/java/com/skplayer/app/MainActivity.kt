@@ -146,6 +146,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         externalUri = externalUri ?: extractVideoUri(intent)
+        // Preview: anything handed to the app opens in the integrated 4.2 player, which reads the
+        // real URI. The 4.1 activity keeps its own path untouched in every other build type.
+        if (isPreviewBuild) {
+            externalUri?.let { uri ->
+                externalUri = null
+                launchPlayer4(listOf(com.skplayer.app.ui.player4.MediaEntry.ofUri(this, uri, playerTitle(uri))), 0)
+            }
+        }
         permissionGranted = hasVideoPermission(this)
         // A durable restore only happens on a genuine cold start; a rotation or
         // an external VIEW intent must not overwrite what the user is doing.
@@ -265,6 +273,16 @@ class MainActivity : ComponentActivity() {
                             libraryState.SaveableStateProvider("library") {
                                 LibraryScreen(
                                     onOpen = { item, list, fromStart ->
+                                        // Preview build: the real library opens the integrated 4.2
+                                        // player with the whole folder as its queue, resuming from
+                                        // the same position the shipped player would.
+                                        if (isPreviewBuild) {
+                                            val entries = list.map {
+                                                com.skplayer.app.ui.player4.MediaEntry.of(it)
+                                            }
+                                            val index = list.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+                                            launchPlayer4(entries, index, if (fromStart) 0L else -1L)
+                                        } else {
                                         playQueue = list
                                         queueIndex = list.indexOfFirst { it.id == item.id }
                                         // The persistent queue is the single source of
@@ -287,6 +305,7 @@ class MainActivity : ComponentActivity() {
                                         sessionSubtitle = null
                                         restorePending = false
                                         persistSession()
+                                        }
                                     },
                                     onPickFile = { videoPicker.launch(arrayOf("video/*")) },
                                     onOpenNetwork = { url ->
@@ -630,7 +649,29 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        extractVideoUri(intent)?.let { externalUri = it }
+        extractVideoUri(intent)?.let { uri ->
+            if (isPreviewBuild) {
+                launchPlayer4(listOf(com.skplayer.app.ui.player4.MediaEntry.ofUri(this, uri, playerTitle(uri))), 0)
+            } else {
+                externalUri = uri
+            }
+        }
+    }
+
+    /** True in the preview build, where the integrated 4.2 player is the one that plays. */
+    private val isPreviewBuild: Boolean
+        get() = BuildConfig.BUILD_TYPE == "preview"
+
+    private fun launchPlayer4(
+        entries: List<com.skplayer.app.ui.player4.MediaEntry>,
+        index: Int,
+        startMs: Long = 0L,
+    ) {
+        runCatching {
+            startActivity(
+                com.skplayer.app.ui.player4.Player4Activity.intentFor(this, entries, index, startMs),
+            )
+        }
     }
 
     private fun openAppSettings() {

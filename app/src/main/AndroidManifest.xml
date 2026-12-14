@@ -42,6 +42,13 @@
             </intent-filter>
         </service>
 
+        <!-- 4.2 background-audio notification: takes the foreground immediately, unlike the
+             MediaSessionService path, which missed Android's startForeground deadline here. -->
+        <service
+            android:name=".ui.player4.Player4NotificationService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"

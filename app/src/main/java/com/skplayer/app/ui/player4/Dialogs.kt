@@ -159,8 +159,8 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
         "Properties" -> state.showDialog(PlayerDialog.Properties)
         "Settings" -> state.showDialog(PlayerDialog.Settings)
         "Share" -> state.shareCurrent()
-        "Delete" -> state.showDialog(PlayerDialog.SpecOnly("Delete", "Deletes the file after a confirmation that names it. Not wired: the demo media is read-only inside the APK."))
-        "Rename" -> state.showDialog(PlayerDialog.SpecOnly("Rename", "Renames the file in place. Not wired: the demo media is read-only inside the APK."))
+        "Delete" -> state.deleteCurrent()
+        "Rename" -> state.showDialog(PlayerDialog.Rename)
         else -> state.showDialog(PlayerDialog.SpecOnly(row, "Specified in PLAYBACK_ARCHITECTURE_SPEC.md."))
     }
 }
@@ -203,6 +203,7 @@ fun PlayerDialogs(state: Player4State) {
         PlayerDialog.SleepTimer -> SleepTimerDialog(state)
         PlayerDialog.Queue -> QueueDialog(state)
         PlayerDialog.AbRepeat -> AbRepeatDialog(state)
+        PlayerDialog.Rename -> RenameDialog(state)
         is PlayerDialog.SpecOnly -> SpecDialog(dialog.title, dialog.detail) { state.dismissDialog() }
     }
 }
@@ -423,8 +424,8 @@ private fun SubtitlePanelDialog(state: Player4State) {
 private fun PropertiesDialog(state: Player4State) {
     DialogShell("Properties", { state.dismissDialog() }) {
         val rows = listOf(
-            "File" to "${state.clip.title}.${if (state.clip.asset.endsWith("mkv")) "mkv" else "mp4"}",
-            "Location" to "assets:// ${state.clip.asset}",
+            "File" to state.clip.title,
+            "Location" to state.clip.uri,
             "Size" to "${state.clip.description}",
             "Duration" to Player4State.format(state.durationMs),
             "Video" to "H.264 / avc1",
@@ -457,9 +458,9 @@ private fun SleepTimerDialog(state: Player4State) {
 
 @Composable
 private fun QueueDialog(state: Player4State) {
-    DialogShell("Queue · ${DEMO_CLIPS.size} clips", { state.dismissDialog() }) {
-        DEMO_CLIPS.forEachIndexed { index, clip ->
-            OptionRow(clip.title, clip.id == state.clip.id) {
+    DialogShell("Queue · ${state.entries.size} items", { state.dismissDialog() }) {
+        state.entries.forEachIndexed { index, clip ->
+            OptionRow(clip.title, clip.key == state.clip.key) {
                 // G5-15: go through the queue API so the queue index moves with the choice.
                 state.playQueueItem(index)
                 state.dismissDialog()
@@ -476,6 +477,38 @@ private fun SpecDialog(title: String, detail: String, onClose: () -> Unit) {
             "Specified in PLAYBACK_ARCHITECTURE_SPEC.md · not wired in this prototype.",
             color = BrandCyan, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
         )
+    }
+}
+
+/** Rename: a real MediaStore rename, with the current name pre-filled. */
+@Composable
+private fun RenameDialog(state: Player4State) {
+    val textState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(state.clip.title) }
+    val text = textState.value
+    DialogShell("Rename", { state.dismissDialog() }) {
+        androidx.compose.material3.OutlinedTextField(
+            value = text,
+            onValueChange = { textState.value = it },
+            singleLine = true,
+            label = { Text("File name", color = TextSecondary) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(BrandCyan)
+                    .clickable {
+                        if (state.renameCurrent(text)) state.dismissDialog()
+                    }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Rename", color = BrandNavy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        }
     }
 }
 
@@ -572,23 +605,12 @@ private fun SettingsScreen(state: Player4State) {
                 ) { state.showDialog(PlayerDialog.SubtitleSync) }
                 OptionRow(
                     "Prefer software decoder", false,
-                    trailing = if (state.prefs.preferSoftwareDecoder) "next video" else "off",
+                    trailing = if (state.prefs.preferSoftwareDecoder) "on" else "off",
                 ) {
-                    if (state.processOwned) {
-                        // G8-02: the process engine's renderers are fixed at construction, and this
-                        // screen cannot rebuild it, so the row says so instead of doing nothing.
-                        state.showToast("Background audio keeps this engine - turn it off to change the decoder")
-                        return@OptionRow
-                    }
-                    state.prefs.preferSoftwareDecoder = !state.prefs.preferSoftwareDecoder
-                    // G4-07: Media3 picks renderers once, so the row must actually rebuild the
-                    // engine instead of promising an effect only a process restart delivers.
-                    state.showToast(
-                        if (state.prefs.preferSoftwareDecoder) "Software decoder first - reopening the player"
-                        else "Decoder order back to automatic - reopening the player",
-                    )
+                    // A real switch: the preference is read when the engine is built, so the
+                    // screen rebuilds it and resumes at the same position.
+                    state.setPreferSoftwareDecoder(!state.prefs.preferSoftwareDecoder)
                     state.refreshDialog()
-                    state.requestEngineRebuild()
                 }
                 OptionRow(
                     "A/V offset", false,

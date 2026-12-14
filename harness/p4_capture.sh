@@ -12,7 +12,7 @@ shot(){ $A exec-out screencap -p > "$OUT/$1.png"; echo "  $1"; }
 $A shell wm size 1920x1080 >/dev/null 2>&1
 sleep 2.5
 $A shell am force-stop $PKG; sleep 0.8
-$A shell am start -n $ACT --ei clip 1 >/dev/null 2>&1
+$A shell am start -n $ACT --ei demoClip 1 --ez demo true >/dev/null 2>&1
 sleep 4.5
 pcmd hold 0.6
 shot P01-landscape-chrome
@@ -66,7 +66,7 @@ pcmd play 0.5
 $A shell input keyevent KEYCODE_HOME >/dev/null 2>&1
 sleep 2.6
 shot P14-pip
-$A shell am start -n $ACT --ei clip 1 >/dev/null 2>&1
+$A shell am start -n $ACT --ei demoClip 1 --ez demo true >/dev/null 2>&1
 sleep 2.2
 shot P15-back-from-pip
 
@@ -74,7 +74,7 @@ shot P15-back-from-pip
 $A shell wm size 1080x1920 >/dev/null 2>&1
 sleep 2.5
 $A shell am force-stop $PKG; sleep 0.6
-$A shell am start -n $ACT --ei clip 0 >/dev/null 2>&1
+$A shell am start -n $ACT --ei demoClip 0 --ez demo true >/dev/null 2>&1
 sleep 3.5
 pcmd hold 0.5
 shot P16-portrait-chrome

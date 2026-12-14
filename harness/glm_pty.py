@@ -130,6 +130,13 @@ def main():
                 buf = drain(fd, buf, quiet=5.0, hard=45.0)
                 os.write(fd, b"\r")
                 buf = drain(fd, buf, quiet=6.0, hard=45.0)
+                # Do not let a silently ignored selector turn this into an audit by another model:
+                # the header must name the model we asked for.
+                header = clean(buf)
+                if model.upper() not in header.upper():
+                    print(f"MODEL-NOT-SELECTED: asked for {model}", flush=True)
+                    print(screen(header, rows=60))
+                    return 3
             type_text(fd, prompt)
             deadline = time.time() + timeout
             idle_since = None

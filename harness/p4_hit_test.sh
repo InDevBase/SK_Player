@@ -56,7 +56,7 @@ geo(){
 
 launch(){
   $A shell am force-stop $PKG; sleep 0.6
-  $A shell am start -n $ACT --ei clip "${1:-0}" >/dev/null 2>&1; sleep 3.2
+  $A shell am start -n $ACT --ei demoClip "${1:-0}" --ez demo true >/dev/null 2>&1; sleep 3.2
   cmd hold 0.5
   geo
 }
@@ -145,7 +145,7 @@ else
   no home-enters-pip "no pinned stack"
 fi
 $A exec-out screencap -p > "$OUT/pip.png" 2>/dev/null
-$A shell am start -n $ACT --ei clip 1 >/dev/null 2>&1; sleep 1.6
+$A shell am start -n $ACT --ei demoClip 1 --ez demo true >/dev/null 2>&1; sleep 1.6
 
 echo "== sound boost applied value =="
 cmd hold 0.4

@@ -90,6 +90,9 @@ class PlaybackEngineHolder private constructor(context: Context) {
         appContext,
         subtitleOffsetMs = { subtitleOffsetMs },
         audioOffsetMs = { audioOffsetMs },
+        // Read once at construction: Media3 fixes its renderers here. The player's Settings row
+        // rebuilds this holder when the preference changes, so the choice is real.
+        preferSoftwareDecoder = com.skplayer.app.ui.player4.Player4Prefs(appContext).preferSoftwareDecoder,
     )
 
     /** Queue shared by the player, the library and the service (P3 queue milestone). */

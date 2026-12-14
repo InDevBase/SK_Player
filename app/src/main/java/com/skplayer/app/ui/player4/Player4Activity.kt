@@ -69,6 +69,32 @@ class Player4Activity : ComponentActivity() {
         const val EXTRA_CLIP = "clip"
         const val EXTRA_URI = "uri"
         const val EXTRA_TITLE = "title"
+        const val EXTRA_URIS = "uris"
+        const val EXTRA_TITLES = "titles"
+        const val EXTRA_INDEX = "index"
+        const val EXTRA_START_MS = "startMs"
+
+        /** Test/debug switch: play the bundled demo set instead of the device library. */
+        const val EXTRA_DEMO = "demo"
+        const val EXTRA_DEMO_CLIP = "demoClip"
+
+        /**
+         * Builds the intent the library (or an external open) uses to start the 4.2 player.
+         *
+         * The whole queue travels with the intent so the screen opens the same list the library
+         * showed, at the same index, without re-reading MediaStore while the user waits.
+         */
+        fun intentFor(
+            context: android.content.Context,
+            entries: List<MediaEntry>,
+            index: Int,
+            startMs: Long = 0L,
+        ): Intent = Intent(context, Player4Activity::class.java).apply {
+            putExtra(EXTRA_URIS, entries.map { it.uri }.toTypedArray())
+            putExtra(EXTRA_TITLES, entries.map { it.title }.toTypedArray())
+            putExtra(EXTRA_INDEX, index)
+            putExtra(EXTRA_START_MS, startMs)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,10 +109,13 @@ class Player4Activity : ComponentActivity() {
                 androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
-        val clipIndex = intent.getIntExtra(EXTRA_CLIP, 0).coerceIn(0, DEMO_CLIPS.lastIndex)
-        val clip = DEMO_CLIPS[clipIndex]
-        // G8-06: EXTRA_URI/EXTRA_TITLE were parsed here and then ignored; they are listed below as
-        // reserved for a future deep-link entry point instead of pretending to be honoured.
+        // What to play, in priority order: the queue the caller passed, a single external URI,
+        // any external VIEW that reached the app, or the first video in the library. The preview
+        // build opens the real library; the debug bridge and the tests still work on indices.
+        val requested = requestedEntries()
+        val entries = requested.first
+        val startIndex = requested.second.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
+        val startMs = intent.getLongExtra(EXTRA_START_MS, 0L)
 
         // Engine selection follows the production rule: with background audio enabled the engine
         // belongs to the process (PlaybackEngineHolder + PlaybackService, which shows the media
@@ -121,6 +150,9 @@ class Player4Activity : ComponentActivity() {
                         backend = engine,
                         processOwned = holder != null,
                         offsets = offsets,
+                        entries = entries,
+                        startIndex = startIndex,
+                        startPositionMs = startMs,
                     )
                         .also { st ->
                             // G4-04: a process-owned engine reads the holder's offsets, so the sync
@@ -153,17 +185,13 @@ class Player4Activity : ComponentActivity() {
                             // the process for missing its startForeground deadline.
                             if (holder != null) {
                                 st.onReady = {
-                                    runCatching {
-                                        startService(
-                                            Intent(
-                                                applicationContext,
-                                                com.skplayer.app.service.PlaybackService::class.java,
-                                            ),
-                                        )
-                                    }
+                                    // Background audio: one engine (the holder's) plus a
+                                    // notification this app owns and controls
+                                    // (Player4NotificationService takes the foreground itself).
+                                    Player4NotificationService.show(applicationContext)
                                 }
                             }
-                            st.openRequested(clip)
+                            st.openRequested()
                         }
                 }
                 state = playerState
@@ -184,13 +212,40 @@ class Player4Activity : ComponentActivity() {
                     while (true) {
                         failures.get()?.let { msg ->
                             failures.set(null)
-                            playerState.showToast(msg)
+                            playerState.reportFailure(msg)
                         }
                         kotlinx.coroutines.delay(500)
                     }
                 }
 
                 // A preference that changes engine ownership rebuilds the screen once.
+                // A system delete confirmation for a file this app did not create.
+                val deleteLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
+                ) { result ->
+                    if (result.resultCode == android.app.Activity.RESULT_OK) {
+                        if (playerState.pendingRename != null) {
+                            playerState.applyPendingRename()
+                        } else {
+                            // Consent only grants access; the delete itself has to be retried.
+                            playerState.applyPendingDelete()
+                        }
+                    }
+                    playerState.clearPendingSystemAction()
+                }
+                androidx.compose.runtime.LaunchedEffect(playerState.pendingSystemAction) {
+                    playerState.pendingSystemAction?.let { sender ->
+                        // The pending rename/delete is cleared by the result callback, not here:
+                        // clearing before the system dialog returns lost the intent of the action
+                        // and made an approved rename look like a delete.
+                        runCatching {
+                            deleteLauncher.launch(
+                                androidx.activity.result.IntentSenderRequest.Builder(sender).build(),
+                            )
+                        }
+                    }
+                }
+
                 androidx.compose.runtime.LaunchedEffect(playerState.recreateForPrefs) {
                     if (playerState.recreateForPrefs) {
                         playerState.clearRecreateFlag()
@@ -232,7 +287,45 @@ class Player4Activity : ComponentActivity() {
     }
 
     private fun exitToLibrary() {
+        // The preview build's launcher is this activity, so finishing would leave the user on the
+        // home screen. Open the real library instead; the release build never reaches this class.
+        if (BuildConfig.BUILD_TYPE == "preview") {
+            startActivity(Intent(this, com.skplayer.app.MainActivity::class.java))
+        }
         finish()
+    }
+
+    /**
+     * Resolves what this screen should play.
+     *
+     * Priority: the queue the caller passed -> a single external URI -> the library scan -> the
+     * bundled demo clips (so a device with an empty library still shows a working player).
+     */
+    private fun requestedEntries(): Pair<List<MediaEntry>, Int> {
+        if (intent.getBooleanExtra(EXTRA_DEMO, false)) {
+            val demo = MediaEntry.demoEntries()
+            return demo to intent.getIntExtra(EXTRA_DEMO_CLIP, 0).coerceIn(0, demo.lastIndex)
+        }
+        val uris = intent.getStringArrayExtra(EXTRA_URIS)
+        val titles = intent.getStringArrayExtra(EXTRA_TITLES)
+        if (!uris.isNullOrEmpty()) {
+            val list = uris.mapIndexed { i, uri ->
+                MediaEntry(key = uri, title = titles?.getOrNull(i) ?: uri.substringAfterLast('/'), uri = uri)
+            }
+            return list to intent.getIntExtra(EXTRA_INDEX, 0)
+        }
+        val single = intent.getStringExtra(EXTRA_URI)?.let(android.net.Uri::parse)
+            ?: intent.data?.takeIf { intent.action == Intent.ACTION_VIEW }
+        if (single != null) {
+            val entry = MediaEntry.ofUri(this, single, intent.getStringExtra(EXTRA_TITLE))
+            return listOf(entry) to 0
+        }
+        val library = runCatching { com.skplayer.app.data.VideoRepository.loadVideos(this) }.getOrNull()
+        if (!library.isNullOrEmpty()) {
+            val list = library.map { MediaEntry.of(it) }
+            return list to intent.getIntExtra(EXTRA_CLIP, 0).coerceIn(0, list.lastIndex)
+        }
+        return MediaEntry.demoEntries() to intent.getIntExtra(EXTRA_CLIP, 0)
     }
 
     override fun onDestroy() {
@@ -247,9 +340,12 @@ class Player4Activity : ComponentActivity() {
         runCatching { backend?.externalFailure = null }
         if (holder != null) {
             holder.detach(ownerKey)
-            // With background audio on and no service left serving it, the engine must go too;
-            // otherwise it would keep decoding with nothing able to control it.
-            if (!holder.serviceActive) runCatching { holder.release() }
+            // Background audio keeps the engine and the notification alive after this screen goes
+            // away; the notification's Stop action is what releases them. Without background
+            // audio there is nothing to keep, so the engine is released here.
+            if (!Player4NotificationService.canPost(applicationContext)) {
+                runCatching { holder.release() }
+            }
         } else {
             // G6-12: state.release() already released this engine; releasing the backend wrapper
             // again was a second release on the same ExoPlayer.

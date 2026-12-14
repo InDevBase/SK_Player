@@ -28,23 +28,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** One of the three clips bundled with the prototype. */
-data class DemoClip(
-    val id: String,
-    val title: String,
-    val asset: String,
-    val subtitle: String?,
-    val description: String,
-    val posterTop: Int,
-    val posterBottom: Int,
-)
-
-val DEMO_CLIPS = listOf(
-    DemoClip("16x9", "demo_16x9", "demo42/demo_16x9.mp4", "demo42/subs/demo.srt", "854 × 480 · 45 s · H.264 + AAC + SRT", 0xFF1B3A5C.toInt(), 0xFF0A1826.toInt()),
-    DemoClip("multi", "demo_multitrack", "demo42/demo_multitrack.mkv", "demo42/subs/demo_multitrack.srt", "640 × 360 · 30 s · 2 audio tracks + embedded subtitle", 0xFF2C3E60.toInt(), 0xFF121A2E.toInt()),
-    DemoClip("4x3", "demo_4x3", "demo42/demo_4x3.mp4", null, "640 × 480 · 20 s · 4:3 source, for the aspect ratios", 0xFF3A2A4A.toInt(), 0xFF16101F.toInt()),
-)
-
 /** A row of the overflow drawer. */
 data class DrawerRow(val label: String, val action: PlayerAction)
 
@@ -82,6 +65,7 @@ sealed interface PlayerDialog {
     data class SpecOnly(val title: String, val detail: String) : PlayerDialog
     data object Queue : PlayerDialog
     data object AbRepeat : PlayerDialog
+    data object Rename : PlayerDialog
 }
 
 enum class AspectOption(val label: String) {
@@ -119,7 +103,32 @@ class Player4State(
     val processOwned: Boolean = false,
     /** Live sync offsets shared with the renderer (see playback.SyncOffsets). */
     private val offsets: com.skplayer.app.playback.SyncOffsets = com.skplayer.app.playback.SyncOffsets(),
+    /** What this screen can play: the real library queue, an external file, or the demo set. */
+    entries: List<MediaEntry> = MediaEntry.demoEntries(),
+    startIndex: Int = 0,
+    startPositionMs: Long = 0L,
 ) {
+    /**
+     * The queue this screen plays.
+     *
+     * With background audio the process engine owns the queue, so the service and the screen
+     * agree on the order; otherwise this screen owns one over its own engine. Either way the
+     * engine timeline *is* the queue, so next/previous, shuffle and repeat are the engine's own
+     * behaviour instead of a second bookkeeping layer over a one-item timeline.
+     */
+    private val queue: com.skplayer.app.playback.PlaybackQueueManager =
+        if (processOwned) {
+            com.skplayer.app.playback.PlaybackEngineHolder.get(context).queue
+        } else {
+            com.skplayer.app.playback.PlaybackQueueManager(context, backend.exoPlayer)
+        }
+
+    /** Everything this screen can play, in queue order. */
+    var entries: List<MediaEntry> = entries
+        private set
+
+    /** Where the first item starts (an external open at 0, a library tap at its history). */
+    private val initialStartMs = startPositionMs
     /** Top edge of the bottom chrome band in root coordinates, measured at layout. */
     var chromeTopPx by mutableFloatStateOf(0f)
 
@@ -236,46 +245,244 @@ class Player4State(
         private set
 
     fun nextClip() {
-        if (DEMO_CLIPS.isEmpty()) return
-        // G7-02: the timeline holds one item, so Media3's own shuffle/repeat had nothing to
-        // order. The queue arithmetic lives here and honours the user's shuffle choice.
-        val next = if (shuffle && DEMO_CLIPS.size > 1) {
-            var candidate = queueIndex
-            while (candidate == queueIndex) candidate = (0 until DEMO_CLIPS.size).random()
-            candidate
-        } else {
-            (queueIndex + 1) % DEMO_CLIPS.size
-        }
-        queueIndex = next
-        open(DEMO_CLIPS[queueIndex])
+        // The engine timeline is the real queue now, so Media3's own shuffle/repeat/next apply.
+        if (exo.mediaItemCount == 0) return
+        queue.next()
+        syncQueueState()
     }
 
     fun previousClip() {
-        if (DEMO_CLIPS.isEmpty()) return
-        queueIndex = (queueIndex - 1 + DEMO_CLIPS.size) % DEMO_CLIPS.size
-        open(DEMO_CLIPS[queueIndex])
+        if (exo.mediaItemCount == 0) return
+        queue.previous()
+        syncQueueState()
     }
 
-    /** Real share sheet for the current clip reference. */
+    /** Mirrors the engine's current item back into this screen's state. */
+    private fun syncQueueState() {
+        val index = runCatching { exo.currentMediaItemIndex }.getOrDefault(0)
+        val uri = runCatching { exo.currentMediaItem?.mediaId }.getOrNull()
+        val entry = entries.firstOrNull { it.key == uri } ?: entries.getOrNull(index)
+        if (entry != null) {
+            clip = entry
+            queueIndex = index
+        }
+        durationMs = runCatching { exo.duration }.getOrDefault(0L).coerceAtLeast(0L)
+        positionMs = runCatching { exo.currentPosition }.getOrDefault(0L)
+        isPlaying = runCatching { exo.isPlaying }.getOrDefault(false)
+        refreshTracks()
+        refreshDecoder()
+    }
+
+    /** Real share sheet for the current item (the media itself when it is a shareable URI). */
+    /** Renames the current file through MediaStore; false when the provider refused. */
+    fun renameCurrent(newTitle: String): Boolean {
+        val trimmed = newTitle.trim()
+        if (trimmed.isEmpty()) {
+            showToast("Name cannot be empty")
+            return false
+        }
+        val uri = android.net.Uri.parse(clip.uri)
+        if (uri.scheme == "asset") {
+            showToast("Bundled demo clip cannot be renamed")
+            return false
+        }
+        return runCatching {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, trimmed)
+            }
+            val rows = context.contentResolver.update(uri, values, null, null)
+            if (rows > 0) {
+                val renamed = clip.copy(title = trimmed)
+                clip = renamed
+                entries = entries.map { if (it.key == renamed.key) renamed else it }
+                showToast("Renamed to $trimmed")
+                true
+            } else {
+                // MediaStore silently ignores writes from a non-owner; ask the user for the
+                // system write consent instead of pretending the rename happened.
+                val sender = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    runCatching {
+                        android.provider.MediaStore.createWriteRequest(
+                            context.contentResolver, listOf(uri),
+                        ).intentSender
+                    }.getOrNull()
+                } else {
+                    null
+                }
+                if (sender != null) {
+                    pendingRename = trimmed
+                    pendingSystemAction = sender
+                } else {
+                    showToast("This file could not be renamed")
+                }
+                false
+            }
+        }.getOrElse { error ->
+            // Android 11+ raises RecoverableSecurityException for files the app does not own. Ask
+            // the system for the write consent, then finish the rename when it is granted.
+            val sender = (error as? android.app.RecoverableSecurityException)
+                ?.userAction?.actionIntent?.intentSender
+            if (sender != null) {
+                pendingRename = trimmed
+                pendingSystemAction = sender
+            } else {
+                showToast("The system did not allow renaming this file")
+            }
+            false
+        }
+    }
+
+    /** A pending system delete/write confirmation, launched by the activity. */
+    var pendingSystemAction by mutableStateOf<android.content.IntentSender?>(null)
+        private set
+
+    /** Name waiting for the system write consent, when Android asks for it. */
+    var pendingRename by mutableStateOf<String?>(null)
+        private set
+
+    fun clearPendingSystemAction() {
+        pendingSystemAction = null
+        pendingRename = null
+    }
+
+    /** Re-applies a rename after the user granted the system write consent. */
+    fun applyPendingRename() {
+        val name = pendingRename ?: return
+        pendingRename = null
+        runCatching {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+            }
+            val rows = context.contentResolver.update(android.net.Uri.parse(clip.uri), values, null, null)
+            lastError = if (rows > 0) {
+                val renamed = clip.copy(title = name)
+                clip = renamed
+                entries = entries.map { if (it.key == renamed.key) renamed else it }
+                showToast("Renamed to $name")
+                null
+            } else {
+                showToast("The system did not allow renaming this file")
+                "rename refused (0 rows)"
+            }
+        }.onFailure {
+            lastError = "rename failed: " + it::class.java.simpleName
+            showToast("The system did not allow renaming this file")
+        }
+    }
+
+    /**
+     * Deletes the current file.
+     *
+     * Android 10+ hands back a confirmation `IntentSender` for files the app did not create; the
+     * activity launches it, so this is a real user-confirmed system delete rather than an app-level
+     * hide.
+     */
+    fun deleteCurrent() {
+        val uri = android.net.Uri.parse(clip.uri)
+        if (uri.scheme == "asset") {
+            showToast("Bundled demo clip cannot be deleted")
+            return
+        }
+        runCatching {
+            val rows = context.contentResolver.delete(uri, null, null)
+            if (rows > 0) {
+                showToast("Deleted ${clip.title}")
+                afterDelete()
+            } else {
+                showToast("This file could not be deleted")
+            }
+        }.onFailure { error ->
+            val sender = (error as? android.app.RecoverableSecurityException)
+                ?.userAction?.actionIntent?.intentSender
+                ?: if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    runCatching {
+                        android.provider.MediaStore.createDeleteRequest(
+                            context.contentResolver, listOf(uri),
+                        ).intentSender
+                    }.getOrNull()
+                } else {
+                    null
+                }
+            if (sender != null) {
+                pendingSystemAction = sender
+            } else {
+                showToast("The system did not allow deleting this file")
+            }
+        }
+    }
+
+    /** Re-runs the delete after the user granted the system consent. */
+    fun applyPendingDelete() {
+        runCatching {
+            if (context.contentResolver.delete(android.net.Uri.parse(clip.uri), null, null) > 0) {
+                showToast("Deleted ${clip.title}")
+                afterDelete()
+            } else {
+                lastError = "delete refused (0 rows)"
+                showToast("This file could not be deleted")
+            }
+        }.onFailure {
+            lastError = "delete failed: " + it::class.java.simpleName
+            showToast("The system did not allow deleting this file")
+        }
+    }
+
+    /** After a confirmed delete: drop the item from the queue and move on. */
+    fun afterDelete() {
+        val index = entries.indexOfFirst { it.key == clip.key }
+        val remaining = entries.filterNot { it.key == clip.key }
+        com.skplayer.app.data.VideoRepository.invalidate()
+        if (remaining.isEmpty()) {
+            entries = emptyList()
+            return
+        }
+        entries = remaining
+        setQueue(remaining, index.coerceIn(0, remaining.lastIndex), 0L)
+    }
+
     fun shareCurrent() {
+        val uri = android.net.Uri.parse(clip.uri)
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            type = "text/plain"
+            if (uri.scheme != "asset") {
+                type = "video/*"
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } else {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_TEXT, "SK Player 4.2 · ${clip.title} (${clip.description})")
+            }
             putExtra(android.content.Intent.EXTRA_SUBJECT, clip.title)
-            putExtra(
-                android.content.Intent.EXTRA_TEXT,
-                "SK Player 4.2 prototype · ${clip.title} (${clip.description})",
-            )
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching {
-            context.startActivity(android.content.Intent.createChooser(send, "Share clip").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { showToast("No app can share this clip") }
+            context.startActivity(
+                android.content.Intent.createChooser(send, "Share ${clip.title}")
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure { showToast("No app can share this file") }
     }
 
     fun playQueueItem(index: Int) {
-        if (index !in DEMO_CLIPS.indices) return
+        if (index !in entries.indices) return
         queueIndex = index
-        open(DEMO_CLIPS[index])
+        queue.playAt(index)
+        clip = entries[index]
+        prefs.markWatched(entries[index].key)
+    }
+
+    /** Replaces the queue (a different library folder or an external open). */
+    fun setQueue(newEntries: List<MediaEntry>, index: Int, startMs: Long = 0L) {
+        entries = newEntries
+        val safeIndex = index.coerceIn(0, (newEntries.size - 1).coerceAtLeast(0))
+        val items = newEntries.map {
+            com.skplayer.app.playback.QueueItem(uri = it.uri, title = it.title, subtitleUri = it.subtitleUri)
+        }
+        queue.setAll(items, safeIndex, startMs)
+        queueIndex = safeIndex
+        newEntries.getOrNull(safeIndex)?.let { clip = it }
+        exo.prepare()
+        exo.playWhenReady = true
+        syncQueueState()
     }
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -284,7 +491,8 @@ class Player4State(
     var inPlayer by mutableStateOf(false)
 
     // ---- media ----
-    var clip by mutableStateOf(DEMO_CLIPS[0]); private set
+    var clip by mutableStateOf(entries.getOrElse(startIndex) { MediaEntry.demoEntries().first() })
+        private set
     var isPlaying by mutableStateOf(true); private set
     var positionMs by mutableLongStateOf(0L); private set
     var durationMs by mutableLongStateOf(0L); private set
@@ -492,16 +700,24 @@ class Player4State(
                 if (state == Player.STATE_ENDED) {
                     isPlaying = false
                     showChrome(keep = true)
-                    // G7-02: Loop All advances to the next clip in the queue, which a one-item
-                    // Media3 timeline could never do on its own.
-                    if (loopMode == LoopMode.ALL && DEMO_CLIPS.size > 1) {
-                        nextClip()
-                    } else {
-                        showToast("End of ${clip.title}")
-                    }
+                    // The engine timeline is the real queue, so REPEAT_MODE_ALL advances by
+                    // itself; only the OFF case needs the end message.
+                    if (loopMode != LoopMode.ALL) showToast("End of ${clip.title}")
                 }
             }
             override fun onTracksChanged(tracks: Tracks) { refreshTracks(); refreshDecoder() }
+
+            /**
+             * The decoder read-back keys on the item's media id, so the backend has to be told
+             * which id each transition belongs to. Without this the queue path (real media) would
+             * report `decoder=none` while the single-item path worked.
+             */
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                mediaItem?.mediaId?.takeIf { it.isNotEmpty() }?.let {
+                    (backend as? com.skplayer.app.playback.Media3Backend)?.noteMediaId(it)
+                }
+                syncQueueState()
+            }
             override fun onAudioSessionIdChanged(sessionId: Int) {
                 audioSessionId = sessionId
                 if (externalAudioFx) audioFx.markExternal() else audioFx.attach(sessionId)
@@ -523,7 +739,7 @@ class Player4State(
                 // hidden (that is when a viewer watches for minutes).
                 if (p - lastSavedMs > 2_000L || lastSavedMs - p > 2_000L) {
                     lastSavedMs = p
-                    prefs.savePosition(clip.asset, p, durationMs)
+                    prefs.savePosition(clip.key, p, durationMs)
                 }
                 val visible = chromeVisible || seekPreviewMs >= 0 || holdSpeed || doubleTapFlash != null
                 if (!visible) continue
@@ -544,22 +760,29 @@ class Player4State(
      * the user chose before leaving; reopening the screen must re-attach to it instead of
      * resetting the media and overriding a pause the user set from the notification (G7-01).
      */
-    fun openRequested(clip: DemoClip) {
+    fun openRequested() {
         if (processOwned) {
             val playing = exo.currentMediaItem?.mediaId
-                ?.let { id -> DEMO_CLIPS.firstOrNull { it.asset == id } }
+                ?.let { id -> entries.firstOrNull { it.key == id || it.uri == id } }
             if (playing != null) {
                 adopt(playing)
                 return
             }
         }
-        open(clip)
+        if (entries.isEmpty()) return
+        val index = queueIndex.coerceIn(0, entries.lastIndex)
+        setQueue(entries, index, initialStartMs)
+        if (initialStartMs <= 0L) {
+            // Resume where this item was left, the same rule the shipped player uses.
+            val resume = prefs.resumeAt(entries[index].key)
+            if (resume > 0L) exo.seekTo(resume)
+        }
     }
 
     /** Re-attaches this screen to what the engine is already playing, without touching it. */
-    private fun adopt(playing: DemoClip) {
+    private fun adopt(playing: MediaEntry) {
         this.clip = playing
-        DEMO_CLIPS.indexOfFirst { it.asset == playing.asset }
+        entries.indexOfFirst { it.key == playing.key }
             .takeIf { it >= 0 }?.let { queueIndex = it }
         durationMs = exo.duration.coerceAtLeast(0L)
         positionMs = exo.currentPosition
@@ -567,48 +790,28 @@ class Player4State(
         runCatching { exo.audioSessionId }.getOrDefault(0).takeIf { it != 0 }
             ?.let { audioSessionId = it }
         refreshTracks()
+        refreshDecoder()
     }
 
-    fun open(clip: DemoClip, startMs: Long = 0L) {
-        // Write the outgoing position first, so history is never lost on Next/Previous.
-        if (durationMs > 0) prefs.savePosition(this.clip.asset, positionMs, durationMs)
-        this.clip = clip
-        val subs = clip.subtitle?.let {
-            MediaItem.SubtitleConfiguration.Builder(Uri.parse("asset:///$it"))
-                .setMimeType(MimeTypes.APPLICATION_SUBRIP)
-                .setLanguage("en")
-                .setLabel("English (SRT)")
-                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                .build()
+    /** Opens one queue item (debug bridge, queue dialog, next/previous from the session). */
+    fun open(entry: MediaEntry, startMs: Long = 0L) {
+        val index = entries.indexOfFirst { it.key == entry.key }.takeIf { it >= 0 }
+            ?: entries.indexOfFirst { it.uri == entry.uri }
+        if (index < 0) {
+            entries = entries + entry
+            setQueue(entries, entries.lastIndex, startMs)
+            return
         }
-        val item = MediaItem.Builder()
-            .setUri("asset:///${clip.asset}")
-            // G5-01/G5-04: the media id identifies the item for the decoder read-back and for the
-            // per-clip sync offsets; without it every clip shared one key.
-            .setMediaId(clip.asset)
-            .setMediaMetadata(
-                androidx.media3.common.MediaMetadata.Builder()
-                    .setTitle(clip.title)
-                    .build()
-            )
-            .apply { subs?.let { setSubtitleConfigurations(listOf(it)) } }
-            .build()
-        val resume = if (startMs > 0L) startMs else prefs.resumeAt(clip.asset)
-        (backend as? com.skplayer.app.playback.Media3Backend)?.noteMediaId(clip.asset)
-        exo.setMediaItem(item, resume)
-        exo.prepare()
-        prefs.markWatched(clip.asset)
+        val resume = if (startMs > 0L) startMs else prefs.resumeAt(entry.key)
+        queue.playAt(index, resume)
+        queueIndex = index
+        clip = entry
+        prefs.markWatched(entry.key)
         exo.playWhenReady = true
-        // attach the audio effects to the session of this item (a new item gets a new one)
-        runCatching { exo.audioSessionId }.getOrDefault(0).takeIf { it != 0 }?.let {
-            audioSessionId = it
-            // G6-01: the listener callbacks guard this; open() did not, so Next/re-entry created
-            // a second Equalizer on the process engine's session.
-            if (externalAudioFx) audioFx.markExternal() else audioFx.attach(it)
-        }
         zoomScale = 1f; panX = 0f; panY = 0f
         abStartMs = -1; abEndMs = -1
         showChrome()
+        syncQueueState()
     }
 
     /** Explicit play/pause for the PiP action and the media notification. */
@@ -622,6 +825,19 @@ class Player4State(
 
 
     fun showUnlockHint() = showToast("Unlock first")
+
+    /** Last playback failure, kept for the debug report and for tests (null when healthy). */
+    var lastError by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * Surfaces a playback failure: the user gets the classified sentence, and the state keeps it
+     * so a harness can assert the failure was reported instead of a silent black screen.
+     */
+    fun reportFailure(message: String) {
+        lastError = message
+        showToast(message)
+    }
 
     /** Called once per prepared item; the activity uses it to promote the media service. */
     var onReady: (() -> Unit)? = null
@@ -640,6 +856,26 @@ class Player4State(
     /** Asks the screen to rebuild the engine once, after the user has been told why. */
     fun requestEngineRebuild() {
         recreateForPrefs = true
+    }
+
+    /**
+     * Applies the hardware/software decoder preference.
+     *
+     * Media3 reads its `MediaCodecSelector` once, when the player is built, so a real switch has to
+     * rebuild the engine. The current position is saved first, so the rebuild resumes where the user
+     * was instead of silently jumping to the start.
+     */
+    fun setPreferSoftwareDecoder(enabled: Boolean) {
+        if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
+        prefs.preferSoftwareDecoder = enabled
+        if (processOwned) {
+            // The process engine's renderers are fixed too; drop it so the next build reads the
+            // preference. Background audio has to be re-armed from Settings afterwards.
+            Player4NotificationService.hide(context)
+            runCatching { com.skplayer.app.playback.PlaybackEngineHolder.get(context).release() }
+        }
+        showToast(if (enabled) "Software decoders first - reopening" else "Decoder order automatic - reopening")
+        requestEngineRebuild()
     }
 
     fun backgroundAudioEnabled(): Boolean =
@@ -1018,12 +1254,12 @@ class Player4State(
         if (this::playerListener.isInitialized) runCatching { exo.removeListener(playerListener) }
         // G5-02: a screen's effects must not be left to the finaliser (or fight the engine's).
         audioFx.release()
-        if (durationMs > 0) prefs.savePosition(clip.asset, livePosition(), durationMs)
+        if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
     }
 
     fun release() {
         ticker?.cancel(); sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
-        if (durationMs > 0) prefs.savePosition(clip.asset, livePosition(), durationMs)
+        if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         // G4-14: a screen's loudness/equalizer effects must not outlive the screen that owns them.
         audioFx.release()
         exo.release()

@@ -42,7 +42,11 @@ fun registerDebugBridge(context: Context, onCommand: (String) -> Boolean): Broad
 fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
     val (verb, arg) = if (cmd.contains(':')) cmd.substringBefore(':') to cmd.substringAfter(':') else cmd to ""
     when (verb) {
-        "open" -> open(DEMO_CLIPS[(arg.toIntOrNull() ?: 0).coerceIn(0, DEMO_CLIPS.lastIndex)])
+        "open" -> {
+            val idx = (arg.toIntOrNull() ?: 0)
+            if (idx in entries.indices) playQueueItem(idx)
+        }
+        "queue" -> setQueue(entries, (arg.toIntOrNull() ?: 0).coerceIn(0, entries.lastIndex.coerceAtLeast(0)))
         "hold" -> { holdChrome = true; showChrome() }
         "release" -> { holdChrome = false; showChrome() }
         "chrome" -> showChrome()
@@ -64,6 +68,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             "properties" -> showDialog(PlayerDialog.Properties)
             "settings" -> showDialog(PlayerDialog.Settings)
             "abrepeat" -> showDialog(PlayerDialog.AbRepeat)
+            "rename" -> showDialog(PlayerDialog.Rename)
             "sleeptimer" -> showDialog(PlayerDialog.SleepTimer)
             "queue" -> showDialog(PlayerDialog.Queue)
             "zoom" -> showDialog(PlayerDialog.VideoZoom)
@@ -104,6 +109,9 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "ab" -> { if (abStartMs < 0) setAbStart() else if (abEndMs < 0) setAbEnd() else clearAb() }
         "sleep" -> setSleepTimer(arg.toIntOrNull() ?: 0)
         "bg" -> setBackgroundAudio(arg.equals("on", true))
+        "rename" -> renameCurrent(arg)
+        "delete" -> deleteCurrent()
+
         "suboffset" -> nudgeSubtitleOffset(arg.toLongOrNull() ?: 0L)
         "avoffset" -> nudgeAudioOffset(arg.toLongOrNull() ?: 0L)
         "pip" -> pip?.invoke()
@@ -116,7 +124,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
                 "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +
                 "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
                 "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
-                "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.asset} q=${queueIndex} loop=${loopMode.name} shuffle=$shuffle",
+                "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.key} q=${queueIndex}/${entries.size} err=${lastError ?: "-"} loop=${loopMode.name} shuffle=$shuffle",
         )
         else -> return false
     }

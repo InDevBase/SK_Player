@@ -16,7 +16,7 @@ ACT=$PKG/com.skplayer.app.ui.player4.Player4Activity
 $A shell wm size 1920x1080 >/dev/null 2>&1
 sleep 2.5
 $A shell am force-stop $PKG; sleep 0.8
-$A shell am start -n $ACT --ei clip 1 >/dev/null 2>&1
+$A shell am start -n $ACT --ei demoClip 1 --ez demo true >/dev/null 2>&1
 sleep 4.5
 pcmd hold 0.6
 preport
@@ -54,7 +54,9 @@ pcmd hold 0.3
 preport
 before=$(pfield playing)
 for attempt in 1 2 3; do
-  tap_node "Play" 0.9; preport
+  # The transport button is labelled by the action it offers, so its name flips with the state.
+  tap_node "Pause" 0.9 || tap_node "Play" 0.9
+  preport
   now=$(pfield playing)
   [ "$now" != "$before" ] && break
 done

@@ -3,14 +3,30 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <application>
+        <!-- The preview build starts on the real library, like the shipped app. -->
         <activity
-            android:name=".ui.player4.Player4Activity"
+            android:name=".MainActivity"
             android:exported="true"
             tools:replace="android:exported">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:mimeType="video/*" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+            </intent-filter>
         </activity>
+
+        <!-- Exported only in the preview build so the test harness (and deep links) can open the
+             player directly; the shipped app keeps it private. -->
+        <activity
+            android:name=".ui.player4.Player4Activity"
+            android:exported="true"
+            tools:replace="android:exported" />
     </application>
 </manifest>

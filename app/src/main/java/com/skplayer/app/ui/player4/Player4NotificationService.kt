@@ -1,0 +1,165 @@
+package com.skplayer.app.ui.player4
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+
+/**
+ * The media notification for background audio in the 4.2 player.
+ *
+ * Why this exists instead of Media3's own notification: the shipped `PlaybackService` is a
+ * `MediaSessionService`, and starting it as a foreground service from the player screen tripped
+ * Android's `startForeground` deadline (the process was killed before the session posted its
+ * notification). This service takes the foreground immediately in `onStartCommand`, with a
+ * notification it builds itself, and drives the same process-owned engine through
+ * [com.skplayer.app.playback.PlaybackEngineHolder].
+ */
+class Player4NotificationService : Service() {
+
+    private val holder by lazy { com.skplayer.app.playback.PlaybackEngineHolder.get(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        createChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Take the foreground on the very first call, before any player work, so the platform
+        // deadline can never be missed.
+        val playing = runCatching { holder.isPlaying() }.getOrDefault(false)
+        startForeground(NOTIFICATION_ID, buildNotification(title(), playing))
+
+        when (intent?.action) {
+            ACTION_PLAY_PAUSE -> {
+                val playingNow = runCatching { holder.backend.exoPlayer.isPlaying }.getOrDefault(false)
+                if (playingNow) holder.backend.exoPlayer.pause() else holder.backend.exoPlayer.play()
+                refresh()
+            }
+
+            ACTION_NEXT -> {
+                runCatching { holder.queue.next() }
+                refresh()
+            }
+
+            ACTION_PREVIOUS -> {
+                runCatching { holder.queue.previous() }
+                refresh()
+            }
+
+            ACTION_STOP -> {
+                runCatching { holder.backend.exoPlayer.pause() }
+                stopSelf()
+                // Nothing else can control the engine once the notification is gone, so it is
+                // released here rather than left decoding with no owner.
+                runCatching { holder.release() }
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun title(): String {
+        val id = runCatching { holder.backend.exoPlayer.currentMediaItem?.mediaMetadata?.title }.getOrNull()
+        return id?.toString()?.takeIf { it.isNotBlank() } ?: "SK Player"
+    }
+
+    /** Re-renders the notification after an action (the next ticker update also does this). */
+    private fun refresh() {
+        val playing = runCatching { holder.backend.exoPlayer.isPlaying }.getOrDefault(false)
+        runCatching {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .notify(NOTIFICATION_ID, buildNotification(title(), playing))
+        }
+    }
+
+    private fun buildNotification(title: String, playing: Boolean): Notification {
+        val open = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, Player4Activity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        fun action(action: String, requestCode: Int): PendingIntent = PendingIntent.getService(
+            this,
+            requestCode,
+            Intent(this, Player4NotificationService::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle(title)
+            .setContentText(if (playing) "Playing in the background" else "Paused")
+            .setContentIntent(open)
+            .setOngoing(playing)
+            .setSilent(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .addAction(
+                android.R.drawable.ic_media_previous, "Previous", action(ACTION_PREVIOUS, 1),
+            )
+            .addAction(
+                if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                if (playing) "Pause" else "Play",
+                action(ACTION_PLAY_PAUSE, 2),
+            )
+            .addAction(android.R.drawable.ic_media_next, "Next", action(ACTION_NEXT, 3))
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", action(ACTION_STOP, 4))
+        return builder.build()
+    }
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Playback", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Playback controls while the player is in the background"
+                setShowBadge(false)
+            },
+        )
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "sk_player_playback"
+        private const val NOTIFICATION_ID = 4201
+        private const val ACTION_PLAY_PAUSE = "com.skplayer.app.preview.NOTIF_PLAY_PAUSE"
+        private const val ACTION_NEXT = "com.skplayer.app.preview.NOTIF_NEXT"
+        private const val ACTION_PREVIOUS = "com.skplayer.app.preview.NOTIF_PREVIOUS"
+        private const val ACTION_STOP = "com.skplayer.app.preview.NOTIF_STOP"
+
+        /** Starts (or refreshes) the foreground notification. Safe to call repeatedly. */
+        fun show(context: Context) {
+            if (!canPost(context)) return
+            runCatching {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, Player4NotificationService::class.java),
+                )
+            }
+        }
+
+        fun hide(context: Context) {
+            runCatching { context.stopService(Intent(context, Player4NotificationService::class.java)) }
+        }
+
+        /** True when the app may post the notification (Android 13+ needs the user's grant). */
+        fun canPost(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < 33) return true
+            return ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+    }
+}
