@@ -108,3 +108,73 @@ This document is therefore a *local reviewer's* output. It is not presented as G
 - No confirmed **critical** or **high** finding remains open (G-01, G-02 fixed and verified).
 - Two accepted MEDIUM/LOW gaps (G-08, G-09) are documented, scheduled and visible to the owner.
 - Hardware-only items remain BLOCKED, not PASS.
+
+---
+
+# Independent audit — integrated rounds 4, 5, 6 (preview.4)
+
+## How the reviewer is driven now
+
+The CLI (`free-pi-cli` 0.6.30) is an interactive TUI with no headless flag, and the SDK route
+could not authenticate the provider. The runner therefore drives the **real CLI in a pty**
+(`harness/glm_pty.py`): it opens `/model`, filters to a model, verifies the header really names
+that model before asking anything, types the audit prompt, and captures the screen.
+`harness/audit_runner.py` wraps it with scope hashing, bounded retries with back-off, a hard
+timeout, resume support and a fixed finding schema.
+
+**Honest model attribution.** The selector was verified to pick `GLM 5.3 Flash` before each run,
+but the reports themselves name different models in their own header, and those headers are what
+this document quotes:
+
+| round | header in the report | findings | report |
+|---|---|---|---|
+| 4 | `GLM (glm-4.7)` | 1 critical, 2 high, 7 medium, 7 low | `docs/4.2/audit/round-4-glm.md` |
+| 5 | `Particle-1 (Particle AI)` | 0 critical, 2 high, 7 medium, 8 low | `docs/4.2/audit/round-5-glm.md` |
+| 6 | `GLM` | 0 critical, 3 high, 3 medium, 8 low | `docs/4.2/audit/round-6-glm.md` |
+
+Rounds 2 and 3 failed with no report (`docs/4.2/audit/runner.log`): the free capacity was
+exhausted mid-session and the CLI exited without writing anything. Those failures are recorded as
+failures; nothing was invented for them.
+
+## What the three rounds actually found
+
+Round 4 was the important one: it found that **background audio had never worked** in the
+integrated screen (the service was never started, `ON_STOP` paused a process-owned engine, and the
+next `onDestroy` released it). It also found the pinch gesture restarting itself, the subtitle
+style not reaching a live caption, the sync dialogs writing to the wrong owner, the toolbar title
+strip opening Playlist, four dead settings, a dead seek-bar drag path, a second equalizer on the
+engine's session, and eleven smaller items.
+
+Round 5 found the decoder read-out was permanently empty (the media id never matched, so every
+decoder callback was dropped), that the round-4 audio-effect stand-down was dead code, that A-B
+Repeat had no way to set A or B, that offsets were keyed by an empty media id, that the
+orientation choice was never persisted, that the caption stayed parked where the hidden chrome
+used to be, that the seek-row geometry was only published after a tap, and that the Properties
+sheet asserted a hardware decoder it had never read.
+
+Round 6 found three real regressions of the same family: `open()` still created audio effects on a
+process-owned session, the screen's player listener was never removed (one per visit), and the
+failure channel only existed for a backend the screen built itself.
+
+Every confirmed finding, its fix and the check that was run afterwards is in
+`docs/4.2/AUDIT_FIX_HISTORY.md`.
+
+## What the reviewer could not check
+
+Each report says it in its own words: **no device or emulator was available to the reviewer**, so
+every finding is a static conclusion from the sources. Runtime-only claims (pinch continuity,
+audible boost, notification presence, TalkBack speech) were therefore verified here by the
+harness or reported as BLOCKED — never copied from the audit as if they had passed.
+
+## Loop status at the time of this release
+
+| round | critical | high | medium | low | status |
+|---|---|---|---|---|---|
+| 4 | 1 | 2 | 7 | 7 | all confirmed findings fixed |
+| 5 | 0 | 2 | 7 | 8 | all high/medium fixed; lows fixed or documented |
+| 6 | 0 | 3 | 3 | 8 | all high/medium fixed; lows fixed or documented |
+| 7 | — | — | — | — | running at release time; its report is added when it lands |
+
+The loop stops only when a round reports no confirmed critical or high finding. Round 7 is the
+first re-audit of the round-6 fixes; if it finds new high findings, they are fixed and another
+round follows, exactly as before.

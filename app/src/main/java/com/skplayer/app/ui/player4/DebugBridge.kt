@@ -116,7 +116,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
                 "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +
                 "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
                 "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
-                "tracks=${tracksSummary()} owner=${engineOwner()}",
+                "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.asset} q=${queueIndex} loop=${loopMode.name} shuffle=$shuffle",
         )
         else -> return false
     }

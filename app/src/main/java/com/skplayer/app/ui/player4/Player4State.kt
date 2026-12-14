@@ -137,11 +137,21 @@ class Player4State(
      * Read from the production engine's own decoder probe (`Media3Backend.activeDecoder()`), not
      * from a second selector, so the chrome can never claim a decoder the engine is not using.
      */
-    val decoderName: String?
-        get() = backend.activeDecoder().codecName
+    // G7-05: plain getters over a StateFlow never recomposed the dialogs; these are snapshot
+    // state, refreshed when the engine reports a decoder.
+    var decoderName by mutableStateOf<String?>(null)
+        private set
 
-    val decoderKind: DecoderInfo.Kind
-        get() = DecoderInfo.classify(backend.activeDecoder().codecName)
+    var decoderKind by mutableStateOf(DecoderInfo.Kind.UNKNOWN)
+        private set
+
+    private fun refreshDecoder() {
+        val name = backend.activeDecoder().codecName
+        if (name != decoderName) {
+            decoderName = name
+            decoderKind = DecoderInfo.classify(name)
+        }
+    }
 
     /**
      * The production engine for this screen.
@@ -227,7 +237,16 @@ class Player4State(
 
     fun nextClip() {
         if (DEMO_CLIPS.isEmpty()) return
-        queueIndex = (queueIndex + 1) % DEMO_CLIPS.size
+        // G7-02: the timeline holds one item, so Media3's own shuffle/repeat had nothing to
+        // order. The queue arithmetic lives here and honours the user's shuffle choice.
+        val next = if (shuffle && DEMO_CLIPS.size > 1) {
+            var candidate = queueIndex
+            while (candidate == queueIndex) candidate = (0 until DEMO_CLIPS.size).random()
+            candidate
+        } else {
+            (queueIndex + 1) % DEMO_CLIPS.size
+        }
+        queueIndex = next
         open(DEMO_CLIPS[queueIndex])
     }
 
@@ -449,6 +468,7 @@ class Player4State(
                     onReady?.invoke()
                     durationMs = exo.duration.coerceAtLeast(0L)
                     refreshTracks()
+                    refreshDecoder()
                     // The renderer may have created its audio session before this listener
                     // existed, so take it from the player as soon as it is ready.
                     val sid = runCatching { exo.audioSessionId }.getOrDefault(0)
@@ -463,10 +483,16 @@ class Player4State(
                 if (state == Player.STATE_ENDED) {
                     isPlaying = false
                     showChrome(keep = true)
-                    showToast("End of ${clip.title}")
+                    // G7-02: Loop All advances to the next clip in the queue, which a one-item
+                    // Media3 timeline could never do on its own.
+                    if (loopMode == LoopMode.ALL && DEMO_CLIPS.size > 1) {
+                        nextClip()
+                    } else {
+                        showToast("End of ${clip.title}")
+                    }
                 }
             }
-            override fun onTracksChanged(tracks: Tracks) { refreshTracks() }
+            override fun onTracksChanged(tracks: Tracks) { refreshTracks(); refreshDecoder() }
             override fun onAudioSessionIdChanged(sessionId: Int) {
                 audioSessionId = sessionId
                 if (externalAudioFx) audioFx.markExternal() else audioFx.attach(sessionId)
@@ -481,6 +507,7 @@ class Player4State(
                 // these as needless frames). Gestures refresh the position when they start.
                 // A-B repeat is a playback rule, not a UI rule: it must run while the keys are
                 // hidden too, so the check sits outside the visibility guard.
+                refreshDecoder()
                 val p = exo.currentPosition
                 if (abStartMs >= 0 && abEndMs > abStartMs && p >= abEndMs) exo.seekTo(abStartMs)
                 val visible = chromeVisible || seekPreviewMs >= 0 || holdSpeed || doubleTapFlash != null
@@ -499,6 +526,38 @@ class Player4State(
     }
 
     // ---------------------------------------------------------------- media
+    /**
+     * Entry point used by the screen when it is created.
+     *
+     * With a process-owned engine (background audio) the engine may already be playing something
+     * the user chose before leaving; reopening the screen must re-attach to it instead of
+     * resetting the media and overriding a pause the user set from the notification (G7-01).
+     */
+    fun openRequested(clip: DemoClip) {
+        if (processOwned) {
+            val playing = exo.currentMediaItem?.mediaId
+                ?.let { id -> DEMO_CLIPS.firstOrNull { it.asset == id } }
+            if (playing != null) {
+                adopt(playing)
+                return
+            }
+        }
+        open(clip)
+    }
+
+    /** Re-attaches this screen to what the engine is already playing, without touching it. */
+    private fun adopt(playing: DemoClip) {
+        this.clip = playing
+        DEMO_CLIPS.indexOfFirst { it.asset == playing.asset }
+            .takeIf { it >= 0 }?.let { queueIndex = it }
+        durationMs = exo.duration.coerceAtLeast(0L)
+        positionMs = exo.currentPosition
+        isPlaying = exo.isPlaying
+        runCatching { exo.audioSessionId }.getOrDefault(0).takeIf { it != 0 }
+            ?.let { audioSessionId = it }
+        refreshTracks()
+    }
+
     fun open(clip: DemoClip, startMs: Long = 0L) {
         // Write the outgoing position first, so history is never lost on Next/Previous.
         if (durationMs > 0) prefs.savePosition(this.clip.asset, positionMs, durationMs)
@@ -604,7 +663,10 @@ class Player4State(
     }
 
     fun seekBy(seconds: Int = seekStepS) {
-        val target = (positionMs + seconds * 1000L).coerceIn(0L, durationMs.coerceAtLeast(0L))
+        // G7-03: with the chrome hidden the position snapshot stops updating, so a double-tap
+        // seek must start from the engine's real position.
+        val live = runCatching { exo.currentPosition }.getOrDefault(positionMs)
+        val target = (live + seconds * 1000L).coerceIn(0L, durationMs.coerceAtLeast(0L))
         exo.seekTo(target)
         positionMs = target
         flashSeek(seconds, target)
@@ -627,18 +689,25 @@ class Player4State(
 
     fun chooseLoop(mode: LoopMode) {
         loopMode = mode
+        // G7-02: REPEAT_MODE_ALL over a single-item timeline is indistinguishable from ONE, so
+        // Loop All is enforced over the real queue in the end-of-item branch instead.
         exo.repeatMode = when (mode) {
             LoopMode.OFF -> Player.REPEAT_MODE_OFF
             LoopMode.ONE -> Player.REPEAT_MODE_ONE
-            LoopMode.ALL -> Player.REPEAT_MODE_ALL
+            LoopMode.ALL -> Player.REPEAT_MODE_OFF
         }
-        showToast("Loop ${mode.name.lowercase().replaceFirstChar { it.uppercase() }}")
+        showToast(
+            when (mode) {
+                LoopMode.ALL -> "Loop all clips"
+                LoopMode.ONE -> "Loop this clip"
+                LoopMode.OFF -> "Loop off"
+            },
+        )
     }
 
     fun toggleShuffle() {
         shuffle = !shuffle
-        exo.shuffleModeEnabled = shuffle
-        showToast(if (shuffle) "Shuffle on" else "Shuffle off")
+        showToast(if (shuffle) "Shuffle on - Next picks a random clip" else "Shuffle off")
     }
 
     fun setAbStart() {
@@ -924,7 +993,11 @@ class Player4State(
      * playback the service is meant to keep alive.
      */
     fun detach() {
-        ticker?.cancel(); sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
+        // G7-04: the A-B loop is enforced by the ticker, and with a process-owned engine playback
+        // continues after this screen is gone, so the ticker stays when a loop is armed.
+        val keepTicker = processOwned && abStartMs >= 0 && abEndMs > abStartMs
+        if (!keepTicker) ticker?.cancel()
+        sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
         if (this::playerListener.isInitialized) runCatching { exo.removeListener(playerListener) }
         // G5-02: a screen's effects must not be left to the finaliser (or fight the engine's).
         audioFx.release()

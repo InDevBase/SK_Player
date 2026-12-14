@@ -130,7 +130,7 @@
       "report": "docs/4.2/audit/round-5-glm.md"
     },
     "round-6": {
-      "status": "running",
+      "status": "done",
       "scope": "6eb77a86a5966f2b",
       "files": [
         "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
@@ -143,7 +143,10 @@
         "app/src/main/java/com/skplayer/app/playback/PlaybackEngineHolder.kt"
       ],
       "started": "2026-12-14T13:54:25Z",
-      "attempts": 1
+      "attempts": 1,
+      "finished": "2026-12-14T14:20:06Z",
+      "duration_s": 1541.2,
+      "report": "docs/4.2/audit/round-6-glm.md"
     }
   },
   "created": "2026-12-13T19:03:20Z"

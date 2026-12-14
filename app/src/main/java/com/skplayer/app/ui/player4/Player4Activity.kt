@@ -164,7 +164,7 @@ class Player4Activity : ComponentActivity() {
                                     }
                                 }
                             }
-                            st.open(clip)
+                            st.openRequested(clip)
                         }
                 }
                 state = playerState

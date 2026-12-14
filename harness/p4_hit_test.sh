@@ -9,6 +9,9 @@ set -u
 A="adb -s localhost:5555"
 PKG=com.skplayer.app.preview
 ACT=$PKG/com.skplayer.app.ui.player4.Player4Activity
+# The boost check reads the effect back from the session, which only the screen-owned engine
+# owns; a previous background-audio run would otherwise make a correct build look broken.
+$A shell am broadcast -a $PKG.DEBUG --es cmd "bg:off" >/dev/null 2>&1; sleep 1.5
 OUT=/home/ubuntu/SK-4.2/research/4.2-evidence/p4
 mkdir -p "$OUT"
 : > "$OUT/hit-tests.tsv"

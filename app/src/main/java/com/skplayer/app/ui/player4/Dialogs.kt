@@ -664,7 +664,9 @@ private fun SyncDialog(state: Player4State, subtitle: Boolean) {
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf(-5L, -1L, 1L, 5L).forEach { n ->
+            // G7-06: the renderer can only delay audio (a negative value is a no-op), so the
+            // buttons offer what actually happens instead of a negative that does nothing.
+            (if (subtitle) listOf(-5L, -1L, 1L, 5L) else listOf(1L, 2L, 4L, 10L)).forEach { n ->
                 val delta = n * step
                 val label = if (delta > 0) "+$delta" else "$delta"
                 Box(
