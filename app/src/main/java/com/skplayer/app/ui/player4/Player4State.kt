@@ -364,6 +364,15 @@ class Player4State(
     var seekBarLeftPx by mutableFloatStateOf(0f)
     var seekBarRightPx by mutableFloatStateOf(0f)
 
+    /** Bottom edge of the toolbar band in root coordinates (G9-04). */
+    var topBandBottomPx by mutableFloatStateOf(0f)
+
+    /** True when [y] is over the visible chrome rather than the video surface. */
+    fun isOnChrome(y: Float): Boolean =
+        chromeVisible &&
+            ((topBandBottomPx > 0f && y <= topBandBottomPx) ||
+                (seekRowTopPx > 0f && y >= seekRowTopPx))
+
     /** True when a touch at [y] is inside the seek row of the visible chrome. */
     fun isOnSeekRow(y: Float): Boolean =
         chromeVisible && seekRowHeightPx > 0f &&
@@ -510,16 +519,18 @@ class Player4State(
                 refreshDecoder()
                 val p = exo.currentPosition
                 if (abStartMs >= 0 && abEndMs > abStartMs && p >= abEndMs) exo.seekTo(abStartMs)
+                // G9-01: the resume position must follow the engine even when the chrome is
+                // hidden (that is when a viewer watches for minutes).
+                if (p - lastSavedMs > 2_000L || lastSavedMs - p > 2_000L) {
+                    lastSavedMs = p
+                    prefs.savePosition(clip.asset, p, durationMs)
+                }
                 val visible = chromeVisible || seekPreviewMs >= 0 || holdSpeed || doubleTapFlash != null
                 if (!visible) continue
                 if (p != positionMs) {
                     positionMs = p
                     bufferedMs = exo.bufferedPosition
                     if (durationMs == 0L) durationMs = exo.duration.coerceAtLeast(0L)
-                    if (p - lastSavedMs > 2_000L || lastSavedMs - p > 2_000L) {
-                        lastSavedMs = p
-                        prefs.savePosition(clip.asset, p, durationMs)
-                    }
                 }
             }
         }
@@ -992,6 +1003,10 @@ class Player4State(
      * Used when the engine is process-owned (background audio): releasing it here would kill the
      * playback the service is meant to keep alive.
      */
+    /** The engine's position right now, safe to call during teardown (G9-01). */
+    private fun livePosition(): Long =
+        runCatching { exo.currentPosition }.getOrDefault(positionMs)
+
     fun detach() {
         // G7-04: the A-B loop is enforced by the ticker, and with a process-owned engine playback
         // continues after this screen is gone, so the ticker stays when a loop is armed.
@@ -1003,12 +1018,12 @@ class Player4State(
         if (this::playerListener.isInitialized) runCatching { exo.removeListener(playerListener) }
         // G5-02: a screen's effects must not be left to the finaliser (or fight the engine's).
         audioFx.release()
-        if (durationMs > 0) prefs.savePosition(clip.asset, positionMs, durationMs)
+        if (durationMs > 0) prefs.savePosition(clip.asset, livePosition(), durationMs)
     }
 
     fun release() {
         ticker?.cancel(); sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
-        if (durationMs > 0) prefs.savePosition(clip.asset, positionMs, durationMs)
+        if (durationMs > 0) prefs.savePosition(clip.asset, livePosition(), durationMs)
         // G4-14: a screen's loudness/equalizer effects must not outlive the screen that owns them.
         audioFx.release()
         exo.release()

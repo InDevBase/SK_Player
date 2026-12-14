@@ -336,7 +336,15 @@ fun PlayerScreen(
     val statusInset = systemBarPaddingDp[1].dp
             val navInset = systemBarPaddingDp[3].dp
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = chromeAlpha }) {
-                Box(Modifier.align(Alignment.TopCenter).padding(top = statusInset)) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = statusInset)
+                        // G9-04: the toolbar's own height, so the gesture layer can leave it alone.
+                        .onGloballyPositioned { c ->
+                            state.topBandBottomPx = c.positionInRoot().y + c.size.height
+                        }
+                ) {
                     TopBand(state, landscape, topBand, onExit)
                 }
                 Box(
@@ -430,10 +438,9 @@ fun LabeledIcon(
     // action for TalkBack via semantics; touch input goes through one resolver only.
     Box(
         Modifier
-            .size(width, height)
-            // G5-10: the transport band is 46 dp tall, below the 48 dp touch floor. The visual
-            // band stays as measured; the touch box grows to the floor.
-            .heightIn(min = 48.dp)
+            // G9-02: `.size()` fixes the constraints, so a later heightIn could not grow the box.
+            // The control itself is the 48 dp touch target.
+            .size(width, height.coerceAtLeast(48.dp))
             .semantics(mergeDescendants = true) {
                 contentDescription = label
                 onClick(label = label) { onClick(); true }

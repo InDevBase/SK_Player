@@ -119,6 +119,9 @@ fun Modifier.playerGestures(
                     if (mode == Mode.NONE && (abs(dx) > MX.SLOP_PX || abs(dy) > MX.SLOP_PX)) {
                         hold?.cancel()
                         mode = when {
+                            // G9-04: a drag that starts on the toolbar or the transport row
+                            // belongs to that row, not to the full-screen seek/volume gesture.
+                            state.isOnChrome(startY) && !state.isOnSeekRow(startY) -> Mode.NONE
                             state.zoomScale > 1.05f -> Mode.PAN
                             // G4-09: a horizontal drag that began on the seek bar scrubs to the
                             // finger; the bar's own handlers never fire behind this layer.
