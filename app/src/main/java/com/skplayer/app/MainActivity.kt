@@ -159,7 +159,11 @@ class MainActivity : ComponentActivity() {
         if (isPreviewBuild) {
             externalUri?.let { uri ->
                 externalUri = null
-                if (hasVideoPermission(this)) {
+                // G19-02: a share carries its own read grant, so it plays at once; only a URI
+                // we have no grant for (a bare file:// or a plain MediaStore link on a fresh
+                // install) waits for the storage permission.
+                val granted = (intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
+                if (granted || hasVideoPermission(this)) {
                     launchPlayer4(
                         listOf(com.skplayer.app.ui.player4.MediaEntry.ofUri(this, uri, playerTitle(uri))),
                         0,
@@ -172,6 +176,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        pendingExternalUri = savedInstanceState?.getString(STATE_PENDING_EXTERNAL)?.let(Uri::parse)
         permissionGranted = hasVideoPermission(this)
         // A durable restore only happens on a genuine cold start; a rotation or
         // an external VIEW intent must not overwrite what the user is doing.
@@ -441,6 +446,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        pendingExternalUri?.let { outState.putString(STATE_PENDING_EXTERNAL, it.toString()) }
         externalUri?.let { outState.putString(STATE_EXTERNAL, it.toString()) }
         pickedUri?.let { outState.putString(STATE_PICKED, it.toString()) }
         streamUrl?.let { outState.putString(STATE_STREAM, it) }
@@ -681,7 +687,8 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         extractVideoUri(intent)?.let { uri ->
             if (isPreviewBuild) {
-                if (!hasVideoPermission(this)) {
+                val granted = (intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
+                if (!granted && !hasVideoPermission(this)) {
                     pendingExternalUri = uri
                     return
                 }
@@ -732,6 +739,7 @@ class MainActivity : ComponentActivity() {
         const val STATE_NETWORK_INITIAL = "state_network_initial"
         const val STATE_NETWORK_OPEN = "state_network_open"
         const val STATE_SESSION = "state_playback_session_summary_v1"
+        const val STATE_PENDING_EXTERNAL = "state_pending_external"
     }
 }
 
