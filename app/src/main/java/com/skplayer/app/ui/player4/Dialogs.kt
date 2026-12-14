@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -147,8 +148,9 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
         "Style" -> state.showDialog(PlayerDialog.SubtitleStyle)
         "Open" -> state.showDialog(PlayerDialog.SpecOnly("Open", "Picks a subtitle or audio file from storage. The prototype ships its subtitle tracks inside the media, so the picker is specified but not wired."))
         "Stereo mode" -> state.showDialog(PlayerDialog.SpecOnly("Stereo mode", "Media3 does not expose channel mixing on the audio sink in this version, so the control is listed but not available. Audio track selection above does work."))
-        "AV sync" -> state.showDialog(PlayerDialog.SpecOnly("AV sync", "A/V offset needs the renderer's media clock offset, which Media3 1.4.1 does not expose publicly. Listed as unavailable rather than faked."))
-        "Synchronization", "Speed" -> state.showDialog(PlayerDialog.SubtitleTrack)
+        "AV sync" -> state.showDialog(PlayerDialog.AvSync)
+        "Synchronization" -> state.showDialog(PlayerDialog.SubtitleSync)
+        "Speed" -> state.showDialog(PlayerDialog.Speed)
         "Panel" -> state.showDialog(PlayerDialog.SubtitlePanel)
         "Online subtitles" -> state.showDialog(PlayerDialog.SpecOnly("Online subtitles", "Downloads a subtitle by file hash. Out of scope for the prototype: it needs a network service."))
         "Sleep Timer" -> state.showDialog(PlayerDialog.SleepTimer)
@@ -190,6 +192,8 @@ fun PlayerDialogs(state: Player4State) {
         PlayerDialog.SoundBoost -> SoundBoostDialog(state)
         PlayerDialog.Equalizer -> EqualizerDialog(state)
         PlayerDialog.SubtitleStyle -> SubtitleStyleDialog(state)
+        PlayerDialog.SubtitleSync -> SyncDialog(state, subtitle = true)
+        PlayerDialog.AvSync -> SyncDialog(state, subtitle = false)
         PlayerDialog.VideoInfo -> VideoInfoDialog(state)
         PlayerDialog.SubtitlePanel -> SubtitlePanelDialog(state)
         PlayerDialog.Properties -> PropertiesDialog(state)
@@ -524,8 +528,33 @@ private fun SettingsScreen(state: Player4State) {
                     trailing = state.decoderKind.label + " · " + (state.decoderName ?: "—"),
                 ) {}
                 OptionRow("Audio output", false, trailing = "PCM stereo") {}
+                OptionRow(
+                    "Subtitle timing", false,
+                    trailing = if (state.subtitleOffsetMs == 0L) "0.0 s" else
+                        (if (state.subtitleOffsetMs > 0) "+" else "") + state.subtitleOffsetMs / 1000.0 + " s",
+                ) { state.showDialog(PlayerDialog.SubtitleSync) }
+                OptionRow(
+                    "Prefer software decoder", false,
+                    trailing = if (state.prefs.preferSoftwareDecoder) "next video" else "off",
+                ) {
+                    state.prefs.preferSoftwareDecoder = !state.prefs.preferSoftwareDecoder
+                    state.showToast(
+                        if (state.prefs.preferSoftwareDecoder) "Software decoder ordered first for the next video"
+                        else "Decoder order back to automatic",
+                    )
+                    state.refreshDialog()
+                }
+                OptionRow(
+                    "A/V offset", false,
+                    trailing = if (state.audioOffsetMs == 0L) "0 ms" else
+                        (if (state.audioOffsetMs > 0) "+" else "") + state.audioOffsetMs + " ms",
+                ) { state.showDialog(PlayerDialog.AvSync) }
                 SettingsGroup("General")
                 OptionRow("Reset zoom", false) { state.resetZoom() }
+                OptionRow(
+                    "Background audio", false,
+                    trailing = if (state.backgroundAudioEnabled()) "on" else "off",
+                ) { state.setBackgroundAudio(!state.backgroundAudioEnabled()) }
                 OptionRow(
                     "Resume where I stopped",
                     false,
@@ -561,5 +590,64 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 7.dp)
     ) {
         Text(label, color = if (selected) BrandNavy else BrandText, fontSize = 12.sp)
+    }
+}
+
+/**
+ * Subtitle timing and A/V offset.
+ *
+ * Both values are applied by the renderer through `playback.SyncOffsets` (the same mechanism the
+ * shipped player uses), so these buttons change what you hear and see, not a label. The step is
+ * 100 ms for subtitles and 50 ms for audio, which is the range a person can actually judge.
+ */
+@Composable
+private fun SyncDialog(state: Player4State, subtitle: Boolean) {
+    val title = if (subtitle) "Subtitle timing" else "A/V offset"
+    val value = if (subtitle) state.subtitleOffsetMs else state.audioOffsetMs
+    val step = if (subtitle) 100L else 50L
+    DialogShell(title, onClose = { state.dismissDialog() }) {
+        Text(
+            if (subtitle) "Positive values show subtitles later." else "Positive values delay the audio.",
+            color = TextSecondary, fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+        )
+        Text(
+            text = if (subtitle) {
+                (if (value >= 0) "+" else "") + value / 1000.0 + " s"
+            } else {
+                (if (value >= 0) "+" else "") + value + " ms"
+            },
+            color = BrandCyan, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(-5L, -1L, 1L, 5L).forEach { n ->
+                val delta = n * step
+                val label = if (delta > 0) "+$delta" else "$delta"
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f))
+                        .clickable {
+                            if (subtitle) state.nudgeSubtitleOffset(delta) else state.nudgeAudioOffset(delta)
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(label, color = BrandText, fontSize = 13.sp)
+                }
+            }
+        }
+        OptionRow("Reset", false, trailing = "0") {
+            if (subtitle) state.nudgeSubtitleOffset(-state.subtitleOffsetMs)
+            else state.nudgeAudioOffset(-state.audioOffsetMs)
+        }
+        Text(
+            "Applied by the Media3 renderer on the next cue or buffer.",
+            color = TextSecondary, fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+        )
     }
 }

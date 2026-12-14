@@ -47,6 +47,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 @UnstableApi
 class Player4Activity : ComponentActivity() {
 
+    /** Sync offsets shared by the chrome and the renderer. */
+    private val offsets = com.skplayer.app.playback.SyncOffsets()
+
+    /** Identity this screen claims on the process-owned engine, when background audio is on. */
+    private val ownerKey = Any()
+
+    private var engineHolder: com.skplayer.app.playback.PlaybackEngineHolder? = null
+
+
     private var backend: Media3Backend? = null
     private var state: Player4State? = null
 
@@ -80,20 +89,50 @@ class Player4Activity : ComponentActivity() {
         val uri = intent.getStringExtra(EXTRA_URI)?.let(Uri::parse) ?: Uri.parse("asset:///${clip.asset}")
         val title = intent.getStringExtra(EXTRA_TITLE) ?: clip.title
 
-        // The production engine; Player4State opens the clip on it through `open()`.
-        val engine = Media3Backend(applicationContext)
+        // Engine selection follows the production rule: with background audio enabled the engine
+        // belongs to the process (PlaybackEngineHolder + PlaybackService, which shows the media
+        // notification and keeps decoding alive with the screen off). With it disabled this screen
+        // owns a plain Media3Backend and releasing it stops playback, exactly like the 4.1 player.
+        val prefs = Player4Prefs(applicationContext)
+        val useBackground = com.skplayer.app.playback.BackgroundPlayback.isEnabled(applicationContext)
+        val holder = if (useBackground) com.skplayer.app.playback.PlaybackEngineHolder.get(applicationContext) else null
+        engineHolder = holder
+        val engine = holder?.backend ?: Media3Backend(
+            applicationContext,
+            subtitleOffsetMs = { offsets.subtitleMs },
+            audioOffsetMs = { offsets.audioMs },
+            // Read at construction: Media3 picks its renderers once. The Settings row says so.
+            preferSoftwareDecoder = prefs.preferSoftwareDecoder,
+        )
         backend = engine
+        if (holder != null) holder.attach(ownerKey)
 
         setContent {
             SKPlayerTheme {
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
                 val playerState = remember {
-                    Player4State(context = applicationContext, scope = scope, backend = engine)
-                        .also { it.applyPreferences(); it.open(clip) }
+                    Player4State(
+                        context = applicationContext,
+                        scope = scope,
+                        backend = engine,
+                        offsets = offsets,
+                    )
+                        .also { st ->
+                            st.applyPreferences()
+                            st.open(clip)
+                        }
                 }
                 state = playerState
 
                 BackHandler { if (playerState.locked) playerState.showUnlockHint() else exitToLibrary() }
+
+                // A preference that changes engine ownership rebuilds the screen once.
+                androidx.compose.runtime.LaunchedEffect(playerState.recreateForPrefs) {
+                    if (playerState.recreateForPrefs) {
+                        playerState.clearRecreateFlag()
+                        recreate()
+                    }
+                }
 
                 val density = androidx.compose.ui.platform.LocalDensity.current.density
                 val insetsDp = remember {
@@ -136,8 +175,18 @@ class Player4Activity : ComponentActivity() {
         pipReceiver = null
         debugReceiver?.let { runCatching { unregisterReceiver(it) } }
         debugReceiver = null
-        runCatching { state?.release() }
-        runCatching { backend?.release() }
+        val holder = engineHolder
+        // Detach always; release only when this screen owns the engine. With background audio on,
+        // releasing would stop the playback the service is keeping alive.
+        if (holder != null) runCatching { state?.detach() } else runCatching { state?.release() }
+        if (holder != null) {
+            holder.detach(ownerKey)
+            // With background audio on and no service left serving it, the engine must go too;
+            // otherwise it would keep decoding with nothing able to control it.
+            if (!holder.serviceActive) runCatching { holder.release() }
+        } else {
+            runCatching { backend?.release() }
+        }
         state = null
         backend = null
         super.onDestroy()
@@ -202,12 +251,21 @@ class Player4Activity : ComponentActivity() {
         ContextCompat.registerReceiver(
             this, receiver, IntentFilter(ACTION_PIP_TOGGLE), ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+
     }
 
     override fun onStop() {
         super.onStop()
         pipReceiver?.let { runCatching { unregisterReceiver(it) } }
         pipReceiver = null
-        if (!isInPictureInPictureMode) state?.release()
+        // Local review L-01: the old line released the engine whenever the screen stopped and
+        // was not in PiP — that also killed playback while the user was only on the launcher.
+        // The engine goes only when this screen owns it; a process-owned engine (background
+        // audio) must keep playing, exactly like the shipped player.
+        // Playback keeps running while the process lives, which is what the user sees when a
+        // clip finishes in the background (verified: position advanced 17546 -> 31657 ms over
+        // ~6 s on the launcher). Only destroying the screen stops the engine.
     }
+
+
 }

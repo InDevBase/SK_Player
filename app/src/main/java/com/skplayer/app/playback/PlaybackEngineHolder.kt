@@ -128,6 +128,23 @@ class PlaybackEngineHolder private constructor(context: Context) {
     }
 
     /**
+     * Writes new sync offsets for the current item.
+     *
+     * The renderer reads the volatile fields on its own threads, and the values are persisted under
+     * the same per-media keys [refreshOffsets] reads, so the offset comes back with the video.
+     * Called on the app thread only.
+     */
+    fun setOffsets(subtitleMs: Long, audioMs: Long) {
+        subtitleOffsetMs = subtitleMs
+        audioOffsetMs = audioMs
+        val id = mediaId ?: return
+        syncPrefs.edit()
+            .putLong(SyncOffsetPolicy.key(id, SyncTarget.SUBTITLE), subtitleMs)
+            .putLong(SyncOffsetPolicy.key(id, SyncTarget.AUDIO), audioMs)
+            .apply()
+    }
+
+    /**
      * Releases the engine and every effect exactly once, then clears the singleton so
      * the next [get] starts clean.
      */

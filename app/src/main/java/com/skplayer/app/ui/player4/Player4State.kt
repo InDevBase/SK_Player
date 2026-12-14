@@ -71,6 +71,8 @@ sealed interface PlayerDialog {
     data object SoundBoost : PlayerDialog
     data object Equalizer : PlayerDialog
     data object SubtitleStyle : PlayerDialog
+    data object SubtitleSync : PlayerDialog
+    data object AvSync : PlayerDialog
     data object VideoInfo : PlayerDialog
     data object SubtitleTrack : PlayerDialog
     data object SubtitlePanel : PlayerDialog
@@ -112,6 +114,8 @@ class Player4State(
     private val context: Context,
     private val scope: CoroutineScope,
     private val backend: com.skplayer.app.playback.Media3Backend,
+    /** Live sync offsets shared with the renderer (see playback.SyncOffsets). */
+    private val offsets: com.skplayer.app.playback.SyncOffsets = com.skplayer.app.playback.SyncOffsets(),
 ) {
     /** Top edge of the bottom chrome band in root coordinates, measured at layout. */
     var chromeTopPx by mutableFloatStateOf(0f)
@@ -282,7 +286,23 @@ class Player4State(
     var abEndMs by mutableLongStateOf(-1L); private set
     var sleepTimerMinutes by mutableIntStateOf(0); private set
     var subtitleSize by mutableFloatStateOf(1f); private set
+    /** Subtitle timing offset, applied by the renderer on the next cue. */
     var subtitleOffsetMs by mutableLongStateOf(0L); private set
+
+    /** Audio timing offset; positive delays audio. */
+    var audioOffsetMs by mutableLongStateOf(0L); private set
+
+    fun nudgeSubtitleOffset(deltaMs: Long) {
+        subtitleOffsetMs = (subtitleOffsetMs + deltaMs).coerceIn(-30_000L, 30_000L)
+        offsets.subtitleMs = subtitleOffsetMs
+        showToast("Subtitle " + (if (subtitleOffsetMs >= 0) "+" else "") + subtitleOffsetMs / 1000.0 + "s")
+    }
+
+    fun nudgeAudioOffset(deltaMs: Long) {
+        audioOffsetMs = (audioOffsetMs + deltaMs).coerceIn(-5_000L, 5_000L)
+        offsets.audioMs = audioOffsetMs
+        showToast("Audio " + (if (audioOffsetMs >= 0) "+" else "") + audioOffsetMs + "ms")
+    }
     var showRemaining by mutableStateOf(false); private set
 
     // settings that actually change behaviour (Settings screen)
@@ -329,6 +349,9 @@ class Player4State(
             }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) {
+                    // Background audio: the media service is only promoted once there is something
+                    // to play. Starting it earlier tripped Android's startForeground deadline.
+                    onReady?.invoke()
                     durationMs = exo.duration.coerceAtLeast(0L)
                     refreshTracks()
                     // The renderer may have created its audio session before this listener
@@ -422,7 +445,35 @@ class Player4State(
         exo.pause()
     }
 
+
     fun showUnlockHint() = showToast("Unlock first")
+
+    /** Called once per prepared item; the activity uses it to promote the media service. */
+    var onReady: (() -> Unit)? = null
+
+    /** Set when a preference needs the engine rebuilt; the activity recreates itself once. */
+    var recreateForPrefs by mutableStateOf(false)
+        private set
+
+    fun clearRecreateFlag() {
+        recreateForPrefs = false
+    }
+
+    fun backgroundAudioEnabled(): Boolean =
+        com.skplayer.app.playback.BackgroundPlayback.isEnabled(context)
+
+    /**
+     * Background audio changes engine ownership (screen-owned vs process-owned), which cannot be
+     * swapped under a running player, so the screen restarts and tells the user why.
+     */
+    fun setBackgroundAudio(enabled: Boolean) {
+        com.skplayer.app.playback.BackgroundPlayback.setEnabled(context, enabled)
+        showToast(
+            if (enabled) "Background audio on - reopening the player"
+            else "Background audio off - reopening the player",
+        )
+        recreateForPrefs = true
+    }
 
     fun togglePlay() {
         if (exo.playbackState == Player.STATE_ENDED) {
@@ -746,6 +797,17 @@ class Player4State(
 
     // ---------------------------------------------------------------- lifecycle
     fun onPause() { exo.pause() }
+    /**
+     * Stops this screen's work without releasing the engine.
+     *
+     * Used when the engine is process-owned (background audio): releasing it here would kill the
+     * playback the service is meant to keep alive.
+     */
+    fun detach() {
+        ticker?.cancel(); sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
+        if (durationMs > 0) prefs.savePosition(clip.asset, positionMs, durationMs)
+    }
+
     fun release() {
         ticker?.cancel(); sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
         if (durationMs > 0) prefs.savePosition(clip.asset, positionMs, durationMs)

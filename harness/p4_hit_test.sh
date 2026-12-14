@@ -5,6 +5,7 @@
 # band top, logged by ChromeTap) and every target is derived from it. Taps are real
 # `input swipe x y x y 80` touches (a plain `input tap` is dropped by this container).
 set -u
+. "$(dirname "$0")/ui_tap.sh"
 A="adb -s localhost:5555"
 PKG=com.skplayer.app.preview
 ACT=$PKG/com.skplayer.app.ui.player4.Player4Activity
@@ -104,36 +105,37 @@ pos=$(field pos)
 [ "${pos:-0}" -gt 8000 ] && ok resume-after-reopen "pos=$pos" || no resume-after-reopen "pos=$pos"
 
 echo "== landscape =="
-$A shell wm size 1920x1080 >/dev/null 2>&1; sleep 1.6
+# Landscape controls are pressed by their accessibility node (ui_tap.sh), so a missing or moved
+# control fails instead of a guessed pixel landing somewhere harmless.
+$A shell wm size 1920x1080 >/dev/null 2>&1; sleep 2.0
 launch 1
 report
 [ "$(field playing)" = "true" ] && ok landscape-plays "playing=true" || no landscape-plays "state=$(state)"
-# the window can still be settling after the rotation; try the reachable right-edge slots
-cmd hold 0.4
-report
-echo "  before drawer: $(state | grep -oE 'chrome=[a-z]*|drawer=[a-z]*' | tr '\n' ' ')"
-DRAWER_X=""
-for cand in $((SW - 100)) $((SW - 150)) $((SW - 60)) $((SW - 200)); do
+for node in "More options" "Audio track" "Subtitle"; do
   cmd hold 0.3
-  tap "$cand" 60 1.0
-  report
-  case "$(state)" in
-    *drawer=true*) DRAWER_X=$cand; break;;
-    *) cmd closedialog 0.3;;
-  esac
+  if tap_node "$node" 1.0; then
+    report
+    case "$node:$(state)" in
+      "More options:"*drawer=true*)      ok "land-$node" "drawer=true" ;;
+      "Audio track:"*dialog=AudioTrack*) ok "land-$node" "AudioTrack" ;;
+      "Subtitle:"*dialog=SubtitleTrack*) ok "land-$node" "SubtitleTrack" ;;
+      *) no "land-$node" "$(state | grep -oE 'dialog=[A-Za-z]*|drawer=[a-z]*')" ;;
+    esac
+    cmd closedialog 0.4; cmd closedrawer 0.4
+  else
+    no "land-$node" "node not in the tree"
+  fi
 done
-if [ -n "$DRAWER_X" ]; then ok overflow-opens-drawer "x=$DRAWER_X drawer=true"; else no overflow-opens-drawer "$(state | grep -o 'drawer=[a-z]*')"; fi
-cmd closedrawer 0.5
-AUD_X=$(( ${DRAWER_X:-$((SW-100))} - 150 ))
-cmd hold 0.3
-tap "$AUD_X" 60 1.0
-report
-case "$(state)" in *dialog=AudioTrack*) ok landscape-audio-action "AudioTrack";; *) no landscape-audio-action "$(state | grep -o 'dialog=[A-Za-z]*')";; esac
-cmd closedialog 0.5
 
 echo "== PiP through the user path =="
-cmd play 0.6
-$A shell input keyevent KEYCODE_HOME >/dev/null 2>&1; sleep 2.6
+# Earlier steps can leave a dialog or the lock up; PiP is only claimed from a clean, playing screen.
+$A shell wm size reset >/dev/null 2>&1; sleep 2.0
+launch 1
+cmd closedialog 0.4
+cmd unlock 0.3
+cmd play 0.8
+report
+$A shell input keyevent KEYCODE_HOME >/dev/null 2>&1; sleep 2.8
 if $A shell dumpsys activity activities 2>/dev/null | grep -q "mode=pinned"; then
   ok home-enters-pip "mode=pinned"
 else

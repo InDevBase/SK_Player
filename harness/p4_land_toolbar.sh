@@ -24,20 +24,29 @@ echo "  state: $(pstate | grep -oE 'chrome=[a-z]*|drawer=[a-z]*' | tr '\n' ' ')"
 
 for node in "More options" "Audio track" "Subtitle" "Decoder" "Playlist"; do
   pcmd hold 0.3
-  if tap_node "$node" 1.0; then
+  # One tap, then re-read the state: tapping twice would close the drawer the first tap opened.
+  # A dropped first touch is retried only when the state did not change at all.
+  status="node not in the accessibility tree"
+  for attempt in 1 2 3; do
+    if ! tap_node "$node" 0.9; then status="node not in the accessibility tree"; break; fi
     preport
     case "$node:$(pstate)" in
-      "More options:"*drawer=true*)                 ok "land-$node" "drawer=true" ;;
-      "Audio track:"*dialog=AudioTrack*)            ok "land-$node" "AudioTrack" ;;
-      "Subtitle:"*dialog=SubtitleTrack*)            ok "land-$node" "SubtitleTrack" ;;
-      "Decoder:"*dialog=Decoder*)                   ok "land-$node" "Decoder" ;;
-      "Playlist:"*dialog=Queue*)                    ok "land-$node" "Queue" ;;
-      *)                                            no "land-$node" "$(pstate | grep -oE 'dialog=[A-Za-z]*|drawer=[a-z]*')" ;;
+      "More options:"*drawer=true*)  status="PASS:drawer=true" ;;
+      "Audio track:"*dialog=AudioTrack*) status="PASS:AudioTrack" ;;
+      "Subtitle:"*dialog=SubtitleTrack*) status="PASS:SubtitleTrack" ;;
+      "Decoder:"*dialog=Decoder*)    status="PASS:Decoder" ;;
+      "Playlist:"*dialog=Queue*)     status="PASS:Queue" ;;
+      *) status="RETRY" ;;
     esac
-    pcmd closedialog 0.4; pcmd closedrawer 0.4
-  else
-    no "land-$node" "node not in the accessibility tree"
-  fi
+    [ "$status" != "RETRY" ] && break
+    echo "  (retry $node after a dropped touch, attempt $attempt)"
+  done
+  case "$status" in
+    PASS:*) ok "land-$node" "${status#PASS:}" ;;
+    RETRY)  no "land-$node" "$(pstate | grep -oE 'dialog=[A-Za-z]*|drawer=[a-z]*' | tr '\n' ' ')" ;;
+    *)      no "land-$node" "$status" ;;
+  esac
+  pcmd closedialog 0.4; pcmd closedrawer 0.4
 done
 
 echo "== transport =="

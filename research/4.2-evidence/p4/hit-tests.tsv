@@ -5,10 +5,11 @@ PASS	toolbar-rightmost-action-is-decoder	Decoder
 PASS	toolbar-second-action-is-playlist	Queue
 PASS	tap-next-advances	dur=30023
 PASS	tap-prev-returns	dur=45000
-PASS	resume-after-reopen	pos=20802
+PASS	resume-after-reopen	pos=19582
 PASS	landscape-plays	playing=true
-FAIL	overflow-opens-drawer	drawer=false
-FAIL	landscape-audio-action	dialog=null
+PASS	land-More options	drawer=true
+PASS	land-Audio track	AudioTrack
+PASS	land-Subtitle	SubtitleTrack
 PASS	home-enters-pip	mode=pinned
 PASS	boost-applied	readBack=4.0
-summary	PASS 11	FAIL 2
+summary	PASS 14	FAIL 0

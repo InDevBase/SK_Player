@@ -20,6 +20,59 @@
       "finished": "2026-12-13T19:19:02Z",
       "duration_s": 942.3,
       "report": "docs/4.2/audit/round-1-glm.md"
+    },
+    "round-2": {
+      "status": "failed",
+      "scope": "347e6cc92d30d2af",
+      "files": [
+        "app/build.gradle.kts",
+        "app/src/main/java/com/skplayer/app/ui/player4/AudioEnhance.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/ChromeTap.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/DebugBridge.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/DecoderInfo.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/DesignTokens.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Dialogs.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Metrics.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PipPolicy.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Prefs.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerDialogsExtra.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerGestures.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerMath.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerScreen.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/SeekBar.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Theme.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/ToolbarMath.kt",
+        "app/src/test/java/com/skplayer/app/ui/player4/IntegrationPolicyTest.kt",
+        "playerdemo/build.gradle.kts",
+        "playerdemo/src/main/java/com/skplayer/demo42/AudioEnhance.kt",
+        "playerdemo/src/main/java/com/skplayer/demo42/ChromeTap.kt",
+        "playerdemo/src/main/java/com/skplayer/demo42/DebugBridge.kt",
+        "playerdemo/src/main/java/com/skplayer/demo42/Dialogs.kt",
+        "playerdemo/src/main/java/com/skplayer/demo42/MainActivity.kt",
+        "playerdemo/src/main/java/com/skplayer/demo42/PipPolicy.kt",
+        "playerdemo/src/main/java/com/skplayer/demo42/PlayerDialogsExtra.kt",
+        "playerdemo/src/main/java/com/skplayer/demo42/PlayerScreen.kt",
+        "playerdemo/src/main/java/com/skplayer/demo42/PlayerState.kt",
+        "playerdemo/src/test/java/com/skplayer/demo42/AuditRegressionTest.kt"
+      ],
+      "started": "2026-12-13T20:07:46Z",
+      "attempts": 3,
+      "finished": "2026-12-13T21:10:49Z"
+    },
+    "round-3": {
+      "status": "failed",
+      "scope": "f1b026b3c4635d9d",
+      "files": [
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/AudioEnhance.kt",
+        "app/src/main/java/com/skplayer/app/playback/SyncOffsets.kt"
+      ],
+      "started": "2026-12-14T04:23:32Z",
+      "attempts": 3,
+      "finished": "2026-12-14T05:11:25Z"
     }
   },
   "created": "2026-12-13T19:03:20Z"

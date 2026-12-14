@@ -68,6 +68,8 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             "soundboost" -> showDialog(PlayerDialog.SoundBoost)
             "equalizer" -> showDialog(PlayerDialog.Equalizer)
             "substyle" -> showDialog(PlayerDialog.SubtitleStyle)
+            "subsync" -> showDialog(PlayerDialog.SubtitleSync)
+            "avsync" -> showDialog(PlayerDialog.AvSync)
             else -> Unit
         }
         "closedialog" -> dismissDialog()
@@ -97,6 +99,9 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "shuffle" -> toggleShuffle()
         "ab" -> { if (abStartMs < 0) setAbStart() else if (abEndMs < 0) setAbEnd() else clearAb() }
         "sleep" -> setSleepTimer(arg.toIntOrNull() ?: 0)
+        "bg" -> setBackgroundAudio(arg.equals("on", true))
+        "suboffset" -> nudgeSubtitleOffset(arg.toLongOrNull() ?: 0L)
+        "avoffset" -> nudgeAudioOffset(arg.toLongOrNull() ?: 0L)
         "pip" -> pip?.invoke()
         "report" -> android.util.Log.i(
             "SKSTATE",
@@ -106,6 +111,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
                 "pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
                 "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +
                 "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
+                "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
                 "tracks=${tracksSummary()}",
         )
         else -> return false
