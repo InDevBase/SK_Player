@@ -237,7 +237,7 @@
       "attempts": 2
     },
     "round-16": {
-      "status": "running",
+      "status": "done",
       "scope": "d64e3b9f558fb816",
       "files": [
         "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
@@ -246,7 +246,23 @@
         "app/src/main/java/com/skplayer/app/ui/player4/MediaEntry.kt"
       ],
       "started": "2026-12-14T19:07:45Z",
-      "attempts": 1
+      "attempts": 1,
+      "finished": "2026-12-14T19:35:21Z",
+      "duration_s": 1655.3,
+      "report": "docs/4.2/audit/round-16-glm.md"
+    },
+    "round-18": {
+      "status": "done",
+      "scope": "dceac4c1879645bb",
+      "files": [
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt"
+      ],
+      "started": "2026-12-14T19:45:29Z",
+      "attempts": 1,
+      "finished": "2026-12-14T20:13:21Z",
+      "duration_s": 1672.2,
+      "report": "docs/4.2/audit/round-18-glm.md"
     }
   },
   "created": "2026-12-13T19:03:20Z"

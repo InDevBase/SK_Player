@@ -40,3 +40,9 @@
 2026-12-14T19:04:29Z attempt round=15 rc=0 dur=1558s
 2026-12-14T19:04:29Z round-15 attempt 1 failed, sleeping 10s
 2026-12-14T19:07:45Z round-16 start files=4 scope=d64e3b9f558fb816
+2026-12-14T19:23:22Z round-17 start files=3 scope=9f3fe6d328f3762d
+2026-12-14T19:30:50Z attempt round=15 rc=0 dur=1571s
+2026-12-14T19:35:20Z attempt round=16 rc=0 dur=1655s
+2026-12-14T19:45:29Z round-18 start files=2 scope=dceac4c1879645bb
+2026-12-14T19:50:45Z attempt round=17 rc=0 dur=1643s
+2026-12-14T20:13:21Z attempt round=18 rc=0 dur=1672s
