@@ -5,7 +5,7 @@ PASS	toolbar-rightmost-action-is-decoder	Decoder
 PASS	toolbar-second-action-is-playlist	Queue
 PASS	tap-next-advances	dur=30023
 PASS	tap-prev-returns	dur=45000
-PASS	resume-after-reopen	pos=19582
+PASS	resume-after-reopen	pos=18323
 PASS	landscape-plays	playing=true
 PASS	land-More options	drawer=true
 PASS	land-Audio track	AudioTrack

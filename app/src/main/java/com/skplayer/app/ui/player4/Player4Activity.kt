@@ -192,6 +192,10 @@ class Player4Activity : ComponentActivity() {
                                 }
                             }
                             st.openRequested()
+                            // G12-01: keep the Android 12+ PiP auto-enter flag in step with the
+                            // real play state; without a caller the flag was never set.
+                            st.onPlayStateChanged = { refreshAutoEnterPip() }
+                            refreshAutoEnterPip()
                         }
                 }
                 state = playerState
@@ -302,6 +306,7 @@ class Player4Activity : ComponentActivity() {
         if (newEntries.isEmpty()) return
         val st = state ?: return
         st.setQueue(newEntries, newIndex, intent.getLongExtra(EXTRA_START_MS, 0L))
+        refreshAutoEnterPip()
     }
 
     private fun exitToLibrary() {

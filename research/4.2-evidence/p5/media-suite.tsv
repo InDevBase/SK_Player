@@ -8,9 +8,9 @@ PASS	library-tap-opens-player4	resumed=player4.Player4Activity
 PASS	library-tap-uses-real-uri	content://media/external/video/media/27
 PASS	queue-next-real-item	dur 1200021 -> 22000
 PASS	queue-prev-returns	content://media/external/video/media/27
-PASS	rotation-continues-playback	8308 -> land 9928 -> port 9928
-PASS	home-return-resumes	pos=9928
+PASS	rotation-continues-playback	8196 -> land 9722 -> port 9722
+PASS	home-return-resumes	pos=2019
 PASS	offsets-per-item	other=0, restored=300/120
 PASS	background-audio-notification	owner=process service=2 notification=1
-INFO	stability	pss_kb 243459 -> 252988, janky 35.14%, playing=true pos=43810 err=- crashes=0
-PASS	stability-60s	pss 243459->252988 kB janky=35.14% pos=43810
+INFO	stability	pss_kb 233013 -> 253656, janky 36.11%, playing=true pos=43914 err=- crashes=0
+PASS	stability-60s	pss 233013->253656 kB janky=36.11% pos=43914

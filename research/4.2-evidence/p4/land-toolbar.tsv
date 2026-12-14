@@ -3,7 +3,7 @@ PASS	land-Audio track	AudioTrack
 PASS	land-Subtitle	SubtitleTrack
 PASS	land-Decoder	Decoder
 PASS	land-Playlist	Queue
-PASS	land-play-pause	false -> true (attempt 1)
+PASS	land-play-pause	true -> false (attempt 1)
 PASS	land-next-advances	dur 30023 -> 20000
-FAIL	land-double-tap-forward	pos=7791
+FAIL	land-double-tap-forward	pos=3000
 summary	PASS 7	FAIL 1

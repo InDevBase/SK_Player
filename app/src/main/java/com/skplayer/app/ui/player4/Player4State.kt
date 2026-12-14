@@ -272,6 +272,18 @@ class Player4State(
         durationMs = runCatching { exo.duration }.getOrDefault(0L).coerceAtLeast(0L)
         positionMs = runCatching { exo.currentPosition }.getOrDefault(0L)
         isPlaying = runCatching { exo.isPlaying }.getOrDefault(false)
+        // G12-04: speed, shuffle and repeat are restored by the engine from the persisted queue, so
+        // the chrome has to read them back instead of showing its own one-way defaults.
+        runCatching { exo.playbackParameters.speed }.getOrNull()?.let { if (it != speed) speed = it }
+        runCatching { exo.shuffleModeEnabled }.getOrNull()?.let { if (it != shuffle) shuffle = it }
+        runCatching { exo.repeatMode }.getOrNull()?.let { mode ->
+            val ui = when (mode) {
+                Player.REPEAT_MODE_ONE -> LoopMode.ONE
+                Player.REPEAT_MODE_ALL -> LoopMode.ALL
+                else -> LoopMode.OFF
+            }
+            if (ui != loopMode) loopMode = ui
+        }
         refreshTracks()
         refreshDecoder()
     }
@@ -314,6 +326,8 @@ class Player4State(
                 }
                 if (sender != null) {
                     pendingRename = trimmed
+                    pendingTargetUri = clip.uri
+                    pendingTargetTitle = clip.title
                     pendingSystemAction = sender
                 } else {
                     showToast("This file could not be renamed")
@@ -327,6 +341,8 @@ class Player4State(
                 ?.userAction?.actionIntent?.intentSender
             if (sender != null) {
                 pendingRename = trimmed
+                pendingTargetUri = clip.uri
+                pendingTargetTitle = clip.title
                 pendingSystemAction = sender
             } else {
                 showToast("The system did not allow renaming this file")
@@ -343,24 +359,35 @@ class Player4State(
     var pendingRename by mutableStateOf<String?>(null)
         private set
 
+    /**
+     * The item a pending consent belongs to (G12-02).
+     *
+     * The user can switch videos while the system dialog is up, so applying the consent to
+     * "whatever is playing now" renamed or deleted the wrong file.
+     */
+    private var pendingTargetUri: String? = null
+    private var pendingTargetTitle: String? = null
+
     fun clearPendingSystemAction() {
         pendingSystemAction = null
         pendingRename = null
+        pendingTargetUri = null
+        pendingTargetTitle = null
     }
 
     /** Re-applies a rename after the user granted the system write consent. */
     fun applyPendingRename() {
         val name = pendingRename ?: return
+        val target = pendingTargetUri ?: clip.uri
         pendingRename = null
         runCatching {
             val values = android.content.ContentValues().apply {
                 put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
             }
-            val rows = context.contentResolver.update(android.net.Uri.parse(clip.uri), values, null, null)
+            val rows = context.contentResolver.update(android.net.Uri.parse(target), values, null, null)
             lastError = if (rows > 0) {
-                val renamed = clip.copy(title = name)
-                clip = renamed
-                entries = entries.map { if (it.key == renamed.key) renamed else it }
+                entries = entries.map { if (it.key == target) it.copy(title = name) else it }
+                if (clip.key == target) clip = clip.copy(title = name)
                 showToast("Renamed to $name")
                 null
             } else {
@@ -407,6 +434,8 @@ class Player4State(
                     null
                 }
             if (sender != null) {
+                pendingTargetUri = uri.toString()
+                pendingTargetTitle = clip.title
                 pendingSystemAction = sender
             } else {
                 showToast("The system did not allow deleting this file")
@@ -416,10 +445,12 @@ class Player4State(
 
     /** Re-runs the delete after the user granted the system consent. */
     fun applyPendingDelete() {
+        val target = pendingTargetUri ?: clip.uri
+        val title = pendingTargetTitle ?: clip.title
         runCatching {
-            if (context.contentResolver.delete(android.net.Uri.parse(clip.uri), null, null) > 0) {
-                showToast("Deleted ${clip.title}")
-                afterDelete()
+            if (context.contentResolver.delete(android.net.Uri.parse(target), null, null) > 0) {
+                showToast("Deleted $title")
+                afterDelete(target)
             } else {
                 lastError = "delete refused (0 rows)"
                 showToast("This file could not be deleted")
@@ -431,9 +462,9 @@ class Player4State(
     }
 
     /** After a confirmed delete: drop the item from the queue and move on. */
-    fun afterDelete() {
-        val index = entries.indexOfFirst { it.key == clip.key }
-        val remaining = entries.filterNot { it.key == clip.key }
+    fun afterDelete(deletedUri: String = clip.uri) {
+        val index = entries.indexOfFirst { it.key == deletedUri }
+        val remaining = entries.filterNot { it.key == deletedUri }
         com.skplayer.app.data.VideoRepository.invalidate()
         if (remaining.isEmpty()) {
             entries = emptyList()
@@ -564,7 +595,7 @@ class Player4State(
         syncWriter?.invoke(subtitleOffsetMs, audioOffsetMs)
         // Persist per item as well: the process engine already stores its own copy, but a
         // screen-owned engine had no memory of the choice after leaving the player.
-        prefs.subtitleOffsetMs(clip.key, subtitleOffsetMs)
+        if (!processOwned) prefs.subtitleOffsetMs(clip.key, subtitleOffsetMs)
         showToast("Subtitle " + (if (subtitleOffsetMs >= 0) "+" else "") + subtitleOffsetMs / 1000.0 + "s")
     }
 
@@ -572,14 +603,26 @@ class Player4State(
         audioOffsetMs = Player4MediaPolicy.clampOffset(SyncKind.AUDIO, audioOffsetMs + deltaMs)
         offsets.audioMs = audioOffsetMs
         syncWriter?.invoke(subtitleOffsetMs, audioOffsetMs)
-        prefs.audioOffsetMs(clip.key, audioOffsetMs)
+        if (!processOwned) prefs.audioOffsetMs(clip.key, audioOffsetMs)
         showToast("Audio " + (if (audioOffsetMs >= 0) "+" else "") + audioOffsetMs + "ms")
     }
 
     /** Restores this item's saved offsets when it is opened. */
     private fun loadOffsets(key: String) {
-        val sub = prefs.subtitleOffsetMs(key)
-        val av = prefs.audioOffsetMs(key)
+        // G12-03: the process engine keeps its own copy of the offsets (same SHA-256 keys, its own
+        // file). Reading it when it owns the engine keeps the two stores from disagreeing after a
+        // mode switch.
+        val fromHolder = if (processOwned) {
+            runCatching {
+                val holder = com.skplayer.app.playback.PlaybackEngineHolder.get(context)
+                holder.refreshOffsets(holder.backend.exoPlayer.currentMediaItem?.mediaId)
+                holder.currentOffsets()
+            }.getOrNull()
+        } else {
+            null
+        }
+        val sub = fromHolder?.first ?: prefs.subtitleOffsetMs(key)
+        val av = fromHolder?.second ?: prefs.audioOffsetMs(key)
         subtitleOffsetMs = sub
         audioOffsetMs = av
         offsets.subtitleMs = sub
