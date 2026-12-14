@@ -1001,7 +1001,36 @@ class Player4State(
      * Background audio changes engine ownership (screen-owned vs process-owned), which cannot be
      * swapped under a running player, so the screen restarts and tells the user why.
      */
+    /**
+     * G16-01: on Android 13+ the notification (and therefore the foreground service) needs
+     * POST_NOTIFICATIONS. The screen installs a requester; without it, turning background audio on
+     * would silently do nothing.
+     */
+    var onRequestNotificationPermission: ((onResult: (Boolean) -> Unit) -> Unit)? = null
+
+    /** The pending answer to that request, set by the screen before it shows the dialog. */
+    var onNotificationPermissionResult: ((Boolean) -> Unit)? = null
+
     fun setBackgroundAudio(enabled: Boolean) {
+        if (enabled && !Player4NotificationService.canPost(context)) {
+            val ask = onRequestNotificationPermission
+            if (ask == null) {
+                com.skplayer.app.playback.BackgroundPlayback.setEnabled(context, false)
+                showToast("Background audio needs notification permission")
+                lastError = "background audio: notification permission missing"
+                return
+            }
+            ask { granted ->
+                if (granted) {
+                    setBackgroundAudio(true)
+                } else {
+                    com.skplayer.app.playback.BackgroundPlayback.setEnabled(context, false)
+                    showToast("Background audio needs notification permission")
+                    lastError = "background audio: notification permission denied"
+                }
+            }
+            return
+        }
         if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         com.skplayer.app.playback.BackgroundPlayback.setEnabled(context, enabled)
         if (!enabled) {

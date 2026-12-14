@@ -161,6 +161,19 @@ class Player4Activity : ComponentActivity() {
                 }
                 state = playerState
 
+                // G16-01: background audio needs POST_NOTIFICATIONS on Android 13+. The launcher has
+                // to be created during composition, so it lives here and the state calls it when the
+                // user turns background audio on without the permission.
+                val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                ) { granted -> playerState.onNotificationPermissionResult?.invoke(granted) }
+                androidx.compose.runtime.SideEffect {
+                    playerState.onRequestNotificationPermission = { onResult ->
+                        playerState.onNotificationPermissionResult = onResult
+                        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+
                 androidx.compose.runtime.LaunchedEffect(playerState) {
                     // G4-04: a process-owned engine reads the holder's offsets, so the sync dialogs
                     // must write there too instead of only to this screen.

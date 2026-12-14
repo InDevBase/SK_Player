@@ -235,6 +235,18 @@
       ],
       "started": "2026-12-14T18:38:31Z",
       "attempts": 2
+    },
+    "round-16": {
+      "status": "running",
+      "scope": "d64e3b9f558fb816",
+      "files": [
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4NotificationService.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/MediaEntry.kt"
+      ],
+      "started": "2026-12-14T19:07:45Z",
+      "attempts": 1
     }
   },
   "created": "2026-12-13T19:03:20Z"

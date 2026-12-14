@@ -174,11 +174,15 @@ class Player4NotificationService : Service() {
         /** Starts (or refreshes) the foreground notification. Safe to call repeatedly. */
         fun show(context: Context) {
             if (!canPost(context)) return
+            // G16-01: a rejected start must not look like success; report it instead of
+            // pretending background audio is running.
             runCatching {
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, Player4NotificationService::class.java),
                 )
+            }.onFailure {
+                android.util.Log.w("SKDEBUG", "media service start failed: ${it.message}")
             }
         }
 

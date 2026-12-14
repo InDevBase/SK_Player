@@ -106,3 +106,34 @@ Reports: `audit/round-11-glm.md` (model `GLM-4.6`), `audit/round-12-glm.md` (mod
 | `harness/p4_land_toolbar.sh` | 7 / 8 (adb double-tap injection limit) |
 | `harness/p5_media_suite.sh` | **15 / 15** (formats, library tap, folder queue, rotation, home/return, offsets, background audio + notification, 60 s stability) |
 | 5-minute long run | 0 crashes, 0 ANRs, PSS 230 MB flat, position 60 s → 350 s, CPU 11–28 % |
+
+## Round 13 — 1 high, 5 medium, 3 low
+
+| id | sev | defect | fix | verified by |
+|---|---|---|---|---|
+| G13-01 | HIGH | the PiP auto-enter refresh read a state field that is still null on the first composition, so it was a guaranteed no-op | `refreshAutoEnterPip(state)` takes the instance | code path reviewed again in round 14 (G14-02) |
+| G13-02 | MED | engine bring-up (prefs, service, queue, orientation) ran inside `remember { }`, so a discarded composition could start playback and leak a listener | moved into `LaunchedEffect(playerState)` | device: launch, background audio, rotation all unchanged |
+| G13-03 | MED | reading the engine speed back overwrote the hold-to-2x UI speed | skipped while `holdSpeed` | code |
+| G13-04 | MED | the sleep timer dies with the screen in background-audio mode | accepted limit, documented (screen-scoped timer) | docs |
+| G13-05 | MED | the notification never updated when the engine changed item or play state by itself | service registers a `Player.Listener` and refreshes | device: title and text follow the engine |
+| G13-06 | MED | `START_STICKY` restarted the service with no intent and no media | `START_NOT_STICKY`, plus a null-intent guard | code |
+
+## Round 14 — 1 critical, 1 high, 5 medium/low
+
+| id | sev | defect | fix | verified by |
+|---|---|---|---|---|
+| G14-01 | **CRITICAL** | `queueIndex` was never seeded from the intent, so tapping the 10th library video played the first one — and applied the 10th item's resume position to it | `queueIndex` starts at `startIndex` | device: tapping row 3 plays `q=2/9` with that file's duration |
+| G14-02 | HIGH | the PiP flag only changed on READY/ENDED, so pausing and leaving still opened a paused PiP window | `onIsPlayingChanged` also refreshes the flag | code + round 16 |
+| G14-03/04/05 | MED | notification title/state accuracy, activity side effects | folded into the G13-05 fix and the `LaunchedEffect` restructure | device |
+
+### Defects found while re-verifying the notification (not in any report)
+
+| defect | fix |
+|---|---|
+| with background audio on, a screen opened onto a restored-but-IDLE process timeline: duration 0 and paused | `adopt()` prepares an idle timeline |
+| a restored item's metadata title was the MediaStore id ("53") | `adopt()` replaces the item metadata with the entry title |
+| a fresh queue inherited `playWhenReady = false` | only an engine that already has media preserves its pause |
+| `MediaEntry.ofUri` trusted a numeric id as a title | the provider display name wins |
+
+Result on the emulator: notification shows **"long_60s.mp4 — Playing in the background"**, the
+player reports `playing=true pos=796 dur=60000 owner=process`, and the real-media suite is 15/15.
