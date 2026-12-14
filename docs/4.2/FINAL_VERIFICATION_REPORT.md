@@ -85,3 +85,43 @@ APK: 26,996,622 B · SHA-256 `fe68ad16eaed77963e915951dee03af8718c0ad9279b4b0883
 - Production code, 4.1 and monetization are untouched; the 335 production tests still pass.
 - The player is **not** complete: the background service, resume history and subtitle sync are open
   and listed above. Anything requiring hardware is marked BLOCKED, not PASS.
+
+---
+
+# Final verification — integrated preview.4
+
+Commit `9794bdb`, build `app-preview.apk` (`com.skplayer.app.preview`), APK size 25,794,480 B.
+
+| check | command / method | result |
+|---|---|---|
+| production unit tests | `:app:testDebugUnitTest --rerun-tasks` | **345 / 345 pass**, 0 skipped |
+| preview unit tests | `:app:testPreviewUnitTest` | 345 / 345 pass |
+| portrait hit test | `harness/p4_hit_test.sh` | **14 / 14 PASS** |
+| landscape toolbar | `harness/p4_land_toolbar.sh` | **7 / 8** — `land-double-tap-forward` cannot be injected with adb; the rule is covered by `IntegrationPolicyTest` |
+| decoder read-back | `SKSTATE` | `decoder=OMX.google.h264.decoder kind=software` |
+| background audio | position across 6 s on the launcher | `17546 → 31657 ms`, `PlaybackService` present, 0 `startForeground` violations |
+| sound boost | `SKSTATE` | `session=1737 boostDb=4.0 readBack=4.0` (screen-owned engine) |
+| sync offsets | `suboffset:500`, `avoffset:250` | `subOffset=500`, holder persists per clip |
+| queue / loop / shuffle | `next`, `loop:ALL`, `shuffle` | `q=0→1`, Loop All advanced `q=1→2` at the end, Shuffle Next picked a different clip |
+| resume position | watch with chrome hidden, Back, read prefs | `pos:demo42/demo_4x3.mp4 = 20024 ms` (previously a stale value) |
+| PiP | Home while playing | `mode=pinned`; action glyph matches the state after the fix |
+| stability | 10 seeks + 2 landscape round trips | 0 crashes, 0 ANRs, PSS 185 → 193 MB, janky 74/467 (15.85 %) |
+| audit loop | rounds 4 → 10 | round 10: **0 critical, 0 high**; 4 medium / 5 low open and documented |
+
+## Honest status of the mission's Phase 3 list
+
+| feature | status |
+|---|---|
+| PiP + lifecycle | PASS (emulator) |
+| background audio | PASS (emulator); **system notification NOT delivered**, stated |
+| Sound Boost | PASS with effect read-back |
+| equalizer | PASS with effect read-back |
+| resume / history | PASS |
+| real queue + shuffle | PASS after the round-7 fix |
+| subtitle timing | PASS |
+| A/V sync | PASS through the production renderer (delay only; the negative buttons were removed) |
+| stereo / channel mode | NOT SUPPORTED, explained in the UI |
+| HW/SW decoder selection | PARTIAL: preference reorders selection on rebuild; no mid-playback switch |
+| properties / rename / delete / share | share works; rename/delete blocked by read-only packaged media (packaging decision) |
+| settings persistence | PASS |
+| landscape controls and gestures | PASS except adb double-tap injection |

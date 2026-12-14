@@ -178,3 +178,38 @@ harness or reported as BLOCKED — never copied from the audit as if they had pa
 The loop stops only when a round reports no confirmed critical or high finding. Round 7 is the
 first re-audit of the round-6 fixes; if it finds new high findings, they are fixed and another
 round follows, exactly as before.
+
+---
+
+# Independent audit — rounds 7 to 10 (closing the loop)
+
+| round | header model | critical | high | medium | low | outcome |
+|---|---|---|---|---|---|---|
+| 7 | `GLM` | 0 | 2 | 3 | 10 | fixed in `564d8c1` (`audit/round-7-glm.md`) |
+| 8 | `GLM (Z.ai)` | 0 | 2 | 4 | 7 | fixed in `2f36f38` (`audit/round-8-glm.md`) |
+| 9 | `glm-5.3-flash` | 0 | 1 | 2 | 6 | fixed in `9794bdb` (`audit/round-9-glm.md`) |
+| 10 | `glm-5.3-flash` | **0** | **0** | 4 | 5 | **loop stop condition met** (`audit/round-10-glm.md`) |
+
+Round 7 found that reopening the player reset the process engine and that Loop All / Shuffle were
+merely Media3 flags on a one-item timeline; round 8 found that the round-6 ownership guard was
+dead code (the flag was set after construction) and that the software-decoder row promised a
+rebuild the process engine cannot perform; round 9 found the resume position was persisted from a
+frozen snapshot, so watching with the chrome hidden and then leaving saved a minutes-old position.
+
+Round 10 reports **no critical and no high findings**. Its four medium findings are open work for
+the next round and are listed here rather than silently dropped:
+
+| id | medium finding | status |
+|---|---|---|
+| G10-01 | the window-insets value is `remember { }` with no rotation key while the activity declares `configChanges` | open — next round |
+| G10-02 | the Properties sheet still shows a literal `H.264 / avc1` and reports one audio track when a clip has none | open — next round |
+| G10-03 | the seek row has two live touch paths (gesture-layer absolute scrub and the tap resolver) | open — next round |
+| G10-04 | `adopt()` does not restart the chrome auto-hide timer after a background-audio re-entry | open — next round |
+
+Five low findings (manifest configChanges surface, duplicate transport constants, rows with empty
+handlers, several stale comments, and a ticker-save edge case) are also open and listed in the
+round-10 report.
+
+**Loop statement:** the mission's criterion was to keep auditing until a round reports no confirmed
+critical or high defect. Round 10 is that round. The remaining mediums and lows are known, written
+down, and scheduled — they are not claimed as fixed.

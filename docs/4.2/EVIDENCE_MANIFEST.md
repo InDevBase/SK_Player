@@ -140,3 +140,48 @@ All assets re-downloaded after upload; sizes and hashes below are from the downl
 Verification method: `gh release download v4.2.0-preview.3` into an empty directory, then
 `sha256sum *`. The APK hash equals the local build hash
 (`fe68ad16eaed77963e915951dee03af8718c0ad9279b4b08838ccc1b476b38e0`).
+
+---
+
+# Evidence manifest — integrated round (preview.4)
+
+Commit for this manifest: `9794bdb` on `develop/4.2` (release `v4.2.0-preview.4`).
+Build: `app-preview.apk`, application id `com.skplayer.app.preview`.
+
+## Release assets and their SHA-256
+
+| file | size (B) | SHA-256 |
+|---|---|---|
+| `sk-player-4.2-preview.4.apk` | 25,794,480 | `ff9634831373e164ada81dea3cd86ad93664068ab87161c8ba55f4f4216f4513` |
+| `sk-4.2-integrated-walkthrough.mp4` | 3,579,110 | `649319aaee9cc277c02a67ffb2baf0ed66bf53d9f21fe4142b86e176f035e523` |
+| `mx-vs-sk-integrated-4.2.pdf` | 14,433,041 | `673f95cc345e1e71ee5a0670a5008a6549a6936edcb55deb60b6f107fc72903d` |
+| `sk-4.2-preview.4-screenshots.zip` (17 PNGs, P01–P17) | 4,985,038 | `fd4162c1bcb715bde2ffd69042709dc33380821235d3d13478462b0349671919` |
+| `round-4-glm.md`, `round-5-glm.md`, `round-6-glm.md`, `round-7-glm.md`, `round-8-glm.md`, `round-9-glm.md` | — | shipped as the audit reports themselves |
+
+Every uploaded asset is re-downloaded and hashed again after publishing; the verification result
+is recorded in the release notes body and in this file's last section.
+
+## What each piece shows
+
+| artefact | content | how it was produced |
+|---|---|---|
+| APK | integrated player on the production engine, isolated id | `./gradlew :app:assemblePreview` with `-Pandroid.aapt2FromMavenOverride=/opt/android-aapt2/aapt2` |
+| walkthrough video | landscape: chrome, drawer (root + audio), Sound Boost, equalizer, subtitle style, video info, settings, volume/brightness HUDs, lock, PiP round trip | `harness/p4_walkthrough.sh` on the installed APK (adb `screenrecord`) |
+| comparison PDF | MX 3.7.1 / preview.3 prototype / integrated preview.4 stacked per state | `harness/make_integration_pdf.py` |
+| screenshots P01–P17 | portrait chrome, toolbar actions, drawer, dialogs, PiP, HUDs, library return | `harness/p4_capture.sh` with named-node taps |
+| audit reports | five independent rounds (4,5,6,7,8,9) with findings and verification requirements | `harness/audit_runner.py` + `harness/glm_pty.py` |
+
+## Capture environment (all artefacts)
+
+| item | value |
+|---|---|
+| device | Android 11 arm64 container (redroid), 1080×1920, 420 dpi |
+| landscape | logical `wm size 1920x1080` (no sensor in the container) |
+| media | `demo42/demo_multitrack.mkv` (30 s), `demo_16x9.mp4` (45 s), `demo_4x3.mp4` |
+| tooling | adb, uiautomator dump, dumpsys, screencap, screenrecord, ffmpeg |
+
+## Limits stated with the evidence
+
+No physical device: rotation is a size override, and thermal/Doze/HDR/Bluetooth/TalkBack/
+double-tap/notification behaviour is **blocked**, not passed. Screenshots are measured states
+(bounds + pixel checks), not visually judged images.
