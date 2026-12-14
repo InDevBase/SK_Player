@@ -430,24 +430,17 @@ private fun PropertiesDialog(state: Player4State) {
             "Duration" to Player4State.format(state.durationMs),
             // G10-02: read the real track formats instead of a literal that claimed H.264 for
             // every file and one audio track for a clip with none.
-            "Video" to (
-                state.exo.videoFormat?.let { f ->
-                    listOfNotNull(
-                        f.sampleMimeType?.substringAfter('/'),
-                        f.codecs,
-                        if (f.width > 0) "${f.width} x ${f.height}" else null,
-                    ).joinToString(" · ")
-                } ?: "no video track"
-                ),
-            "Audio" to (
-                state.exo.audioFormat?.let { f ->
-                    listOfNotNull(
-                        f.sampleMimeType?.substringAfter('/'),
-                        if (f.channelCount > 0) "${f.channelCount} ch" else null,
-                        if (f.sampleRate > 0) "${f.sampleRate} Hz" else null,
-                    ).joinToString(" · ")
-                } ?: "no audio track"
-                ),
+            "Video" to Player4MediaPolicy.videoSummary(
+                state.exo.videoFormat?.sampleMimeType,
+                state.exo.videoFormat?.codecs,
+                state.exo.videoFormat?.width ?: 0,
+                state.exo.videoFormat?.height ?: 0,
+            ),
+            "Audio" to Player4MediaPolicy.audioSummary(
+                state.exo.audioFormat?.sampleMimeType,
+                state.exo.audioFormat?.channelCount ?: 0,
+                state.exo.audioFormat?.sampleRate ?: 0,
+            ),
             "Subtitles" to if (state.subtitleGroups.isEmpty()) "none" else "${state.subtitleGroups.size} track(s)",
             // G5-08: the real component Media3 initialised, exactly like the video-information
             // sheet; the old literal claimed a hardware surface for every clip.

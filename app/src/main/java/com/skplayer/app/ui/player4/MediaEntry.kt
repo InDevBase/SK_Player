@@ -55,17 +55,34 @@ data class MediaEntry(
         )
 
         /** A real library row. */
-        fun of(video: com.skplayer.app.data.VideoItem): MediaEntry = MediaEntry(
-            key = video.uri.toString(),
-            title = video.name,
-            uri = video.uri.toString(),
-            subtitleUri = null,
+        /** String form, so the mapping is testable without an Android `Uri`. */
+        fun of(
+            uri: String,
+            name: String,
+            durationMs: Long = 0L,
+            width: Int = 0,
+            height: Int = 0,
+            bucket: String? = null,
+        ): MediaEntry = MediaEntry(
+            key = uri,
+            title = name,
+            uri = uri,
             description = listOfNotNull(
-                video.width.takeIf { it > 0 }?.let { w -> "$w x ${video.height}" },
-                video.durationMs.takeIf { it > 0 }?.let { ms -> "${ms / 1000} s" },
-                video.bucket,
+                width.takeIf { it > 0 }?.let { w -> "$w x $height" },
+                durationMs.takeIf { it > 0 }?.let { ms -> "${ms / 1000} s" },
+                bucket,
             ).joinToString(" · "),
-            knownDurationMs = video.durationMs,
+            knownDurationMs = durationMs,
+            width = width,
+            height = height,
+            bucket = bucket,
+        )
+
+        /** A real library row from MediaStore. */
+        fun of(video: com.skplayer.app.data.VideoItem): MediaEntry = of(
+            uri = video.uri.toString(),
+            name = video.name,
+            durationMs = video.durationMs,
             width = video.width,
             height = video.height,
             bucket = video.bucket,

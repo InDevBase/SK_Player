@@ -285,7 +285,7 @@ class Player4State(
             return false
         }
         val uri = android.net.Uri.parse(clip.uri)
-        if (uri.scheme == "asset") {
+        if (!Player4MediaPolicy.canModify(clip.uri)) {
             showToast("Bundled demo clip cannot be renamed")
             return false
         }
@@ -382,7 +382,7 @@ class Player4State(
      */
     fun deleteCurrent() {
         val uri = android.net.Uri.parse(clip.uri)
-        if (uri.scheme == "asset") {
+        if (!Player4MediaPolicy.canModify(clip.uri)) {
             showToast("Bundled demo clip cannot be deleted")
             return
         }
@@ -555,7 +555,7 @@ class Player4State(
     var syncWriter: ((subtitleMs: Long, audioMs: Long) -> Unit)? = null
 
     fun nudgeSubtitleOffset(deltaMs: Long) {
-        subtitleOffsetMs = (subtitleOffsetMs + deltaMs).coerceIn(-30_000L, 30_000L)
+        subtitleOffsetMs = Player4MediaPolicy.clampOffset(SyncKind.SUBTITLE, subtitleOffsetMs + deltaMs)
         offsets.subtitleMs = subtitleOffsetMs
         syncWriter?.invoke(subtitleOffsetMs, audioOffsetMs)
         // Persist per item as well: the process engine already stores its own copy, but a
@@ -565,7 +565,7 @@ class Player4State(
     }
 
     fun nudgeAudioOffset(deltaMs: Long) {
-        audioOffsetMs = (audioOffsetMs + deltaMs).coerceIn(-5_000L, 5_000L)
+        audioOffsetMs = Player4MediaPolicy.clampOffset(SyncKind.AUDIO, audioOffsetMs + deltaMs)
         offsets.audioMs = audioOffsetMs
         syncWriter?.invoke(subtitleOffsetMs, audioOffsetMs)
         prefs.audioOffsetMs(clip.key, audioOffsetMs)
