@@ -276,7 +276,10 @@ class Player4State(
         isPlaying = runCatching { exo.isPlaying }.getOrDefault(false)
         // G12-04: speed, shuffle and repeat are restored by the engine from the persisted queue, so
         // the chrome has to read them back instead of showing its own one-way defaults.
-        runCatching { exo.playbackParameters.speed }.getOrNull()?.let { if (it != speed) speed = it }
+        // G13-03: never overwrite the hold-to-2x UI speed with the engine's own value.
+        if (!holdSpeed) {
+            runCatching { exo.playbackParameters.speed }.getOrNull()?.let { if (it != speed) speed = it }
+        }
         runCatching { exo.shuffleModeEnabled }.getOrNull()?.let { if (it != shuffle) shuffle = it }
         runCatching { exo.repeatMode }.getOrNull()?.let { mode ->
             val ui = when (mode) {
@@ -517,7 +520,11 @@ class Player4State(
         // G11-05: a new queue must not override a pause the user set elsewhere (e.g. from the
         // notification). Only start playing when the engine was already playing or when this is
         // the first item of a fresh screen.
-        val wasPlaying = runCatching { exo.playWhenReady }.getOrDefault(true)
+        // G11-05 asked for a pause to survive a queue change; a *fresh* engine (no items yet) has
+        // nothing to preserve, so it must start. Preserving playWhenReady unconditionally left the
+        // first item of a new screen paused (found while re-verifying the notification).
+        val hadMedia = runCatching { exo.mediaItemCount > 0 }.getOrDefault(false)
+        val wasPlaying = if (hadMedia) runCatching { exo.playWhenReady }.getOrDefault(true) else true
         queue.setAll(items, safeIndex, startMs)
         queueIndex = safeIndex
         newEntries.getOrNull(safeIndex)?.let { clip = it }
@@ -859,6 +866,31 @@ class Player4State(
 
     /** Re-attaches this screen to what the engine is already playing, without touching it. */
     private fun adopt(playing: MediaEntry) {
+        // The process engine restores its persisted timeline at construction, so the item is
+        // already there but still IDLE: nothing was prepared, which left the adopted screen with
+        // duration 0 and a paused player. Start the engine the same way a fresh queue does.
+        if (exo.playbackState == Player.STATE_IDLE) {
+            exo.prepare()
+            exo.playWhenReady = true
+        }
+        // A restored timeline only keeps the URI, so its metadata title was the last path segment
+        // ("53"). Replace the item with the entry's real title so the notification and the
+        // Properties sheet name the file.
+        val current = exo.currentMediaItem
+        if (current != null && current.mediaMetadata.title != playing.title) {
+            runCatching {
+                exo.replaceMediaItem(
+                    exo.currentMediaItemIndex,
+                    current.buildUpon()
+                        .setMediaMetadata(
+                            androidx.media3.common.MediaMetadata.Builder()
+                                .setTitle(playing.title)
+                                .build(),
+                        )
+                        .build(),
+                )
+            }
+        }
         this.clip = playing
         entries.indexOfFirst { it.key == playing.key }
             .takeIf { it >= 0 }?.let { queueIndex = it }

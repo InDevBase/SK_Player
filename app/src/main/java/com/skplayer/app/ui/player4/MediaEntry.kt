@@ -90,7 +90,16 @@ data class MediaEntry(
 
         /** An external open (`ACTION_VIEW` / shared file). */
         fun ofUri(context: Context, uri: Uri, title: String? = null): MediaEntry {
-            val resolved = title ?: runCatching {
+            // A bare MediaStore id ("53") is not a title: prefer the real display name from the
+            // provider, and only fall back to whatever the caller had.
+            val named = runCatching {
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                    null, null, null,
+                )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+            val resolved = named ?: title ?: runCatching {
                 context.contentResolver.query(
                     uri,
                     arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),

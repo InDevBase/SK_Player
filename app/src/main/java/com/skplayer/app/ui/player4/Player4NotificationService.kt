@@ -26,9 +26,28 @@ class Player4NotificationService : Service() {
 
     private val holder by lazy { com.skplayer.app.playback.PlaybackEngineHolder.get(this) }
 
+    /**
+     * G13-05: the notification follows the engine, not only the buttons. This listener refreshes it
+     * when playback starts, pauses, or moves to the next item by itself.
+     */
+    private val engineListener = object : androidx.media3.common.Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) = refresh()
+
+        override fun onMediaItemTransition(
+            mediaItem: androidx.media3.common.MediaItem?,
+            reason: Int,
+        ) = refresh()
+    }
+
     override fun onCreate() {
         super.onCreate()
         createChannel()
+        runCatching { holder.backend.exoPlayer.addListener(engineListener) }
+    }
+
+    override fun onDestroy() {
+        runCatching { holder.backend.exoPlayer.removeListener(engineListener) }
+        super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -36,6 +55,15 @@ class Player4NotificationService : Service() {
         // deadline can never be missed.
         val playing = runCatching { holder.isPlaying() }.getOrDefault(false)
         startForeground(NOTIFICATION_ID, buildNotification(title(), playing))
+
+        // G13-06: a sticky restart with no intent has no media behind it; stop instead of showing
+        // a foreground notification that controls nothing.
+        if (intent == null &&
+            runCatching { holder.backend.exoPlayer.mediaItemCount == 0 }.getOrDefault(true)
+        ) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
@@ -65,7 +93,9 @@ class Player4NotificationService : Service() {
                 }
             }
         }
-        return START_STICKY
+        // START_NOT_STICKY: background audio is a user-visible session, not something to resurrect
+        // after a kill with no intent and no media.
+        return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
