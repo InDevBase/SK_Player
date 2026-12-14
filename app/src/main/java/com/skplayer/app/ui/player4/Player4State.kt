@@ -858,8 +858,16 @@ class Player4State(
      * nothing to adopt, so the caller can fall back to loading a queue.
      */
     fun adoptIfPlaying(): Boolean {
-        val id = runCatching { exo.currentMediaItem?.mediaId }.getOrNull() ?: return false
-        val entry = entries.firstOrNull { it.key == id || it.uri == id } ?: return false
+        val item = runCatching { exo.currentMediaItem }.getOrNull() ?: return false
+        val id = item.mediaId
+        val known = entries.firstOrNull { it.key == id || it.uri == id }
+        // G18-05: the engine can be playing something this screen's list does not contain (it was
+        // launched with a single file). Adopt from the engine's own item instead of refusing.
+        val entry = known ?: MediaEntry(
+            key = id.ifBlank { item.localConfiguration?.uri?.toString() ?: return false },
+            title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() } ?: "Video",
+            uri = id.ifBlank { item.localConfiguration?.uri?.toString() ?: return false },
+        ).also { if (entries.none { it.key == it.key }) entries = entries + it }
         adopt(entry)
         return true
     }
@@ -1094,7 +1102,9 @@ class Player4State(
         // G7-03: with the chrome hidden the position snapshot stops updating, so a double-tap
         // seek must start from the engine's real position.
         val live = runCatching { exo.currentPosition }.getOrDefault(positionMs)
-        val target = (live + seconds * 1000L).coerceIn(0L, durationMs.coerceAtLeast(0L))
+        // G18-01: an unknown duration must not clamp the seek to 0.
+        val raw = live + seconds * 1000L
+        val target = if (durationMs > 0L) raw.coerceIn(0L, durationMs) else raw.coerceAtLeast(0L)
         exo.seekTo(target)
         positionMs = target
         flashSeek(seconds, target)
@@ -1151,7 +1161,13 @@ class Player4State(
 
     fun setAbEnd() {
         if (abStartMs < 0) return showToast("Set A first")
-        abEndMs = positionMs
+        // G18-02: a B mark at or before A can never loop, so say so instead of claiming it armed.
+        val here = livePosition()
+        if (here <= abStartMs + 500L) {
+            abEndMs = -1
+            return showToast("B must be after A")
+        }
+        abEndMs = here
         showToast("A-B ${format(abStartMs)} - ${format(abEndMs)}")
     }
 

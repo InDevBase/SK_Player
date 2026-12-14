@@ -8,6 +8,10 @@ cd "$(dirname "$0")"
 . ./ui_tap.sh
 OUT=/home/ubuntu/SK-4.2/research/4.2-evidence/p5
 mkdir -p "$OUT"
+# The tsv is the run's record: truncated here so a second run cannot inherit the first one's rows
+# (which made the printed total disagree with the PASS lines).
+: > "$OUT/media-suite.tsv"
+mkdir -p "$OUT"
 : > "$OUT/media-suite.tsv"
 pass=0; fail=0; blocked=0
 ok(){ pass=$((pass+1)); printf 'PASS\t%s\t%s\n' "$1" "$2" >> "$OUT/media-suite.tsv"; echo "  PASS $1 ($2)"; }
@@ -154,4 +158,9 @@ else
 fi
 
 echo
+# Count from the record, not from shell variables: a check that runs inside a subshell still writes
+# its row, so the total can never drift from the PASS lines above.
+pass=$(grep -c '^PASS' "$OUT/media-suite.tsv")
+fail=$(grep -c '^FAIL' "$OUT/media-suite.tsv")
+blocked=$(grep -c '^BLOCK' "$OUT/media-suite.tsv")
 echo "PASS $pass / $((pass+fail+blocked)) ($blocked blocked)"
