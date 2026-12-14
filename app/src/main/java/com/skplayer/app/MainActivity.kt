@@ -87,6 +87,14 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
 
     private var externalUri by mutableStateOf<Uri?>(null)
+
+    /**
+     * A file another app shared with us, waiting for storage access (preview build only).
+     *
+     * On a fresh install the READ_MEDIA/READ_EXTERNAL permission has not been granted yet, and
+     * opening the player first showed "this file could not be opened" instead of asking.
+     */
+    private var pendingExternalUri: Uri? = null
     private var pickedUri by mutableStateOf<Uri?>(null)
     private var permissionGranted by mutableStateOf(false)
     private var networkOpen by mutableStateOf(false)
@@ -151,7 +159,17 @@ class MainActivity : ComponentActivity() {
         if (isPreviewBuild) {
             externalUri?.let { uri ->
                 externalUri = null
-                launchPlayer4(listOf(com.skplayer.app.ui.player4.MediaEntry.ofUri(this, uri, playerTitle(uri))), 0)
+                if (hasVideoPermission(this)) {
+                    launchPlayer4(
+                        listOf(com.skplayer.app.ui.player4.MediaEntry.ofUri(this, uri, playerTitle(uri))),
+                        0,
+                    )
+                } else {
+                    // No storage access yet: remember the file and let the permission screen
+                    // below ask. Granting it opens this file in the 4.2 player; ComponentActivity's
+                    // onRequestPermissionsResult is final, so the composed launcher is the hook.
+                    pendingExternalUri = uri
+                }
             }
         }
         permissionGranted = hasVideoPermission(this)
@@ -169,6 +187,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     permissionGranted = hasVideoPermission(context)
                     permissionDenied = !permissionGranted
+                    if (isPreviewBuild) openPendingExternal(permissionGranted)
                 }
 
                 val videoPicker = rememberLauncherForActivityResult(
@@ -646,11 +665,26 @@ class MainActivity : ComponentActivity() {
         runCatching { enterPictureInPictureMode(builder.build()) }
     }
 
+    /** Opens a shared file in the 4.2 player once storage access is granted. */
+    private fun openPendingExternal(granted: Boolean) {
+        val uri = pendingExternalUri ?: return
+        if (!granted) return
+        pendingExternalUri = null
+        launchPlayer4(
+            listOf(com.skplayer.app.ui.player4.MediaEntry.ofUri(this, uri, playerTitle(uri))),
+            0,
+        )
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         extractVideoUri(intent)?.let { uri ->
             if (isPreviewBuild) {
+                if (!hasVideoPermission(this)) {
+                    pendingExternalUri = uri
+                    return
+                }
                 launchPlayer4(listOf(com.skplayer.app.ui.player4.MediaEntry.ofUri(this, uri, playerTitle(uri))), 0)
             } else {
                 externalUri = uri
