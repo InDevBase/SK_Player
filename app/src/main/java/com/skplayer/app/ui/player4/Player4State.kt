@@ -81,6 +81,7 @@ sealed interface PlayerDialog {
     data object Settings : PlayerDialog
     data class SpecOnly(val title: String, val detail: String) : PlayerDialog
     data object Queue : PlayerDialog
+    data object AbRepeat : PlayerDialog
 }
 
 enum class AspectOption(val label: String) {
@@ -178,6 +179,7 @@ class Player4State(
         // Restore the chip state without asking the window to rotate on every open: only an
         // explicit non-zero choice pins the orientation (G4-06 follow-up).
         orientationLockState = prefs.orientationLock
+        landscapeSeekButtonsState = prefs.landscapeSeekButtons
         if (prefs.orientationLock != 0) orientationWriter?.invoke(prefs.orientationLock)
     }
 
@@ -364,8 +366,17 @@ class Player4State(
         get() = orientationLockState
         set(value) {
             orientationLockState = value
+            prefs.orientationLock = value
             orientationWriter?.invoke(value)
         }
+
+    /** Seeds the displayed offsets from the engine that really applies them (G5-09). */
+    fun restoreOffsets(subtitleMs: Long, audioMs: Long) {
+        subtitleOffsetMs = subtitleMs
+        audioOffsetMs = audioMs
+        offsets.subtitleMs = subtitleMs
+        offsets.audioMs = audioMs
+    }
 
     /** True when the process engine owns the audio session's effects (GLM G4-10). */
     var externalAudioFx: Boolean = false
@@ -374,7 +385,13 @@ class Player4State(
     var orientationWriter: ((Int) -> Unit)? = null
     // MX's landscape row has no -10/+10 buttons; SK keeps that default and offers the
     // pair as an opt-in for people who want it back
-    var landscapeSeekButtons by mutableStateOf(false)
+    var landscapeSeekButtons: Boolean
+        get() = landscapeSeekButtonsState
+        set(value) {
+            landscapeSeekButtonsState = value
+            prefs.landscapeSeekButtons = value
+        }
+    private var landscapeSeekButtonsState by mutableStateOf(false)
 
     fun chooseAspect(option: AspectOption) { aspect = option }
     fun chooseSubtitleSize(size: Float) { subtitleSize = size.coerceIn(0.6f, 2f) }
@@ -479,6 +496,9 @@ class Player4State(
         }
         val item = MediaItem.Builder()
             .setUri("asset:///${clip.asset}")
+            // G5-01/G5-04: the media id identifies the item for the decoder read-back and for the
+            // per-clip sync offsets; without it every clip shared one key.
+            .setMediaId(clip.asset)
             .setMediaMetadata(
                 androidx.media3.common.MediaMetadata.Builder()
                     .setTitle(clip.title)
@@ -487,6 +507,7 @@ class Player4State(
             .apply { subs?.let { setSubtitleConfigurations(listOf(it)) } }
             .build()
         val resume = if (startMs > 0L) startMs else prefs.resumeAt(clip.asset)
+        (backend as? com.skplayer.app.playback.Media3Backend)?.noteMediaId(clip.asset)
         exo.setMediaItem(item, resume)
         exo.prepare()
         prefs.markWatched(clip.asset)
@@ -881,6 +902,8 @@ class Player4State(
      */
     fun detach() {
         ticker?.cancel(); sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
+        // G5-02: a screen's effects must not be left to the finaliser (or fight the engine's).
+        audioFx.release()
         if (durationMs > 0) prefs.savePosition(clip.asset, positionMs, durationMs)
     }
 

@@ -161,6 +161,18 @@ class Media3Backend(
             ?.sampleMimeType
     }.getOrNull()
 
+    /**
+     * Tells the backend which media id the player is about to receive when the caller sets the
+     * item itself (G5-01). Without it the decoder callbacks are dropped as belonging to another
+     * generation, and the app could never report the component it really used.
+     */
+    fun noteMediaId(id: String) {
+        decoderStatus.value = DecoderStatusClassifier.unknown()
+        audioDecoderName = null
+        generation.incrementAndGet()
+        generationMediaId = id
+    }
+
     override fun setMedia(request: MediaRequest) {
         decoderStatus.value = DecoderStatusClassifier.unknown()
         audioDecoderName = null

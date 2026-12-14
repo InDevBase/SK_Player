@@ -63,6 +63,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             "speed" -> showDialog(PlayerDialog.Speed)
             "properties" -> showDialog(PlayerDialog.Properties)
             "settings" -> showDialog(PlayerDialog.Settings)
+            "abrepeat" -> showDialog(PlayerDialog.AbRepeat)
             "sleeptimer" -> showDialog(PlayerDialog.SleepTimer)
             "queue" -> showDialog(PlayerDialog.Queue)
             "zoom" -> showDialog(PlayerDialog.VideoZoom)

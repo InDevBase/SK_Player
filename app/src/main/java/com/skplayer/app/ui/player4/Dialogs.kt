@@ -138,7 +138,9 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
         "Loop one" -> state.chooseLoop(if (state.loopMode == LoopMode.ONE) LoopMode.OFF else LoopMode.ONE)
         "Loop All" -> state.chooseLoop(if (state.loopMode == LoopMode.ALL) LoopMode.OFF else LoopMode.ALL)
         "Shuffle" -> state.toggleShuffle()
-        "A - B Repeat" -> state.showDialog(PlayerDialog.SpecOnly("A - B Repeat", if (state.abStartMs < 0) "Tap Set A to mark the start, then Set B. The prototype loops between them." else "A at ${Player4State.format(state.abStartMs)}. Set B next."))
+        // G5-03: the state already loops between A and B; the row used to open a text panel that
+        // promised two buttons that did not exist.
+        "A - B Repeat" -> state.showDialog(PlayerDialog.AbRepeat)
         "Video zoom" -> state.showDialog(PlayerDialog.VideoZoom)
         "Aspect Ratio" -> state.showDialog(PlayerDialog.AspectRatio)
         "Video information" -> state.showDialog(PlayerDialog.VideoInfo)
@@ -200,6 +202,7 @@ fun PlayerDialogs(state: Player4State) {
         PlayerDialog.Settings -> SettingsScreen(state)
         PlayerDialog.SleepTimer -> SleepTimerDialog(state)
         PlayerDialog.Queue -> QueueDialog(state)
+        PlayerDialog.AbRepeat -> AbRepeatDialog(state)
         is PlayerDialog.SpecOnly -> SpecDialog(dialog.title, dialog.detail) { state.dismissDialog() }
     }
 }
@@ -427,7 +430,9 @@ private fun PropertiesDialog(state: Player4State) {
             "Video" to "H.264 / avc1",
             "Audio" to "${state.audioGroups.size.coerceAtLeast(1)} track(s)",
             "Subtitles" to if (state.subtitleGroups.isEmpty()) "none" else "${state.subtitleGroups.size} track(s)",
-            "Decoder" to "Media3 ExoPlayer, hardware surface",
+            // G5-08: the real component Media3 initialised, exactly like the video-information
+            // sheet; the old literal claimed a hardware surface for every clip.
+            "Decoder" to (state.decoderKind.label + " · " + (state.decoderName ?: "not reported")),
         )
         rows.forEach { (name, value) ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp)) {
@@ -453,9 +458,10 @@ private fun SleepTimerDialog(state: Player4State) {
 @Composable
 private fun QueueDialog(state: Player4State) {
     DialogShell("Queue · ${DEMO_CLIPS.size} clips", { state.dismissDialog() }) {
-        DEMO_CLIPS.forEach { clip ->
+        DEMO_CLIPS.forEachIndexed { index, clip ->
             OptionRow(clip.title, clip.id == state.clip.id) {
-                state.open(clip)
+                // G5-15: go through the queue API so the queue index moves with the choice.
+                state.playQueueItem(index)
                 state.dismissDialog()
             }
         }
@@ -469,6 +475,29 @@ private fun SpecDialog(title: String, detail: String, onClose: () -> Unit) {
         Text(
             "Specified in PLAYBACK_ARCHITECTURE_SPEC.md · not wired in this prototype.",
             color = BrandCyan, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/** G5-03: the real A-B controls over the loop the ticker already enforces. */
+@Composable
+private fun AbRepeatDialog(state: Player4State) {
+    DialogShell("A - B Repeat", { state.dismissDialog() }) {
+        OptionRow(
+            "Set A", false,
+            trailing = if (state.abStartMs >= 0) Player4State.format(state.abStartMs) else "not set",
+        ) { state.setAbStart() }
+        OptionRow(
+            "Set B", false,
+            trailing = if (state.abEndMs > state.abStartMs) Player4State.format(state.abEndMs) else "not set",
+        ) { state.setAbEnd() }
+        OptionRow("Clear", false, trailing = "off") { state.clearAb() }
+        Text(
+            if (state.abStartMs >= 0 && state.abEndMs > state.abStartMs)
+                "Looping ${Player4State.format(state.abStartMs)} - ${Player4State.format(state.abEndMs)}"
+            else "Playback loops between the two marks once both are set.",
+            color = TextSecondary, fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
         )
     }
 }

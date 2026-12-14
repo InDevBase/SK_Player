@@ -82,6 +82,10 @@ class Player4Prefs(context: Context) {
         get() = prefs.getInt("orientation_lock", 0)
         set(value) = prefs.edit().putInt("orientation_lock", value).apply()
 
+    var landscapeSeekButtons: Boolean
+        get() = prefs.getBoolean("landscape_seek_buttons", false)
+        set(value) = prefs.edit().putBoolean("landscape_seek_buttons", value).apply()
+
     companion object {
         const val RESUME_MIN_MS = 5_000L
         const val END_GUARD_MS = 5_000L

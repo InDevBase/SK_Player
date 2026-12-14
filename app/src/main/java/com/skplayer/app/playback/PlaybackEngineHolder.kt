@@ -152,10 +152,12 @@ class PlaybackEngineHolder private constructor(context: Context) {
      * the next [get] starts clean.
      */
     fun release() {
-        owners.clear()
-        serviceOwners.clear()
         synchronized(LOCK) {
+            // G5-16: clearing the registries before taking the lock let a concurrent attach()
+            // believe it owned an engine that was already going away.
             if (closed) return
+            owners.clear()
+            serviceOwners.clear()
             closed = true
             mediaId = null
             runCatching { queue.saveNow() }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -159,6 +160,10 @@ fun PlayerScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
 
+    // G5-12: remembers the caption style actually applied, so the update lambda does not rebuild
+    // it on every recomposition.
+    val appliedSubStyle = androidx.compose.runtime.remember { intArrayOf(-1) }
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
 
         // ---- video + zoom/pan ----
@@ -222,22 +227,27 @@ fun PlayerScreen(
                         }
                         view.subtitleView?.apply {
                             // G4-03: the factory runs once, so a style picked in the dialog never
-                            // reached a live caption. Re-apply it on every update instead.
-                            setStyle(
-                                CaptionStyleCompat(
-                                    when (state.subtitleColorIndex) {
-                                        1 -> android.graphics.Color.YELLOW
-                                        2 -> android.graphics.Color.CYAN
-                                        else -> android.graphics.Color.WHITE
-                                    },
-                                    if (state.subtitleBackgroundIndex == 1) android.graphics.Color.BLACK
-                                    else android.graphics.Color.TRANSPARENT,
-                                    android.graphics.Color.TRANSPARENT,
-                                    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                                    android.graphics.Color.BLACK,
-                                    null,
+                            // reached a live caption. G5-12: only rebuild it when the choice
+                            // really changed, not on every recomposition.
+                            val styleKey = state.subtitleColorIndex * 10 + state.subtitleBackgroundIndex
+                            if (appliedSubStyle[0] != styleKey) {
+                                appliedSubStyle[0] = styleKey
+                                setStyle(
+                                    CaptionStyleCompat(
+                                        when (state.subtitleColorIndex) {
+                                            1 -> android.graphics.Color.YELLOW
+                                            2 -> android.graphics.Color.CYAN
+                                            else -> android.graphics.Color.WHITE
+                                        },
+                                        if (state.subtitleBackgroundIndex == 1) android.graphics.Color.BLACK
+                                        else android.graphics.Color.TRANSPARENT,
+                                        android.graphics.Color.TRANSPARENT,
+                                        CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                                        android.graphics.Color.BLACK,
+                                        null,
+                                    )
                                 )
-                            )
+                            }
                             setFractionalTextSize(0.048f * state.subtitleSize)
                             val h = view.height.coerceAtLeast(1)
                             // reserve exactly the pixels the bands cover under the video:
@@ -245,7 +255,10 @@ fun PlayerScreen(
                             // lands on the chrome edge in portrait and landscape alike
                             val vh = if (state.videoHeightPx > 0f) state.videoHeightPx else screenHeightPx
                             val bottom = if (state.videoBottomPx > 0f) state.videoBottomPx else screenHeightPx
-                            val top = if (state.chromeTopPx > 0f) state.chromeTopPx else screenHeightPx - chromePx
+                            // G5-06: with the chrome hidden the caption drops into the space the
+                            // band freed, instead of staying parked at the stale measured edge.
+                            val top = if (state.chromeVisible && state.chromeTopPx > 0f) state.chromeTopPx
+                            else screenHeightPx - chromePx
                             // the reference's subtitle box ends 21 px inside the band
                             // (569-723 with the chrome up), so the reserve is 8 dp short
                             val raisePx = if (state.subtitleRaised) with(density) { 24.dp.toPx() } else 0f
@@ -324,7 +337,15 @@ fun PlayerScreen(
                         .padding(bottom = navInset)
                         // measured, not derived from the insets: the subtitle reserves the
                         // space that is really covered, whatever the system bars report
-                        .onGloballyPositioned { coords -> state.chromeTopPx = coords.positionInRoot().y }
+                        .onGloballyPositioned { coords ->
+                            state.chromeTopPx = coords.positionInRoot().y
+                            // G5-07: publish the seek row here, at layout, not from the tap
+                            // resolver - otherwise the first drag on the bar was still relative.
+                            state.seekRowTopPx = coords.positionInRoot().y
+                            state.seekRowHeightPx = seekPx + transportPx
+                            state.seekBarLeftPx = seekInsetPx + clockPx
+                            state.seekBarRightPx = coords.size.width - seekInsetPx - clockPx
+                        }
                 ) {
                     BottomBand(state, landscape, onExit)
                 }
@@ -402,6 +423,9 @@ fun LabeledIcon(
     Box(
         Modifier
             .size(width, height)
+            // G5-10: the transport band is 46 dp tall, below the 48 dp touch floor. The visual
+            // band stays as measured; the touch box grows to the floor.
+            .heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
                 onClick(label = label) { onClick(); true }

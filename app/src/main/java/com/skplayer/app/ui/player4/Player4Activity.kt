@@ -129,6 +129,11 @@ class Player4Activity : ComponentActivity() {
                                 offsets.subtitleMs = sub
                                 offsets.audioMs = aud
                                 st.syncWriter = { s, a -> holder.setOffsets(s, a) }
+                                // G5-09: the dialogs read the state fields, so seed them too or they
+                                // showed 0 while the renderer applied a stored offset.
+                                st.restoreOffsets(sub, aud)
+                                // G5-02: the holder owns the session's effects in this mode.
+                                st.externalAudioFx = true
                             }
                             // G4-06: the sheet's orientation chips now move the real window.
                             st.orientationWriter = { lock ->
@@ -210,8 +215,8 @@ class Player4Activity : ComponentActivity() {
                 }
             }
         }
-        // G4-06: the flag follows the setting instead of being forced on forever.
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // G5-11: the flag is owned by the setting through a LaunchedEffect below; adding it
+        // unconditionally here made "keep the screen on: off" a lie.
 
         if (BuildConfig.DEBUG) {
             debugReceiver = registerDebugBridge(this) { cmd ->
@@ -256,7 +261,7 @@ class Player4Activity : ComponentActivity() {
     private fun pipParams(): PictureInPictureParams = PictureInPictureParams.Builder()
         .setAspectRatio(Rational(16, 9))
         .apply {
-            if (Build.VERSION.SDK_INT >= 33) {
+            if (Build.VERSION.SDK_INT >= 26) {
                 val playing = state?.isPlaying == true
                 val toggle = PendingIntent.getBroadcast(
                     this@Player4Activity,
