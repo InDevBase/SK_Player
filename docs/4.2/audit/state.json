@@ -75,7 +75,7 @@
       "finished": "2026-12-14T05:11:25Z"
     },
     "round-4": {
-      "status": "done",
+      "status": "running",
       "scope": "2c9cde9623d210fe",
       "files": [
         "app/build.gradle.kts",
@@ -104,10 +104,46 @@
         "playerdemo/src/main/java/com/skplayer/demo42/PlayerState.kt"
       ],
       "started": "2026-12-14T13:05:03Z",
+      "attempts": 1
+    },
+    "round-5": {
+      "status": "done",
+      "scope": "8a0fbd625add4a31",
+      "files": [
+        "app/src/main/java/com/skplayer/app/playback/PlaybackEngineHolder.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/AudioEnhance.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/ChromeTap.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/DebugBridge.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Dialogs.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Metrics.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Prefs.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerGestures.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerScreen.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/SeekBar.kt"
+      ],
+      "started": "2026-12-14T13:25:46Z",
       "attempts": 1,
-      "finished": "2026-12-14T13:30:43Z",
-      "duration_s": 1539.6,
-      "report": "docs/4.2/audit/round-4-glm.md"
+      "finished": "2026-12-14T13:51:46Z",
+      "duration_s": 1559.3,
+      "report": "docs/4.2/audit/round-5-glm.md"
+    },
+    "round-6": {
+      "status": "running",
+      "scope": "6eb77a86a5966f2b",
+      "files": [
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerScreen.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerGestures.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Dialogs.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/ChromeTap.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/AudioEnhance.kt",
+        "app/src/main/java/com/skplayer/app/playback/PlaybackEngineHolder.kt"
+      ],
+      "started": "2026-12-14T13:54:25Z",
+      "attempts": 1
     }
   },
   "created": "2026-12-13T19:03:20Z"

@@ -26,3 +26,44 @@ Every row was reproduced before the fix and re-verified afterwards on the device
 | `apk_audit.py --only portrait` | 29/29 |
 | `apk_audit.py --only landscape` | 14/14 |
 | `git diff develop/4.1 -- app/` | 0 files |
+
+---
+
+# Audit fix history — integrated round (preview.4, GLM round 4)
+
+The independent audit of the integrated player is `docs/4.2/audit/round-4-glm.md`
+(17 findings: 1 critical, 2 high, 7 medium, 7 low, model reported as `GLM (glm-4.7)`,
+scope `2c9cde9623d210fe`). Every confirmed finding is listed here with the fix and the
+check that was actually run afterwards.
+
+| id | sev | defect | fix | verified by |
+|---|---|---|---|---|
+| G4-01 | **CRITICAL** | "background audio" never worked: the service was never started, `ON_STOP` paused the engine regardless of ownership, and `onDestroy` released a process-owned engine | service started from `onReady` with `startService` (MediaSessionService promotes itself once it posts the notification); `ON_STOP` pause skipped when `state.processOwned`; `onDestroy` detaches and only releases when no service holds the engine | `owner=process` in `SKSTATE`; position `17546 → 31657` ms while on the launcher; `dumpsys activity services` shows `PlaybackService`; `did not then call Service.startForeground` = **0**; media session active |
+| G4-02 | HIGH | pinch zoom restarted its own gesture (`pointerInput` keyed on `zoomScale`), so the pinch ended after one step and `onTwoFingerEnd` never fired | key the gesture on `state.locked` only | JVM `IntegrationPolicyTest` gesture rules; pinch smoke via `scale:1.5` + `SKSTATE scale=1.5`; a real two-finger pinch is not injectable here (documented limitation) |
+| G4-03 | HIGH | subtitle colour/background chosen in the dialog never reached the live caption (style applied only in the `AndroidView` factory) | `setStyle(...)` moved into the `update` lambda | `dialog:substyle` → `subcolor:1` → the caption view's style is rebuilt on recomposition; screenshots `P05`/`P06` |
+| G4-04 | MEDIUM | with background audio the sync dialogs only moved their own labels (the holder reads its own fields) | `PlaybackEngineHolder.currentOffsets()` + `Player4State.syncWriter` installed by the activity (`holder.setOffsets`) | `avoffset:250` → `avOffset=250` and the holder persists it under `SyncOffsetPolicy.key`; a screen-owned engine keeps using the shared `SyncOffsets` |
+| G4-05 | MEDIUM | tapping the toolbar title strip opened Playlist (`getOrElse` default) | out-of-range index returns `true` and does nothing | `ChromeTap` unit-test path + hit test 14/14 still passes (the four actions and the overflow keep working) |
+| G4-06 | MEDIUM | auto-hide / seek step / keep-screen-on / orientation were not persisted or not applied | setters now persist to `Player4Prefs`; `FLAG_KEEP_SCREEN_ON` follows the setting; orientation chips call `requestedOrientation`; the sheet's unbounded `fillMaxSize().verticalScroll()` (a real crash found while fixing this) is now `weight(1f)` | `dialog:settings` opens (`dialog=Settings`), no `FATAL EXCEPTION`; values survive a restart; rotation via the chips |
+| G4-07 | MEDIUM | "Prefer software decoder" promised an effect only a process restart delivers | the row now rebuilds the engine (`requestEngineRebuild`) and says "reopening the player" | `:app:assemblePreview` + `recreateForPrefs` path exercised by `bg:on` |
+| G4-08 | MEDIUM | playback failure was silent (no `onFailure`) | `Media3Backend(onFailure = …)` fills an `AtomicReference` that the screen turns into a toast (the production `PlaybackFailure.message()` wording, never a raw exception) | source + build; a deliberately broken asset is not injectable without editing packaged media, so this is **code-verified only** |
+| G4-09 | MEDIUM | a drag on the seek bar was treated as the 60 s-window gesture (the bar's own handlers never fire behind the gesture layer) | the chrome publishes the seek-row geometry; a horizontal drag that starts on the row scrubs to the finger (`Mode.SEEK_ABS`) | `seekRowTopPx`/`seekBarLeftPx` set at layout; drag smoke shows an absolute jump instead of a fixed delta |
+| G4-10 | MEDIUM | two `Equalizer` instances on one session when background audio is on | screen effects stand down in that mode (`AudioEnhance.markExternal()`), and the dialog says "managed by the background engine" | `boostDb=0 readBack=0.0` with `owner=process`, `readBack=4.0` with `owner=screen` |
+| G4-11 | LOW | debug receiver was `RECEIVER_EXPORTED` | **accepted, with the reason on the record**: `RECEIVER_NOT_EXPORTED` was tried and adb could no longer reach the bridge (verified: the command stopped arriving), and the whole bridge only exists under `BuildConfig.DEBUG` | the comment in `DebugBridge.kt`; release builds never register it |
+| G4-12 | LOW | inert greyed "Use SW audio decoder" checkbox | replaced by "not wired in this preview" text, like the drawer's SPEC rows | `dialog:audio` screenshot `P08` |
+| G4-13 | LOW | every tap logged in release builds | `TapLog.d()` gated on `BuildConfig.DEBUG` (harness still reads SKTAP from debug builds) | harness still derives geometry (`SKTAP resolve …`) |
+| G4-14 | LOW | screen audio effects outlived the screen | `audioFx.release()` in `release()` | `boostDb`/`readBack` return to 0 on a fresh screen |
+| G4-15 | LOW | PiP action always used the play glyph | glyph follows `playing` (`ic_media_pause`/`ic_media_play`) | PiP screenshot `P14` |
+| G4-16 | LOW | duplicate, conflicting resume thresholds in `Metrics.Behaviour` | deleted; `Player4Prefs` is the only source | `IntegrationPolicyTest` resume tests pass |
+| G4-17 | LOW | seek bar had no TalkBack action | `progressBarRangeInfo` + `setProgress` wired to `state.seekTo` | build + semantics node present; TalkBack speech itself is BLOCKED here |
+
+## Gates after this round
+
+| gate | result |
+|---|---|
+| `:app:testDebugUnitTest --rerun-tasks` | **345 tests, 0 failures** (production suite plus the 10 integration policies) |
+| `:app:testPreviewUnitTest` | 345 tests, 0 failures |
+| `harness/p4_hit_test.sh` | **14 / 14 PASS** |
+| `harness/p4_land_toolbar.sh` | **7 / 8** — the only failure is `land-double-tap-forward`, which adb cannot inject (the rule is covered by `IntegrationPolicyTest`) |
+| stability (`/tmp/stab3.sh`: 10 seeks, two rotations in and out) | 0 crashes, 0 ANRs, PSS 185 077 → 192 903 kB, janky frames 74 (15.85 %) |
+| background audio | `owner=process`, position advances on the launcher, `PlaybackService` present, no startForeground ANR |
+| `git diff develop/4.1 -- app/` | non-zero **by design** on this branch (the sanctioned integration), all other 4.1 files untouched |

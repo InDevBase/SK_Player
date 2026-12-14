@@ -129,7 +129,10 @@ fun PlayerScreen(
 
     // screen brightness is a window property, so it is applied here and not in the state
     val activity = context as? android.app.Activity
-    LaunchedEffect(state.brightness) {
+    LaunchedEffect(state.brightness, state.brightnessTouched) {
+        // G6-04: an untouched player must open at the system brightness, not at the 0.5 default
+        // the window override used to force on every visit.
+        if (!state.brightnessTouched) return@LaunchedEffect
         activity?.window?.let { w ->
             w.attributes = w.attributes.apply { screenBrightness = state.brightness.coerceIn(0.02f, 1f) }
         }
@@ -742,6 +745,8 @@ private fun UnlockChip(onUnlock: () -> Unit, navInset: Dp) {
                 .align(Alignment.BottomStart)
                 .padding(start = MX.Edge, bottom = navInset)
                 .size(MX.LockWidth, MX.Transport)
+                // G6-10: same 48 dp touch floor as the transport controls next to it.
+                .heightIn(min = 48.dp)
                 .background(BrandPanel.copy(alpha = Tokens.UnlockChip), RoundedCornerShape(12.dp))
         ) {
             IconButton(onClick = onUnlock, modifier = Modifier.fillMaxSize()) {

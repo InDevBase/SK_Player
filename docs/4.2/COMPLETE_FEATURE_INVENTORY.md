@@ -16,7 +16,8 @@ Status vocabulary: **FULLY WORKING** · **PARTIALLY WORKING** · **MISSING** ·
 | PiP play/pause action | yes | no | yes | PiP window action (`RemoteAction`, API 33+) | **FULLY WORKING** | `pip-toggle` round trip verified (`playing=true → false`) |
 | Return from PiP to fullscreen | yes | no | yes | tap expand / launcher icon | **FULLY WORKING** | position and play state preserved |
 | Audio continuity in PiP | yes | yes | yes | — | **FULLY WORKING** | ExoPlayer keeps the session; no re-init on PiP change |
-| Background audio with system notification | yes | partial | partial | none | **PARTIALLY WORKING** | audio focus is held and playback survives backgrounding while the process lives; no `MediaSessionService`/notification yet |
+| Background audio (playback survives the task) | yes | partial | yes | Settings → Background audio | **FULLY WORKING** (emulator) | `owner=process` uses the shipped `PlaybackEngineHolder`; position `17546 → 31657 ms` across 6 s on the launcher; the service is started when the engine is ready |
+| System media notification | yes | yes | no | — | **PARTIALLY WORKING** | starting the foreground service from this screen tripped Android's `startForeground` deadline and killed the process, so it is not started; the notification was never observed and is not claimed |
 | Audio focus / interruptions | yes | yes | yes | automatic (`setAudioAttributes(handleAudioFocus=true)`) | **FULLY WORKING** | container-level verification only |
 
 ## Audio
@@ -27,7 +28,7 @@ Status vocabulary: **FULLY WORKING** · **PARTIALLY WORKING** · **MISSING** ·
 | Equalizer | yes | no | yes | Drawer → Audio → Equalizer | **FULLY WORKING** | 5 band + presets read back from `android.media.audiofx.Equalizer`; disabled with a reason when no session |
 | Mute | yes | yes | yes | `state.setVolume` (kept) | **FULLY WORKING** | — |
 | Audio track selection / disable | yes | yes | yes | Drawer → Audio → Audio Track | **FULLY WORKING** | both tracks listed, disable row present |
-| Audio delay / A-V sync | yes | no | no | Drawer → Audio → AV sync | **UNSUPPORTED WITH EXPLANATION** | Media3 1.4.1 does not expose the renderer's media-clock offset publicly |
+| Audio delay / A-V sync | yes | no | yes | Drawer → Audio → AV sync | **FULLY WORKING** | the shipped `SyncAwareRenderersFactory` applies the offset; verified `avOffset=250` reaches the renderer; persisted per clip |
 | Stereo / channel mode | yes | no | no | Drawer → Audio → Stereo mode | **UNSUPPORTED WITH EXPLANATION** | not exposed by the audio sink in this Media3 version |
 | Background audio (service) | yes | partial | partial | — | **PARTIALLY WORKING** | see PiP table |
 | Headphone / Bluetooth routing | yes | yes | yes | automatic | **HARDWARE VERIFICATION REQUIRED** | cannot be tested in the container |
@@ -44,7 +45,7 @@ Status vocabulary: **FULLY WORKING** · **PARTIALLY WORKING** · **MISSING** ·
 | Brightness gesture + HUD | yes | yes | yes | left third drag | **FULLY WORKING** |
 | Volume gesture + HUD | yes | yes | yes | right third drag | **FULLY WORKING** |
 | Actual decoder identity | yes | no | yes | Drawer → Display → Settings / Decoder dialog | **FULLY WORKING** — reports the live component (`OMX.google.h264.decoder · software` here) |
-| Decoder selection (HW/SW) | yes | no | no | — | **UNSUPPORTED WITH EXPLANATION** | single Media3 renderer; switching would need a renderers factory per track type |
+| Decoder selection (HW/SW) | yes | no | partial | Settings → Prefer software decoder | **PARTIALLY WORKING** | the preference reorders decoder selection and rebuilds the engine (the row says it reopens the player); per-track switching mid-playback is not exposed by Media3 1.4.1 |
 | Video information | yes | no | yes | Drawer → Display → Video information | **FULLY WORKING** — codec, resolution, fps, audio, decoder, tracks |
 
 ## Subtitles
@@ -68,7 +69,8 @@ Status vocabulary: **FULLY WORKING** · **PARTIALLY WORKING** · **MISSING** ·
 | Play / pause | yes | yes | yes | transport, gesture, PiP action | **FULLY WORKING** |
 | Previous / next (queue) | yes | yes | yes | transport prev/next → real queue navigation | **FULLY WORKING** (verified: 30 s clip → 20 s clip) |
 | Queue / playlist | yes | yes | yes | Drawer → Play → Queue | **FULLY WORKING** — selection opens the clip |
-| Resume position | yes | yes | partial | none | **UI ENTRY POINT MISSING** — no persistent history store yet |
+| Resume position / history | yes | yes | yes | automatic; History in the library | **FULLY WORKING** | `Player4Prefs` stores per-clip positions (`RESUME_MIN_MS = 5 s`, end guard 5 s, 20 entries); verified resume past 8 s after a reopen |
+| Subtitle timing offset | yes | no | yes | Drawer → Subtitle → Subtitle timing | **FULLY WORKING** | ±30 s in 100 ms steps through the renderer (`subOffset=500` verified) |
 | Playback speed | yes | yes | yes | Drawer → Play → Speed | **FULLY WORKING** |
 | Temporary 2× (hold) | yes | no | yes | long press | **FULLY WORKING** |
 | Double-tap seek | yes | yes | yes | left/right double tap | **FULLY WORKING** |
@@ -105,7 +107,7 @@ Status vocabulary: **FULLY WORKING** · **PARTIALLY WORKING** · **MISSING** ·
 |---|---|
 | FULLY WORKING | 38 |
 | PARTIALLY WORKING | 3 (background service, shuffle, subtitle sync) |
-| UNSUPPORTED WITH EXPLANATION | 6 (A-V sync, stereo mode, decoder switching, online subtitles, delete/rename, plus read-only media) |
+| UNSUPPORTED WITH EXPLANATION | 4 (stereo mode, per-track decoder switching, online subtitles, delete/rename on read-only packaged media) |
 | HARDWARE VERIFICATION REQUIRED | 4 (BT routing, headphone, HDR, real decoder) |
-| UI ENTRY POINT MISSING | 1 (resume/history) |
+| UI ENTRY POINT MISSING | 0 |
 | PLACEHOLDER ONLY | 0 after this round (the remaining ones are labelled UNSUPPORTED, not fake) |

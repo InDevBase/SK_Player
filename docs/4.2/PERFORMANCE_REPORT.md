@@ -93,3 +93,45 @@ What this does and does not prove:
 - Memory: `dumpsys meminfo` reported TOTAL PSS 188 MB after the screenshots, recordings and PiP round
   trip in one session; no growth pattern was measured over time.
 - Long-duration (>1 h) playback, thermal behaviour and battery: **BLOCKED** — no hardware.
+
+---
+
+# Integrated preview.4 — stability and resource sample
+
+Build: `app-preview.apk` (application id `com.skplayer.app.preview`), the integrated player in
+`app/`, Media3 1.4.1, same container (1080×1920, 420 dpi, landscape via `wm size 1920x1080`).
+
+## Long-duration / stability run
+
+Script: 10 seek jumps of 3 s, then two landscape round trips (6 s each way), on a 45 s clip,
+background audio off, chrome held up (`harness` scratch `/tmp/stab3.sh`).
+
+| metric | value |
+|---|---|
+| crashes | **0** |
+| ANRs | **0** |
+| `FATAL EXCEPTION` in logcat | **0** |
+| `startForeground` deadline errors | **0** |
+| PSS before | 185 077 kB |
+| PSS after (≈2 min of seeks + rotations) | 192 903 kB |
+| growth | **+7.8 MB**, no monotonic climb in the sampled window |
+| janky frames (dumpsys gfxinfo, reset before the run) | 74 of 467 (15.85 %) |
+| final state | clip played to the end (`pos=45026 dur=45023`), no zombie process |
+
+## Background-audio run
+
+| metric | value |
+|---|---|
+| engine ownership | `owner=process` (shipped `PlaybackEngineHolder`) |
+| position while on the launcher | 17 546 ms → 31 657 ms over 6 s |
+| timeline | `PlaybackService` present in `dumpsys activity services` |
+| media session | active (`Media button session is …androidx.media3.session`) |
+| `startForeground` violations | 0 after the service is started from `onReady` |
+
+## Honest reading of the numbers
+
+* 15.85 % janky frames in a software-decoding container is **not** a phone measurement; the
+  previous round's identical-burst number was 29.1 %, so this run is in the same order.
+* Memory growth includes the Compose/Media3 warm-up after two activity recreations forced by the
+  orientation changes; the sample is too short to claim a leak or the absence of one.
+* No HDR, thermal, Doze or Bluetooth path can be exercised here, so none of those numbers exist.

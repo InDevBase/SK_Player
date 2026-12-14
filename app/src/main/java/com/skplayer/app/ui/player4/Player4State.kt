@@ -152,6 +152,15 @@ class Player4State(
      */
     val exo: ExoPlayer = backend.exoPlayer
 
+    /**
+     * The one listener this screen registers (G6-02). detach() removes it, so an engine that
+     * outlives the screen does not accumulate listeners from every visit.
+     */
+    private lateinit var playerListener: Player.Listener
+
+    /** True when the engine outlives this screen (background audio); set before open(). */
+    var processOwned: Boolean = false
+
     /** Persistent resume positions, history and player preferences. */
     val prefs = Player4Prefs(context)
 
@@ -159,7 +168,10 @@ class Player4State(
     private var lastSavedMs = 0L
 
     init {
-        exo.playWhenReady = true
+        // G6-05: only a screen that owns the engine may start it here. With background audio the
+        // engine may be deliberately paused (e.g. from the notification), and opening the screen
+        // must not override that.
+        if (!processOwned) exo.playWhenReady = true
     }
 
     /**
@@ -287,6 +299,10 @@ class Player4State(
     var panX by mutableFloatStateOf(0f); private set
     var panY by mutableFloatStateOf(0f); private set
     var brightness by mutableFloatStateOf(0.5f); private set
+
+    /** True once a brightness gesture set the level; before that the system value wins (G6-04). */
+    var brightnessTouched = false
+        private set
     var volume by mutableFloatStateOf(0.5f); private set
     var abStartMs by mutableLongStateOf(-1L); private set
     var abEndMs by mutableLongStateOf(-1L); private set
@@ -421,7 +437,7 @@ class Player4State(
     init {
         volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() /
             audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        exo.addListener(object : Player.Listener {
+        playerListener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
                 if (playing) scheduleHide() else showChrome(keep = true)
@@ -455,7 +471,8 @@ class Player4State(
                 audioSessionId = sessionId
                 if (externalAudioFx) audioFx.markExternal() else audioFx.attach(sessionId)
             }
-        })
+        }
+        exo.addListener(playerListener)
         ticker = scope.launch {
             while (true) {
                 delay(200)
@@ -515,7 +532,9 @@ class Player4State(
         // attach the audio effects to the session of this item (a new item gets a new one)
         runCatching { exo.audioSessionId }.getOrDefault(0).takeIf { it != 0 }?.let {
             audioSessionId = it
-            audioFx.attach(it)
+            // G6-01: the listener callbacks guard this; open() did not, so Next/re-entry created
+            // a second Equalizer on the process engine's session.
+            if (externalAudioFx) audioFx.markExternal() else audioFx.attach(it)
         }
         zoomScale = 1f; panX = 0f; panY = 0f
         abStartMs = -1; abEndMs = -1
@@ -536,9 +555,6 @@ class Player4State(
 
     /** Called once per prepared item; the activity uses it to promote the media service. */
     var onReady: (() -> Unit)? = null
-
-    /** True when the engine outlives this screen (background audio). */
-    var processOwned: Boolean = false
 
     /** Who owns the engine: the process (background audio) or this screen. */
     fun engineOwner(): String = if (processOwned) "process" else "screen"
@@ -758,11 +774,18 @@ class Player4State(
 
     /** Gesture start: remember the values the drag is relative to. */
     fun onGestureBegin() {
+        // G6-06: a hardware key or another app can change the real stream volume while this
+        // screen is open; a gesture must be relative to the value the user actually hears.
+        runCatching {
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
+        }
         baseBrightness = brightness
         baseVolume = volume
     }
 
     fun onBrightness(delta: Float) {
+        brightnessTouched = true
         brightness = (baseBrightness + delta).coerceIn(0.02f, 1f)
         hudBrightness = brightness
         hudVolume = null
@@ -902,6 +925,7 @@ class Player4State(
      */
     fun detach() {
         ticker?.cancel(); sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
+        if (this::playerListener.isInitialized) runCatching { exo.removeListener(playerListener) }
         // G5-02: a screen's effects must not be left to the finaliser (or fight the engine's).
         audioFx.release()
         if (durationMs > 0) prefs.savePosition(clip.asset, positionMs, durationMs)

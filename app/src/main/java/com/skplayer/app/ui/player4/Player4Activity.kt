@@ -108,6 +108,8 @@ class Player4Activity : ComponentActivity() {
             onFailure = { f -> failures.set(f.message(isNetwork = false)) },
         )
         backend = engine
+        // G6-03: with a process-owned engine the failure channel must be attached to it too.
+        engine.externalFailure = { f -> failures.set(f.message(isNetwork = false)) }
         if (holder != null) holder.attach(ownerKey)
 
         setContent {
@@ -243,13 +245,16 @@ class Player4Activity : ComponentActivity() {
         // Detach always; release only when this screen owns the engine. With background audio on,
         // releasing would stop the playback the service is keeping alive.
         if (holder != null) runCatching { state?.detach() } else runCatching { state?.release() }
+        runCatching { backend?.externalFailure = null }
         if (holder != null) {
             holder.detach(ownerKey)
             // With background audio on and no service left serving it, the engine must go too;
             // otherwise it would keep decoding with nothing able to control it.
             if (!holder.serviceActive) runCatching { holder.release() }
         } else {
-            runCatching { backend?.release() }
+            // G6-12: state.release() already released this engine; releasing the backend wrapper
+            // again was a second release on the same ExoPlayer.
+            if (state == null) runCatching { backend?.release() }
         }
         state = null
         backend = null

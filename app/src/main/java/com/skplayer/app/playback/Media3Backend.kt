@@ -72,7 +72,11 @@ class Media3Backend(
         setWakeMode(C.WAKE_MODE_LOCAL)
         addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                onFailure(PlaybackFailureClassifier.classify(error.errorCode))
+                val failure = PlaybackFailureClassifier.classify(error.errorCode)
+                onFailure(failure)
+                // G6-03: a screen can attach to an engine it did not build (background audio),
+                // so the failure channel must be settable after construction as well.
+                externalFailure?.invoke(failure)
             }
         })
     }
@@ -166,6 +170,9 @@ class Media3Backend(
      * item itself (G5-01). Without it the decoder callbacks are dropped as belonging to another
      * generation, and the app could never report the component it really used.
      */
+    /** Screens that attach to this engine can surface failures here (G6-03). */
+    var externalFailure: ((PlaybackFailure) -> Unit)? = null
+
     fun noteMediaId(id: String) {
         decoderStatus.value = DecoderStatusClassifier.unknown()
         audioDecoderName = null
