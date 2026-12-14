@@ -107,6 +107,8 @@ class Player4State(
     entries: List<MediaEntry> = MediaEntry.demoEntries(),
     startIndex: Int = 0,
     startPositionMs: Long = 0L,
+    /** True when the launch named exactly what to play, so re-attaching would ignore the user. */
+    private val explicitSelection: Boolean = false,
 ) {
     /**
      * The queue this screen plays.
@@ -818,8 +820,12 @@ class Player4State(
                 // A-B repeat is a playback rule, not a UI rule: it must run while the keys are
                 // hidden too, so the check sits outside the visibility guard.
                 refreshDecoder()
-                val p = exo.currentPosition
-                if (abStartMs >= 0 && abEndMs > abStartMs && p >= abEndMs) exo.seekTo(abStartMs)
+                // G17-01: releasing the process engine (decoder preference, background audio off)
+                // happened while this ticker was still running, and ExoPlayer throws once released.
+                val p = runCatching { exo.currentPosition }.getOrNull() ?: return@launch
+                if (abStartMs >= 0 && abEndMs > abStartMs && p >= abEndMs) {
+                    runCatching { exo.seekTo(abStartMs) }
+                }
                 // G9-01: the resume position must follow the engine even when the chrome is
                 // hidden (that is when a viewer watches for minutes).
                 if (p - lastSavedMs > 2_000L || lastSavedMs - p > 2_000L) {
@@ -830,8 +836,10 @@ class Player4State(
                 if (!visible) continue
                 if (p != positionMs) {
                     positionMs = p
-                    bufferedMs = exo.bufferedPosition
-                    if (durationMs == 0L) durationMs = exo.duration.coerceAtLeast(0L)
+                    bufferedMs = runCatching { exo.bufferedPosition }.getOrDefault(bufferedMs)
+                    if (durationMs == 0L) {
+                        durationMs = runCatching { exo.duration }.getOrDefault(0L).coerceAtLeast(0L)
+                    }
                 }
             }
         }
@@ -845,8 +853,21 @@ class Player4State(
      * the user chose before leaving; reopening the screen must re-attach to it instead of
      * resetting the media and overriding a pause the user set from the notification (G7-01).
      */
+    /**
+     * G17-02: re-attach to whatever the process engine is playing. Returns false when there is
+     * nothing to adopt, so the caller can fall back to loading a queue.
+     */
+    fun adoptIfPlaying(): Boolean {
+        val id = runCatching { exo.currentMediaItem?.mediaId }.getOrNull() ?: return false
+        val entry = entries.firstOrNull { it.key == id || it.uri == id } ?: return false
+        adopt(entry)
+        return true
+    }
+
     fun openRequested() {
-        if (processOwned) {
+        // G17-03: a launch that names a queue and an index (a library tap) means "play this", not
+        // "re-attach to whatever was in the background". Only an index-less re-open adopts.
+        if (processOwned && !explicitSelection) {
             val playing = exo.currentMediaItem?.mediaId
                 ?.let { id -> entries.firstOrNull { it.key == id || it.uri == id } }
             if (playing != null) {
@@ -988,6 +1009,8 @@ class Player4State(
             // The process engine's renderers are fixed too; drop it so the next build reads the
             // preference. Background audio has to be re-armed from Settings afterwards.
             Player4NotificationService.hide(context)
+            // G17-01: detach first; releasing under a live ticker crashed on the next tick.
+            runCatching { detach() }
             runCatching { com.skplayer.app.playback.PlaybackEngineHolder.get(context).release() }
         }
         showToast(if (enabled) "Software decoders first - reopening" else "Decoder order automatic - reopening")
@@ -1039,6 +1062,8 @@ class Player4State(
             // the next screen builds a second engine over the same item.
             Player4NotificationService.hide(context)
             if (processOwned) {
+                // G17-01: stop using the engine before it is released, or the next tick crashes.
+                runCatching { detach() }
                 runCatching { com.skplayer.app.playback.PlaybackEngineHolder.get(context).release() }
             }
         }
@@ -1056,7 +1081,8 @@ class Player4State(
     }
 
     fun seekTo(ms: Long) {
-        val target = ms.coerceIn(0L, durationMs.coerceAtLeast(0L))
+        // G17-05: an unknown duration is C.TIME_UNSET, which used to clamp every seek to 0.
+        val target = if (durationMs > 0L) ms.coerceIn(0L, durationMs) else ms.coerceAtLeast(0L)
         exo.seekTo(target)
         // The exposed position has to move immediately: `snapshotFlow(currentPosition)` is
         // not a snapshot state, so while paused the clock used to stay on the old value

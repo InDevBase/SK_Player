@@ -65,6 +65,10 @@ class Player4Activity : ComponentActivity() {
     private var debugReceiver: BroadcastReceiver? = null
 
     companion object {
+        /** Set by the media notification: reopen on whatever is playing instead of a new queue. */
+        const val EXTRA_ADOPT = "adopt"
+
+
         const val ACTION_PIP_TOGGLE = "com.skplayer.app.preview.PIP_TOGGLE"
         const val EXTRA_CLIP = "clip"
         const val EXTRA_URI = "uri"
@@ -157,6 +161,7 @@ class Player4Activity : ComponentActivity() {
                         entries = entries,
                         startIndex = startIndex,
                         startPositionMs = startMs,
+                        explicitSelection = hasExplicitSelection(),
                     )
                 }
                 state = playerState
@@ -311,9 +316,15 @@ class Player4Activity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val st = state ?: return
+        // G17-02: the notification body reopens the player; that means "show me what is playing",
+        // not "reload the library from item 0".
+        if (intent.getBooleanExtra(EXTRA_ADOPT, false) && st.adoptIfPlaying()) {
+            refreshAutoEnterPip(st)
+            return
+        }
         val (newEntries, newIndex) = requestedEntries()
         if (newEntries.isEmpty()) return
-        val st = state ?: return
         st.setQueue(newEntries, newIndex, intent.getLongExtra(EXTRA_START_MS, 0L))
         refreshAutoEnterPip(st)
     }
@@ -333,6 +344,19 @@ class Player4Activity : ComponentActivity() {
      * Priority: the queue the caller passed -> a single external URI -> the library scan -> the
      * bundled demo clips (so a device with an empty library still shows a working player).
      */
+    /**
+     * G17-03: true when this launch carries an explicit "play this" (a library queue, an external
+     * file, a demo index or a start position). Those must never be replaced by the engine's
+     * background item.
+     */
+    private fun hasExplicitSelection(): Boolean =
+        intent.getBooleanExtra(EXTRA_DEMO, false) ||
+            !intent.getStringArrayExtra(EXTRA_URIS).isNullOrEmpty() ||
+            intent.getStringExtra(EXTRA_URI) != null ||
+            (intent.action == Intent.ACTION_VIEW && intent.data != null) ||
+            intent.hasExtra(EXTRA_START_MS) ||
+            intent.hasExtra(EXTRA_CLIP)
+
     private fun requestedEntries(): Pair<List<MediaEntry>, Int> {
         if (intent.getBooleanExtra(EXTRA_DEMO, false)) {
             val demo = MediaEntry.demoEntries()

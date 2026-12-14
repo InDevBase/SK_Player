@@ -119,6 +119,9 @@ class Player4NotificationService : Service() {
             this,
             0,
             Intent(this, Player4Activity::class.java)
+                // G17-02: tapping the notification body must re-attach to what is playing, not load
+                // the first library item over it.
+                .putExtra(Player4Activity.EXTRA_ADOPT, true)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
