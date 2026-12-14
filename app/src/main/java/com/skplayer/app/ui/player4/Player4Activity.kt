@@ -254,7 +254,11 @@ class Player4Activity : ComponentActivity() {
                 }
 
                 val density = androidx.compose.ui.platform.LocalDensity.current.density
-                val insetsDp = remember {
+                // G10-01: the activity handles configuration changes itself, so a rotation does not
+                // recreate it. Keying the measured insets on the configuration makes them follow
+                // the rotation instead of keeping the portrait values.
+                val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+                val insetsDp = remember(configuration.orientation, configuration.screenWidthDp) {
                     if (Build.VERSION.SDK_INT >= 30) {
                         val i = windowManager.currentWindowMetrics.windowInsets
                             .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars())

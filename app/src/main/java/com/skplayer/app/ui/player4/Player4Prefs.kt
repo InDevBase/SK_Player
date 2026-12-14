@@ -27,6 +27,20 @@ class Player4Prefs(context: Context) {
      * A clip is only resumed when the saved point is past [RESUME_MIN_MS] and before the end
      * guard, so a finished clip starts over instead of replaying its last two seconds.
      */
+    /** Per-item subtitle offset in milliseconds (0 when never set). */
+    fun subtitleOffsetMs(itemKey: String): Long = prefs.getLong("sub_off:${itemKey.hashCode()}", 0L)
+
+    fun subtitleOffsetMs(itemKey: String, value: Long) {
+        prefs.edit().putLong("sub_off:${itemKey.hashCode()}", value).apply()
+    }
+
+    /** Per-item audio delay in milliseconds (0 when never set). */
+    fun audioOffsetMs(itemKey: String): Long = prefs.getLong("av_off:${itemKey.hashCode()}", 0L)
+
+    fun audioOffsetMs(itemKey: String, value: Long) {
+        prefs.edit().putLong("av_off:${itemKey.hashCode()}", value).apply()
+    }
+
     fun resumeAt(key: String): Long {
         val pos = positionMs(key)
         val dur = durationMs(key)

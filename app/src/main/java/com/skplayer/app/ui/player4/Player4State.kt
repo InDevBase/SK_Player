@@ -262,8 +262,11 @@ class Player4State(
         val index = runCatching { exo.currentMediaItemIndex }.getOrDefault(0)
         val uri = runCatching { exo.currentMediaItem?.mediaId }.getOrNull()
         val entry = entries.firstOrNull { it.key == uri } ?: entries.getOrNull(index)
-        if (entry != null) {
+        if (entry != null && entry.key != clip.key) {
             clip = entry
+            queueIndex = index
+            loadOffsets(entry.key)
+        } else if (entry != null) {
             queueIndex = index
         }
         durationMs = runCatching { exo.duration }.getOrDefault(0L).coerceAtLeast(0L)
@@ -468,6 +471,7 @@ class Player4State(
         queue.playAt(index)
         clip = entries[index]
         prefs.markWatched(entries[index].key)
+        loadOffsets(entries[index].key)
     }
 
     /** Replaces the queue (a different library folder or an external open). */
@@ -554,6 +558,9 @@ class Player4State(
         subtitleOffsetMs = (subtitleOffsetMs + deltaMs).coerceIn(-30_000L, 30_000L)
         offsets.subtitleMs = subtitleOffsetMs
         syncWriter?.invoke(subtitleOffsetMs, audioOffsetMs)
+        // Persist per item as well: the process engine already stores its own copy, but a
+        // screen-owned engine had no memory of the choice after leaving the player.
+        prefs.subtitleOffsetMs(clip.key, subtitleOffsetMs)
         showToast("Subtitle " + (if (subtitleOffsetMs >= 0) "+" else "") + subtitleOffsetMs / 1000.0 + "s")
     }
 
@@ -561,7 +568,19 @@ class Player4State(
         audioOffsetMs = (audioOffsetMs + deltaMs).coerceIn(-5_000L, 5_000L)
         offsets.audioMs = audioOffsetMs
         syncWriter?.invoke(subtitleOffsetMs, audioOffsetMs)
+        prefs.audioOffsetMs(clip.key, audioOffsetMs)
         showToast("Audio " + (if (audioOffsetMs >= 0) "+" else "") + audioOffsetMs + "ms")
+    }
+
+    /** Restores this item's saved offsets when it is opened. */
+    private fun loadOffsets(key: String) {
+        val sub = prefs.subtitleOffsetMs(key)
+        val av = prefs.audioOffsetMs(key)
+        subtitleOffsetMs = sub
+        audioOffsetMs = av
+        offsets.subtitleMs = sub
+        offsets.audioMs = av
+        syncWriter?.invoke(sub, av)
     }
     var showRemaining by mutableStateOf(false); private set
 
@@ -791,6 +810,9 @@ class Player4State(
             ?.let { audioSessionId = it }
         refreshTracks()
         refreshDecoder()
+        // G10-04: re-attaching after background audio must also restart the chrome timer, or the
+        // controls stay up forever (or never come back).
+        showChrome()
     }
 
     /** Opens one queue item (debug bridge, queue dialog, next/previous from the session). */

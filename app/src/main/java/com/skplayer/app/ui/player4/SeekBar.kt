@@ -63,28 +63,10 @@ fun SeekBar(
                     true
                 }
             }
-            .pointerInput(total) {
-                detectTapGestures(
-                    onPress = { offset ->
-                        val target = (offset.x / size.width.toFloat() * total).toLong()
-                        onScrubStart(); onScrub(target); onScrubEnd(true)
-                    }
-                )
-            }
-            .pointerInput(total) {
-                detectHorizontalDragGestures(
-                    onDragStart = { o ->
-                        dragging = true
-                        onScrubStart()
-                        onScrub((o.x / size.width.toFloat() * total).toLong())
-                    },
-                    onDragEnd = { dragging = false; onScrubEnd(true) },
-                    onDragCancel = { dragging = false; onScrubEnd(false) },
-                ) { change, _ ->
-                    onScrub((change.position.x / size.width.toFloat() * total).toLong())
-                    change.consume()
-                }
-            }
+            // G10-03: this bar used to install its own tap and drag detectors *and* sit under the
+            // full-screen gesture layer, which handled the same drag. The dead handlers are gone:
+            // one owner scrubs (PlayerGestures absolute mode) and the surface slider API above
+            // stays for TalkBack.
     ) {
         Canvas(Modifier.fillMaxWidth().fillMaxHeight()) {
             val cy = size.height / 2f
