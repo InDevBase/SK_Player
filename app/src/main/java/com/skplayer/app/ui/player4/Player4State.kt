@@ -241,7 +241,9 @@ class Player4State(
     fun chooseSubtitleBackground(index: Int) { subtitleBackgroundIndex = index.coerceIn(0, 1) }
 
     /** Playlist the queue dialog and next/previous act on. */
-    var queueIndex by mutableIntStateOf(0)
+    // G14-01: seeded from the intent, otherwise every library tap played the first item while the
+    // resume position of the tapped item was applied to it.
+    var queueIndex by mutableIntStateOf(startIndex.coerceAtLeast(0))
         private set
 
     fun nextClip() {
@@ -743,6 +745,9 @@ class Player4State(
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
                 if (playing) scheduleHide() else showChrome(keep = true)
+                // G14-02: PiP auto-enter follows the real play state; without this call the flag
+                // stayed true after the user paused, and leaving the app opened a paused PiP window.
+                onPlayStateChanged?.invoke(playing)
             }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY || state == Player.STATE_ENDED) {

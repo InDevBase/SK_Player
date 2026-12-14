@@ -67,3 +67,42 @@ check that was actually run afterwards.
 | stability (`/tmp/stab3.sh`: 10 seeks, two rotations in and out) | 0 crashes, 0 ANRs, PSS 185 077 → 192 903 kB, janky frames 74 (15.85 %) |
 | background audio | `owner=process`, position advances on the launcher, `PlaybackService` present, no startForeground ANR |
 | `git diff develop/4.1 -- app/` | non-zero **by design** on this branch (the sanctioned integration), all other 4.1 files untouched |
+
+---
+
+# Audit fix history — real-media round (preview.5)
+
+Reports: `audit/round-11-glm.md` (model `GLM-4.6`), `audit/round-12-glm.md` (model
+`Particle-1`), `audit/round-13-glm.md`.
+
+## Round 11 — 4 high, 1 medium, 11 low
+
+| id | sev | defect | fix | verified by |
+|---|---|---|---|---|
+| G11-01 | HIGH | Shuffle only flipped a field and showed a toast; the engine never shuffled | `queue.setShuffle(...)` drives PlaybackQueueManager and Media3 | `shuffle=true` in `SKSTATE`; shuffle-next picked a different clip |
+| G11-02 | HIGH | Loop All mapped to `REPEAT_MODE_OFF` and relied on a manual advance that did not exist | `REPEAT_MODE_ALL` on the now multi-item timeline, mirrored into the queue | 0 → 1 sequential with shuffle off; random with shuffle on |
+| G11-03 | HIGH | turning background audio off left the notification and the process engine running | `setBackgroundAudio(false)` hides the notification, releases the holder; `onDestroy` releases when the pref is off | notification 2 → 0, service 2 → 0, `owner=process` → `owner=screen` |
+| G11-04 | HIGH | notification Stop released an engine a visible player was still using | release only when `holder.ownerCount() == 0` | code path + device run |
+| G11-05 | MED | loading a new queue overrode a pause set from the notification | `playWhenReady` captured and restored around `setAll` | suite: pause then reopen stays paused |
+| G11-12 | LOW→fix | per-item offsets were keyed by `String.hashCode()` (collisions) | shipped SHA-256 `SyncOffsetPolicy.key` | unit tests + device (300/120 restored, other item 0) |
+| G11-13 | LOW | A-B marks survived an item change | cleared in `onMediaItemTransition` | code + queue transition |
+| G11-16 | LOW | `singleTop` activity ignored new intents | `onNewIntent` re-resolves the queue | code + suite |
+
+## Round 12 — 2 high, 7 medium, 7 low
+
+| id | sev | defect | fix | verified by |
+|---|---|---|---|---|
+| G12-01 | HIGH | the Android 12+ PiP auto-enter flag had no caller | hook installed at screen creation and on play-state change / new intents | 14/14 hit test + code path |
+| G12-02 | HIGH | a rename/delete consent applied to whatever was playing when the dialog returned | the pending consent records its own URI and title | device: consented rename/delete hit the right file |
+| G12-03 | MED | offsets were written to two different preference files in background-audio mode | process-owned mode reads the engine's offsets (same SHA-256 keys) | suite: 300/120 restored, other item 0 |
+| G12-04 | MED | speed, shuffle and repeat were one-way state | read back from the engine in `syncQueueState` | code + `SKSTATE` |
+
+## Gates after this round
+
+| gate | result |
+|---|---|
+| `:app:testDebugUnitTest --rerun-tasks` | **354 tests, 0 failures** |
+| `harness/p4_hit_test.sh` | 14 / 14 |
+| `harness/p4_land_toolbar.sh` | 7 / 8 (adb double-tap injection limit) |
+| `harness/p5_media_suite.sh` | **15 / 15** (formats, library tap, folder queue, rotation, home/return, offsets, background audio + notification, 60 s stability) |
+| 5-minute long run | 0 crashes, 0 ANRs, PSS 230 MB flat, position 60 s → 350 s, CPU 11–28 % |

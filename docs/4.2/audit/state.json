@@ -130,7 +130,7 @@
       "report": "docs/4.2/audit/round-5-glm.md"
     },
     "round-6": {
-      "status": "running",
+      "status": "done",
       "scope": "6eb77a86a5966f2b",
       "files": [
         "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
@@ -143,42 +143,88 @@
         "app/src/main/java/com/skplayer/app/playback/PlaybackEngineHolder.kt"
       ],
       "started": "2026-12-14T13:54:25Z",
-      "attempts": 1
+      "attempts": 1,
+      "finished": "2026-12-14T14:20:06Z",
+      "duration_s": 1541.2,
+      "report": "docs/4.2/audit/round-6-glm.md"
     },
-    "round-7": {
+    "round-8": {
       "status": "done",
-      "scope": "5b6207b5929a774e",
+      "scope": "96651a4229bb11f6",
+      "files": [
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerScreen.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Dialogs.kt",
+        "app/src/main/java/com/skplayer/app/playback/Media3Backend.kt",
+        "app/src/main/java/com/skplayer/app/playback/PlaybackEngineHolder.kt"
+      ],
+      "started": "2026-12-14T14:30:19Z",
+      "attempts": 1,
+      "finished": "2026-12-14T14:55:58Z",
+      "duration_s": 1539.0,
+      "report": "docs/4.2/audit/round-8-glm.md"
+    },
+    "round-10": {
+      "status": "done",
+      "scope": "5cd8f24c6e2c9e97",
       "files": [
         "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
         "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
         "app/src/main/java/com/skplayer/app/ui/player4/PlayerScreen.kt",
         "app/src/main/java/com/skplayer/app/ui/player4/PlayerGestures.kt",
-        "app/src/main/java/com/skplayer/app/ui/player4/Dialogs.kt",
-        "app/src/main/java/com/skplayer/app/ui/player4/AudioEnhance.kt",
-        "app/src/main/java/com/skplayer/app/playback/PlaybackEngineHolder.kt",
-        "app/src/main/java/com/skplayer/app/playback/Media3Backend.kt"
+        "app/src/main/java/com/skplayer/app/ui/player4/Dialogs.kt"
       ],
-      "started": "2026-12-14T14:13:11Z",
+      "started": "2026-12-14T14:59:26Z",
       "attempts": 1,
-      "finished": "2026-12-14T14:38:50Z",
-      "duration_s": 1538.6,
-      "report": "docs/4.2/audit/round-7-glm.md"
+      "finished": "2026-12-14T15:25:07Z",
+      "duration_s": 1540.1,
+      "report": "docs/4.2/audit/round-10-glm.md"
     },
-    "round-9": {
+    "round-11": {
       "status": "done",
-      "scope": "685cfc0a7b597f91",
+      "scope": "4bd4b1131c058786",
       "files": [
         "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
         "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
-        "app/src/main/java/com/skplayer/app/ui/player4/PlayerScreen.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/MediaEntry.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4NotificationService.kt",
         "app/src/main/java/com/skplayer/app/ui/player4/Dialogs.kt",
-        "app/src/main/java/com/skplayer/app/playback/Media3Backend.kt"
+        "app/src/main/java/com/skplayer/app/MainActivity.kt",
+        "app/src/main/java/com/skplayer/app/playback/PlaybackEngineHolder.kt"
       ],
-      "started": "2026-12-14T14:40:26Z",
+      "started": "2026-12-14T17:30:30Z",
       "attempts": 1,
-      "finished": "2026-12-14T15:06:09Z",
-      "duration_s": 1542.9,
-      "report": "docs/4.2/audit/round-9-glm.md"
+      "finished": "2026-12-14T17:56:15Z",
+      "duration_s": 1544.2,
+      "report": "docs/4.2/audit/round-11-glm.md"
+    },
+    "round-12": {
+      "status": "done",
+      "scope": "ee73fd67223bba41",
+      "files": [
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4NotificationService.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Prefs.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4MediaPolicy.kt"
+      ],
+      "started": "2026-12-14T17:56:53Z",
+      "attempts": 1,
+      "finished": "2026-12-14T18:23:09Z",
+      "duration_s": 1576.5,
+      "report": "docs/4.2/audit/round-12-glm.md"
+    },
+    "round-14": {
+      "status": "running",
+      "scope": "f6bce48084351704",
+      "files": [
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4NotificationService.kt"
+      ],
+      "started": "2026-12-14T18:29:40Z",
+      "attempts": 1
     }
   },
   "created": "2026-12-13T19:03:20Z"
