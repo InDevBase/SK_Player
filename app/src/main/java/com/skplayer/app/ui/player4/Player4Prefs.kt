@@ -78,6 +78,10 @@ class Player4Prefs(context: Context) {
         get() = prefs.getBoolean("keep_screen_on", true)
         set(value) = prefs.edit().putBoolean("keep_screen_on", value).apply()
 
+    var orientationLock: Int
+        get() = prefs.getInt("orientation_lock", 0)
+        set(value) = prefs.edit().putInt("orientation_lock", value).apply()
+
     companion object {
         const val RESUME_MIN_MS = 5_000L
         const val END_GUARD_MS = 5_000L

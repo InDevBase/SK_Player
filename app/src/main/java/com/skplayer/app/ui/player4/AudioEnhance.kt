@@ -69,7 +69,7 @@ class AudioEnhance {
             }
         }.onFailure {
             boostError = it.message ?: it::class.java.simpleName
-            Log.i("SKBOOST", "LoudnessEnhancer unavailable: $boostError")
+            if (com.skplayer.app.BuildConfig.DEBUG) Log.i("SKBOOST", "LoudnessEnhancer unavailable: $boostError")
         }.isSuccess
 
         eqAvailable = runCatching {
@@ -121,6 +121,15 @@ class AudioEnhance {
 
     /** What the platform effect actually reports back, in dB (proof it was applied). */
     fun readBackDb(): Float? = runCatching { boost?.targetGain?.let { it / 100f } }.getOrNull()
+
+    /** Effects are owned by the process engine, so this screen shows why it cannot adjust them. */
+    fun markExternal() {
+        release()
+        boostAvailable = false
+        eqAvailable = false
+        boostError = "managed by the background engine"
+        eqError = "managed by the background engine"
+    }
 
     fun release() {
         runCatching { boost?.release() }

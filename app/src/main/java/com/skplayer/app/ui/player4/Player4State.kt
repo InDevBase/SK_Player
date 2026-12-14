@@ -175,6 +175,10 @@ class Player4State(
         autoHideMs = prefs.autoHideMs
         seekStepS = prefs.seekStepS
         keepScreenOn = prefs.keepScreenOn
+        // Restore the chip state without asking the window to rotate on every open: only an
+        // explicit non-zero choice pins the orientation (G4-06 follow-up).
+        orientationLockState = prefs.orientationLock
+        if (prefs.orientationLock != 0) orientationWriter?.invoke(prefs.orientationLock)
     }
 
     /** Real audio post-processing bound to the renderer's session (see AudioEnhance). */
@@ -292,24 +296,82 @@ class Player4State(
     /** Audio timing offset; positive delays audio. */
     var audioOffsetMs by mutableLongStateOf(0L); private set
 
+    /**
+     * Where offset changes go when the engine is not this screen's (GLM G4-04).
+     *
+     * The screen-owned backend reads the shared SyncOffsets object directly, but a process-owned
+     * engine was built with the holder's own fields, so the dialog would otherwise only move its
+     * own labels. The activity installs a writer in that case.
+     */
+    var syncWriter: ((subtitleMs: Long, audioMs: Long) -> Unit)? = null
+
     fun nudgeSubtitleOffset(deltaMs: Long) {
         subtitleOffsetMs = (subtitleOffsetMs + deltaMs).coerceIn(-30_000L, 30_000L)
         offsets.subtitleMs = subtitleOffsetMs
+        syncWriter?.invoke(subtitleOffsetMs, audioOffsetMs)
         showToast("Subtitle " + (if (subtitleOffsetMs >= 0) "+" else "") + subtitleOffsetMs / 1000.0 + "s")
     }
 
     fun nudgeAudioOffset(deltaMs: Long) {
         audioOffsetMs = (audioOffsetMs + deltaMs).coerceIn(-5_000L, 5_000L)
         offsets.audioMs = audioOffsetMs
+        syncWriter?.invoke(subtitleOffsetMs, audioOffsetMs)
         showToast("Audio " + (if (audioOffsetMs >= 0) "+" else "") + audioOffsetMs + "ms")
     }
     var showRemaining by mutableStateOf(false); private set
 
-    // settings that actually change behaviour (Settings screen)
-    var autoHideMs by mutableLongStateOf(MX.AUTO_HIDE_MS)
-    var seekStepS by mutableIntStateOf(Behaviour.SEEK_STEP_S)
-    var keepScreenOn by mutableStateOf(true)
-    var orientationLock by mutableIntStateOf(0)   // 0 auto, 1 portrait, 2 landscape
+    // Geometry of the seek row, measured by the chrome so a drag that starts on the bar can map the
+    // finger to an absolute position (GLM G4-09). Zero until the chrome has been laid out once.
+    var seekRowTopPx by mutableFloatStateOf(0f)
+    var seekRowHeightPx by mutableFloatStateOf(0f)
+    var seekBarLeftPx by mutableFloatStateOf(0f)
+    var seekBarRightPx by mutableFloatStateOf(0f)
+
+    /** True when a touch at [y] is inside the seek row of the visible chrome. */
+    fun isOnSeekRow(y: Float): Boolean =
+        chromeVisible && seekRowHeightPx > 0f &&
+            y >= seekRowTopPx && y <= seekRowTopPx + seekRowHeightPx
+
+    // Settings that change behaviour (Settings screen). G4-06: each write is persisted here, so the
+    // sheet and Player4Prefs cannot drift apart, and the activity applies what it must enforce.
+    private var autoHideMsState by mutableLongStateOf(MX.AUTO_HIDE_MS)
+    var autoHideMs: Long
+        get() = autoHideMsState
+        set(value) {
+            autoHideMsState = value
+            prefs.autoHideMs = value
+            showChrome(keep = true)
+        }
+
+    private var seekStepState by mutableIntStateOf(Behaviour.SEEK_STEP_S)
+    var seekStepS: Int
+        get() = seekStepState
+        set(value) {
+            seekStepState = value
+            prefs.seekStepS = value
+        }
+
+    private var keepScreenOnState by mutableStateOf(true)
+    var keepScreenOn: Boolean
+        get() = keepScreenOnState
+        set(value) {
+            keepScreenOnState = value
+            prefs.keepScreenOn = value
+        }
+
+    private var orientationLockState by mutableIntStateOf(0)   // 0 auto, 1 portrait, 2 landscape
+    var orientationLock: Int
+        get() = orientationLockState
+        set(value) {
+            orientationLockState = value
+            orientationWriter?.invoke(value)
+        }
+
+    /** True when the process engine owns the audio session's effects (GLM G4-10). */
+    var externalAudioFx: Boolean = false
+
+    /** Installed by the activity: 0 auto, 1 portrait, 2 landscape (GLM G4-06). */
+    var orientationWriter: ((Int) -> Unit)? = null
     // MX's landscape row has no -10/+10 buttons; SK keeps that default and offers the
     // pair as an opt-in for people who want it back
     var landscapeSeekButtons by mutableStateOf(false)
@@ -359,7 +421,10 @@ class Player4State(
                     val sid = runCatching { exo.audioSessionId }.getOrDefault(0)
                     if (sid != 0 && sid != audioSessionId) {
                         audioSessionId = sid
-                        audioFx.attach(sid)
+                        // G4-10: with background audio the process engine already owns the
+                        // session's effects; a second Equalizer on the same session would take
+                        // control away from it, so this screen stays out of the way and says so.
+                        if (externalAudioFx) audioFx.markExternal() else audioFx.attach(sid)
                     }
                 }
                 if (state == Player.STATE_ENDED) {
@@ -371,7 +436,7 @@ class Player4State(
             override fun onTracksChanged(tracks: Tracks) { refreshTracks() }
             override fun onAudioSessionIdChanged(sessionId: Int) {
                 audioSessionId = sessionId
-                audioFx.attach(sessionId)
+                if (externalAudioFx) audioFx.markExternal() else audioFx.attach(sessionId)
             }
         })
         ticker = scope.launch {
@@ -451,12 +516,23 @@ class Player4State(
     /** Called once per prepared item; the activity uses it to promote the media service. */
     var onReady: (() -> Unit)? = null
 
+    /** True when the engine outlives this screen (background audio). */
+    var processOwned: Boolean = false
+
+    /** Who owns the engine: the process (background audio) or this screen. */
+    fun engineOwner(): String = if (processOwned) "process" else "screen"
+
     /** Set when a preference needs the engine rebuilt; the activity recreates itself once. */
     var recreateForPrefs by mutableStateOf(false)
         private set
 
     fun clearRecreateFlag() {
         recreateForPrefs = false
+    }
+
+    /** Asks the screen to rebuild the engine once, after the user has been told why. */
+    fun requestEngineRebuild() {
+        recreateForPrefs = true
     }
 
     fun backgroundAudioEnabled(): Boolean =
@@ -811,6 +887,8 @@ class Player4State(
     fun release() {
         ticker?.cancel(); sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
         if (durationMs > 0) prefs.savePosition(clip.asset, positionMs, durationMs)
+        // G4-14: a screen's loudness/equalizer effects must not outlive the screen that owns them.
+        audioFx.release()
         exo.release()
     }
 

@@ -85,6 +85,18 @@ object Behaviour {
     const val SPEED_MAX = 2.0f
     const val ZOOM_MIN = 1.0f
     const val ZOOM_MAX = 4.0f
-    const val RESUME_MIN_MS = 20_000L      // do not offer resume before 20 s
-    const val RESUME_END_GUARD_MS = 10_000L
+    // G4-16: the resume thresholds live in Player4Prefs (5 s / 5 s) and are enforced there; the
+    // old duplicates here disagreed with them and nothing read them.
+}
+
+/**
+ * Debug-gated input logging.
+ *
+ * The harness reads SKTAP to learn the live geometry, but a release build must not log every
+ * touch (GLM G4-13).
+ */
+internal object TapLog {
+    fun d(message: String) {
+        if (com.skplayer.app.BuildConfig.DEBUG) android.util.Log.i("SKTAP", message)
+    }
 }

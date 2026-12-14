@@ -73,6 +73,41 @@
       "started": "2026-12-14T04:23:32Z",
       "attempts": 3,
       "finished": "2026-12-14T05:11:25Z"
+    },
+    "round-4": {
+      "status": "done",
+      "scope": "2c9cde9623d210fe",
+      "files": [
+        "app/build.gradle.kts",
+        "app/src/main/java/com/skplayer/app/playback/PlaybackEngineHolder.kt",
+        "app/src/main/java/com/skplayer/app/playback/SyncOffsets.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/AudioEnhance.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/ChromeTap.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/DebugBridge.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/DecoderInfo.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/DesignTokens.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Dialogs.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Metrics.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PipPolicy.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Prefs.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerDialogsExtra.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerGestures.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerMath.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/PlayerScreen.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/SeekBar.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Theme.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/ToolbarMath.kt",
+        "app/src/test/java/com/skplayer/app/ui/player4/IntegrationPolicyTest.kt",
+        "playerdemo/src/main/java/com/skplayer/demo42/ChromeTap.kt",
+        "playerdemo/src/main/java/com/skplayer/demo42/PlayerState.kt"
+      ],
+      "started": "2026-12-14T13:05:03Z",
+      "attempts": 1,
+      "finished": "2026-12-14T13:30:43Z",
+      "duration_s": 1539.6,
+      "report": "docs/4.2/audit/round-4-glm.md"
     }
   },
   "created": "2026-12-13T19:03:20Z"

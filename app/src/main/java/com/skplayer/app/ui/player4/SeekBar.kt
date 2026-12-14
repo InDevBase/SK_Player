@@ -19,6 +19,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.unit.dp
 
 /**
@@ -49,6 +51,17 @@ fun SeekBar(
             .semantics {
                 contentDescription = "Seek bar"
                 stateDescription = "${Player4State.format(shown)} of ${Player4State.format(total)}"
+                // G4-17: TalkBack could read the bar but not move it. A range plus a set action
+                // gives it the same control the touch resolver has.
+                progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(
+                    current = shown.toFloat().coerceIn(0f, total.toFloat()),
+                    range = 0f..total.toFloat(),
+                )
+                setProgress {
+                    onScrub((total * it).toLong().coerceIn(0L, total))
+                    onScrubEnd(true)
+                    true
+                }
             }
             .pointerInput(total) {
                 detectTapGestures(

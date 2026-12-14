@@ -116,6 +116,9 @@ class PlaybackEngineHolder private constructor(context: Context) {
         !closed && runCatching { backend.exoPlayer.isPlaying }.getOrDefault(false)
 
 
+    /** The offsets the renderer is currently using: subtitle, then audio. */
+    fun currentOffsets(): Pair<Long, Long> = subtitleOffsetMs to audioOffsetMs
+
     /** Re-reads the persisted sync offsets for [id]; called on the app thread only. */
     fun refreshOffsets(id: String? = mediaId) {
         if (id == null) {

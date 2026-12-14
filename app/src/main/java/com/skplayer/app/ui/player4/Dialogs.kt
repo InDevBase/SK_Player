@@ -376,9 +376,15 @@ private fun TrackDialog(
         }
         OptionRow("Disable", false) { onOff() }
         if (footer != null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = false, onCheckedChange = null)
-                Text(footer, color = TextSecondary, fontSize = Tokens.DialogRowLabelSp.sp)
+            // G4-12: this used to be a greyed checkbox that did nothing. A disabled control with no
+            // explanation reads as unfinished, so the row now states the limitation like the
+            // drawer's SPEC-only rows do.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
+                Text(
+                    "$footer - not wired in this preview",
+                    color = TextSecondary,
+                    fontSize = Tokens.DialogRowLabelSp.sp,
+                )
             }
         }
     }
@@ -488,7 +494,9 @@ private fun SettingsScreen(state: Player4State) {
                 }
                 Text("Settings", color = BrandText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            // fillMaxSize() here asked a Column with no fixed height for an unbounded scroll area,
+            // which Compose rejects at measure time (found by the GLM round-4 run on this screen).
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                 SettingsGroup("Player")
                 OptionRow("Auto-hide controls", false, trailing = "${state.autoHideMs / 1000f} s") {}
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -538,11 +546,14 @@ private fun SettingsScreen(state: Player4State) {
                     trailing = if (state.prefs.preferSoftwareDecoder) "next video" else "off",
                 ) {
                     state.prefs.preferSoftwareDecoder = !state.prefs.preferSoftwareDecoder
+                    // G4-07: Media3 picks renderers once, so the row must actually rebuild the
+                    // engine instead of promising an effect only a process restart delivers.
                     state.showToast(
-                        if (state.prefs.preferSoftwareDecoder) "Software decoder ordered first for the next video"
-                        else "Decoder order back to automatic",
+                        if (state.prefs.preferSoftwareDecoder) "Software decoder first - reopening the player"
+                        else "Decoder order back to automatic - reopening the player",
                     )
                     state.refreshDialog()
+                    state.requestEngineRebuild()
                 }
                 OptionRow(
                     "A/V offset", false,

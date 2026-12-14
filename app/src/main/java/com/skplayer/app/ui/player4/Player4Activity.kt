@@ -97,12 +97,15 @@ class Player4Activity : ComponentActivity() {
         val useBackground = com.skplayer.app.playback.BackgroundPlayback.isEnabled(applicationContext)
         val holder = if (useBackground) com.skplayer.app.playback.PlaybackEngineHolder.get(applicationContext) else null
         engineHolder = holder
+        // G4-08: a broken clip used to fail into a no-op. The screen now says what went wrong.
+        val failures = java.util.concurrent.atomic.AtomicReference<String?>(null)
         val engine = holder?.backend ?: Media3Backend(
             applicationContext,
             subtitleOffsetMs = { offsets.subtitleMs },
             audioOffsetMs = { offsets.audioMs },
             // Read at construction: Media3 picks its renderers once. The Settings row says so.
             preferSoftwareDecoder = prefs.preferSoftwareDecoder,
+            onFailure = { f -> failures.set(f.message(isNetwork = false)) },
         )
         backend = engine
         if (holder != null) holder.attach(ownerKey)
@@ -118,13 +121,68 @@ class Player4Activity : ComponentActivity() {
                         offsets = offsets,
                     )
                         .also { st ->
+                            st.processOwned = holder != null
+                            // G4-04: a process-owned engine reads the holder's offsets, so the sync
+                            // dialogs must write there too instead of only to this screen.
+                            if (holder != null) {
+                                val (sub, aud) = holder.currentOffsets()
+                                offsets.subtitleMs = sub
+                                offsets.audioMs = aud
+                                st.syncWriter = { s, a -> holder.setOffsets(s, a) }
+                            }
+                            // G4-06: the sheet's orientation chips now move the real window.
+                            st.orientationWriter = { lock ->
+                                requestedOrientation = when (lock) {
+                                    1 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                                    2 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                                    else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                }
+                            }
                             st.applyPreferences()
+                            // G4-01: the media service must exist for background audio to survive
+                            // the task. startService (not startForegroundService) is deliberate:
+                            // the app is visible here, and MediaSessionService promotes itself to
+                            // the foreground when it posts its notification. Starting it as a
+                            // foreground service before the notification exists made Android kill
+                            // the process for missing its startForeground deadline.
+                            if (holder != null) {
+                                st.onReady = {
+                                    runCatching {
+                                        startService(
+                                            Intent(
+                                                applicationContext,
+                                                com.skplayer.app.service.PlaybackService::class.java,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
                             st.open(clip)
                         }
                 }
                 state = playerState
 
                 BackHandler { if (playerState.locked) playerState.showUnlockHint() else exitToLibrary() }
+
+                // G4-06: keep-screen-on is a real window flag, not a stored wish.
+                androidx.compose.runtime.LaunchedEffect(playerState.keepScreenOn) {
+                    if (playerState.keepScreenOn) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
+
+                // G4-08: surface a decoder/source failure instead of a silent black screen.
+                androidx.compose.runtime.LaunchedEffect(playerState) {
+                    while (true) {
+                        failures.get()?.let { msg ->
+                            failures.set(null)
+                            playerState.showToast(msg)
+                        }
+                        kotlinx.coroutines.delay(500)
+                    }
+                }
 
                 // A preference that changes engine ownership rebuilds the screen once.
                 androidx.compose.runtime.LaunchedEffect(playerState.recreateForPrefs) {
@@ -152,6 +210,7 @@ class Player4Activity : ComponentActivity() {
                 }
             }
         }
+        // G4-06: the flag follows the setting instead of being forced on forever.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         if (BuildConfig.DEBUG) {
@@ -208,7 +267,12 @@ class Player4Activity : ComponentActivity() {
                 setActions(
                     listOf(
                         RemoteAction(
-                            Icon.createWithResource(this@Player4Activity, android.R.drawable.ic_media_play),
+                            // G4-15: the glyph must match the action, not always show play.
+                            Icon.createWithResource(
+                                this@Player4Activity,
+                                if (playing) android.R.drawable.ic_media_pause
+                                else android.R.drawable.ic_media_play,
+                            ),
                             if (playing) "Pause" else "Play",
                             if (playing) "Pause playback" else "Resume playback",
                             toggle,

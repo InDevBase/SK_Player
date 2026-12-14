@@ -64,7 +64,7 @@ fun Modifier.playerGestures(
             // resolver over the whole surface is deterministic and keeps a single
             // gesture vocabulary.
             onTap = { offset ->
-                android.util.Log.i("SKTAP", "onTap " + offset.x + "," + offset.y + " chrome=" + chrome.value)
+                TapLog.d("onTap " + offset.x + "," + offset.y + " chrome=" + chrome.value)
                 if (!state.locked) {
                     val handled = chrome.value &&
                         resolver.value(offset, size.width.toFloat(), size.height.toFloat())
@@ -73,7 +73,9 @@ fun Modifier.playerGestures(
             },
         )
     }
-    .pointerInput(state.locked, state.zoomScale, state.durationMs) {
+    // G4-02: key only on the lock. Keying on zoomScale restarted this coroutine on the first
+    // pinch step, which dropped the rest of the gesture and its trailing onTwoFingerEnd().
+    .pointerInput(state.locked) {
         if (state.locked) return@pointerInput
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -118,6 +120,9 @@ fun Modifier.playerGestures(
                         hold?.cancel()
                         mode = when {
                             state.zoomScale > 1.05f -> Mode.PAN
+                            // G4-09: a horizontal drag that began on the seek bar scrubs to the
+                            // finger; the bar's own handlers never fire behind this layer.
+                            abs(dx) > abs(dy) && state.isOnSeekRow(startY) -> Mode.SEEK_ABS
                             abs(dx) > abs(dy) -> Mode.SEEK
                             startX < size.width / 3f -> Mode.BRIGHTNESS
                             startX > size.width * 2f / 3f -> Mode.VOLUME
@@ -126,6 +131,18 @@ fun Modifier.playerGestures(
                         if (mode == Mode.SEEK) state.onSeekStart()
                     }
                     when (mode) {
+                        Mode.SEEK_ABS -> {
+                            val left = state.seekBarLeftPx
+                            val right = state.seekBarRightPx
+                            if (right > left && state.durationMs > 0) {
+                                val fraction = ((change.position.x - left) / (right - left)).coerceIn(0f, 1f)
+                                val target = (state.durationMs * fraction).toLong()
+                                state.onSeekMove(
+                                    (target - state.positionMs) / 1000f,
+                                    target,
+                                )
+                            }
+                        }
                         Mode.SEEK -> {
                             val fraction = dx / size.width.toFloat()
                             val delta = fraction * MX.SEEK_WINDOW_S
@@ -145,7 +162,7 @@ fun Modifier.playerGestures(
             }
             hold?.cancel()
             when (mode) {
-                Mode.SEEK -> state.onSeekEnd(true)
+                Mode.SEEK, Mode.SEEK_ABS -> state.onSeekEnd(true)
                 Mode.BRIGHTNESS, Mode.VOLUME, Mode.PAN -> state.onGestureEnd()
                 Mode.ZOOM -> state.onTwoFingerEnd()
                 Mode.NONE -> Unit
@@ -155,4 +172,4 @@ fun Modifier.playerGestures(
     }
 }
 
-enum class Mode { NONE, SEEK, BRIGHTNESS, VOLUME, ZOOM, PAN }
+enum class Mode { NONE, SEEK, SEEK_ABS, BRIGHTNESS, VOLUME, ZOOM, PAN }

@@ -30,6 +30,9 @@ fun registerDebugBridge(context: Context, onCommand: (String) -> Boolean): Broad
         context.applicationContext,
         receiver,
         IntentFilter(DebugBridge.action(context.packageName)),
+        // G4-11 accepted, with the reason on the record: adb cannot reach a NOT_EXPORTED
+        // receiver here (verified: the command stopped arriving), and the whole bridge only
+        // exists in debug builds (BuildConfig.DEBUG), never in a release APK.
         ContextCompat.RECEIVER_EXPORTED,
     )
     return receiver
@@ -112,7 +115,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
                 "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +
                 "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
                 "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
-                "tracks=${tracksSummary()}",
+                "tracks=${tracksSummary()} owner=${engineOwner()}",
         )
         else -> return false
     }

@@ -39,7 +39,7 @@ fun chromeTap(
     landscape: Boolean,
     onExit: () -> Unit,
 ): Boolean {
-    android.util.Log.i("SKTAP", "resolve " + x + "," + y + " h=" + h + " w=" + w + " bandTop=" + (h - navPx - seek - transport))
+    TapLog.d("resolve " + x + "," + y + " h=" + h + " w=" + w + " bandTop=" + (h - navPx - seek - transport))
     val bandTop = h - navPx - seek - transport
 
     // ---- transport row ----
@@ -80,13 +80,15 @@ fun chromeTap(
         val overflowLeft = w - overflowPx
         if (x < backPx) { onExit(); return true }
         if (x > overflowLeft) { state.openDrawer(null); return true }
-        // actions sit 48 dp apart, immediately left of the overflow
+        // Actions sit 48 dp apart, immediately left of the overflow. G4-05: the row ends where the
+        // actions end, so a tap on the title strip must not fall through to the last action.
         val index = ((overflowLeft - x) / actionW).toInt()   // 0 = rightmost action
         val order = if (landscape)
             listOf(PlayerDialog.AudioTrack, PlayerDialog.SubtitleTrack, PlayerDialog.Decoder, PlayerDialog.Queue)
         else
             listOf(PlayerDialog.Decoder, PlayerDialog.Queue)
-        state.showDialog(order.getOrElse(index) { PlayerDialog.Queue })
+        if (index < 0 || index >= order.size) return true
+        state.showDialog(order[index])
         return true
     }
     return false

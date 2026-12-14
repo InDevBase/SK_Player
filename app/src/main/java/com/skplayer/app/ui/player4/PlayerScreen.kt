@@ -145,11 +145,15 @@ fun PlayerScreen(
         }
     }
 
-    // pause when the app leaves the foreground, like any player should
+    // Pause when the app leaves the foreground — except in background-audio mode, where the
+    // whole point is that the process-owned engine keeps going (GLM G4-01). The screen saves its
+    // position either way, so returning resumes where the user left off.
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, state.processOwned) {
         val obs = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) state.onPause()
+            if (event == Lifecycle.Event.ON_STOP) {
+                if (!state.processOwned) state.onPause()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(obs)
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
@@ -217,6 +221,23 @@ fun PlayerScreen(
                             ZoomMode.CUSTOM -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                         }
                         view.subtitleView?.apply {
+                            // G4-03: the factory runs once, so a style picked in the dialog never
+                            // reached a live caption. Re-apply it on every update instead.
+                            setStyle(
+                                CaptionStyleCompat(
+                                    when (state.subtitleColorIndex) {
+                                        1 -> android.graphics.Color.YELLOW
+                                        2 -> android.graphics.Color.CYAN
+                                        else -> android.graphics.Color.WHITE
+                                    },
+                                    if (state.subtitleBackgroundIndex == 1) android.graphics.Color.BLACK
+                                    else android.graphics.Color.TRANSPARENT,
+                                    android.graphics.Color.TRANSPARENT,
+                                    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                                    android.graphics.Color.BLACK,
+                                    null,
+                                )
+                            )
                             setFractionalTextSize(0.048f * state.subtitleSize)
                             val h = view.height.coerceAtLeast(1)
                             // reserve exactly the pixels the bands cover under the video:
@@ -256,8 +277,14 @@ fun PlayerScreen(
         val backPx = with(densityForTap) { 56.dp.toPx() }
         val navPx = with(densityForTap) { systemBarPaddingDp[3].dp.toPx() }
         val statusPx = with(densityForTap) { systemBarPaddingDp[1].dp.toPx() }
+        // G4-09: publish the seek row's geometry so a drag that starts on the bar can scrub to the
+        // finger instead of moving by the 60 s window the free-surface gesture uses.
         val chromeTapResolver: (androidx.compose.ui.geometry.Offset, Float, Float) -> Boolean =
             { offset, wpx, hpx ->
+                state.seekRowTopPx = hpx - navPx - seekPx - transportPx
+                state.seekRowHeightPx = seekPx
+                state.seekBarLeftPx = seekInsetPx + clockPx
+                state.seekBarRightPx = wpx - seekInsetPx - clockPx
                 chromeTap(
                     state, offset.x, offset.y, wpx, hpx,
                     seekPx, transportPx, slotPx, lockPx, edgePx, clockPx, seekInsetPx,
@@ -521,14 +548,14 @@ private fun TransportRow(state: Player4State, landscape: Boolean, onExit: () -> 
             Spacer(Modifier.width(MX.Edge))
             LabeledIcon(
                 if (state.locked) "Unlock screen" else "Lock screen",
-                MX.LockWidth, MX.Transport, { android.util.Log.i("SKTAP", "lock"); state.toggleLock() },
+                MX.LockWidth, MX.Transport, { TapLog.d("lock"); state.toggleLock() },
                 if (state.locked) Icons.Filled.LockOpen else Icons.Filled.Lock,
             )
             if (leftGap > 0.dp) Spacer(Modifier.width(leftGap))
             LabeledIcon("Previous", slot, MX.Transport, { state.previousClip() }, Icons.Filled.SkipPrevious, MX.IconPrimary)
             LabeledIcon(
                 if (state.isPlaying) "Pause" else "Play",
-                slot, MX.Transport, { android.util.Log.i("SKTAP", "play"); state.togglePlay() },
+                slot, MX.Transport, { TapLog.d("play"); state.togglePlay() },
                 if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 MX.IconPlay,
             )
