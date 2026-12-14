@@ -290,6 +290,20 @@ class Player4Activity : ComponentActivity() {
         }
     }
 
+    /**
+     * G11-16: this activity is `singleTop`, so a second request arrives here instead of building a
+     * new instance. Re-resolve the queue from the new intent and start it rather than silently
+     * continuing to play the previous video.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val (newEntries, newIndex) = requestedEntries()
+        if (newEntries.isEmpty()) return
+        val st = state ?: return
+        st.setQueue(newEntries, newIndex, intent.getLongExtra(EXTRA_START_MS, 0L))
+    }
+
     private fun exitToLibrary() {
         // The preview build's launcher is this activity, so finishing would leave the user on the
         // home screen. Open the real library instead; the release build never reaches this class.
@@ -347,7 +361,7 @@ class Player4Activity : ComponentActivity() {
             // Background audio keeps the engine and the notification alive after this screen goes
             // away; the notification's Stop action is what releases them. Without background
             // audio there is nothing to keep, so the engine is released here.
-            if (!Player4NotificationService.canPost(applicationContext)) {
+            if (!com.skplayer.app.playback.BackgroundPlayback.isEnabled(applicationContext)) {
                 runCatching { holder.release() }
             }
         } else {

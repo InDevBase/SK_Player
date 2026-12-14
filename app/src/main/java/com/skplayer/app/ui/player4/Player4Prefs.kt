@@ -28,17 +28,29 @@ class Player4Prefs(context: Context) {
      * guard, so a finished clip starts over instead of replaying its last two seconds.
      */
     /** Per-item subtitle offset in milliseconds (0 when never set). */
-    fun subtitleOffsetMs(itemKey: String): Long = prefs.getLong("sub_off:${itemKey.hashCode()}", 0L)
+    // G11-12: String.hashCode() collides across a real library, which would apply one file's
+    // offset to an unrelated file. The shipped SHA-256 key helper is used instead, so this screen
+    // and the process engine store offsets under exactly the same identity.
+    private fun offsetKey(itemKey: String, target: com.skplayer.app.playback.SyncTarget): String =
+        com.skplayer.app.playback.SyncOffsetPolicy.key(itemKey, target)
+
+    fun subtitleOffsetMs(itemKey: String): Long =
+        prefs.getLong(offsetKey(itemKey, com.skplayer.app.playback.SyncTarget.SUBTITLE), 0L)
 
     fun subtitleOffsetMs(itemKey: String, value: Long) {
-        prefs.edit().putLong("sub_off:${itemKey.hashCode()}", value).apply()
+        prefs.edit()
+            .putLong(offsetKey(itemKey, com.skplayer.app.playback.SyncTarget.SUBTITLE), value)
+            .apply()
     }
 
     /** Per-item audio delay in milliseconds (0 when never set). */
-    fun audioOffsetMs(itemKey: String): Long = prefs.getLong("av_off:${itemKey.hashCode()}", 0L)
+    fun audioOffsetMs(itemKey: String): Long =
+        prefs.getLong(offsetKey(itemKey, com.skplayer.app.playback.SyncTarget.AUDIO), 0L)
 
     fun audioOffsetMs(itemKey: String, value: Long) {
-        prefs.edit().putLong("av_off:${itemKey.hashCode()}", value).apply()
+        prefs.edit()
+            .putLong(offsetKey(itemKey, com.skplayer.app.playback.SyncTarget.AUDIO), value)
+            .apply()
     }
 
     fun resumeAt(key: String): Long {

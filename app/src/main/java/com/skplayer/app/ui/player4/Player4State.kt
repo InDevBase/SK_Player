@@ -481,11 +481,15 @@ class Player4State(
         val items = newEntries.map {
             com.skplayer.app.playback.QueueItem(uri = it.uri, title = it.title, subtitleUri = it.subtitleUri)
         }
+        // G11-05: a new queue must not override a pause the user set elsewhere (e.g. from the
+        // notification). Only start playing when the engine was already playing or when this is
+        // the first item of a fresh screen.
+        val wasPlaying = runCatching { exo.playWhenReady }.getOrDefault(true)
         queue.setAll(items, safeIndex, startMs)
         queueIndex = safeIndex
         newEntries.getOrNull(safeIndex)?.let { clip = it }
         exo.prepare()
-        exo.playWhenReady = true
+        exo.playWhenReady = wasPlaying
         syncQueueState()
     }
 
@@ -735,6 +739,10 @@ class Player4State(
                 mediaItem?.mediaId?.takeIf { it.isNotEmpty() }?.let {
                     (backend as? com.skplayer.app.playback.Media3Backend)?.noteMediaId(it)
                 }
+                // G11-13: A-B marks belong to the item they were set on; a queue transition must
+                // not carry them onto the next video.
+                abStartMs = -1
+                abEndMs = -1
                 syncQueueState()
             }
             override fun onAudioSessionIdChanged(sessionId: Int) {
@@ -908,7 +916,17 @@ class Player4State(
      * swapped under a running player, so the screen restarts and tells the user why.
      */
     fun setBackgroundAudio(enabled: Boolean) {
+        if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         com.skplayer.app.playback.BackgroundPlayback.setEnabled(context, enabled)
+        if (!enabled) {
+            // G11-03: leaving background-audio mode must take the notification and the
+            // process-owned engine down with it; otherwise audio keeps playing with no owner and
+            // the next screen builds a second engine over the same item.
+            Player4NotificationService.hide(context)
+            if (processOwned) {
+                runCatching { com.skplayer.app.playback.PlaybackEngineHolder.get(context).release() }
+            }
+        }
         showToast(
             if (enabled) "Background audio on - reopening the player"
             else "Background audio off - reopening the player",
@@ -958,13 +976,16 @@ class Player4State(
 
     fun chooseLoop(mode: LoopMode) {
         loopMode = mode
-        // G7-02: REPEAT_MODE_ALL over a single-item timeline is indistinguishable from ONE, so
-        // Loop All is enforced over the real queue in the end-of-item branch instead.
-        exo.repeatMode = when (mode) {
+        // G11-02: the engine timeline is the real queue now, so Media3's own repeat modes do the
+        // right thing; the previous version switched ALL to OFF and relied on a manual advance it
+        // never performed.
+        val repeat = when (mode) {
             LoopMode.OFF -> Player.REPEAT_MODE_OFF
             LoopMode.ONE -> Player.REPEAT_MODE_ONE
-            LoopMode.ALL -> Player.REPEAT_MODE_OFF
+            LoopMode.ALL -> Player.REPEAT_MODE_ALL
         }
+        exo.repeatMode = repeat
+        runCatching { queue.setRepeat(repeat) }
         showToast(
             when (mode) {
                 LoopMode.ALL -> "Loop all clips"
@@ -976,7 +997,10 @@ class Player4State(
 
     fun toggleShuffle() {
         shuffle = !shuffle
-        showToast(if (shuffle) "Shuffle on - Next picks a random clip" else "Shuffle off")
+        // G11-01: the queue (and therefore Media3) is the single owner of the order, so the toggle
+        // has to go through it - setting only this field was a label with no effect.
+        runCatching { queue.setShuffle(shuffle) }
+        showToast(if (shuffle) "Shuffle on" else "Shuffle off")
     }
 
     fun setAbStart() {

@@ -57,9 +57,12 @@ class Player4NotificationService : Service() {
             ACTION_STOP -> {
                 runCatching { holder.backend.exoPlayer.pause() }
                 stopSelf()
-                // Nothing else can control the engine once the notification is gone, so it is
-                // released here rather than left decoding with no owner.
-                runCatching { holder.release() }
+                // G11-04: only release the engine when no player screen is attached. Releasing a
+                // holder that a visible activity is still driving left that screen pointing at a
+                // released player.
+                if (runCatching { holder.ownerCount() == 0 }.getOrDefault(false)) {
+                    runCatching { holder.release() }
+                }
             }
         }
         return START_STICKY

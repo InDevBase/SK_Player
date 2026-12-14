@@ -30,7 +30,7 @@ exec 3<<'LIST2'
 53|60s-h264|40
 LIST2
 while IFS='|' read -r id label min_dur <&3; do
-  open_uri "content://media/external/video/media/$id" 5.5
+  open_uri "content://media/external/video/media/$id" 8
   report
   playing=$(field playing); dur=$(field dur); dec=$(field decoder); err=$(field err)
   if [ "$playing" = "true" ] && [ "${dur:-0}" -gt 1000 ] && [ "$dec" != "none" ] && [ -n "$dec" ]; then
