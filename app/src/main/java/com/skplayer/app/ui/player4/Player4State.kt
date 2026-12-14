@@ -187,6 +187,7 @@ class Player4State(
 
     /** Last position written to disk, so the ticker throttles its writes. */
     private var lastSavedMs = 0L
+    private var lastDecoderPoll = 0L
 
     init {
         // G6-05: only a screen that owns the engine may start it here. With background audio the
@@ -819,7 +820,12 @@ class Player4State(
                 // these as needless frames). Gestures refresh the position when they start.
                 // A-B repeat is a playback rule, not a UI rule: it must run while the keys are
                 // hidden too, so the check sits outside the visibility guard.
-                refreshDecoder()
+                // G20-02: reading the active decoder every 200 ms was pure churn; the name only
+                // changes on a rebuild, so poll it at most every 2 s and only with the chrome up.
+                if (chromeVisible && System.currentTimeMillis() - lastDecoderPoll > 2_000L) {
+                    lastDecoderPoll = System.currentTimeMillis()
+                    refreshDecoder()
+                }
                 // G17-01: releasing the process engine (decoder preference, background audio off)
                 // happened while this ticker was still running, and ExoPlayer throws once released.
                 val p = runCatching { exo.currentPosition }.getOrNull() ?: return@launch
@@ -863,11 +869,18 @@ class Player4State(
         val known = entries.firstOrNull { it.key == id || it.uri == id }
         // G18-05: the engine can be playing something this screen's list does not contain (it was
         // launched with a single file). Adopt from the engine's own item instead of refusing.
-        val entry = known ?: MediaEntry(
-            key = id.ifBlank { item.localConfiguration?.uri?.toString() ?: return false },
-            title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() } ?: "Video",
-            uri = id.ifBlank { item.localConfiguration?.uri?.toString() ?: return false },
-        ).also { if (entries.none { it.key == it.key }) entries = entries + it }
+        val entry = known ?: run {
+            val uri = item.localConfiguration?.uri?.toString() ?: return false
+            val fresh = MediaEntry(
+                key = id.ifBlank { uri },
+                title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() } ?: "Video",
+                uri = id.ifBlank { uri },
+            )
+            // G20-01: the shadowed `it` made this guard compare a key with itself, so the item was
+            // never added and the next adopt found nothing.
+            if (entries.none { e -> e.key == fresh.key }) entries = entries + fresh
+            fresh
+        }
         adopt(entry)
         return true
     }
