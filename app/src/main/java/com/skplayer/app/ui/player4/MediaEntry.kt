@@ -99,13 +99,8 @@ data class MediaEntry(
                     null, null, null,
                 )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
             }.getOrNull()?.takeIf { it.isNotBlank() }
-            val resolved = named ?: title ?: runCatching {
-                context.contentResolver.query(
-                    uri,
-                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
-                    null, null, null,
-                )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-            }.getOrNull() ?: uri.lastPathSegment ?: "Video"
+            // G19-04: one provider query is enough; the same lookup ran twice before.
+            val resolved = named ?: title ?: uri.lastPathSegment ?: "Video"
             return MediaEntry(key = uri.toString(), title = resolved, uri = uri.toString())
         }
     }

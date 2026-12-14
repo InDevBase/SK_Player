@@ -199,11 +199,20 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.OpenDocument()
                 ) { picked ->
                     if (picked != null) {
-                        runCatching {
+                        // G19-05: a picker URI without a lasting grant would break the next cold
+                        // start, so say so instead of failing later with "could not be opened".
+                        val kept = runCatching {
                             context.contentResolver.takePersistableUriPermission(
                                 picked,
                                 Intent.FLAG_GRANT_READ_URI_PERMISSION
                             )
+                        }.isSuccess
+                        if (!kept) {
+                            android.widget.Toast.makeText(
+                                context,
+                                "This file is only readable until the app closes",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
                         }
                         pickedUri = picked
                     }
