@@ -185,3 +185,15 @@ is recorded in the release notes body and in this file's last section.
 No physical device: rotation is a size override, and thermal/Doze/HDR/Bluetooth/TalkBack/
 double-tap/notification behaviour is **blocked**, not passed. Screenshots are measured states
 (bounds + pixel checks), not visually judged images.
+
+## Release verification (after upload)
+
+Release: https://github.com/InDevBase/SK_Player/releases/tag/v4.2.0-preview.4
+
+| asset | HTTP | size (B) | SHA-256 after download | matches build |
+|---|---|---|---|---|
+| `sk-player-4.2-preview.4.apk` | 200 | 25,794,480 | `ff9634831373e164ada81dea3cd86ad93664068ab87161c8ba55f4f4216f4513` | yes |
+| `sk-4.2-integrated-walkthrough.mp4` | 200 | 3,579,110 | `649319aaee9cc277c02a67ffb2baf0ed66bf53d9f21fe4142b86e176f035e523` | yes |
+| `mx-vs-sk-integrated-4.2.pdf` | 200 | 14,433,041 | `673f95cc345e1e71ee5a0670a5008a6549a6936edcb55deb60b6f107fc72903d` | yes |
+| `sk-4.2-preview.4-screenshots.zip` | 200 | 4,985,038 | `fd4162c1bcb715bde2ffd69042709dc33380821235d3d13478462b0349671919` | yes |
+| `sk-4.2-audit-reports.zip` | 200 | 87,100 | `30e22f775654fb441f6b7eaf1031960106d99747bbcf91dfff9c36ad3a28a0a5` | yes |
