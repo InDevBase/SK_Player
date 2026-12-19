@@ -112,6 +112,27 @@ class Player4Prefs(context: Context) {
         get() = prefs.getBoolean("landscape_seek_buttons", false)
         set(value) = prefs.edit().putBoolean("landscape_seek_buttons", value).apply()
 
+    // ---- sleep timer (process-scoped) ----------------------------------------------------
+
+    /** Wall-clock deadline of the pending pause, or 0 when off. */
+    val sleepDeadlineMs: Long
+        get() = prefs.getLong("sleep_deadline_wall_ms", 0L)
+
+    /** The chip the dialog shows as selected (0 = off). */
+    val sleepMinutes: Int
+        get() = prefs.getInt("sleep_minutes", 0)
+
+    fun saveSleepTimer(deadlineWallMs: Long, minutes: Int) {
+        prefs.edit()
+            .putLong("sleep_deadline_wall_ms", deadlineWallMs)
+            .putInt("sleep_minutes", minutes)
+            .apply()
+    }
+
+    fun clearSleepTimer() {
+        prefs.edit().remove("sleep_deadline_wall_ms").remove("sleep_minutes").apply()
+    }
+
     companion object {
         const val RESUME_MIN_MS = 5_000L
         const val END_GUARD_MS = 5_000L

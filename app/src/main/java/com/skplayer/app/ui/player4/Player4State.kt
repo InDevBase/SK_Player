@@ -126,7 +126,7 @@ class Player4State(
         }
 
     /** Everything this screen can play, in queue order. */
-    var entries: List<MediaEntry> = entries
+    var entries: List<MediaEntry> by mutableStateOf(entries)
         private set
 
     /** Where the first item starts (an external open at 0, a library tap at its history). */
@@ -187,13 +187,17 @@ class Player4State(
 
     /** Last position written to disk, so the ticker throttles its writes. */
     private var lastSavedMs = 0L
-    private var lastDecoderPoll = 0L
+
+    /** Identity this screen uses for the process-scoped sleep timer callback. */
+    private val sleepOwner = Any()
 
     init {
         // G6-05: only a screen that owns the engine may start it here. With background audio the
         // engine may be deliberately paused (e.g. from the notification), and opening the screen
         // must not override that.
         if (!processOwned) exo.playWhenReady = true
+        // G13-04: the sleep timer must outlive this screen when background audio owns the engine.
+        SleepTimer.attach(sleepOwner) { onSleepTimerFired() }
     }
 
     /**
@@ -215,6 +219,8 @@ class Player4State(
         orientationLockState = prefs.orientationLock
         landscapeSeekButtonsState = prefs.landscapeSeekButtons
         if (prefs.orientationLock != 0) orientationWriter?.invoke(prefs.orientationLock)
+        // Restore a sleep timer that was armed before a screen/process recreation.
+        sleepTimerMinutes = SleepTimer.restore(context)
     }
 
     /** Real audio post-processing bound to the renderer's session (see AudioEnhance). */
@@ -246,7 +252,7 @@ class Player4State(
     /** Playlist the queue dialog and next/previous act on. */
     // G14-01: seeded from the intent, otherwise every library tap played the first item while the
     // resume position of the tapped item was applied to it.
-    var queueIndex by mutableIntStateOf(startIndex.coerceAtLeast(0))
+    var queueIndex by mutableIntStateOf(Player4MediaPolicy.clampIndex(entries.size, startIndex))
         private set
 
     fun nextClip() {
@@ -266,13 +272,18 @@ class Player4State(
     private fun syncQueueState() {
         val index = runCatching { exo.currentMediaItemIndex }.getOrDefault(0)
         val uri = runCatching { exo.currentMediaItem?.mediaId }.getOrNull()
-        val entry = entries.firstOrNull { it.key == uri } ?: entries.getOrNull(index)
-        if (entry != null && entry.key != clip.key) {
-            clip = entry
-            queueIndex = index
-            loadOffsets(entry.key)
-        } else if (entry != null) {
-            queueIndex = index
+        val engineCount = runCatching { exo.mediaItemCount }.getOrDefault(0)
+        // G20-08: the index fallback is only authoritative when the engine timeline is this
+        // screen's list. A restored background timeline with a different length must not
+        // overwrite the displayed title with an unrelated entry.
+        val entry = Player4MediaPolicy.resolveQueueEntry(entries, uri, index, engineCount)
+        if (entry != null) {
+            val entryIndex = entries.indexOfFirst { it.key == entry.key }.takeIf { it >= 0 } ?: index
+            if (entry.key != clip.key) {
+                clip = entry
+                loadOffsets(entry.key)
+            }
+            queueIndex = entryIndex
         }
         durationMs = runCatching { exo.duration }.getOrDefault(0L).coerceAtLeast(0L)
         positionMs = runCatching { exo.currentPosition }.getOrDefault(0L)
@@ -476,6 +487,22 @@ class Player4State(
         com.skplayer.app.data.VideoRepository.invalidate()
         if (remaining.isEmpty()) {
             entries = emptyList()
+            // The deleted item could be the one on screen: drop the timeline as well instead of
+            // leaving the engine playing a file that no longer exists.
+            runCatching { queue.setAll(emptyList(), 0) }
+            runCatching { exo.stop() }
+            return
+        }
+        // G20-05: deleting a non-current item must not re-prepare (and visibly re-buffer) the
+        // video that is playing. Only the timeline shrinks; removing the current item rebuilds
+        // and starts the next one.
+        val deletingCurrent = deletedUri == clip.key
+        val engineCount = runCatching { exo.mediaItemCount }.getOrDefault(0)
+        if (Player4MediaPolicy.shouldRemoveInPlace(deletingCurrent, index, entries.size, engineCount)) {
+            entries = remaining
+            runCatching { queue.removeAt(index) }
+            queueIndex = queueIndex.coerceIn(0, remaining.lastIndex)
+            syncQueueState()
             return
         }
         entries = remaining
@@ -485,13 +512,19 @@ class Player4State(
     fun shareCurrent() {
         val uri = android.net.Uri.parse(clip.uri)
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            if (uri.scheme != "asset") {
+            // G20-06: an http(s)/rtsp source is shared as a URL, not as a fake EXTRA_STREAM.
+            if (Player4MediaPolicy.shareKind(clip.uri) == Player4MediaPolicy.ShareKind.VIDEO) {
                 type = "video/*"
                 putExtra(android.content.Intent.EXTRA_STREAM, uri)
                 addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             } else {
                 type = "text/plain"
-                putExtra(android.content.Intent.EXTRA_TEXT, "SK Player 4.2 · ${clip.title} (${clip.description})")
+                val text = if (uriIsNetwork(uri)) {
+                    "${clip.title}\n${clip.uri}"
+                } else {
+                    "SK Player 4.2 · ${clip.title} (${clip.description})"
+                }
+                putExtra(android.content.Intent.EXTRA_TEXT, text)
             }
             putExtra(android.content.Intent.EXTRA_SUBJECT, clip.title)
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -504,6 +537,9 @@ class Player4State(
         }.onFailure { showToast("No app can share this file") }
     }
 
+    private fun uriIsNetwork(uri: android.net.Uri): Boolean =
+        uri.scheme?.lowercase() in setOf("http", "https", "rtsp", "rtmp", "udp")
+
     fun playQueueItem(index: Int) {
         if (index !in entries.indices) return
         queueIndex = index
@@ -513,8 +549,20 @@ class Player4State(
         loadOffsets(entries[index].key)
     }
 
-    /** Replaces the queue (a different library folder or an external open). */
-    fun setQueue(newEntries: List<MediaEntry>, index: Int, startMs: Long = 0L) {
+    /**
+     * Replaces the queue (a different library folder or an external open).
+     *
+     * [startPlaying] is true for an explicit user open (library tap, external VIEW, picker): the
+     * user asked to play this, so a paused restored engine must not make it start paused. `null`
+     * keeps the previous play/pause state (e.g. rebuilding the queue after deleting the current
+     * item), and the notification's pause is still preserved by the adopt path.
+     */
+    fun setQueue(
+        newEntries: List<MediaEntry>,
+        index: Int,
+        startMs: Long = 0L,
+        startPlaying: Boolean? = null,
+    ) {
         entries = newEntries
         val safeIndex = index.coerceIn(0, (newEntries.size - 1).coerceAtLeast(0))
         val items = newEntries.map {
@@ -527,7 +575,11 @@ class Player4State(
         // nothing to preserve, so it must start. Preserving playWhenReady unconditionally left the
         // first item of a new screen paused (found while re-verifying the notification).
         val hadMedia = runCatching { exo.mediaItemCount > 0 }.getOrDefault(false)
-        val wasPlaying = if (hadMedia) runCatching { exo.playWhenReady }.getOrDefault(true) else true
+        val wasPlaying = when {
+            startPlaying != null -> startPlaying
+            hadMedia -> runCatching { exo.playWhenReady }.getOrDefault(true)
+            else -> true
+        }
         queue.setAll(items, safeIndex, startMs)
         queueIndex = safeIndex
         newEntries.getOrNull(safeIndex)?.let { clip = it }
@@ -536,13 +588,36 @@ class Player4State(
         syncQueueState()
     }
 
+    /**
+     * Opens an explicit queue request (a library tap, an external open or a new intent).
+     *
+     * Applies the [Player4MediaPolicy.StartPolicy] convention and always starts playback: in
+     * background-audio mode the shared process engine can have a paused timeline restored by a
+     * previous session, and an explicit open must not inherit that pause.
+     */
+    fun openQueue(newEntries: List<MediaEntry>, index: Int, startMs: Long) {
+        val startPolicy = Player4MediaPolicy.startPolicy(startMs)
+        val startAt = if (startPolicy == Player4MediaPolicy.StartPolicy.AT_POSITION) startMs else 0L
+        setQueue(newEntries, index, startAt, startPlaying = true)
+        if (startPolicy == Player4MediaPolicy.StartPolicy.RESUME) {
+            val safeIndex = index.coerceIn(0, (newEntries.size - 1).coerceAtLeast(0))
+            newEntries.getOrNull(safeIndex)?.let { entry ->
+                val resume = prefs.resumeAt(entry.key)
+                if (resume > 0L) exo.seekTo(resume)
+            }
+        }
+    }
+
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
     // ---- navigation (so the debug bridge can open a clip deterministically) ----
     var inPlayer by mutableStateOf(false)
 
     // ---- media ----
-    var clip by mutableStateOf(entries.getOrElse(startIndex) { MediaEntry.demoEntries().first() })
+    var clip by mutableStateOf(
+        entries.getOrNull(Player4MediaPolicy.clampIndex(entries.size, startIndex))
+            ?: MediaEntry.demoEntries().first()
+    )
         private set
     var isPlaying by mutableStateOf(true); private set
     var positionMs by mutableLongStateOf(0L); private set
@@ -789,7 +864,13 @@ class Player4State(
                     if (loopMode != LoopMode.ALL) showToast("End of ${clip.title}")
                 }
             }
-            override fun onTracksChanged(tracks: Tracks) { refreshTracks(); refreshDecoder() }
+            override fun onTracksChanged(tracks: Tracks) {
+                refreshTracks()
+                refreshDecoder()
+                // G20-07: a duration that becomes known after the first READY (live/DASH) must
+                // also refresh the seek range while paused.
+                runCatching { exo.duration }.getOrNull()?.takeIf { it > 0L }?.let { durationMs = it }
+            }
 
             /**
              * The decoder read-back keys on the item's media id, so the backend has to be told
@@ -814,18 +895,19 @@ class Player4State(
         exo.addListener(playerListener)
         ticker = scope.launch {
             while (true) {
-                delay(200)
+                // Visible chrome (or an armed A-B loop / HUD) needs 5 Hz. With the chrome hidden
+                // the only work is the 2 s resume checkpoint, so the ticker polls at 1 Hz: that
+                // is the background-CPU saving measured in the preview.6 performance report.
+                val fast = chromeVisible || seekPreviewMs >= 0 || holdSpeed ||
+                    doubleTapFlash != null || (abStartMs >= 0 && abEndMs > abStartMs)
+                delay(if (fast) 200 else 1000)
                 // With the chrome hidden nothing on screen shows the clock, so publishing a new
                 // position every 200 ms only invalidated the composition (the audit measured
                 // these as needless frames). Gestures refresh the position when they start.
                 // A-B repeat is a playback rule, not a UI rule: it must run while the keys are
                 // hidden too, so the check sits outside the visibility guard.
-                // G20-02: reading the active decoder every 200 ms was pure churn; the name only
-                // changes on a rebuild, so poll it at most every 2 s and only with the chrome up.
-                if (chromeVisible && System.currentTimeMillis() - lastDecoderPoll > 2_000L) {
-                    lastDecoderPoll = System.currentTimeMillis()
-                    refreshDecoder()
-                }
+                // G20-02: the decoder is refreshed from onPlaybackStateChanged(READY),
+                // onTracksChanged and onMediaItemTransition, so the ticker does not poll it.
                 // G17-01: releasing the process engine (decoder preference, background audio off)
                 // happened while this ticker was still running, and ExoPlayer throws once released.
                 val p = runCatching { exo.currentPosition }.getOrNull() ?: return@launch
@@ -897,13 +979,10 @@ class Player4State(
             }
         }
         if (entries.isEmpty()) return
-        val index = queueIndex.coerceIn(0, entries.lastIndex)
-        setQueue(entries, index, initialStartMs)
-        if (initialStartMs <= 0L) {
-            // Resume where this item was left, the same rule the shipped player uses.
-            val resume = prefs.resumeAt(entries[index].key)
-            if (resume > 0L) exo.seekTo(resume)
-        }
+        // 0 = play from the beginning (library "Play from beginning"/replay), negative = resume
+        // from the saved point, positive = explicit restore position. Before this split, both 0 and
+        // -1 fell through to the resume branch, so "Play from beginning" silently resumed.
+        openQueue(entries, queueIndex.coerceIn(0, entries.lastIndex), initialStartMs)
     }
 
     /** Re-attaches this screen to what the engine is already playing, without touching it. */
@@ -1186,19 +1265,41 @@ class Player4State(
 
     fun clearAb() { abStartMs = -1; abEndMs = -1; showToast("A-B cleared") }
 
+    /**
+     * Arms the process-scoped sleep timer (G13-04 by completion). The deadline is persisted and
+     * the pause is not tied to this screen's composition, so it still fires with background audio
+     * after the screen is destroyed. [SleepTimer] pauses the process engine itself when no screen
+     * is attached.
+     */
     fun setSleepTimer(minutes: Int) {
-        sleepTimerMinutes = minutes
         sleepJob?.cancel()
-        if (minutes > 0) {
-            sleepJob = scope.launch {
-                delay(minutes * 60_000L)
-                exo.pause()
-                sleepTimerMinutes = 0
-                showToast("Sleep timer: paused")
-            }
-            showToast("Sleep in $minutes min")
-        } else showToast("Sleep timer off")
+        sleepJob = null
+        if (minutes <= 0) {
+            sleepTimerMinutes = 0
+            SleepTimer.cancel(context)
+            showToast("Sleep timer off")
+            return
+        }
+        sleepTimerMinutes = minutes
+        SleepTimer.schedule(context, minutes * 60_000L, minutes)
+        showToast("Sleep in $minutes min")
     }
+
+    /** Debug-only: seconds-resolution timer so the harness can prove the real pause quickly. */
+    fun setSleepTimerSeconds(seconds: Long) {
+        if (seconds <= 0L) { setSleepTimer(0); return }
+        sleepTimerMinutes = 1
+        SleepTimer.schedule(context, seconds * 1000L, 1)
+        showToast("Sleep in ${seconds}s")
+    }
+
+    private fun onSleepTimerFired() {
+        runCatching { exo.pause() }
+        sleepTimerMinutes = 0
+        showToast("Sleep timer: paused")
+    }
+
+    fun sleepRemainingMs(): Long = SleepTimer.remainingMs()
 
     // ---------------------------------------------------------------- chrome
     fun toggleChrome() {
@@ -1210,6 +1311,8 @@ class Player4State(
         if (locked) return
         chromeVisible = true
         hasChromeHint = false
+        // G20-02: the decoder is event-driven; this only fills the gap if it has never been read.
+        if (decoderName == null) refreshDecoder()
         if (!keep) scheduleHide()
     }
 
@@ -1240,6 +1343,12 @@ class Player4State(
     fun showDialog(d: PlayerDialog) {
         dialog = d
         hideJob?.cancel()
+        // Dialog sheets read the decoder name; refresh on open instead of polling it forever.
+        when (d) {
+            PlayerDialog.Decoder, PlayerDialog.VideoInfo, PlayerDialog.Properties,
+            PlayerDialog.Settings -> refreshDecoder()
+            else -> Unit
+        }
     }
 
     fun dismissDialog() {
@@ -1247,11 +1356,13 @@ class Player4State(
         if (isPlaying) scheduleHide()
     }
 
-    /** Re-emit the current dialog so a row that just changed a preference redraws. */
+    /** Revision counter that redraws the open dialog without a null frame (G20-04). */
+    var dialogRevision by mutableIntStateOf(0)
+        private set
+
+    /** Asks the open dialog to recompose after a non-snapshot preference changed. */
     fun refreshDialog() {
-        val current = dialog ?: return
-        dialog = null
-        dialog = current
+        dialogRevision++
     }
 
     fun toggleLock() {
@@ -1284,7 +1395,8 @@ class Player4State(
     // ---------------------------------------------------------------- gestures
     fun onSeekStart() {
         // the ticker skips updates while the chrome is hidden, so read the truth here
-        positionMs = exo.currentPosition
+        // G20-10: the same teardown safety the ticker already has (G17-01).
+        positionMs = runCatching { exo.currentPosition }.getOrDefault(positionMs)
         seekPreviewMs = positionMs
         hideJob?.cancel()
     }
@@ -1448,7 +1560,8 @@ class Player4State(
     }
 
     // ---------------------------------------------------------------- lifecycle
-    fun onPause() { exo.pause() }
+    /** G20-03: a screen that does not own the engine must not pause it. */
+    fun onPause() { if (!processOwned) exo.pause() }
     /**
      * Stops this screen's work without releasing the engine.
      *
@@ -1456,7 +1569,7 @@ class Player4State(
      * playback the service is meant to keep alive.
      */
     /** The engine's position right now, safe to call during teardown (G9-01). */
-    private fun livePosition(): Long =
+    fun livePosition(): Long =
         runCatching { exo.currentPosition }.getOrDefault(positionMs)
 
     fun detach() {
@@ -1467,6 +1580,8 @@ class Player4State(
         // the A-B loop is screen-scoped and stops with it - stated instead of implied.
         ticker?.cancel()
         sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
+        // The sleep timer itself stays armed: with no attached screen it pauses the process engine.
+        SleepTimer.detach(sleepOwner)
         if (this::playerListener.isInitialized) runCatching { exo.removeListener(playerListener) }
         // G5-02: a screen's effects must not be left to the finaliser (or fight the engine's).
         audioFx.release()
@@ -1475,6 +1590,7 @@ class Player4State(
 
     fun release() {
         ticker?.cancel(); sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
+        SleepTimer.detach(sleepOwner)
         if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         // G4-14: a screen's loudness/equalizer effects must not outlive the screen that owns them.
         audioFx.release()

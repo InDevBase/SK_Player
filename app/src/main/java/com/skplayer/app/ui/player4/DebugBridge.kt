@@ -108,9 +108,12 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "shuffle" -> toggleShuffle()
         "ab" -> { if (abStartMs < 0) setAbStart() else if (abEndMs < 0) setAbEnd() else clearAb() }
         "sleep" -> setSleepTimer(arg.toIntOrNull() ?: 0)
+        "sleepsec" -> setSleepTimerSeconds(arg.toLongOrNull() ?: 0L)
         "bg" -> setBackgroundAudio(arg.equals("on", true))
         "rename" -> renameCurrent(arg)
         "delete" -> deleteCurrent()
+        // Debug-only queue surgery hook for the G20-05 device check (no provider delete).
+        "afterdelete" -> entries.getOrNull(arg.toIntOrNull() ?: -1)?.let { afterDelete(it.key) }
 
         "suboffset" -> nudgeSubtitleOffset(arg.toLongOrNull() ?: 0L)
         "avoffset" -> nudgeAudioOffset(arg.toLongOrNull() ?: 0L)
@@ -124,6 +127,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
                 "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +
                 "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
                 "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
+                "livePos=${livePosition()} sleepRemainMs=${sleepRemainingMs()} " +
                 "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.key} q=${queueIndex}/${entries.size} err=${(lastError ?: "-").replace(' ', '_')} loop=${loopMode.name} shuffle=$shuffle",
         )
         else -> return false

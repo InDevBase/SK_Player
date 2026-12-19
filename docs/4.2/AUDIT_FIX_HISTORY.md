@@ -137,3 +137,29 @@ Reports: `audit/round-11-glm.md` (model `GLM-4.6`), `audit/round-12-glm.md` (mod
 
 Result on the emulator: notification shows **"long_60s.mp4 — Playing in the background"**, the
 player reports `playing=true pos=796 dur=60000 owner=process`, and the real-media suite is 15/15.
+
+---
+
+# Preview.6 / release-candidate completion round
+
+Code, policy tests and device checks for the remaining preview.5 gaps and the round-19/20
+findings. Every row below was re-verified on the Android 11 emulator (`harness/p6_suite.sh`,
+`harness/p6_perf.sh`) or by a JVM test (`Round22PolicyTest`, 12 tests added to the 354 existing).
+
+| id | sev | defect / gap | fix | verified by |
+|---|---|---|---|---|
+| C6-01 | feature | system file picker (`ACTION_OPEN_DOCUMENT`) still opened the 4.1 player | preview build routes the picked URI to `Player4Activity` | real DocumentsUI selection: `picker-opens-player4` (`pick_doc.py` drives the picker via real DPAD/tap events) |
+| C6-02 | feature | sleep timer died with the screen in background-audio mode (G13-04) | `SleepTimer` is process-scoped, persists its deadline and falls back to pausing the process engine | `sleep-timer-background` (pauses on launcher, notification shows Paused, livePos stable) |
+| C6-03 | feature | network links in the preview build still used the 4.1 screen | preview `NetworkStreamScreen.onPlay` launches the 4.2 player | code + compile; same `MediaEntry.ofUri` path as external URLs |
+| C6-04 | defect | `pendingExternalUri` restore overwrote the freshly parked share with null (from the G19-03 fix) | only assign when a saved value exists | `pending-external-survives-recreation` (density recreation while the permission dialog is up, then ALLOW opens the file) |
+| C6-05 | defect | "Play from beginning"/replay resumed instead of starting at 0 | `StartPolicy` convention (negative resume, 0 beginning, positive explicit) + `Player4Activity` defaults missing extra to resume | unit test + `p4_hit_test` resume/replay still passes |
+| C6-06 | feature | Android 11 shade hid the notification's Stop action (3-action limit) | `Notification.MediaStyle` notification | real shade taps for Previous/Play/Next/Stop (`notification-actions`) |
+| C6-07 | defect | Properties sheet lost library metadata (only uri/title crossed the intent) | `Player4Activity.intentFor` carries description/duration/width/height/bucket via `Player4MediaPolicy.encodeQueue` | `library-metadata-properties` (`Details=480 x 270 · 12 s · Movies`) + round-trip unit test |
+| C6-08 | perf | decoder polling, 500 ms failure polling, hidden-chrome 5 Hz ticker, per-recomposition subtitle state writes | event-driven decoder/failure updates, adaptive 1 Hz hidden ticker, guarded subtitle write | paired A/B burst: janky frames 5.71→2.30 % and 9.13→3.29 %; paused UI burst also down in one pair; see `PERFORMANCE_REPORT.md` |
+| C6-09 | fix | round-19/20 findings G19-01..06, G20-01..11 | see `GLM_AUDIT_FINDINGS.md` | 366 JVM tests, 0 failures; `p6_suite.sh` 15/15; p4 hit 14/14; p4 landscape 7/8 (adb double-tap limit); p5 media suite 15/15 |
+| C6-10 | high | background audio + library/external open started paused with a duplicate legacy notification (E6-05) | preview `NowPlayingBar` does not bind the 4.1 `PlaybackService`; explicit opens start playback | `bg-external-view-plays-single-notification`, `bg-library-tap-plays-single-notification`, `bg-back-to-library-keeps-single-notification` |
+
+Harness improvements made so the existing suites are deterministic on a shared emulator (no app
+behaviour was hidden): `p4_land_toolbar.sh` rewinds/reopens the demo clip before the transport
+section (the dialog loop outlasts the 30 s clip, which media3 auto-advances), and
+`p5_media_suite.sh` resets the display size before the portrait library tap.

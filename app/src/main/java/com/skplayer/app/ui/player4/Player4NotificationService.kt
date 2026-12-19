@@ -7,9 +7,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
-import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
 /**
@@ -84,6 +84,7 @@ class Player4NotificationService : Service() {
 
             ACTION_STOP -> {
                 runCatching { holder.backend.exoPlayer.pause() }
+                holder.queue.saveNow()
                 stopSelf()
                 // G11-04: only release the engine when no player screen is attached. Releasing a
                 // holder that a visible activity is still driving left that screen pointing at a
@@ -114,6 +115,19 @@ class Player4NotificationService : Service() {
         }
     }
 
+    private fun pendingService(action: String, requestCode: Int): PendingIntent =
+        PendingIntent.getService(
+            this,
+            requestCode,
+            Intent(this, Player4NotificationService::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun action(action: String, requestCode: Int, iconRes: Int, label: String): Notification.Action =
+        Notification.Action.Builder(
+            Icon.createWithResource(this, iconRes), label, pendingService(action, requestCode),
+        ).build()
+
     private fun buildNotification(title: String, playing: Boolean): Notification {
         val open = PendingIntent.getActivity(
             this,
@@ -125,32 +139,41 @@ class Player4NotificationService : Service() {
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        fun action(action: String, requestCode: Int): PendingIntent = PendingIntent.getService(
-            this,
-            requestCode,
-            Intent(this, Player4NotificationService::class.java).setAction(action),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
 
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+        // Independent emulator test (preview.6): a plain notification only shows 3 action buttons
+        // on Android 11 — the shade rendered PREVIOUS / PAUSE / NEXT and the Stop action could not
+        // be reached at all. MediaStyle keeps the 3 compact controls and shows the full action row
+        // (including Stop) when expanded, which is the platform's own media-notification contract.
+        val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(title)
             .setContentText(if (playing) "Playing in the background" else "Paused")
             .setContentIntent(open)
             .setOngoing(playing)
-            .setSilent(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setOnlyAlertOnce(true)
+            .setSound(null)
+            .setVibrate(null)
+            .setDefaults(0)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setStyle(Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2))
+            // Swiping away a paused notification also stops the session instead of leaving the
+            // service and engine running with no way to reach them.
+            .setDeleteIntent(pendingService(ACTION_STOP, 4))
             .addAction(
-                android.R.drawable.ic_media_previous, "Previous", action(ACTION_PREVIOUS, 1),
+                action(ACTION_PREVIOUS, 1, android.R.drawable.ic_media_previous, "Previous"),
             )
             .addAction(
-                if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                if (playing) "Pause" else "Play",
-                action(ACTION_PLAY_PAUSE, 2),
+                action(
+                    ACTION_PLAY_PAUSE, 2,
+                    if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                    if (playing) "Pause" else "Play",
+                ),
             )
-            .addAction(android.R.drawable.ic_media_next, "Next", action(ACTION_NEXT, 3))
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", action(ACTION_STOP, 4))
+            .addAction(action(ACTION_NEXT, 3, android.R.drawable.ic_media_next, "Next"))
+            .addAction(
+                action(ACTION_STOP, 4, android.R.drawable.ic_menu_close_clear_cancel, "Stop"),
+            )
         return builder.build()
     }
 

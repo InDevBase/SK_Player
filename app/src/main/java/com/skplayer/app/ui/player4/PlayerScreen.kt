@@ -156,7 +156,8 @@ fun PlayerScreen(
     DisposableEffect(lifecycleOwner, state.processOwned) {
         val obs = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                if (!state.processOwned) state.onPause()
+                // G20-03: onPause() itself skips a process-owned engine too.
+                state.onPause()
             }
         }
         lifecycleOwner.lifecycle.addObserver(obs)
@@ -272,7 +273,11 @@ fun PlayerScreen(
                             setBottomPaddingFraction(fraction)
                             // 36 dp side inset, measured in both orientations
                             setPadding(subSidePx, 0, subSidePx, 0)
-                            state.subtitlePadFraction = fraction
+                            // Only publish when it really moved: this update lambda runs on every
+                            // recomposition and used to write snapshot state each time.
+                            if (kotlin.math.abs(state.subtitlePadFraction - fraction) > 0.0005f) {
+                                state.subtitlePadFraction = fraction
+                            }
                         }
                     },
                 )

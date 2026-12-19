@@ -66,6 +66,157 @@ object Player4MediaPolicy {
     }
 
     fun offsetStep(kind: SyncKind): Long = if (kind == SyncKind.SUBTITLE) 100L else 50L
+
+    // ---- start position convention -------------------------------------------------------
+
+    enum class StartPolicy { RESUME, FROM_BEGINNING, AT_POSITION }
+
+    /**
+     * `EXTRA_START_MS` convention: a negative value asks to resume from the saved position, 0
+     * means play from the beginning (the library's "Play from beginning" / replay path), and a
+     * positive value is an explicit restore position.
+     */
+    fun startPolicy(startMs: Long): StartPolicy = when {
+        startMs < 0L -> StartPolicy.RESUME
+        startMs == 0L -> StartPolicy.FROM_BEGINNING
+        else -> StartPolicy.AT_POSITION
+    }
+
+    // ---- external opens (round 19 G19-02) -------------------------------------------------
+
+    /**
+     * Whether an incoming VIEW/open should play immediately instead of waiting for the storage
+     * permission screen.
+     *
+     * A `content://` share carries its own read grant from the system, and a `file://` with a
+     * grant flag is already readable; a bare `file://` on a fresh install still needs the
+     * storage permission first.
+     */
+    fun externalOpensImmediately(
+        scheme: String?,
+        hasReadGrant: Boolean,
+        hasStoragePermission: Boolean,
+    ): Boolean = when (scheme?.lowercase()) {
+        "content", "asset" -> true
+        null, "file" -> hasReadGrant || hasStoragePermission
+        else -> hasReadGrant || hasStoragePermission
+    }
+
+    // ---- queue entry / timeline reconciliation (round 20 G20-08) --------------------------
+
+    /**
+     * Maps the engine's current item back to an entry of this screen's list.
+     *
+     * The engine's index is only authoritative when the timeline length matches the list; an
+     * unrelated timeline (a restored background queue with more items) must not overwrite the
+     * displayed title with a wrong entry.
+     */
+    fun resolveQueueEntry(
+        entries: List<MediaEntry>,
+        mediaId: String?,
+        index: Int,
+        mediaItemCount: Int,
+    ): MediaEntry? {
+        entries.firstOrNull { it.key == mediaId || it.uri == mediaId }?.let { return it }
+        return if (mediaItemCount == entries.size) entries.getOrNull(index) else null
+    }
+
+    /**
+     * Whether a delete may be applied by shortening the live timeline instead of rebuilding it.
+     *
+     * Only when the deleted item is not playing and the timeline is this screen's own list;
+     * otherwise [Player4State.afterDelete] has to rebuild the queue (G20-05).
+     */
+    fun shouldRemoveInPlace(
+        deletingCurrent: Boolean,
+        index: Int,
+        entryCount: Int,
+        mediaItemCount: Int,
+    ): Boolean = !deletingCurrent && index >= 0 && entryCount == mediaItemCount
+
+    // ---- share intent kind (round 20 G20-06) ----------------------------------------------
+
+    enum class ShareKind { VIDEO, TEXT }
+
+    /**
+     * A network URL is shared as text: sending an `http(s)` Uri as EXTRA_STREAM breaks most
+     * receivers, while the URL itself is the useful share.
+     */
+    fun shareKind(uri: String?): ShareKind {
+        val scheme = uri?.substringBefore(':', missingDelimiterValue = "")?.lowercase()
+        return when (scheme) {
+            "http", "https", "rtsp", "rtmp", "udp", "asset", null, "" -> ShareKind.TEXT
+            else -> ShareKind.VIDEO
+        }
+    }
+
+    // ---- honest properties sheet (round 20 G20-09) ---------------------------------------
+
+    /** Details line for the properties sheet: an empty source description says so. */
+    fun detailsSummary(description: String): String =
+        description.takeIf { it.isNotBlank() } ?: "not provided by the source"
+
+    /** Duration shown in the properties sheet: never a fake 0:00 for unknown media. */
+    fun durationLabel(durationMs: Long, knownDurationMs: Long): String {
+        val value = when {
+            durationMs > 0L -> durationMs
+            knownDurationMs > 0L -> knownDurationMs
+            else -> return "unknown"
+        }
+        val total = value / 1000
+        val h = total / 3600
+        val m = (total % 3600) / 60
+        val s = total % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    }
+
+    // ---- queue metadata carried through the player intent --------------------------------
+
+    data class EncodedQueue(
+        val uris: Array<String>,
+        val titles: Array<String>,
+        val descriptions: Array<String>,
+        val durations: LongArray,
+        val widths: IntArray,
+        val heights: IntArray,
+        val buckets: Array<String>,
+    )
+
+    /** Flattens a queue to arrays the activity intent can carry without losing metadata. */
+    fun encodeQueue(entries: List<MediaEntry>): EncodedQueue = EncodedQueue(
+        uris = entries.map { it.uri }.toTypedArray(),
+        titles = entries.map { it.title }.toTypedArray(),
+        descriptions = entries.map { it.description }.toTypedArray(),
+        durations = entries.map { it.knownDurationMs }.toLongArray(),
+        widths = entries.map { it.width }.toIntArray(),
+        heights = entries.map { it.height }.toIntArray(),
+        buckets = entries.map { it.bucket ?: "" }.toTypedArray(),
+    )
+
+    /** Rebuilds a queue from intent arrays; missing parallel arrays fall back safely. */
+    fun decodeQueue(
+        uris: Array<String>?,
+        titles: Array<String>?,
+        descriptions: Array<String>?,
+        durations: LongArray?,
+        widths: IntArray?,
+        heights: IntArray?,
+        buckets: Array<String>?,
+    ): List<MediaEntry> {
+        if (uris.isNullOrEmpty()) return emptyList()
+        return uris.mapIndexed { i, uri ->
+            MediaEntry(
+                key = uri,
+                title = titles?.getOrNull(i) ?: uri.substringAfterLast('/'),
+                uri = uri,
+                description = descriptions?.getOrNull(i).orEmpty(),
+                knownDurationMs = durations?.getOrNull(i) ?: 0L,
+                width = widths?.getOrNull(i) ?: 0,
+                height = heights?.getOrNull(i) ?: 0,
+                bucket = buckets?.getOrNull(i)?.takeIf { it.isNotBlank() },
+            )
+        }
+    }
 }
 
 /** Which sync offset a dialog edits. */

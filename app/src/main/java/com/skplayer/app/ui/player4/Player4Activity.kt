@@ -75,6 +75,11 @@ class Player4Activity : ComponentActivity() {
         const val EXTRA_TITLE = "title"
         const val EXTRA_URIS = "uris"
         const val EXTRA_TITLES = "titles"
+        const val EXTRA_DESCRIPTIONS = "descriptions"
+        const val EXTRA_DURATIONS = "durations"
+        const val EXTRA_WIDTHS = "widths"
+        const val EXTRA_HEIGHTS = "heights"
+        const val EXTRA_BUCKETS = "buckets"
         const val EXTRA_INDEX = "index"
         const val EXTRA_START_MS = "startMs"
 
@@ -94,8 +99,17 @@ class Player4Activity : ComponentActivity() {
             index: Int,
             startMs: Long = 0L,
         ): Intent = Intent(context, Player4Activity::class.java).apply {
-            putExtra(EXTRA_URIS, entries.map { it.uri }.toTypedArray())
-            putExtra(EXTRA_TITLES, entries.map { it.title }.toTypedArray())
+            // Carry the library metadata too: without it an item opened from the library lost
+            // its description/duration/dimensions and the Properties sheet could not show them
+            // (round 20 G20-09).
+            val queue = Player4MediaPolicy.encodeQueue(entries)
+            putExtra(EXTRA_URIS, queue.uris)
+            putExtra(EXTRA_TITLES, queue.titles)
+            putExtra(EXTRA_DESCRIPTIONS, queue.descriptions)
+            putExtra(EXTRA_DURATIONS, queue.durations)
+            putExtra(EXTRA_WIDTHS, queue.widths)
+            putExtra(EXTRA_HEIGHTS, queue.heights)
+            putExtra(EXTRA_BUCKETS, queue.buckets)
             putExtra(EXTRA_INDEX, index)
             putExtra(EXTRA_START_MS, startMs)
         }
@@ -119,7 +133,12 @@ class Player4Activity : ComponentActivity() {
         val requested = requestedEntries()
         val entries = requested.first
         val startIndex = requested.second.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
-        val startMs = intent.getLongExtra(EXTRA_START_MS, 0L)
+        // Missing EXTRA_START_MS means "resume" (-1); an explicit 0 means play from the beginning.
+        val startMs = if (intent.hasExtra(EXTRA_START_MS)) {
+            intent.getLongExtra(EXTRA_START_MS, 0L)
+        } else {
+            -1L
+        }
 
         // Engine selection follows the production rule: with background audio enabled the engine
         // belongs to the process (PlaybackEngineHolder + PlaybackService, which shows the media
@@ -130,18 +149,20 @@ class Player4Activity : ComponentActivity() {
         val holder = if (useBackground) com.skplayer.app.playback.PlaybackEngineHolder.get(applicationContext) else null
         engineHolder = holder
         // G4-08: a broken clip used to fail into a no-op. The screen now says what went wrong.
-        val failures = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        // Event-driven instead of a 500 ms polling loop: the engine callbacks run on the main
+        // looper, so a Compose state is the right channel and costs nothing while idle.
+        val failureState = androidx.compose.runtime.mutableStateOf<String?>(null)
         val engine = holder?.backend ?: Media3Backend(
             applicationContext,
             subtitleOffsetMs = { offsets.subtitleMs },
             audioOffsetMs = { offsets.audioMs },
             // Read at construction: Media3 picks its renderers once. The Settings row says so.
             preferSoftwareDecoder = prefs.preferSoftwareDecoder,
-            onFailure = { f -> failures.set(f.message(isNetwork = false)) },
+            onFailure = { f -> failureState.value = f.message(isNetwork = false) },
         )
         backend = engine
         // G6-03: with a process-owned engine the failure channel must be attached to it too.
-        engine.externalFailure = { f -> failures.set(f.message(isNetwork = false)) }
+        engine.externalFailure = { f -> failureState.value = f.message(isNetwork = false) }
         if (holder != null) holder.attach(ownerKey)
 
         setContent {
@@ -226,14 +247,16 @@ class Player4Activity : ComponentActivity() {
                 }
 
                 // G4-08: surface a decoder/source failure instead of a silent black screen.
-                androidx.compose.runtime.LaunchedEffect(playerState) {
-                    while (true) {
-                        failures.get()?.let { msg ->
-                            failures.set(null)
-                            playerState.reportFailure(msg)
-                        }
-                        kotlinx.coroutines.delay(500)
+                androidx.compose.runtime.LaunchedEffect(playerState, failureState.value) {
+                    failureState.value?.let { msg ->
+                        failureState.value = null
+                        playerState.reportFailure(msg)
                     }
+                }
+
+                // The PiP auto-enter flag also follows the lock state, not only play/pause.
+                androidx.compose.runtime.LaunchedEffect(playerState.locked) {
+                    refreshAutoEnterPip(playerState)
                 }
 
                 // A preference that changes engine ownership rebuilds the screen once.
@@ -325,7 +348,12 @@ class Player4Activity : ComponentActivity() {
         }
         val (newEntries, newIndex) = requestedEntries()
         if (newEntries.isEmpty()) return
-        st.setQueue(newEntries, newIndex, intent.getLongExtra(EXTRA_START_MS, 0L))
+        val startExtra = if (intent.hasExtra(EXTRA_START_MS)) {
+            intent.getLongExtra(EXTRA_START_MS, 0L)
+        } else {
+            -1L
+        }
+        st.openQueue(newEntries, newIndex, startExtra)
         refreshAutoEnterPip(st)
     }
 
@@ -363,11 +391,16 @@ class Player4Activity : ComponentActivity() {
             return demo to intent.getIntExtra(EXTRA_DEMO_CLIP, 0).coerceIn(0, demo.lastIndex)
         }
         val uris = intent.getStringArrayExtra(EXTRA_URIS)
-        val titles = intent.getStringArrayExtra(EXTRA_TITLES)
         if (!uris.isNullOrEmpty()) {
-            val list = uris.mapIndexed { i, uri ->
-                MediaEntry(key = uri, title = titles?.getOrNull(i) ?: uri.substringAfterLast('/'), uri = uri)
-            }
+            val list = Player4MediaPolicy.decodeQueue(
+                uris = uris,
+                titles = intent.getStringArrayExtra(EXTRA_TITLES),
+                descriptions = intent.getStringArrayExtra(EXTRA_DESCRIPTIONS),
+                durations = intent.getLongArrayExtra(EXTRA_DURATIONS),
+                widths = intent.getIntArrayExtra(EXTRA_WIDTHS),
+                heights = intent.getIntArrayExtra(EXTRA_HEIGHTS),
+                buckets = intent.getStringArrayExtra(EXTRA_BUCKETS),
+            )
             return list to intent.getIntExtra(EXTRA_INDEX, 0)
         }
         val single = intent.getStringExtra(EXTRA_URI)?.let(android.net.Uri::parse)

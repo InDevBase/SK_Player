@@ -50,6 +50,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -72,6 +75,7 @@ import com.skplayer.app.data.VideoItem
 import com.skplayer.app.ui.LibraryScreen
 import com.skplayer.app.ui.NetworkStreamScreen
 import com.skplayer.app.ui.PlayerScreen
+import com.skplayer.app.ui.player4.Player4MediaPolicy
 import com.skplayer.app.ui.nextRepeatIndex
 import com.skplayer.app.ui.pipRatio
 import com.skplayer.app.ui.SKLogo
@@ -150,7 +154,8 @@ class MainActivity : ComponentActivity() {
             val summary = SessionSummary.decode(state.getString(STATE_SESSION))
             val durable = runCatching { sessionStore.load() }.getOrNull()
             SessionSummary.merge(summary, durable)?.let { session ->
-                applySession(session)
+                // G19-01: the preview build never restores into the legacy 4.1 screen.
+                if (!isPreviewBuild) applySession(session)
             }
         }
         externalUri = externalUri ?: extractVideoUri(intent)
@@ -159,11 +164,10 @@ class MainActivity : ComponentActivity() {
         if (isPreviewBuild) {
             externalUri?.let { uri ->
                 externalUri = null
-                // G19-02: a share carries its own read grant, so it plays at once; only a URI
-                // we have no grant for (a bare file:// or a plain MediaStore link on a fresh
-                // install) waits for the storage permission.
+                // G19-02: a content:// share carries its own read grant and plays at once; only a
+                // URI that still needs storage access (a bare file:// on a fresh install) waits.
                 val granted = (intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
-                if (granted || hasVideoPermission(this)) {
+                if (Player4MediaPolicy.externalOpensImmediately(uri.scheme, granted, hasVideoPermission(this))) {
                     launchPlayer4(
                         listOf(com.skplayer.app.ui.player4.MediaEntry.ofUri(this, uri, playerTitle(uri))),
                         0,
@@ -176,7 +180,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        pendingExternalUri = savedInstanceState?.getString(STATE_PENDING_EXTERNAL)?.let(Uri::parse)
+        // G19-03: restore a saved pending share only when there really is one. Assigning the
+        // null result unconditionally wiped the share that had just been parked above.
+        savedInstanceState?.getString(STATE_PENDING_EXTERNAL)?.let { pendingExternalUri = Uri.parse(it) }
         permissionGranted = hasVideoPermission(this)
         // A durable restore only happens on a genuine cold start; a rotation or
         // an external VIEW intent must not overwrite what the user is doing.
@@ -214,17 +220,32 @@ class MainActivity : ComponentActivity() {
                                 android.widget.Toast.LENGTH_LONG,
                             ).show()
                         }
-                        pickedUri = picked
+                        if (isPreviewBuild) {
+                            // Route the system file picker to the integrated 4.2 player, exactly
+                            // like a library tap or an external share.
+                            launchPlayer4(
+                                listOf(
+                                    com.skplayer.app.ui.player4.MediaEntry.ofUri(
+                                        context, picked,
+                                        picked.lastPathSegment?.substringAfterLast('/') ?: "Video",
+                                    ),
+                                ),
+                                0,
+                            )
+                        } else {
+                            pickedUri = picked
+                        }
                     }
                 }
 
                 val external = externalUri
                 val picked = pickedUri
                 val stream = streamUrl
+                val preview = isPreviewBuild
                 val libraryState = rememberSaveableStateHolder()
 
                 when {
-                    external != null -> PlayerScreen(
+                    !preview && external != null -> PlayerScreen(
                         uri = external,
                         title = playerTitle(external),
                         onBack = {
@@ -244,7 +265,7 @@ class MainActivity : ComponentActivity() {
                         },
                     )
 
-                    picked != null -> PlayerScreen(
+                    !preview && picked != null -> PlayerScreen(
                         uri = picked,
                         title = picked.lastPathSegment?.substringAfterLast('/') ?: "Video",
                         onBack = { pickedUri = null },
@@ -256,7 +277,7 @@ class MainActivity : ComponentActivity() {
                         },
                     )
 
-                    stream != null -> PlayerScreen(
+                    !preview && stream != null -> PlayerScreen(
                         uri = stream.toUri(),
                         title = streamTitle(stream),
                         onBack = {
@@ -276,9 +297,22 @@ class MainActivity : ComponentActivity() {
                     networkOpen -> NetworkStreamScreen(
                         initialUrl = networkInitialUrl,
                         onPlay = { url ->
-                            streamUrl = url
-                            networkInitialUrl = url
-                            networkOpen = false
+                            if (preview) {
+                                // Network links also open in the 4.2 player on the preview build.
+                                networkOpen = false
+                                launchPlayer4(
+                                    listOf(
+                                        com.skplayer.app.ui.player4.MediaEntry.ofUri(
+                                            this@MainActivity, url.toUri(), streamTitle(url),
+                                        ),
+                                    ),
+                                    0,
+                                )
+                            } else {
+                                streamUrl = url
+                                networkInitialUrl = url
+                                networkOpen = false
+                            }
                         },
                         onBack = {
                             networkOpen = false
@@ -301,7 +335,8 @@ class MainActivity : ComponentActivity() {
                     )
 
                     else -> {
-                        val current = selectedVideo
+                        // The preview build never uses the legacy 4.1 screen.
+                        val current = if (preview) null else selectedVideo
                         if (current == null) {
                             libraryState.SaveableStateProvider("library") {
                                 LibraryScreen(
@@ -608,7 +643,20 @@ class MainActivity : ComponentActivity() {
                 return@launch
             }
             if (userAlreadyActed) return@launch
-            applySession(restored)
+            if (isPreviewBuild) {
+                // G19-01: a stored session in the preview build opens the 4.2 player at the saved
+                // index and position instead of the legacy 4.1 screen.
+                val items = restored.items.mapNotNull { runCatching { it.toVideoItem() }.getOrNull() }
+                if (items.isNotEmpty()) {
+                    launchPlayer4(
+                        items.map { com.skplayer.app.ui.player4.MediaEntry.of(it) },
+                        restored.index.coerceIn(0, items.lastIndex),
+                        restored.positionMs,
+                    )
+                }
+            } else {
+                applySession(restored)
+            }
         }
     }
 
@@ -697,7 +745,7 @@ class MainActivity : ComponentActivity() {
         extractVideoUri(intent)?.let { uri ->
             if (isPreviewBuild) {
                 val granted = (intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
-                if (!granted && !hasVideoPermission(this)) {
+                if (!Player4MediaPolicy.externalOpensImmediately(uri.scheme, granted, hasVideoPermission(this))) {
                     pendingExternalUri = uri
                     return
                 }
@@ -715,7 +763,9 @@ class MainActivity : ComponentActivity() {
     private fun launchPlayer4(
         entries: List<com.skplayer.app.ui.player4.MediaEntry>,
         index: Int,
-        startMs: Long = 0L,
+        // -1 = resume from the saved position (library "Resume" and external opens).
+        // 0 = play from the beginning; positive = explicit restore position.
+        startMs: Long = -1L,
     ) {
         runCatching {
             startActivity(
@@ -839,13 +889,14 @@ private fun PermissionScreen(
                 fontSize = 30.sp,
                 fontWeight = FontWeight.SemiBold,
             )
+            // G19-06: decorative caption is not announced by TalkBack.
             Text(
                 "PREMIUM OFFLINE PLAYBACK",
                 color = Color(0xFF43B5FF),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics {},
             )
             Spacer(Modifier.height(28.dp))
             Column(
@@ -862,6 +913,7 @@ private fun PermissionScreen(
                     color = Color(0xFFF7FBFF),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -897,10 +949,12 @@ private fun PermissionScreen(
                 TextButton(onClick = onSettings) { Text("Open app settings") }
             }
             Spacer(Modifier.height(16.dp))
+            // G19-06: decorative footer is not announced by TalkBack.
             Text(
                 "Local video · Subtitles · Picture-in-picture",
                 color = Color(0x66C9D8EC),
                 fontSize = 10.sp,
+                modifier = Modifier.clearAndSetSemantics {},
             )
         }
     }

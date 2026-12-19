@@ -10,7 +10,7 @@ device (Android 11, 1080×1920, landscape via `wm size 1920x1080`) with real fil
 |---|---|---|
 | the device library (MediaStore) | preview build starts on the real library; tapping a folder/video opens the 4.2 player with the whole folder as its queue | **working** — `clip=content://media/external/video/media/27`, `q=0/9` |
 | external `ACTION_VIEW` / shared file | MainActivity hands the URI to `Player4Activity` (preview build only) | **working** — six real files opened this way |
-| picked file (`ACTION_GET_CONTENT`) | not routed to the 4.2 player yet | **open** — 4.1 path still handles the picker |
+| picked file (`ACTION_OPEN_DOCUMENT`) | system picker result routed to `Player4Activity` in the preview build | **working** (preview.6) — real DocumentsUI pick: `picker-opens-player4` |
 | bundled demo clips | `--ez demo true` (tests/harness) or a device with an empty library | **working** |
 
 The queue is the shipped `PlaybackQueueManager`: the Media3 timeline *is* the queue, so
@@ -106,3 +106,48 @@ removed from the device. Bundled assets refuse both operations and say why.
 * PiP is exercised on Android 11 only; the Android 12+ auto-enter path is implemented and its
   logic is unit-tested through `PipPolicy`, but no 12+/13/14 device was available.
 * AVI probing takes ~8 s on this container; the suite waits for it instead of hiding it.
+
+
+---
+
+# Preview.6 completion (release-candidate round)
+
+Added after the preview.5 real-media round. All claims below were produced on the same container
+emulator (Android 11 / API 30, software codecs); no physical device was available.
+
+## Closed preview.5 gaps
+
+| gap | resolution | device evidence (`research/4.2-evidence/p6/suite.tsv`) |
+|---|---|---|
+| system picker opened the 4.1 player | preview build routes `ACTION_OPEN_DOCUMENT` results to `Player4Activity` | `picker-opens-player4`: DocumentsUI selection → `content://com.android.providers.media.documents/...`, `q=0/1` |
+| sleep timer was screen-scoped | process-scoped `SleepTimer`, persisted deadline, pauses the process engine when no screen is attached | `sleep-timer-background`: paused on the launcher, notification text `Paused`, `livePos` stable |
+| external `content://` share needed storage permission | `externalOpensImmediately` (content/asset immediate; file waits for grant/permission) | `external-grant-plays-without-permission`: plays with `READ_EXTERNAL_STORAGE` revoked |
+| pending share lost on recreation | saved `STATE_PENDING_EXTERNAL`, restore only when present | `pending-external-survives-recreation`: density recreation while the permission dialog is open, then ALLOW opens the file |
+| notification Stop unreachable on Android 11 | platform `Notification.MediaStyle` (compact Previous/Pause/Next + full expanded row) | `notification-actions`: real shade taps for Pause, Play, Next, Previous, Stop |
+| preview restore used the 4.1 screen | preview cold start opens the 4.2 player with the restored queue/index/position | `stored-session-opens-player4`: `q=0/2`, `livePos=13699` from a 12 s stored position |
+| library metadata missing in Properties | queue metadata encoded into `Player4Activity` intents | `library-metadata-properties`: `Details=480 x 270 · 12 s · Movies` |
+| delete of a non-current item re-buffered playback | timeline shortened with `queue.removeAt` | `delete-non-current-keeps-playing`: `livePos 4624→7715→9965`, clip unchanged, `q 0/3→0/2` |
+| settings sheet could show stale rows after a toggle | dialog revision is read inside the settings composable (Compose strong skipping) | `settings-refresh-stays-open`: dialog stays `Settings`, pref flips, row updates |
+| "Play from beginning" resumed | explicit start policy (negative resume, 0 beginning, positive restore) | JVM test + p4 hit-test resume unchanged |
+
+## Test coverage added this round
+
+| layer | what | count/result |
+|---|---|---|
+| JVM unit tests | `Round22PolicyTest`: external-open gating, queue reconciliation, delete-in-place policy, share kind, honest properties, queue metadata round-trip, start policy, sleep-timer arithmetic | 12 new tests; suite **366 tests, 0 failures** |
+| device suite | `harness/p6_suite.sh` (real picker, external grant, pending recreation, stored-session restore, settings refresh, library Properties, delete non-current, background sleep timer, notification actions, notification body) | **11 / 11 PASS** |
+| device suite | `harness/p6_perf.sh` (real-UI burst, paused UI burst, idle, background CPU, paused background CPU) | see `PERFORMANCE_REPORT.md` §preview.6 |
+| regression suites | `p4_hit_test.sh`, `p4_land_toolbar.sh`, `p5_media_suite.sh` | 14/14, 7/8 (adb double-tap injection), 15/15 after harness determinism fixes |
+| captures | screenshots of every screen/menu/setting/gesture/PiP/boost/background notification, walkthrough + picker recordings, crash scan | `research/4.2-evidence/p6/`, `artifacts/4.2/video/` |
+
+## Still not verified (unchanged hardware limits)
+
+* No physical Android phone was available, so sensor rotation, thermal behaviour, Doze, HDR,
+  Bluetooth/headphone routing, TalkBack speech and real 60/90/120 Hz pacing remain **BLOCKED**.
+* Android 12+ (API 31+) could not be tested: the only authorized virtual device runs Android 11.
+  PiP auto-enter on 12+ and the Android 13+ `POST_NOTIFICATIONS` dialog remain code/unit-level
+  checks; the emulator verified the Android 11 permission path.
+* Two-finger pinch and real double-tap injection are still not possible through adb; pinch was
+  exercised through the debug command and the double-tap rule through unit tests.
+* A 60-minute continuous playback and a 300-file library stress run are recorded separately in
+  `research/4.2-evidence/p6/` (see `LONGRUN_REPORT.md`).

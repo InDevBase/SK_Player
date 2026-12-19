@@ -47,6 +47,12 @@ import com.skplayer.app.playback.NowPlayingController
 @Composable
 fun NowPlayingBar(onOpenPlayer: (() -> Unit)? = null) {
     val context = LocalContext.current
+    // Preview (4.2) build: the integrated player owns background audio through
+    // Player4NotificationService. Binding the legacy PlaybackService here (a MediaSessionService)
+    // created a second notification (id 1001) next to the 4.2 one (4201) and restored an old
+    // paused queue into the shared engine, which made a file opened from an external VIEW start
+    // paused. The release/debug 4.1 builds keep the bar and their session unchanged.
+    if (com.skplayer.app.BuildConfig.BUILD_TYPE == "preview") return
     if (!BackgroundPlayback.isEnabled(context)) return
 
     val controller = remember { NowPlayingController(context) }

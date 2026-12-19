@@ -49,6 +49,9 @@ while IFS='|' read -r id label min_dur <&3; do
 done
 
 echo "== library tap opens the integrated player =="
+# The library test runs in portrait; an earlier test in this or another suite may have left the
+# logical display in landscape, which would send the folder-row taps to the wrong place.
+$A shell wm size reset >/dev/null 2>&1; sleep 1.5
 $A shell am force-stop $PKG; sleep 0.8
 $A shell am start -n $PKG/com.skplayer.app.MainActivity >/dev/null 2>&1; sleep 4
 # first folder row

@@ -213,3 +213,61 @@ round-10 report.
 **Loop statement:** the mission's criterion was to keep auditing until a round reports no confirmed
 critical or high defect. Round 10 is that round. The remaining mediums and lows are known, written
 down, and scheduled — they are not claimed as fixed.
+
+---
+
+# Independent audit — real-media rounds 11 to 20 (preview.5)
+
+The pty runner (`harness/audit_runner.py` + `harness/glm_pty.py`) continued through round 21.
+Each report is in `docs/4.2/audit/round-N-glm.md` with the model header it reported itself; the
+per-finding fixes are in `docs/4.2/AUDIT_FIX_HISTORY.md`.
+
+| round | header model | critical | high | medium | low | report |
+|---|---|---|---|---|---|---|
+| 11 | `GLM-4.6` | 0 | 4 | 1 | 11 | `audit/round-11-glm.md` |
+| 12 | `Particle-1` | 0 | 2 | 7 | 7 | `audit/round-12-glm.md` |
+| 13 | `GLM` | 0 | 1 | 5 | 3 | `audit/round-13-glm.md` |
+| 14 | `GLM` | 1 | 1 | 5 | — | `audit/round-14-glm.md` |
+| 15 | `GLM` | 0 | 0 | 4 | 4 | `audit/round-15-glm.md` |
+| 16 | `GLM` | 0 | 1 | 4 | 5 | `audit/round-16-glm.md` |
+| 17 | `GLM` | 0 | 1 | 2 | 4 | `audit/round-17-glm.md` |
+| 18 | `Particle-1` | **0** | **0** | 6 | 2 | `audit/round-18-glm.md` |
+| 19 | `GLM (glm-4.6-classifier)` | 0 | 1 | 2 | 3 | `audit/round-19-glm.md` |
+| 20 | `GLM (audit agent, pi)` | 0 | 2 | 5 | 4 | `audit/round-20-glm.md` |
+| 21 | — | — | — | — | — | **failed**: free capacity exhausted mid-session; no report invented (`audit/round-21-pty.log`) |
+
+Rounds 19 and 20 audited the real-media integration (MainActivity routing, MediaEntry, Player4State).
+All confirmed findings from both rounds were fixed:
+
+| id | sev | finding | status |
+|---|---|---|---|
+| G19-01 | medium | preview cold start restored a stored session into the legacy 4.1 screen | fixed: preview restore launches `Player4Activity` with the saved queue/index/position (device check `stored-session-opens-player4`) |
+| G19-02 | high | preview gated a granted `content://` share behind the storage permission | fixed: `externalOpensImmediately` allows content/asset immediately (device check `external-grant-plays-without-permission`) |
+| G19-03 | medium | `pendingExternalUri` was never saved, so a share did not survive recreation | fixed and also repaired an assignment that wiped the freshly parked URI (device check `pending-external-survives-recreation`) |
+| G19-04 | low | `MediaEntry.ofUri` queried the provider twice | fixed (one query) |
+| G19-05 | low | a picker URI without a persistable grant failed later | fixed: warns that the file is readable only until the app closes |
+| G19-06 | low | PermissionScreen decorative text announced by TalkBack, no heading | fixed: heading semantics + decorative text suppressed |
+| G20-01 | high | `adoptIfPlaying` compared a key with itself, never appending the item | fixed in `02df8b5` |
+| G20-02 | high | decoder polled at 5 Hz for the screen lifetime | fixed in `02df8b5`, then made fully event-driven in preview.6 |
+| G20-03 | medium | `onPause()` paused a process-owned engine | fixed: guard inside `onPause` and the lifecycle observer |
+| G20-04 | medium | `refreshDialog()` cleared and re-set the dialog, causing a one-frame blink | fixed with a revision counter; device check `settings-refresh-stays-open` (the row also updates now) |
+| G20-05 | medium | deleting a non-current item re-prepared the playing video | fixed: timeline shrinks via `queue.removeAt`; device check `delete-non-current-keeps-playing` |
+| G20-06 | medium | network URLs were shared as `EXTRA_STREAM` | fixed: URL shared as `EXTRA_TEXT` (unit tested) |
+| G20-07 | medium | duration was not refreshed on `onTracksChanged` | fixed |
+| G20-08 | low | index fallback could pick the wrong entry when timeline length differed | fixed and unit tested (`resolveQueueEntry`) |
+| G20-09 | low | Properties sheet showed an empty details line / fake 0:00 for unknown media | fixed: library metadata now travels in the player intent, unknown values say so (device check `library-metadata-properties`) |
+| G20-10 | low | `onSeekStart` read `exo.currentPosition` unguarded | fixed |
+| G20-11 | low | out-of-range start index fell back to a bundled demo clip | fixed (`clampIndex`) |
+
+## Independent emulator findings found while running the preview.6 suite
+
+These were not in any GLM report; they were found by driving the real Android UI (Android 11
+redroid emulator) and fixed before the release candidate:
+
+| id | sev | defect (how it was found) | fix | verification |
+|---|---|---|---|---|
+| E6-01 | high | the notification had 4 actions but Android 11's shade showed only Previous / Pause / Next; **Stop was unreachable** | rebuilt the notification with platform `Notification.MediaStyle` (compact 0,1,2 + all actions, delete intent = stop) | real shade tap: `Pause`, `Play`, `Next`, `Previous`, `Stop` all change the engine; Stop leaves 0 notifications / 0 services (`notification-actions`) |
+| E6-02 | medium | after toggling "Resume where I stopped" the settings sheet kept showing the old value even though the preference changed | Compose strong skipping skipped `SettingsScreen`; read the dialog revision inside it | device: row trailing text flips and the sheet stays open (`settings-refresh-stays-open`) |
+| E6-03 | medium | "Play from beginning" (and replay) silently resumed the old position because both `0` and `-1` hit the resume branch | explicit start policy: negative = resume, 0 = from beginning, positive = restore position | unit test `startPropertySeparatesResumeFromPlayFromBeginning`; p4 hit-test resume still passes |
+| E6-04 | low | the background-audio sleep timer was screen-scoped and died with the screen | process-scoped `SleepTimer` with persisted deadline + process-engine fallback | device: pauses in background after HOME (`sleep-timer-background`) and after leaving the player to the library (`sleep-timer-after-screen-exit`) |
+| E6-05 | high | with background audio on, opening a file from an external VIEW in the preview build started **paused** and showed **two notifications**: the 4.1 `NowPlayingBar` bound the legacy `PlaybackService`, which posted its own Media3 notification (id 1001) and restored an old paused queue into the shared engine before the 4.2 player loaded | preview build no longer binds the legacy session in `NowPlayingBar`; `Player4State.openQueue(..., startPlaying = true)` makes an explicit open always start playback even if the process engine had a paused timeline; 4.1 debug/release builds keep the bar and session unchanged | device: `bg-external-view-plays-single-notification`, `bg-library-tap-plays-single-notification`, `bg-back-to-library-keeps-single-notification` |

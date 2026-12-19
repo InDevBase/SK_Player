@@ -51,6 +51,11 @@ done
 
 echo "== transport =="
 pcmd hold 0.3
+# The dialog loop above takes long enough for the 30 s demo clip to reach its end and media3 to
+# auto-advance to the next item (playback behaviour, not a defect). Rewind so this section tests
+# the transport buttons rather than the end of the clip.
+pcmd "open:1" 0.8
+pcmd "seek:1000" 0.6
 preport
 before=$(pfield playing)
 for attempt in 1 2 3; do

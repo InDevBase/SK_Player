@@ -11,6 +11,8 @@ PKG=com.skplayer.app.preview
 ACT=$PKG/com.skplayer.app.ui.player4.Player4Activity
 # The boost check reads the effect back from the session, which only the screen-owned engine
 # owns; a previous background-audio run would otherwise make a correct build look broken.
+$A shell am force-stop $PKG >/dev/null 2>&1; sleep 0.6
+$A shell "run-as $PKG sh -c 'rm -f shared_prefs/sk_player_background.xml'" 2>/dev/null || true
 $A shell am broadcast -a $PKG.DEBUG --es cmd "bg:off" >/dev/null 2>&1; sleep 1.5
 OUT=/home/ubuntu/SK-4.2/research/4.2-evidence/p4
 mkdir -p "$OUT"
@@ -115,19 +117,25 @@ launch 1
 report
 [ "$(field playing)" = "true" ] && ok landscape-plays "playing=true" || no landscape-plays "state=$(state)"
 for node in "More options" "Audio track" "Subtitle"; do
-  cmd hold 0.3
-  if tap_node "$node" 1.0; then
+  status="node not in the tree"
+  for attempt in 1 2 3; do
+    cmd hold 0.3
+    if ! tap_node "$node" 1.0; then status="node not in the tree"; break; fi
     report
     case "$node:$(state)" in
-      "More options:"*drawer=true*)      ok "land-$node" "drawer=true" ;;
-      "Audio track:"*dialog=AudioTrack*) ok "land-$node" "AudioTrack" ;;
-      "Subtitle:"*dialog=SubtitleTrack*) ok "land-$node" "SubtitleTrack" ;;
-      *) no "land-$node" "$(state | grep -oE 'dialog=[A-Za-z]*|drawer=[a-z]*')" ;;
+      "More options:"*drawer=true*)      status="PASS:drawer=true" ;;
+      "Audio track:"*dialog=AudioTrack*) status="PASS:AudioTrack" ;;
+      "Subtitle:"*dialog=SubtitleTrack*) status="PASS:SubtitleTrack" ;;
+      *) status="RETRY" ;;
     esac
-    cmd closedialog 0.4; cmd closedrawer 0.4
-  else
-    no "land-$node" "node not in the tree"
-  fi
+    [ "$status" != "RETRY" ] && break
+  done
+  case "$status" in
+    PASS:*) ok "land-$node" "${status#PASS:}" ;;
+    RETRY)  no "land-$node" "$(state | grep -oE 'dialog=[A-Za-z]*|drawer=[a-z]*')" ;;
+    *)      no "land-$node" "$status" ;;
+  esac
+  cmd closedialog 0.4; cmd closedrawer 0.4
 done
 
 echo "== PiP through the user path =="

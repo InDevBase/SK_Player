@@ -168,6 +168,9 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
 @Composable
 fun PlayerDialogs(state: Player4State) {
     val dialog = state.dialog ?: return
+    // G20-04: reading the revision keeps the open sheet subscribed to preference refreshes
+    // without clearing `dialog` for one frame (which made the sheet blink).
+    @Suppress("UNUSED_VARIABLE") val revisionKey = state.dialogRevision
     when (dialog) {
         PlayerDialog.Speed -> SpeedDialog(state)
         PlayerDialog.AspectRatio -> AspectDialog(state)
@@ -426,8 +429,10 @@ private fun PropertiesDialog(state: Player4State) {
         val rows = listOf(
             "File" to state.clip.title,
             "Location" to state.clip.uri,
-            "Size" to "${state.clip.description}",
-            "Duration" to Player4State.format(state.durationMs),
+            // G20-09: an externally opened file has no library metadata; say so instead of a
+            // blank line, and never print a fake 0:00 for an unknown duration.
+            "Details" to Player4MediaPolicy.detailsSummary(state.clip.description),
+            "Duration" to Player4MediaPolicy.durationLabel(state.durationMs, state.clip.knownDurationMs),
             // G10-02: read the real track formats instead of a literal that claimed H.264 for
             // every file and one audio track for a clip with none.
             "Video" to Player4MediaPolicy.videoSummary(
@@ -458,6 +463,14 @@ private fun PropertiesDialog(state: Player4State) {
 @Composable
 private fun SleepTimerDialog(state: Player4State) {
     DialogShell("Sleep Timer", { state.dismissDialog() }) {
+        val remaining = state.sleepRemainingMs()
+        if (remaining > 0L) {
+            Text(
+                "Pauses in " + SleepTimerPolicy.remainingMinutesCeil(remaining) + " min (works in background audio)",
+                color = BrandCyan, fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+            )
+        }
         listOf(0, 15, 30, 45, 60, 90).forEach { minutes ->
             OptionRow(
                 if (minutes == 0) "Off" else "$minutes min",
@@ -549,6 +562,11 @@ private fun AbRepeatDialog(state: Player4State) {
 /** Full-screen settings, mirroring the measured reference section list. */
 @Composable
 private fun SettingsScreen(state: Player4State) {
+    // G20-04: this sheet reads non-snapshot preferences (resume, decoder preference). Reading the
+    // revision counter here subscribes *this* composable to refreshDialog(); with Compose strong
+    // skipping, a read only in the parent was skipped on the same state instance and the row kept
+    // showing the old value (found on device while verifying the fix).
+    @Suppress("UNUSED_VARIABLE") val revisionKey = state.dialogRevision
     Dialog(
         onDismissRequest = { state.dismissDialog() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
