@@ -4,6 +4,6 @@ PASS	land-Subtitle	SubtitleTrack
 PASS	land-Decoder	Decoder
 PASS	land-Playlist	Queue
 PASS	land-play-pause	true -> false (attempt 1)
-PASS	land-next-advances	dur 30023 -> 20000
+PASS	land-next-advances	dur 20000 -> 45000
 FAIL	land-double-tap-forward	pos=3000
 summary	PASS 7	FAIL 1

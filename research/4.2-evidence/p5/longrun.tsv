@@ -1,11 +1,5 @@
-30s	pos=75600	playing=true	pss_kb=232383	 50717 26.9 342M com.skplayer.app.preview
-60s	pos=95934	playing=true	pss_kb=252339	 50717 18.5 338M com.skplayer.app.preview
-90s	pos=128643	playing=true	pss_kb=231604	 50717 20.0 335M com.skplayer.app.preview
-120s	pos=160185	playing=true	pss_kb=229563	 50717 24.0 336M com.skplayer.app.preview
-150s	pos=192068	playing=true	pss_kb=229602	 50717 16.0 336M com.skplayer.app.preview
-180s	pos=223623	playing=true	pss_kb=229719	 50717 11.5 336M com.skplayer.app.preview
-210s	pos=255316	playing=true	pss_kb=230119	 50717 15.3 337M com.skplayer.app.preview
-240s	pos=287253	playing=true	pss_kb=230004	 50717 12.0 336M com.skplayer.app.preview
-270s	pos=318978	playing=true	pss_kb=229964	 50717 28.0 336M com.skplayer.app.preview
-300s	pos=350716	playing=true	pss_kb=230127	 50717 20.0 337M com.skplayer.app.preview
+270s	pos=3000	playing=false	pss_kb=177233	 62073  3.8 266M com.skplayer.app.preview
+30s	pos=3000	playing=false	pss_kb=170000	 62073  0.0 266M com.skplayer.app.preview
+300s	pos=3000	playing=false	pss_kb=169168	 62073  0.0 265M com.skplayer.app.preview
 crashes=0
+60s	pos=3000	playing=false	pss_kb=169711	 62073  0.0 266M com.skplayer.app.preview

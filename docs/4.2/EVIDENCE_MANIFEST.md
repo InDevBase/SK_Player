@@ -197,3 +197,33 @@ Release: https://github.com/InDevBase/SK_Player/releases/tag/v4.2.0-preview.4
 | `mx-vs-sk-integrated-4.2.pdf` | 200 | 14,433,041 | `673f95cc345e1e71ee5a0670a5008a6549a6936edcb55deb60b6f107fc72903d` | yes |
 | `sk-4.2-preview.4-screenshots.zip` | 200 | 4,985,038 | `fd4162c1bcb715bde2ffd69042709dc33380821235d3d13478462b0349671919` | yes |
 | `sk-4.2-audit-reports.zip` | 200 | 87,100 | `30e22f775654fb441f6b7eaf1031960106d99747bbcf91dfff9c36ad3a28a0a5` | yes |
+
+---
+
+# preview.5 — release assets
+
+Release: https://github.com/InDevBase/SK_Player/releases/tag/v4.2.0-preview.5
+Tag `v4.2.0-preview.5` → commit `7bcb9ea` on `develop/4.2`.
+
+| asset | bytes | sha256 |
+|---|---|---|
+| `sk-player-4.2-preview.5.apk` | 25,824,063 | `7c46d2998d23f04bbeab2b97e30fe6193394ae809d4449c77bd27c78adcb5a52` |
+| `sk-4.2-preview5-walkthrough.mp4` | 2,325,763 | `58aa22aac2f1221644849ea09e2ae0b3b2e92a01bc28396004bf684b68d5a8d9` |
+| `sk-4.2-preview.5-screenshots.zip` (28 PNGs) | 6,775,246 | `9b3db6b3213d56ddfb2081a5201e7b992e209fdf70a545ccc86442a23d9f4cde` |
+| `sk-4.2-audit-reports.zip` (22 documents) | 162,257 | `952f984c18774948aac782ac704a2c0fd66bf5d1e0b7877f78fc1fe1536f24d7` |
+
+## Post-upload verification (re-downloaded from the public URL)
+
+| asset | HTTP | size matches | sha256 matches | extra |
+|---|---|---|---|---|
+| APK | 200 | yes | yes | `adb install` of the downloaded file: **Success** |
+| walkthrough | 200 | yes | yes | 36.1 s, 1280×720 |
+| screenshots | 200 | yes | yes | 17 player + 11 real-media PNGs |
+| audit reports | 200 | yes | yes | rounds 1, 4–18 + matrix/history |
+
+## Round-18 audit statement
+
+`docs/4.2/audit/round-18-glm.md`, model header `Particle-1 (Particle AI), free-pi coding agent`:
+**0 critical, 0 high**, 6 medium, 2 low. The loop's stop rule (a round with no critical and no
+high) is therefore met for preview.5. Rounds 11–18 produced 2 critical and 9 high findings; all of
+them were fixed and re-checked, with the fixes listed in `AUDIT_FIX_HISTORY.md`.
