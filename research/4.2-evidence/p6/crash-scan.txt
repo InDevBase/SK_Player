@@ -1,0 +1,3 @@
+== crash scan 2026-12-20T03:52:31Z ==
+== process state ==
+    mResumedActivity: ActivityRecord{50a0afd u0 com.skplayer.app.preview/com.skplayer.app.ui.player4.Player4Activity t934}

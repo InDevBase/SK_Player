@@ -1,0 +1,3 @@
+command: ./gradlew :app:testDebugUnitTest --rerun-tasks --offline
+test classes: 28
+tests=366 failures=0 errors=0 skipped=0

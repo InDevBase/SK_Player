@@ -270,4 +270,44 @@ redroid emulator) and fixed before the release candidate:
 | E6-02 | medium | after toggling "Resume where I stopped" the settings sheet kept showing the old value even though the preference changed | Compose strong skipping skipped `SettingsScreen`; read the dialog revision inside it | device: row trailing text flips and the sheet stays open (`settings-refresh-stays-open`) |
 | E6-03 | medium | "Play from beginning" (and replay) silently resumed the old position because both `0` and `-1` hit the resume branch | explicit start policy: negative = resume, 0 = from beginning, positive = restore position | unit test `startPropertySeparatesResumeFromPlayFromBeginning`; p4 hit-test resume still passes |
 | E6-04 | low | the background-audio sleep timer was screen-scoped and died with the screen | process-scoped `SleepTimer` with persisted deadline + process-engine fallback | device: pauses in background after HOME (`sleep-timer-background`) and after leaving the player to the library (`sleep-timer-after-screen-exit`) |
+| E6-07 | medium | every external VIEW while a 4.2 player was open pushed a new MainActivity + Player4Activity pair onto the task (5 activities after three opens) and left the previous screen-owned ExoPlayer alive behind the new one | `MainActivity.launchPlayer4` uses `FLAG_ACTIVITY_CLEAR_TOP or FLAG_ACTIVITY_SINGLE_TOP`; the existing player receives the new queue via `onNewIntent` | device: three consecutive VIEW opens keep the task at `[Main, Player4]`, each plays the new file (`playing=true clip=…/48 dur=20000`) |
+| E6-06 | **critical** | opening **Video information**, **Sound Boost**, **Equalizer** or **Subtitle style** killed the app: `IllegalStateException: Vertically scrollable component was measured with an infinity maximum height constraints` — each of those four dialogs wrapped its content in a second `verticalScroll` inside `DialogShell`'s already-scrolling column (the crash was caught by the crash scan after a capture script produced 13 byte-identical screenshots; the old p4 screenshots had the same signature and were recaptured) | removed the four inner `verticalScroll` wrappers; `DialogShell` owns the single scroll | device: dialog sweep of all 19 dialogs, process pid unchanged, dropbox crash count unchanged (`dialog-sweep-19-no-crash`); 39 unique recaptured screenshots |
 | E6-05 | high | with background audio on, opening a file from an external VIEW in the preview build started **paused** and showed **two notifications**: the 4.1 `NowPlayingBar` bound the legacy `PlaybackService`, which posted its own Media3 notification (id 1001) and restored an old paused queue into the shared engine before the 4.2 player loaded | preview build no longer binds the legacy session in `NowPlayingBar`; `Player4State.openQueue(..., startPlaying = true)` makes an explicit open always start playback even if the process engine had a paused timeline; 4.1 debug/release builds keep the bar and session unchanged | device: `bg-external-view-plays-single-notification`, `bg-library-tap-plays-single-notification`, `bg-back-to-library-keeps-single-notification` |
+
+---
+
+# Preview.6 audit attempt (round 22)
+
+Scope: the preview.6 code changes (`--base 02df8b5`, 12 Kotlin files: MainActivity,
+NowPlayingBar, DebugBridge, Dialogs, Player4Activity, Player4MediaPolicy,
+Player4NotificationService, Player4Prefs, Player4State, PlayerScreen, SleepTimer,
+Round22PolicyTest). `harness/audit_runner.py --round 22 --base 02df8b5 --timeout 1700
+--retries 2` was started on 2026-12-19T20:33:17Z.
+
+Result: **failed, no report**. Both attempts reached the model selector and the FreePi CLI
+displayed `Waiting for model` for ~100 s, then exited without producing
+`docs/4.2/audit/round-22-glm.md` (see `docs/4.2/audit/round-22-pty.log` and `state.json`:
+status `failed`, attempts 2). The shared free-model capacity was unavailable during this
+session; nothing was invented for the round.
+
+What was done instead, within the authorised limits:
+
+* The preview.6 fixes were re-derived from the round-19/20 findings and verified by
+  366 JVM tests + 15 real-UI emulator checks (`harness/p6_suite.sh`).
+* An independent emulator pass (real UI interactions, no code changes during the runs) found
+  and fixed seven additional defects, including one critical dialog crash, listed above as
+  E6-01..E6-07.
+* Round 22 can be resumed later with the same command while the free capacity is available;
+  the scope hash `1955b365ca9e162f` and state entry are preserved in `state.json`.
+
+## Audit loop status at RC1
+
+| round | model | critical | high | medium | low | outcome |
+|---|---|---|---|---|---|---|
+| 19 | GLM (glm-4.6-classifier) | 0 | 1 | 2 | 3 | all fixed and device-verified |
+| 20 | GLM (audit agent, pi) | 0 | 2 | 5 | 4 | all fixed and device-verified |
+| 21 | — | — | — | — | — | failed: free capacity exhausted, no report |
+| 22 | — | — | — | — | — | failed: model capacity unavailable, no report |
+| local emulator pass | (this session) | 0 open (1 critical found) | 0 open | 0 open | 0 open | E6-01..07 found and fixed |
+
+No confirmed critical/high finding from any completed round remains open.

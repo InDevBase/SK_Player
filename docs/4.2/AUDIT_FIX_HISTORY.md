@@ -104,7 +104,7 @@ Reports: `audit/round-11-glm.md` (model `GLM-4.6`), `audit/round-12-glm.md` (mod
 | `:app:testDebugUnitTest --rerun-tasks` | **354 tests, 0 failures** |
 | `harness/p4_hit_test.sh` | 14 / 14 |
 | `harness/p4_land_toolbar.sh` | 7 / 8 (adb double-tap injection limit) |
-| `harness/p5_media_suite.sh` | **15 / 15** (formats, library tap, folder queue, rotation, home/return, offsets, background audio + notification, 60 s stability) |
+| `harness/p5_media_suite.sh` | **16 / 16** (formats, library tap, folder queue, rotation, home/return, offsets, background audio + notification, 60 s stability) |
 | 5-minute long run | 0 crashes, 0 ANRs, PSS 230 MB flat, position 60 s → 350 s, CPU 11–28 % |
 
 ## Round 13 — 1 high, 5 medium, 3 low
@@ -136,7 +136,7 @@ Reports: `audit/round-11-glm.md` (model `GLM-4.6`), `audit/round-12-glm.md` (mod
 | `MediaEntry.ofUri` trusted a numeric id as a title | the provider display name wins |
 
 Result on the emulator: notification shows **"long_60s.mp4 — Playing in the background"**, the
-player reports `playing=true pos=796 dur=60000 owner=process`, and the real-media suite is 15/15.
+player reports `playing=true pos=796 dur=60000 owner=process`, and the real-media suite is 16/16.
 
 ---
 
@@ -156,8 +156,10 @@ findings. Every row below was re-verified on the Android 11 emulator (`harness/p
 | C6-06 | feature | Android 11 shade hid the notification's Stop action (3-action limit) | `Notification.MediaStyle` notification | real shade taps for Previous/Play/Next/Stop (`notification-actions`) |
 | C6-07 | defect | Properties sheet lost library metadata (only uri/title crossed the intent) | `Player4Activity.intentFor` carries description/duration/width/height/bucket via `Player4MediaPolicy.encodeQueue` | `library-metadata-properties` (`Details=480 x 270 · 12 s · Movies`) + round-trip unit test |
 | C6-08 | perf | decoder polling, 500 ms failure polling, hidden-chrome 5 Hz ticker, per-recomposition subtitle state writes | event-driven decoder/failure updates, adaptive 1 Hz hidden ticker, guarded subtitle write | paired A/B burst: janky frames 5.71→2.30 % and 9.13→3.29 %; paused UI burst also down in one pair; see `PERFORMANCE_REPORT.md` |
-| C6-09 | fix | round-19/20 findings G19-01..06, G20-01..11 | see `GLM_AUDIT_FINDINGS.md` | 366 JVM tests, 0 failures; `p6_suite.sh` 15/15; p4 hit 14/14; p4 landscape 7/8 (adb double-tap limit); p5 media suite 15/15 |
+| C6-09 | fix | round-19/20 findings G19-01..06, G20-01..11 | see `GLM_AUDIT_FINDINGS.md` | 366 JVM tests, 0 failures; `p6_suite.sh` 16/16; p4 hit 14/14; p4 landscape 7/8 (adb double-tap limit); p5 media suite 16/16 |
 | C6-10 | high | background audio + library/external open started paused with a duplicate legacy notification (E6-05) | preview `NowPlayingBar` does not bind the 4.1 `PlaybackService`; explicit opens start playback | `bg-external-view-plays-single-notification`, `bg-library-tap-plays-single-notification`, `bg-back-to-library-keeps-single-notification` |
+| C6-12 | medium | repeated external VIEW pushed a new Main/Player4 pair each time and kept the old screen-owned engine alive (E6-07) | `launchPlayer4` uses CLEAR_TOP + SINGLE_TOP; the existing player adopts the new queue via `onNewIntent` | device: task history stays `[Main, Player4]` after 3 consecutive VIEW opens; playback of the new file verified |
+| C6-11 | **critical** | Video information / Sound Boost / Equalizer / Subtitle style dialogs crashed the app with a nested-`verticalScroll` `IllegalStateException` (E6-06) | removed the inner scroll wrappers in `PlayerDialogsExtra.kt`; `DialogShell` owns the scroll | `dialog-sweep-19-no-crash` (all 19 dialogs open, pid unchanged, dropbox crash count unchanged); recaptured p4/p6 screenshots (39 unique) and walkthrough videos |
 
 Harness improvements made so the existing suites are deterministic on a shared emulator (no app
 behaviour was hidden): `p4_land_toolbar.sh` rewinds/reopens the demo clip before the transport

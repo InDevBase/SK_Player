@@ -1,0 +1,11 @@
+cycle-1	play=true pos=3424 pss=219189kB crashes=0	screen-only
+cycle-2	play=true pos=3438 pss=218323kB crashes=0	screen-only
+cycle-3	play=true pos=3470 pss=275549kB crashes=0	bg-cycle
+cycle-4	play=true pos=3582 pss=226945kB crashes=0	screen-only
+cycle-5	play=true pos=3301 pss=226864kB crashes=0	screen-only
+cycle-6	play=true pos=3363 pss=284096kB crashes=0	bg-cycle
+cycle-7	play=true pos=3257 pss=234628kB crashes=0	screen-only
+cycle-8	play=true pos=3474 pss=234550kB crashes=0	screen-only
+cycle-9	play=true pos=3402 pss=293292kB crashes=0	bg-cycle
+cycle-10	play=true pos=3474 pss=242106kB crashes=0	screen-only
+summary	crashes_total=0 fail=0 pss_before= pss_after=	10 cycles: launch/home/return/rotation/drawer/dialog/lock + 3 background cycles

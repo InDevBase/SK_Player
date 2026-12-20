@@ -135,9 +135,9 @@ emulator (Android 11 / API 30, software codecs); no physical device was availabl
 | layer | what | count/result |
 |---|---|---|
 | JVM unit tests | `Round22PolicyTest`: external-open gating, queue reconciliation, delete-in-place policy, share kind, honest properties, queue metadata round-trip, start policy, sleep-timer arithmetic | 12 new tests; suite **366 tests, 0 failures** |
-| device suite | `harness/p6_suite.sh` (real picker, external grant, pending recreation, stored-session restore, settings refresh, library Properties, delete non-current, background sleep timer, notification actions, notification body) | **11 / 11 PASS** |
+| device suite | `harness/p6_suite.sh` (real picker, external grant, pending recreation, stored-session restore, settings refresh, library Properties, delete non-current, background sleep timer, notification actions, notification body) | **16 / 16 PASS** (including the background single-notification and sleep-timer-after-exit checks) |
 | device suite | `harness/p6_perf.sh` (real-UI burst, paused UI burst, idle, background CPU, paused background CPU) | see `PERFORMANCE_REPORT.md` §preview.6 |
-| regression suites | `p4_hit_test.sh`, `p4_land_toolbar.sh`, `p5_media_suite.sh` | 14/14, 7/8 (adb double-tap injection), 15/15 after harness determinism fixes |
+| regression suites | `p4_hit_test.sh`, `p4_land_toolbar.sh`, `p5_media_suite.sh` | 14/14, 7/8 (adb double-tap injection), 16/16 after harness determinism fixes |
 | captures | screenshots of every screen/menu/setting/gesture/PiP/boost/background notification, walkthrough + picker recordings, crash scan | `research/4.2-evidence/p6/`, `artifacts/4.2/video/` |
 
 ## Still not verified (unchanged hardware limits)

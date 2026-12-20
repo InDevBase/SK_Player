@@ -24,6 +24,9 @@ open_uri(){ $A shell am start -a android.intent.action.VIEW -d "$1" -t "video/*"
   -n $PKG/com.skplayer.app.MainActivity </dev/null >/dev/null 2>&1; sleep "${2:-5}"; }
 
 echo "== real media formats =="
+# Start from a stopped app so a previous suite's task stack cannot affect the first launch.
+$A shell am force-stop $PKG >/dev/null 2>&1; sleep 0.8
+$A shell "run-as $PKG sh -c 'rm -f shared_prefs/sk_player_background.xml'" 2>/dev/null || true
 # id|label|min-duration-seconds, read from fd 3 so adb cannot swallow the list
 exec 3<<'LIST2'
 48|h264-aac-mp4|10

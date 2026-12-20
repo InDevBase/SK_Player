@@ -1,0 +1,9 @@
+launch	playing=true clip=content://media/external/video/media/53 dur=60000	geometry h=1080 w=1920 bandTop=702
+burst	frames=230 janky=98 pct=42.61% p50=50 p90=90 dur=43s	playing=true livePos=54554 dialog=null locked=false
+idle-chrome-hidden	frames=7	10s playing livePos=54554
+ui-burst-paused	frames=205 janky=97 pct=47.32% p50=50 p90=90 dur=36s	paused=true
+background-30s	cpu_ticks=198 frames=0 pss=224467kB	owner=process pos=5861->36929 notif=1 playing=true
+background-cpu_percent	6.6	30s process CPU % of one core
+notif-action-node	Pause 340 814	notification shade
+notif-action-tap	playing=false	via real shade action Pause
+background-paused-cpu_percent	0.2	20s process CPU % of one core while paused in background (paused_ticks=4)

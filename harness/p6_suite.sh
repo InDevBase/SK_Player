@@ -17,9 +17,11 @@ pass=0; fail=0
 ok(){ pass=$((pass+1)); printf 'PASS\t%s\t%s\n' "$1" "$2" >> "$TSV"; echo "  PASS $1 ($2)"; }
 no(){ fail=$((fail+1)); printf 'FAIL\t%s\t%s\n' "$1" "$2" >> "$TSV"; echo "  FAIL $1 ($2)"; }
 cmd(){ $A shell am broadcast -a $PKG.DEBUG --es cmd "$1" >/dev/null 2>&1; sleep "${2:-0.5}"; }
-report(){ $A logcat -c; cmd report 0.7; }
-# In the background the broadcast can land a little later; poll for the log line instead of
-# reading an empty buffer (seen on the first sleep-timer run).
+# Ask the player for its SKSTATE and wait until the log line really exists. The broadcast/report
+# round-trip on this container occasionally lands later than a fixed 0.7 s sleep (seen as empty
+# fields in a launch, not as a changed state), so poll up to four times instead of reading an
+# empty buffer.
+report(){ for _ in 1 2 3 4; do $A logcat -c; cmd report 0.8; [ -n "$(pfield livePos)" ] && return 0; sleep 0.5; done; return 0; }
 report_bg(){ for _ in 1 2 3 4; do $A logcat -c; cmd report 1.3; [ -n "$(pfield livePos)" ] && return 0; sleep 0.6; done; return 0; }
 field(){ pfield "$1"; }
 uitap(){ $A shell input tap "$1" "$2"; sleep "${3:-1.0}"; }
@@ -202,6 +204,34 @@ else
 fi
 cmd closedialog 0.5
 
+echo "== 5b. every dialog opens without a nested-scroll crash =="
+$A shell am force-stop $PKG; sleep 0.6
+$A shell am start -n $ACT --es uri "content://media/external/video/media/53" --es title "long_60s.mp4" >/dev/null 2>&1
+sleep 4
+pid_before=$($A shell pidof $PKG 2>/dev/null | tr -d '\r' | awk '{print $1}')
+dlg_fail=0; dlg_detail=""
+for pair in soundboost:SoundBoost equalizer:Equalizer substyle:SubtitleStyle videoinfo:VideoInfo subtitlepanel:SubtitlePanel aspect:AspectRatio zoom:VideoZoom speed:Speed subsync:SubtitleSync avsync:AvSync abrepeat:AbRepeat rename:Rename audio:AudioTrack subtitle:SubtitleTrack decoder:Decoder properties:Properties queue:Queue sleeptimer:SleepTimer settings:Settings; do
+  key=${pair%%:*}; want=${pair##*:}
+  got=""
+  for _ in 1 2 3; do
+    cmd "dialog:$key" 0.7; report
+    got=$(field dialog)
+    [ "$got" = "$want" ] && break
+    sleep 0.4
+  done
+  cmd closedialog 0.4
+  if [ "$got" != "$want" ]; then dlg_fail=$((dlg_fail+1)); dlg_detail="$dlg_detail $key:$got!=$want"; fi
+done
+pid_after=$($A shell pidof $PKG 2>/dev/null | tr -d '\r' | awk '{print $1}')
+# opening Sound Boost used to kill the process with
+# "Vertically scrollable component was measured with an infinity maximum height constraints"
+if [ "$dlg_fail" = "0" ] && [ -n "$pid_before" ] && [ "$pid_before" = "$pid_after" ]; then
+  ok "dialog-sweep-19-no-crash" "all 19 dialogs opened; pid unchanged ($pid_after)"
+else
+  no "dialog-sweep-19-no-crash" "mismatches=$dlg_fail pid $pid_before->$pid_after$dlg_detail"
+fi
+$A shell am force-stop $PKG; sleep 0.5
+
 echo "== 6. library metadata reaches the properties sheet (G20-09) =="
 $A shell am force-stop $PKG; sleep 0.6
 $A shell am start -n $MAIN >/dev/null 2>&1; sleep 4
@@ -285,7 +315,7 @@ fi
 echo "== 9. notification actions via the real shade (pause/play/next/prev/stop) =="
 $A shell cmd statusbar collapse >/dev/null 2>&1 || true
 $A shell am force-stop $PKG; sleep 0.8
-$A shell am start -n $ACT --esa uris "content://media/external/video/media/53,content://media/external/video/media/49,content://media/external/video/media/54" \
+$A shell am start -n $ACT --esa uris "content://media/external/video/media/53,content://media/external/video/media/27,content://media/external/video/media/54" \
   --esa titles "p6a.mp4,p6b.mkv,p6c.webm" --ei index 0 >/dev/null 2>&1
 sleep 4; cmd "bg:on" 5; report
 cmd "seek:2000" 0.6; report
@@ -314,7 +344,7 @@ fi
 echo "== 10. notification body reopens the player on the playing item (G17-02) =="
 $A shell cmd statusbar collapse >/dev/null 2>&1 || true
 $A shell am force-stop $PKG; sleep 0.8
-$A shell am start -n $ACT --esa uris "content://media/external/video/media/53,content://media/external/video/media/49,content://media/external/video/media/54" \
+$A shell am start -n $ACT --esa uris "content://media/external/video/media/53,content://media/external/video/media/27,content://media/external/video/media/54" \
   --esa titles "p6a.mp4,p6b.mkv,p6c.webm" --ei index 0 >/dev/null 2>&1
 sleep 4; cmd "bg:on" 5
 cmd "seek:2000" 0.6; report

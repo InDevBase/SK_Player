@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
@@ -36,7 +34,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SoundBoostDialog(state: Player4State) {
     DialogShell("Sound Boost", onClose = { state.dismissDialog() }) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column {
             Text(
                 "+${state.boostDb.toInt()} dB · gain ${"%.2f".format(SuperBoost.gainFactor(state.boostDb))}×",
                 color = if (state.boostDb > 0f) BrandCyan else BrandText,
@@ -95,7 +93,7 @@ fun SoundBoostDialog(state: Player4State) {
 @Composable
 fun EqualizerDialog(state: Player4State) {
     DialogShell("Equalizer", onClose = { state.dismissDialog() }) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column {
             if (!state.eqAvailable) {
                 Text(
                     "Not available: " + (state.audioFxError() ?: "no audio session yet — start playback first."),
@@ -149,7 +147,7 @@ fun EqualizerDialog(state: Player4State) {
 @Composable
 fun SubtitleStyleDialog(state: Player4State) {
     DialogShell("Subtitle style", onClose = { state.dismissDialog() }) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column {
             Text("Text size", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
             Slider(
                 value = state.subtitleSize,
@@ -215,7 +213,7 @@ fun VideoInfoDialog(state: Player4State) {
         "Subtitle tracks" to state.subtitleGroups.size.toString(),
     )
     DialogShell("Video information", onClose = { state.dismissDialog() }) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column {
             rows.forEach { (k, value) ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp)) {
                     Text(k, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.width(120.dp))

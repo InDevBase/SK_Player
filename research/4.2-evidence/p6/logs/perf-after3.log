@@ -1,0 +1,10 @@
+  launch: playing=true clip=content://media/external/video/media/53 dur=60000 (geometry h=1080 w=1920 bandTop=702)
+  burst: frames=213 janky=7 pct=3.29% p50=50 p90=90 dur=34s (playing=true livePos=54008 dialog=null locked=false)
+  idle-chrome-hidden: frames=8 (10s playing livePos=54008)
+  ui-burst-paused: frames=186 janky=2 pct=1.08% p50=50 p90=90 dur=27s (paused=true)
+  background-30s: cpu_ticks=191 frames=0 pss=200588kB (owner=process pos=5874->36787 notif=1 playing=true)
+  background-cpu_percent: 6.37 (30s process CPU % of one core)
+  notif-action-node: Pause 340 814 (notification shade)
+  notif-action-tap: playing=false (via real shade action Pause)
+  background-paused-cpu_percent: 0.3 (20s process CPU % of one core while paused in background (paused_ticks=6))
+wrote /home/ubuntu/SK-4.2/research/4.2-evidence/p6/perf-after3.tsv

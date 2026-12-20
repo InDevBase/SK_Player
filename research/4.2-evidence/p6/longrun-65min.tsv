@@ -1,0 +1,16 @@
+launch	playing=true dur=4200000 clip=content://media/external/video/media/101	geometry 1920x1080 foreground
+started at 20:45:19Z, media id 101
+checkpoint-5m	playing=true livePos=303455 dur=4200000 pss=199079kB cpu_ticks_5m=1149 crashes=0	err=-
+checkpoint-10m	playing=true livePos=604658 dur=4200000 pss=198397kB cpu_ticks_5m=1091 crashes=0	err=-
+checkpoint-15m	playing=true livePos=906085 dur=4200000 pss=198561kB cpu_ticks_5m=1055 crashes=0	err=-
+checkpoint-20m	playing=true livePos=1207335 dur=4200000 pss=198629kB cpu_ticks_5m=1067 crashes=0	err=-
+checkpoint-25m	playing= livePos= dur= pss=198781kB cpu_ticks_5m=1099 crashes=0	err=
+checkpoint-30m	playing=true livePos=1809796 dur=4200000 pss=198920kB cpu_ticks_5m=1095 crashes=0	err=-
+checkpoint-35m	playing=true livePos=2111097 dur=4200000 pss=199008kB cpu_ticks_5m=1099 crashes=0	err=-
+checkpoint-40m	playing=true livePos=2412644 dur=4200000 pss=199208kB cpu_ticks_5m=1127 crashes=0	err=-
+checkpoint-45m	playing=true livePos=2713968 dur=4200000 pss=199348kB cpu_ticks_5m=1111 crashes=0	err=-
+checkpoint-50m	playing=true livePos=3015165 dur=4200000 pss=199428kB cpu_ticks_5m=1112 crashes=0	err=-
+checkpoint-55m	playing=true livePos=3316382 dur=4200000 pss=199540kB cpu_ticks_5m=1040 crashes=0	err=-
+checkpoint-60m	playing=true livePos=3617648 dur=4200000 pss=199686kB cpu_ticks_5m=1103 crashes=0	err=-
+checkpoint-65m	playing=true livePos=3919282 dur=4200000 pss=199838kB cpu_ticks_5m=1144 crashes=0	err=-
+final	playing=true livePos=3920368 dur=4200000 pss=192452kB	elapsed=65m

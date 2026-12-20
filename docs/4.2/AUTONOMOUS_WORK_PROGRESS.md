@@ -86,3 +86,36 @@ Checkpoints are commits; the audit loop is driven by `harness/audit_runner.py`.
 Physical-device behaviour (sensor rotation, thermal, Doze, HDR, Bluetooth/headphone routing,
 TalkBack speech, 120 Hz touch latency), real double-tap injection, and the system media
 notification (the foreground-service start trips Android's deadline from this screen).
+
+---
+
+# Preview.6 / release-candidate completion round
+
+Worktree `/home/ubuntu/SK-4.2`, branch `develop/4.2`, starting checkpoint `02df8b5`.
+Commits: `52346c1` (recovered round-19/20 evidence), `a253144` (preview.6 code, fixes, harness,
+docs). No other branch or worktree was modified (`develop/4.1`, `main`, `release/3.5.1-playstore`,
+`feat/4.1-monetization` untouched).
+
+| phase | result | evidence |
+|---|---|---|
+| recover state | reconciled stale round 4/14/15 `running` entries (reports exist); round 21 failure (free capacity) recorded; uncommitted p4/p5 captures committed | `docs/4.2/audit/state.json`, `runner.log` |
+| round-19/20 fixes | G19-01..06 and G20-01..11 fixed; preview restore/picker/network routing; pending share null-wipe fixed | `Round22PolicyTest` + `p6_suite` |
+| features | system picker → 4.2 player; process-scoped sleep timer (background + after screen exit); MediaStyle notification with reachable Stop; library metadata in Properties; "Play from beginning" start policy | `harness/p6_suite.sh` 16/16 |
+| emulator-only defects | E6-01 Stop hidden in Android 11 shade; E6-02 settings row stale (Compose strong skipping); E6-03 "Play from beginning" resumed; E6-04 sleep timer screen-scoped; E6-05 background-audio external/library open paused + duplicate legacy notification; E6-06 critical nested-scroll crash in Video info / Sound Boost / Equalizer / Subtitle style dialogs | fixed; `bg-*`, `settings-refresh-stays-open` and `dialog-sweep-19-no-crash` checks |
+| performance | decoder polling removed, failure polling replaced, hidden chrome ticker 5→1 Hz, subtitle state write guarded, entries snapshot state; paired A/B burst jank 5.71→2.30 % and 9.13→3.29 %; background CPU unchanged (software decode dominates) | `PERFORMANCE_REPORT.md`, `perf-*.tsv` |
+| tests | 366 JVM tests (354 preserved + 12), p4 hit 14/14, landscape 7/8 (adb double-tap), p5 media 16/16, p6 suite 16/16 | logs in `/tmp/final*` copied into evidence at release |
+| real-device-style runs | 10-cycle lifecycle stress 0 crashes; 300-file library stress; 65-min continuous playback with 30/60-min checkpoints | `lifecycle-stress.tsv`, `library-stress.tsv`, `longrun-65min.tsv`, `LONGRUN_REPORT.md` |
+| captures | 39 screenshots (every screen/menu/dialog/gesture/PiP/boost/background notification), walkthrough + picker recordings, crash scan | `research/4.2-evidence/p6/`, `artifacts/4.2/video/sk-4.2-rc1-*.mp4` |
+| GLM audit | round 22 attempted twice; model capacity unavailable (no report invented); local emulator pass found and fixed E6-01..07 (incl. 1 critical) | `GLM_AUDIT_FINDINGS.md` |
+| release | release candidate 1 built and published (see `EVIDENCE_MANIFEST.md` §RC1) | GitHub pre-release `v4.2.0-rc1` |
+
+## Not verified (unchanged limits)
+
+* No physical Android device: sensor rotation, thermal, Doze, HDR, Bluetooth/headphone routing,
+  TalkBack speech, true 60/90/120 Hz pacing.
+* No Android 12+ device: PiP auto-enter and Android 13+ notification permission are code/unit
+  checks; Android 11 paths were verified.
+* Pinch and real double-tap injection impossible via adb on this container (debug/unit coverage).
+* Residual emulator jank is dominated by the software H.264 decoder; large-library scroll on this
+  container measured 61 % janky frames (300 items, 8 fast flings) — recorded in
+  `library-stress.tsv`, not addressed in the shared 4.1 library UI this round.

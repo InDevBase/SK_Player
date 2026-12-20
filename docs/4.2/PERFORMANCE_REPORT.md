@@ -76,6 +76,11 @@ Earlier runs captured in `research/4.2-evidence/p6/perf-*.tsv`:
 * **Background CPU did not improve** in the 30 s playing sample: video decoding dominates. The
   hidden-chrome 5 Hz → 1 Hz ticker change is below the 10 ms tick resolution when paused
   (0.3 % both).
+* **One later run was taken under unrelated host load** (load average ~4.0, a host `node (vitest)`
+  at ~100 % CPU; the same script took 43 s instead of 33 s). It measured 98/230 janky frames
+  (42.61 %) and is recorded in `perf-after-final.tsv` and disclosed in `LONGRUN_REPORT.md` §4. It
+  is **excluded** from the paired comparison because the host conditions were not comparable,
+  and it is the reason no single container number is presented as a phone measurement.
 * **Do not generalise to a phone.** A vendor hardware decoder removes the container's decode cost;
   a physical-device run is still required to measure real 60/90/120 Hz pacing, thermal behaviour
   and battery (BLOCKED, no hardware).
@@ -103,4 +108,4 @@ bash harness/p6_suite.sh
 |---|---|
 | Is there an application-side performance problem? | Yes — redundant polling / snapshot writes in the player; fixed and measured with a ~60 % reduction in janky frames in paired interaction bursts |
 | Is the residual jank the app's fault? | Not established — it tracks the container's software H.264 decoder; a hardware device run is required before further optimisation |
-| Did the fixes regress behaviour? | No — 366 JVM tests pass, p4 hit 14/14, landscape 7/8 (adb double-tap limit), real-media suite 15/15, preview.6 suite 13/13 |
+| Did the fixes regress behaviour? | No — 366 JVM tests pass, p4 hit 14/14, landscape 7/8 (adb double-tap limit), real-media suite 16/16, preview.6 suite 16/16 on the final RC build |

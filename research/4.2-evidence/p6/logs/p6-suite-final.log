@@ -1,0 +1,32 @@
+== 1. system file picker routes to the 4.2 player ==
+  PASS picker-opens-player4 (clip=content://com.android.providers.media.documents/document/video%3A53 q=0/1)
+== 2. external content:// with grant, no storage permission (G19-02) ==
+  PASS external-grant-plays-without-permission (clip=content://media/external/video/media/54 dur=12000)
+== 3. pending external survives recreation, then opens (G19-03) ==
+  PASS pending-external-survives-recreation (clip=file:///sdcard/Movies/long_60s.mp4 after density recreation)
+== 4. stored session restores into the 4.2 player (G19-01) ==
+  PASS stored-session-opens-player4 (q=0/2 livePos=13307 clip=content://media/external/video/media/53)
+== 5. settings refresh keeps the sheet open and updates the row (G20-04) ==
+  PASS settings-refresh-stays-open (dialog=Settings resume ->false)
+== 5b. every dialog opens without a nested-scroll crash ==
+  PASS dialog-sweep-19-no-crash (all 19 dialogs opened; pid unchanged (51890))
+== 6. library metadata reaches the properties sheet (G20-09) ==
+  PASS library-metadata-properties (Details=320 x 180 · 4200 s · Movies clip=)
+== 7. deleting a non-current item leaves playback running (G20-05) ==
+  PASS delete-non-current-keeps-playing (clip unchanged livePos 4375->8014->10493 q 0/3->0/2)
+  PASS delete-current-advances (clip=content://media/external/video/media/49 q=0/1)
+== 8. process-scoped sleep timer pauses background audio ==
+  PASS sleep-timer-background (paused in background; livePos 9974->13240 (stable 13240), notification Paused)
+== 9. notification actions via the real shade (pause/play/next/prev/stop) ==
+  PASS notification-actions (pause=false play=true q0=0/3 next=1/3 prev=0/3 stop playing=false notif=0 svc=0)
+== 10. notification body reopens the player on the playing item (G17-02) ==
+  PASS notif-body-adopts-playing-item (q stayed 1/3)
+== 11. background audio: explicit opens play, one notification, no legacy session (E6-05) ==
+  PASS bg-external-view-plays-single-notification (playing=true livePos=1945 notifs=id=4201  legacyService=0)
+  PASS bg-library-tap-plays-single-notification (playing=true q=0/7 notifs=id=4201 )
+  PASS bg-back-to-library-keeps-single-notification (resumed=MainActivity notifs=id=4201  legacy=0)
+== 12. sleep timer after leaving the player to the library ==
+  PASS sleep-timer-after-screen-exit (notification shows Paused after user left the player; crashes=0)
+
+PASS 16 / 16
+results: /home/ubuntu/SK-4.2/research/4.2-evidence/p6/suite.tsv

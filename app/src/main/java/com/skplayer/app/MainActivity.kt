@@ -768,9 +768,15 @@ class MainActivity : ComponentActivity() {
         startMs: Long = -1L,
     ) {
         runCatching {
-            startActivity(
-                com.skplayer.app.ui.player4.Player4Activity.intentFor(this, entries, index, startMs),
-            )
+            // CLEAR_TOP + SINGLE_TOP: if a 4.2 player is already in this task (the user opened
+            // another file while the player was running in the background), reuse it via
+            // onNewIntent instead of stacking a second MainActivity + Player4Activity pair.
+            // Without it every external VIEW pushed two more activities and kept a second
+            // screen-owned ExoPlayer alive behind the new one.
+            val intent = com.skplayer.app.ui.player4.Player4Activity
+                .intentFor(this, entries, index, startMs)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            startActivity(intent)
         }
     }
 

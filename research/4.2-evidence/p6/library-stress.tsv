@@ -1,0 +1,10 @@
+bulk-created	files=300 indexed=300 scan_seconds=8	source=real_vp9.webm (12 s each)
+cold-library-load	ready_ms=3943	ui tree contains folders/videos
+library-memory	pss=182052kB	after cold load
+folder-open	opened P6Bulk (first row text not in tree)	count header may be virtualised
+scroll-jank	frames=88 janky=54 pct=61.36%	8 fling swipes over 300 rows
+queue-300	q0=28/300 clip0=content://media/external/video/media/340 next=29/300/content://media/external/video/media/341 prev=28/300/content://media/external/video/media/340	playing=true pss=261591kB
+queue-dialog	dialog=Queue frames=6 janky=3	Queue dialog over 300 entries
+crash-scan	crashes=0	during library/queue stress
+second-cold-load	ready_ms=2011	after stress, pss=163534kB
+cleanup	remaining_indexed=0	bulk files removed from disk and MediaStore

@@ -55,6 +55,14 @@ limitation are recorded in `GLM_AUDIT_FINDINGS.md`.
 
 ### Independent emulator findings fixed
 
+- **Critical: four feature dialogs crashed the app.** Video information, Sound Boost, Equalizer
+  and Subtitle style threw `IllegalStateException: Vertically scrollable component was measured
+  with an infinity maximum height constraints` because they nested a second `verticalScroll`
+  inside the dialog shell's scrolling column. Found while verifying the crash scan and the
+  screenshot evidence (13 byte-identical captures exposed it); the inner scroll wrappers were
+  removed and a 19-dialog sweep now verifies every dialog opens without changing the process.
+  The previously captured p4/p6 screenshots and both recordings were recaptured.
+- **Repeated external opens stacked activities and engines.** Each VIEW while the player was open pushed a new MainActivity + Player4Activity pair (5 activities after three opens) and kept the old screen-owned ExoPlayer alive. `launchPlayer4` now uses CLEAR_TOP + SINGLE_TOP so the existing player adopts the new queue through `onNewIntent`; the task stays `[Main, Player4]` and the new file plays.
 - **Duplicate notification + paused external open in background-audio mode.** With background
   audio enabled, the 4.1 library's NowPlayingBar bound the legacy `PlaybackService`, which posted
   its own Media3 notification (id 1001) next to the 4.2 one (4201) and restored a paused queue
@@ -73,13 +81,13 @@ limitation are recorded in `GLM_AUDIT_FINDINGS.md`.
 | `:app:testDebugUnitTest --rerun-tasks` | **366 tests, 0 failures** (354 existing preserved + 12 new in `Round22PolicyTest`) |
 | `harness/p4_hit_test.sh` | **14 / 14** |
 | `harness/p4_land_toolbar.sh` | **7 / 8** — only `land-double-tap-forward`, which adb cannot inject (unit-tested policy) |
-| `harness/p5_media_suite.sh` | **15 / 15** (formats, library tap, queue, rotation, home/return, offsets, background audio + notification, 60 s stability) |
-| `harness/p6_suite.sh` | **15 / 15** (picker, external grant, pending recreation, stored-session restore, settings refresh, library metadata, delete non-current, background sleep timer, notification actions, notification body, background single-notification checks, sleep timer after screen exit) |
+| `harness/p5_media_suite.sh` | **16 / 16** (formats, library tap, queue, rotation, home/return, offsets, background audio + notification, 60 s stability) |
+| `harness/p6_suite.sh` | **16 / 16** on the final RC build (picker, external grant, pending recreation, stored-session restore, settings refresh, **sweep of all 19 dialogs without a crash**, library metadata, delete non-current, background sleep timer, notification actions, notification body, background single-notification checks, sleep timer after screen exit) |
 | `harness/p6_perf.sh` paired A/B | interaction-burst janky frames 5.71 % → 2.30 % and 9.13 % → 3.29 %; idle frames unchanged; background CPU dominated by software decode (no measurable change) — full table and honest caveats in `PERFORMANCE_REPORT.md` |
-| long playback | 70-minute continuous run with 30/60-minute checkpoints — `LONGRUN_REPORT.md` |
+| long playback | 65-minute continuous run with 30/60-minute checkpoints + a final-build 30-minute run — `LONGRUN_REPORT.md` |
 | large library | 300-file folder scan/load/scroll/queue — `research/4.2-evidence/p6/library-stress.tsv` |
 | lifecycle stress | 10 cycles of launch/home/return/rotation/dialog/lock + background on/off — `lifecycle-stress.tsv` |
-| crash scan | 0 `FATAL EXCEPTION`, 0 ANR in the preview package over the suites (`crash-scan.txt`) |
+| crash scan | 0 new `FATAL EXCEPTION` / ANR after the dialog-scroll fix: dropbox `data_app_crash` count unchanged (3 old entries from the pre-fix capture, 0 new) across the final suites; `crash-scan.txt` is empty |
 | evidence | 34 fresh screenshots (`research/4.2-evidence/p6/screens/`), two recordings (`sk-4.2-rc1-walkthrough.mp4`, `sk-4.2-rc1-picker-demo.mp4`), comparison PDF, all audit reports |
 
 The test matrix is in `docs/4.2/FEATURE_MATRIX_RC1.md`; the complete feature list in

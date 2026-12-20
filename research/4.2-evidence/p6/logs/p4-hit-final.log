@@ -1,0 +1,22 @@
+== portrait: transport and toolbar ==
+  PASS play-starts
+  geometry: h=1920 bandTop=1542 play_y=1732
+  PASS tap-play-pauses
+  PASS tap-play-resumes
+  PASS toolbar-rightmost-action-is-decoder
+  PASS toolbar-second-action-is-playlist
+  PASS tap-next-advances
+  PASS tap-prev-returns
+== resume ==
+  PASS resume-after-reopen
+== landscape ==
+  PASS landscape-plays
+  PASS land-More options
+  PASS land-Audio track
+  PASS land-Subtitle
+== PiP through the user path ==
+  PASS home-enters-pip
+== sound boost applied value ==
+  PASS boost-applied
+
+PASS 14 / 14

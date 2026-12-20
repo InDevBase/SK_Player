@@ -1,0 +1,13 @@
+  state: chrome=true drawer=false 
+  (retry More options after a dropped touch, attempt 1)
+  PASS land-More options
+  PASS land-Audio track
+  PASS land-Subtitle
+  PASS land-Decoder
+  PASS land-Playlist
+== transport ==
+  PASS land-play-pause
+  PASS land-next-advances
+== gestures on the surface ==
+  FAIL land-double-tap-forward (pos=3000)
+PASS 7 / 8

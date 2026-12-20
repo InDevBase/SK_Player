@@ -138,11 +138,11 @@ Every PASS below is backed by a device check in `harness/` and a row in
 |---|---|
 | JVM unit tests (`:app:testDebugUnitTest`) | **366 tests, 0 failures** (354 preserved + 12 new) |
 | `harness/p4_hit_test.sh` | **14 / 14** |
-| `harness/p4_land_toolbar.sh` | **7 / 8** (only real double-tap injection, not possible via adb) |
-| `harness/p5_media_suite.sh` | **15 / 15** |
-| `harness/p6_suite.sh` | **11 / 11** |
-| 70-minute continuous playback + 30/60-min checkpoints | see `research/4.2-evidence/p6/longrun-70min.tsv` and `LONGRUN_REPORT.md` |
-| 300-file library stress | see `research/4.2-evidence/p6/library-stress.tsv` |
+| `harness/p4_land_toolbar.sh` | **7 / 8** on the final RC build (only real double-tap injection, not possible via adb) |
+| `harness/p5_media_suite.sh` | **16 / 16** |
+| `harness/p6_suite.sh` | **16 / 16** on the final RC build (including a sweep opening all 19 dialogs without a crash) |
+| 65-minute continuous playback with 30/60-min checkpoints + final-build 30-minute run | see `research/4.2-evidence/p6/longrun-65min.tsv`, `longrun-30min.tsv` and `LONGRUN_REPORT.md` |
+| 300-file library stress | see `research/4.2-evidence/p6/library-stress.tsv` (61.36 % scroll jank on the container — recorded as follow-up) |
 | repeated lifecycle stress | see `research/4.2-evidence/p6/lifecycle-stress.tsv` |
 | crash scan | `research/4.2-evidence/p6/crash-scan.txt` |
 | GLM audit rounds | 19/20 findings fixed; round 21 attempt failed on free capacity (no report invented); final audit status in `GLM_AUDIT_FINDINGS.md` |
@@ -150,7 +150,7 @@ Every PASS below is backed by a device check in `harness/` and a row in
 ## Known gaps (stated, not hidden)
 
 1. **No physical phone**: sensor rotation, thermal behaviour, Doze, HDR, Bluetooth/headphone
-   routing, TalkBack speech speech and true 60/90/120 Hz touch latency are NOT VERIFIED HERE.
+   routing, TalkBack speech and true 60/90/120 Hz touch latency are NOT VERIFIED HERE.
 2. **No Android 12+ device**: PiP auto-enter and the Android 13+ notification permission flow are
    implemented and unit/code-checked only. Android 11 paths were verified.
 3. **Multi-finger pinch and real double-tap** cannot be injected by adb on this container; they are
@@ -159,3 +159,4 @@ Every PASS below is backed by a device check in `harness/` and a row in
    decoder (`OMX.google.h264.decoder`); paired before/after runs show fewer janky frames after the
    preview.6 work, but a hardware-device measurement is still required (see `PERFORMANCE_REPORT.md`).
 5. **Remote TV/Chromecast casting** is not implemented in 4.2 (not in the approved scope).
+6. **Large-library scroll** (300 items, 8 fast flings) measured 61.36 % janky frames on the software container; the shared 4.1 library UI was left unchanged this round, so this is a recorded follow-up rather than a fix.
