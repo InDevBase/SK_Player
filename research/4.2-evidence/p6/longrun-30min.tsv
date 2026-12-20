@@ -1,2 +1,9 @@
 launch	playing=true dur=4200000 clip=content://media/external/video/media/101	geometry 1920x1080 foreground
 started at 04:35:10Z, media id 101
+checkpoint-5m	playing=true livePos=303366 dur=4200000 pss=204412kB cpu_ticks_5m=1192 crashes=0	err=-
+checkpoint-10m	playing=true livePos=604664 dur=4200000 pss=204534kB cpu_ticks_5m=1094 crashes=0	err=-
+checkpoint-15m	playing=true livePos=905937 dur=4200000 pss=204819kB cpu_ticks_5m=1076 crashes=0	err=-
+checkpoint-20m	playing=true livePos=1207134 dur=4200000 pss=204900kB cpu_ticks_5m=1077 crashes=0	err=-
+checkpoint-25m	playing=true livePos=1508409 dur=4200000 pss=205089kB cpu_ticks_5m=1082 crashes=0	err=-
+checkpoint-30m	playing=true livePos=1809681 dur=4200000 pss=205219kB cpu_ticks_5m=1073 crashes=0	err=-
+final	playing=true livePos=1810674 dur=4200000 pss=197361kB	elapsed=30m

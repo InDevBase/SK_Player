@@ -50,7 +50,11 @@ one player listener (removed in `detach`), no `snapshotFlow`. The gesture layer 
 Method: the same APK workload (`harness/p6_perf.sh`) on the same emulator, back to back on the
 preview.5 APK (`02df8b5`) and the preview.6 build (the only difference is this round's code).
 Each workload is driven by real `adb` touch events on the real 1920 × 1080 player; `dumpsys
-gfxinfo` is reset immediately before each measurement. Two independent pairs were captured:
+gfxinfo` is reset immediately before each measurement. The "after" APK was built from preview.6
+before the final two commits (the dialog-scroll fix E6-06 and the CLEAR_TOP task fix E6-07);
+neither touches the burst workload (direct player launch, no dialogs, no MainActivity), and the
+final RC build was re-verified by the 16-check suite and unit tests. Two independent pairs were
+captured:
 
 | workload | before run A | after run A | before run B | after run B | median before → after |
 |---|---|---|---|---|---|

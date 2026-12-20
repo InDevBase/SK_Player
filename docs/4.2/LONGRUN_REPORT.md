@@ -43,6 +43,28 @@ Reading:
   differ by exactly 10 minutes (602 461 ms), so the miss is a harness race, not a playback gap.
   Stated rather than smoothed over.
 
+## 1b. Final-build 30-minute playback run
+
+To remove the build-composition caveat, the 30-minute run was repeated on the **final RC APK**
+(commit `6318248`, including the dialog-scroll and CLEAR_TOP fixes).
+Raw: `research/4.2-evidence/p6/longrun-30min.tsv`. Same 70-minute file, foreground landscape,
+chrome hidden.
+
+| checkpoint | playing | livePos (ms) | PSS (kB) | CPU ticks / 5 min | crashes |
+|---|---|---|---|---|---|
+| launch | true | — | — | — | 0 |
+| 5 min | true | 303 366 | 204 412 | 1 192 | 0 |
+| 10 min | true | 604 664 | 204 534 | 1 094 | 0 |
+| 15 min | true | 905 937 | 204 819 | 1 076 | 0 |
+| 20 min | true | 1 207 134 | 204 900 | 1 077 | 0 |
+| 25 min | true | 1 508 409 | 205 089 | 1 082 | 0 |
+| **30 min** | **true** | **1 809 681** | **205 219** | **1 073** | **0** |
+| final | true | 1 810 674 | 197 361 | — | 0 |
+
+Result: continuous playback at the 30-minute mark with position advancing exactly 300 s per
+5-minute sample, PSS flat at ~205 MB, ~3.6 % of one core, 0 crashes/ANRs; the Android dropbox
+crash count for the package stayed unchanged (3 old pre-fix entries, none new).
+
 ## 2. Large-library stress (300 extra real videos)
 
 Raw: `research/4.2-evidence/p6/library-stress.tsv`.
