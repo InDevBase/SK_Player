@@ -1,0 +1,17 @@
+== Phase2 emulator connectivity verification 2026-12-20T12:19:06Z ==
+List of devices attached
+emulator-5554          device product:redroid_arm64 model:redroid11_arm64 device:redroid_arm64 transport_id:178
+localhost:5555         device product:redroid_arm64 model:redroid11_arm64 device:redroid_arm64 transport_id:2
+
+--- device ---
+redroid11_arm64
+11
+30
+Physical size: 1080x1920
+Physical density: 420
+--- RC1 install ---
+Performing Streamed Install
+Success
+    versionCode=28 minSdk=26 targetSdk=36
+    versionName=4.1.0-preview
+    lastUpdateTime=2026-12-20 12:19:07
