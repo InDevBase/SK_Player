@@ -227,3 +227,44 @@ Tag `v4.2.0-preview.5` → commit `7bcb9ea` on `develop/4.2`.
 **0 critical, 0 high**, 6 medium, 2 low. The loop's stop rule (a round with no critical and no
 high) is therefore met for preview.5. Rounds 11–18 produced 2 critical and 9 high findings; all of
 them were fixed and re-checked, with the fixes listed in `AUDIT_FIX_HISTORY.md`.
+
+---
+
+# RC1 — release assets (preview.6 / release candidate 1)
+
+Release: https://github.com/InDevBase/SK_Player/releases/tag/v4.2.0-rc1
+Tag `v4.2.0-rc1` → commit `00735de` on `develop/4.2` (code commit `6318248` + verification docs).
+Generated from the preview variant; package `com.skplayer.app.preview`, versionName
+`4.1.0-preview`, versionCode 28. **Pre-release / GitHub only — not on Google Play.**
+
+| asset | bytes | sha256 |
+|---|---|---|
+| `sk-player-4.2-rc.1.apk` | 25,837,396 | `00b9bcbf14425829ca95ed0cbdcff341b8ac8c65cc6abbecf867650abc1e3103` |
+| `sk-4.2-rc1-walkthrough.mp4` (75.1 s) | 6,093,310 | `fb3e58cb57903c0fa11c2acca32e2822a50b4ac67fb1dfab80d69b77751db90a` |
+| `sk-4.2-rc1-picker-demo.mp4` (34.9 s) | 2,818,302 | `64df0cd3c0d70b8dc39e552d7ff7e9022130aadd916d29e26137f617c9e597de` |
+| `sk-4.2-rc1-screenshots.zip` (67 PNG: 39 preview.6 + 17 recaptured preview.4 + 11 real-media) | 13,781,877 | `35fa0172769bf85ac8683c9ea15dd2aa76edf444cd940d937ec3e2bf65bb1547` |
+| `mx-vs-sk-integrated-4.2.pdf` (14 states, MX vs prototype vs integrated) | 14,433,041 | `856ce899f20cdd03c34ecdc0900bda53fd2625f873d04ebc6e0a7b564f16cc49` |
+| `sk-4.2-rc1-audit-reports.zip` (docs + audit reports/logs) | 248,427 | `ddf48f0e00079de70cef580917a3e6986d2e327bac5bac00e3a714e06b67ab33` |
+| `sk-4.2-rc1-test-evidence.zip` (TSVs, logs, crash scan, unit-test XML) | 41,733 | `55906694ccd1131bdd577e296a20d535c6f50b77d46c0796982573df3a86b1df` |
+| `SHA256SUMS.txt` | 771 | (lists the hashes above) |
+
+## Post-upload verification (re-downloaded from the public URL)
+
+| asset | HTTP | size matches | sha256 matches | extra |
+|---|---|---|---|---|
+| APK | 200 | yes (25,837,396) | yes | `adb install -r` of the downloaded file: **Success**; versionName `4.1.0-preview`, versionCode 28 |
+| walkthrough | 200 | yes (6,093,310) | yes | 75.1 s, 1280×720 H.264, re-recorded on the final build |
+| picker demo | 200 | yes (2,818,302) | yes | 34.9 s, real DocumentsUI selection → 4.2 player |
+| screenshots | 200 | yes (13,781,877) | yes | 67 PNGs, no duplicate hashes |
+| comparison PDF | 200 | yes (14,433,041) | yes | 14 states |
+| audit reports | 200 | yes (248,427) | yes | all round reports + 19/20 fixes + E6 findings + round 22 capacity note |
+| test evidence | 200 | yes (41,733) | yes | TSVs/logs including 65-min and final 30-min runs, 300-file stress, lifecycle stress, unit-test XML |
+| SHA256SUMS.txt | 200 | yes (771) | n/a | `sha256sum -c` of the downloaded hashes: all OK |
+
+## Known limitations recorded at RC1
+
+* GLM audit round 22 on the final code could not run (model capacity unavailable; two attempts
+  recorded in `audit/round-22-pty.log` and `state.json`); rounds 19/20 findings were fixed and an
+  independent emulator pass found/fixed E6-01..E6-07 (including the critical dialog crash).
+* No physical device / no Android 12+ device — see `FEATURE_MATRIX_RC1.md` for NOT VERIFIED items.
+* Large-library scroll jank (61.36 % on the software container) is a recorded follow-up.
