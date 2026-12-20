@@ -1,0 +1,12 @@
+== Emuly connectivity verification 2026-12-20T12:45:16Z ==
+-- phone --
+{'id': 'phone-vivid-whale', 'state': 'running', 'android_state': 'ready', 'device_preset': 'generic', 'browser_url': 'https://emuly.xyz/app/phones/phone-vivid-whale'}
+-- adb getprop --
+{"exit_code":0,"stdout":"16\n","stderr":""}
+{"exit_code":0,"stdout":"36\n","stderr":""}
+{"exit_code":0,"stdout":"sdk_gphone64_x86_64\n","stderr":""}
+-- wm --
+{"exit_code":0,"stdout":"Physical size: 720x1440\n","stderr":""}
+{"exit_code":0,"stdout":"Physical density: 320\n","stderr":""}
+-- devices via adb --
+{"error":"invalid_input","message":"The devices command is not allowed. Use one of: shell, exec-out, logcat, get-state, get-serialno, get-devpath, uninstall, install, install-multiple, push, pull, bugreport, emu, wait-for-device, text.","field":"args","ran":false,"docs":"https://emuly.xyz/.well-known/skills/emuly-playbook/references/tasks/errors.md#invalid_input","index":"/v1","use_cli":{"why":"The Emuly CLI signs in, retries and picks the upload route for you, so most of these errors do not happen.","install":"curl -fsSL https://emuly.xyz/v1/cli --create-dirs -o ~/.config/emuly/emuly.mjs","check_sha256":"Compare the file's SHA-256 with the X-Emuly-Cli-Sha256 response header.","then":"node ~/.config/emuly/emuly.mjs install phone-vivid-whale app.apk","needs":"Node 22 or newer. Without Node, ignore this and keep calling the API."}}

@@ -1,0 +1,8 @@
+emuly install: sent 4194304 of 25837396 bytes (direct)
+emuly install: sent 8388608 of 25837396 bytes (direct)
+emuly install: sent 12582912 of 25837396 bytes (direct)
+emuly install: sent 16777216 of 25837396 bytes (direct)
+emuly install: sent 20971520 of 25837396 bytes (direct)
+emuly install: sent 25165824 of 25837396 bytes (direct)
+emuly install: sent 25837396 of 25837396 bytes (direct)
+{"route":"app-installs","id":"6887ece7-7f62-47d0-9abe-d8d7f4980015","source":"upload","filename":"sk-player-4.2-rc.1.apk","stage":"succeeded","bytesReceived":25837396,"allowDowngrade":false,"totalBytes":25837396,"createdAt":"2026-12-20T12:46:36.671Z","seq":12,"updatedAt":"2026-12-20T12:47:15.469Z","sha256":"00b9bcbf14425829ca95ed0cbdcff341b8ac8c65cc6abbecf867650abc1e3103","testOnly":false,"packageId":"com.skplayer.app.preview","versionCode":"28","priorVersionCode":null,"serverUrls":[],"canCancel":false,"ok":true}

@@ -5,15 +5,21 @@ Protected refs unchanged: `main` `2d60862`, `develop/4.1` `6b441ac`, `release/3.
 `b9f21a2`, `feat/4.1-monetization` `65ad6aa`. No purchase of credits; no credentials read or
 exposed; no redesign implemented.
 
-## 1. Emuly — NOT CONNECTED (owner approval required)
+## 1. Emuly — CONNECTED (approved 2026-12-20)
 
 | item | status |
 |---|---|
-| key file `~/.config/emuly/key` | absent |
-| `EMULY_KEY` environment | absent |
-| device sign-in attempted | yes, `POST https://emuly.xyz/v1/agent/device` (official RFC 8628 flow) |
-| last approval link | expired `2026-12-20T12:24:57Z`; polling stopped (`/tmp/emuly/status`: `expired_token`) |
-| phones / ADB over Emuly | none created; cannot start a phone without the key |
+| key file `~/.config/emuly/key` | present, mode 600 (key never shown) |
+| device sign-in | approved; fresh code `DGDE-6442`; key stored after approval |
+| account (`GET /v1/me`) | GitHub login `InDevBase` |
+| free allowance (`GET /v1/usage`) | **120 core-hours/month** allowance; **20.90 used before phone start**, **21.03 used after start**; ~**24.74 wall-hours left at 4 cores** (`hours_left_at_current_rate`); estimate, no purchase |
+| phone | existing `phone-vivid-whale` started (stopped → running), `device_preset=generic`, **Android 16 / API 36**, 720×1440 @ 320 dpi |
+| state | `running`, `android_state=ready`, idle stop at `2026-12-20T13:23:15Z` (40 min idle timeout) |
+| browser link | https://emuly.xyz/app/phones/phone-vivid-whale |
+| ADB over Emuly | verified: `/adb` shell, getprop, wm, dumpsys; `emuly.mjs` downloaded and used |
+| RC1 APK | installed from `artifacts/4.2/release-rc1/sk-player-4.2-rc.1.apk` via `emuly.mjs install -r` → `stage=succeeded`, `packageId=com.skplayer.app.preview`, versionCode 28, sha256 matches `00b9bcbf…3103` |
+| app launch / screenshot / UI tree | verified: opened MainActivity; fresh install shows the Storage access permission screen; screenshot and `/ui` tree saved in `research/4.2-evidence/phase2/emuly/` (Android 16) |
+| evidence | `research/4.2-evidence/phase2/emuly/connectivity.txt`, `install-rc1.txt`, `open-app.json`, `01-player-or-library.png`, `01-ui.json` |
 
 **Exact blocker:** Emuly requires the owner to open the device-approval link on their own
 computer and approve it with their GitHub account. The VPS has no interactive browser and no
@@ -43,9 +49,9 @@ mkdir -p ~/.config/emuly && chmod 700 ~/.config/emuly
 # 5. after a key exists: create/ready a phone via the documented /v1/phones API
 ```
 
-Existing local emulator remains fully usable meanwhile: see §3.
+Both the local redroid emulator (Android 11) and the Emuly cloud phone (Android 16) are now available; see §3.
 
-## 2. Figma — NOT CONNECTED for FreePi (official-client / billing blocker)
+## 2. Figma — NOT CONNECTED for FreePi (official-client / billing blocker — awaiting owner choice)
 
 | item | status |
 |---|---|
