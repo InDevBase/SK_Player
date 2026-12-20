@@ -5,7 +5,7 @@ Protected refs unchanged: `main` `2d60862`, `develop/4.1` `6b441ac`, `release/3.
 `b9f21a2`, `feat/4.1-monetization` `65ad6aa`. No purchase of credits; no credentials read or
 exposed; no redesign implemented.
 
-## 1. Emuly — CONNECTED (approved 2026-12-20)
+## 1. Emuly — COMPLETED (integration verified; phone stopped after Android 16 testing)
 
 | item | status |
 |---|---|
@@ -20,6 +20,8 @@ exposed; no redesign implemented.
 | RC1 APK | installed from `artifacts/4.2/release-rc1/sk-player-4.2-rc.1.apk` via `emuly.mjs install -r` → `stage=succeeded`, `packageId=com.skplayer.app.preview`, versionCode 28, sha256 matches `00b9bcbf…3103` |
 | app launch / screenshot / UI tree | verified: opened MainActivity; fresh install shows the Storage access permission screen; screenshot and `/ui` tree saved in `research/4.2-evidence/phase2/emuly/` (Android 16) |
 | evidence | `research/4.2-evidence/phase2/emuly/connectivity.txt`, `install-rc1.txt`, `open-app.json`, `01-player-or-library.png`, `01-ui.json` |
+| Android 16 regression | **completed** on phone `phone-vivid-whale` (API 36, 720×1440): permissions, library, playback, gestures, all 19 dialogs, PiP auto-enter, background playback + notification actions, share/rename/delete. Full table: `ANDROID16_REGRESSION.md`; evidence in `research/4.2-evidence/phase2/emuly/android16/` |
+| phone state after tests | **stopped** (`state=stopped`, `android_state=idle`, `wait.done=true`); final usage **25.80 / 120 core-hours** (~94.2 remaining; no purchase) |
 
 **Exact blocker:** Emuly requires the owner to open the device-approval link on their own
 computer and approve it with their GitHub account. The VPS has no interactive browser and no
@@ -51,7 +53,11 @@ mkdir -p ~/.config/emuly && chmod 700 ~/.config/emuly
 
 Both the local redroid emulator (Android 11) and the Emuly cloud phone (Android 16) are now available; see §3.
 
-## 2. Figma — NOT CONNECTED for FreePi (official-client / billing blocker — awaiting owner choice)
+## 2. Figma — PENDING owner choice (no authentication retries performed)
+
+Figma integration remains **not connected for FreePi**. As instructed, no further login attempts
+were made in this turn; the blocker, owner options and official setup commands are recorded below
+unchanged.
 
 | item | status |
 |---|---|
@@ -117,7 +123,16 @@ Existing redroid emulator (not Emuly) remains connected and is used for RC1 audi
 | screenshots | `adb exec-out screencap -p` works; Phase 2 captures in `research/4.2-evidence/phase2/library/screens/` |
 | UI testing | real taps/typing/uiautomator trees work; `harness/phase2_ux_audit.sh` drives real UI |
 
-## 4. RC1 Home & Library UI/UX audit — IN PROGRESS (only verified findings listed)
+## 4. RC1 Home & Library UI/UX audit — COMPLETED (findings awaiting owner approval)
+
+Full report: `docs/4.2/PHASE2_UX_AUDIT.md` (verified findings F1–F12, evidence references).
+Investigation of the resume-store mismatch and 61.36 % scrolling jank:
+`docs/4.2/PHASE2_JANK_RESUME_INVESTIGATION.md` (reproducible probes, measurements, proposed
+fixes; no app code changes applied). Expanded evidence: 18 local screenshots + 17 local UI trees
+(`research/4.2-evidence/phase2/library/`), 34 Android 16 screenshots/UI JSON (`.../emuly/android16/`),
+jank probe TSVs (`research/4.2-evidence/phase2/jank/`), resume mismatch evidence
+(`research/4.2-evidence/phase2/resume-mismatch/`). No redesign implemented; waiting for owner
+approval.
 
 Evidence: `research/4.2-evidence/phase2/library/screens/` (18 PNG) and `.../trees/` (UI trees),
 `harness/phase2_ux_audit.sh`.

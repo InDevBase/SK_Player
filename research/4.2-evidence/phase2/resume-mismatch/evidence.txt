@@ -1,0 +1,24 @@
+--- shared prefs files ---
+sk_player_p4.xml
+sk_player_queue.xml
+sk_player_sync.xml
+sk_session.xml
+skplayer_library.xml
+--- sk_positions present? ---
+cat: shared_prefs/sk_positions.xml: No such file or directory
+--- sk_player_p4 positions ---
+    <long name="pos:content://media/external/video/media/54" value="5157" />
+    <long name="pos:content://com.android.providers.media.documents/document/video%3A53" value="5064" />
+    <long name="pos:file:///sdcard/Movies/long_60s.mp4" value="3531" />
+    <long name="pos:content://media/external/video/media/52" value="4341" />
+    <long name="pos:content://media/external/video/media/53" value="16552" />
+    <long name="pos:content://media/external/video/media/51" value="4126" />
+    <long name="pos:content://media/external/video/media/23" value="580" />
+    <long name="pos:content://media/external/video/media/22" value="3486" />
+    <long name="pos:content://media/external/video/media/49" value="4053" />
+    <long name="pos:content://media/external/video/media/27" value="12113" />
+    <long name="pos:content://media/external/video/media/103" value="3348" />
+    <long name="pos:content://media/external/video/media/101" value="1810614" />
+    <long name="pos:content://media/external/video/media/48" value="5034" />
+    <long name="pos:asset:///demo42/demo_multitrack.mkv" value="2106" />
+    <long name="pos:asset:///demo42/demo_16x9.mp4" value="7246" />

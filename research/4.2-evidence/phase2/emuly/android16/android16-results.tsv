@@ -1,0 +1,15 @@
+group	status	detail	evidence
+permissions	PASS	fresh install permission screen -> Android16 photo/video dialog (Allow limited access / Allow all / Don't allow); deny shows guidance; allow all grants READ_MEDIA_VIDEO	01/02/03/04 png+ui.json
+media-library	PASS	Movies folder lists 4-5 real media files with metadata	06-folder-4-videos.png, UI trees
+playback	PASS	real H.264 opens in 4.2 player, playing=true dur=40000, decoder=c2.goldfish.h264.decoder kind=hardware; queue auto-advanced through MP4/WebM/MKV/MP4	07-player-portrait-long.png, SKSTATE samples
+gestures	tap-next/prev/play-pause/chrome-toggle/seekbar-tap/seekbar-drag/surface-drag/volume/lock-unlock/long-press	PASS	next q=0->1/4, prev 1->0/4, pause→play, chrome true->false, seek pos=21101, drag pos=38766, surface pos=33022, streamVolume 5->9, locked true->false, long-press no crash	gesture-results observations
+gestures	double-tap	NOT VERIFIED (injection timing)	two sequential Emuly input commands missed the double-tap window; same adb limitation as local emulator; rule unit-tested	pos=8088
+dialogs	PASS 19/19	all 19 dialogs opened with expected state, PID 4097 unchanged, no crash	dialog-results.tsv, 10-17 png
+pip	PASS	auto-enter mode=pinned, mLastReportedPictureInPictureMode=true, bounds Rect(294,836-688,1058), playback continued	22-pip-android16.png, ui.json, dumpsys
+pip-action	PARTIAL	PiP auto-enter/continuity verified; PiP action overlay not exposed in Emuly /ui tree (launcher only); Android11 PiP action covered by p4 test	22b-pip-controls.png
+background	PASS	POST_NOTIFICATIONS dialog shown; Allow grants; owner=process playing=true; notification id=4201 title p2_long.mp4, text Playing in the background; position advances on launcher	24-notification-permission.png, SKSTATE samples
+notification-actions	PASS	compact Previous/Pause/Next + Expand; expanded shows Previous/Pause/Next/Stop; real taps Pause→Paused+Play, Play resumes, Next q 0→1, Previous 1→0, Stop→playing=false notif=0 service=0	25*.png, ui.json, SKSTATE
+file-share	PASS	Android16 share resolver chooser opens (Sharing 1 file)	26-share-chooser.png
+file-rename	PASS	MediaProvider consent Allow -> p2_ops.mp4 renamed to p2_ops_renamed.mp4 on disk and MediaStore	27-rename-consent.png, 28-after-rename.png
+file-delete	PASS	file removed from disk and MediaStore; queue 5->4 and advanced to media/21 (write grant from rename consent applied; no second dialog)	29/30 png
+stability	PASS	0 crashes/ANRs: crash buffer 0 bytes, app errors log none	crash-logcat.txt, errors-logcat.txt

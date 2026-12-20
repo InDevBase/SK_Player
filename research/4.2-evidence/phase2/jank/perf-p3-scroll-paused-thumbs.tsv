@@ -1,0 +1,3 @@
+rep-1	frames=55 janky=27 pct=49.09% p50=50 p90=90 p95=95 p99=99 dur=9894ms cpu_ticks=463	pss 207221->242934kB 
+rep-2	frames=55 janky=6 pct=10.91% p50=50 p90=90 p95=95 p99=99 dur=9654ms cpu_ticks=452	pss 206994->245240kB 
+rep-3	frames=55 janky=7 pct=12.73% p50=50 p90=90 p95=95 p99=99 dur=9574ms cpu_ticks=451	pss 207176->242858kB 

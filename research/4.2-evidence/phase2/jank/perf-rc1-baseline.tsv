@@ -1,0 +1,4 @@
+bulk-setup	indexed=300 scan_s=8	source=real_vp9.webm
+rep-1	frames=86 janky=9 pct=10.47% p50=50 p90=90 p95=95 p99=99 dur=9999ms cpu_ticks=564	pss 204618->239169kB 
+rep-2	frames=50 janky=13 pct=26.00% p50=50 p90=90 p95=95 p99=99 dur=9782ms cpu_ticks=393	pss 202838->236678kB 
+rep-3	frames=53 janky=18 pct=33.96% p50=50 p90=90 p95=95 p99=99 dur=9943ms cpu_ticks=415	pss 203206->237924kB 
