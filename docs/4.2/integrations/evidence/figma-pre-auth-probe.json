@@ -1,0 +1,73 @@
+{
+  "ok": true,
+  "status": "completed",
+  "delegated_to": "opencode",
+  "role": "figma-specialist",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "opencode": {
+    "path": "/home/ubuntu/.opencode/bin/opencode"
+  },
+  "cwd": "/tmp/opencode/figma-delegate",
+  "session_id": "ses_d65f2d60fffeDDrzPUMNE6BRzZ",
+  "exit_code": 0,
+  "timed_out": false,
+  "duration_ms": 16983,
+  "figma_mcp_checked": true,
+  "figma_mcp_connected": false,
+  "figma_mcp_status": {
+    "checked": true,
+    "connected": false,
+    "status_lines": [],
+    "mcp_list_exit_code": 0,
+    "reason": "figma_mcp_not_configured_or_not_connected"
+  },
+  "used_allow_missing_figma": true,
+  "result_json_valid": true,
+  "parsed": {
+    "status": "blocked",
+    "summary": "No Figma MCP server is configured or connected to this OpenCode session, and no Figma-specific MCP tools are available. The capability probe could not proceed.",
+    "figma_file": null,
+    "capabilities_verified": [
+      "OpenCode MCP inventory reports only 'stitch' as connected; no Figma server is listed.",
+      "Tool-catalog searches for 'figma' and namespace 'figma' returned zero tools."
+    ],
+    "operations": [
+      "Searched the available tool catalog for Figma-specific tools (query: 'figma').",
+      "Searched for a 'figma' tool namespace.",
+      "Ran the read-only command 'opencode mcp list' to inspect configured MCP connections."
+    ],
+    "edits_made": false,
+    "evidence": [
+      "Tool-catalog search results: query 'figma' returned items=[]; namespace 'figma' returned items=[].",
+      "Command output from 'opencode mcp list': '✓ stitch  connected'."
+    ],
+    "limitations": [
+      "No Figma MCP server is configured or connected in this session.",
+      "No Figma-specific MCP tools are available, so Figma file access and capabilities could not be verified.",
+      "No SK Player files or Figma designs were read or modified."
+    ],
+    "requires_owner_approval": false
+  },
+  "text": "{\"status\":\"blocked\",\"summary\":\"No Figma MCP server is configured or connected to this OpenCode session, and no Figma-specific MCP tools are available. The capability probe could not proceed.\",\"figma_file\":null,\"capabilities_verified\":[\"OpenCode MCP inventory reports only 'stitch' as connected; no Figma server is listed.\",\"Tool-catalog searches for 'figma' and namespace 'figma' returned zero tools.\"],\"operations\":[\"Searched the available tool catalog for Figma-specific tools (query: 'figma').\",\"Searched for a 'figma' tool namespace.\",\"Ran the read-only command 'opencode mcp list' to inspect configured MCP connections.\"],\"edits_made\":false,\"evidence\":[\"Tool-catalog search results: query 'figma' returned items=[]; namespace 'figma' returned items=[].\",\"Command output from 'opencode mcp list': '✓ stitch  connected'.\"],\"limitations\":[\"No Figma MCP server is configured or connected in this session.\",\"No Figma-specific MCP tools are available, so Figma file access and capabilities could not be verified.\",\"No SK Player files or Figma designs were read or modified.\"],\"requires_owner_approval\":false}",
+  "text_truncated": false,
+  "cost": 0.0,
+  "tokens": {
+    "input": 9075,
+    "output": 435,
+    "reasoning": 524,
+    "cache.read": 9984,
+    "cache.write": 0
+  },
+  "events": {
+    "total": 7,
+    "types": {
+      "step_start": 2,
+      "tool_use": 2,
+      "step_finish": 2,
+      "text": 1
+    },
+    "json_parse_errors": 0
+  },
+  "raw_output_path": "/tmp/opencode/figma-delegate-probe.jsonl",
+  "stderr": ""
+}

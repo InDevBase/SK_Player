@@ -1,0 +1,161 @@
+{
+  "ok": true,
+  "status": "completed",
+  "delegated_to": "opencode",
+  "role": "figma-specialist",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "opencode": {
+    "path": "/home/ubuntu/.opencode/bin/opencode"
+  },
+  "cwd": "/tmp/opencode/figma-delegate",
+  "session_id": "ses_d65dd6a78ffeUb6msaGJ50uT72",
+  "exit_code": 0,
+  "timed_out": false,
+  "duration_ms": 100736,
+  "figma_mcp_checked": true,
+  "figma_mcp_connected": true,
+  "figma_mcp_status": {
+    "checked": true,
+    "connected": true,
+    "status_lines": [
+      "✓ figma   connected"
+    ],
+    "mcp_list_exit_code": 0
+  },
+  "used_allow_missing_figma": false,
+  "result_json_valid": true,
+  "parsed": {
+    "status": "completed",
+    "summary": "Read-only Stitch MCP capability probe completed. The Stitch server is connected at the OpenCode tool layer and exposes 18 tools. The sole backend call, tools.stitch.list_projects({}), returned HTTP 401 with the verbatim Stitch message \"API key not valid. Please pass a valid API key.\", so projects could not be enumerated. No create, generate, edit, update, delete, download, or upload tool was called, and no local files were modified.",
+    "figma_file": null,
+    "capabilities_verified": [
+      "Stitch MCP server connected at the tool layer: 18 Stitch tools exposed in this session.",
+      "Exact exposed tool names: apply_design_system, create_design_system, create_design_system_from_design_md, create_project, delete_project, download_file, edit_screens, generate_screen_from_text, generate_variants, get_project, get_screen, list_design_systems, list_projects, list_screens, update_design_system, update_project, update_screen, upload_design_md.",
+      "Tool catalog search returned count=18 and remaining=0.",
+      "Read-only list_projects call failed at Stitch authentication with HTTP 401; project count, names, and IDs were not retrievable.",
+      "Tool catalog metadata did not expose readOnly or destructive annotations.",
+      "No write, delete, generate, edit, upload, or download tool was invoked.",
+      "edits_made=false."
+    ],
+    "operations": [
+      {
+        "operation": "discover_tools",
+        "via": "search({namespace:\"stitch\", limit:100})",
+        "result": {
+          "tool_count": 18,
+          "remaining": 0,
+          "exposed_tool_names": [
+            "apply_design_system",
+            "create_design_system",
+            "create_design_system_from_design_md",
+            "create_project",
+            "delete_project",
+            "download_file",
+            "edit_screens",
+            "generate_screen_from_text",
+            "generate_variants",
+            "get_project",
+            "get_screen",
+            "list_design_systems",
+            "list_projects",
+            "list_screens",
+            "update_design_system",
+            "update_project",
+            "update_screen",
+            "upload_design_md"
+          ]
+        }
+      },
+      {
+        "operation": "read_only_listing_attempt",
+        "tool": "list_projects",
+        "arguments": {},
+        "result": {
+          "http_status": 401,
+          "is_error": true,
+          "item_count": null,
+          "items": [],
+          "message": "MCP tool \"list_projects\" on server \"stitch\" failed: Error POSTing to endpoint: {\"id\":2,\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"text\":\"API key not valid. Please pass a valid API key.\",\"type\":\"text\"}],\"isError\":true}} (HTTP 401)",
+          "verbatim_backend_message": "API key not valid. Please pass a valid API key."
+        }
+      },
+      {
+        "operation": "classify_tools",
+        "annotation_source": "tool catalog metadata",
+        "read_only_annotations_available": false,
+        "destructive_annotations_available": false,
+        "classification_basis": "Tool names and descriptions only; no readOnly or destructive protocol annotations were exposed.",
+        "groups": {
+          "read_only": [
+            "get_project",
+            "get_screen",
+            "list_design_systems",
+            "list_projects",
+            "list_screens"
+          ],
+          "create_or_generate": [
+            "create_project",
+            "generate_screen_from_text",
+            "generate_variants",
+            "create_design_system",
+            "create_design_system_from_design_md"
+          ],
+          "edit_or_update": [
+            "edit_screens",
+            "apply_design_system",
+            "update_screen",
+            "update_project",
+            "update_design_system"
+          ],
+          "upload": [
+            "upload_design_md"
+          ],
+          "export_or_download": [
+            "download_file"
+          ],
+          "destructive": [
+            "delete_project"
+          ]
+        }
+      }
+    ],
+    "edits_made": false,
+    "evidence": [
+      "Stitch tool discovery returned count=18, remaining=0.",
+      "Each Stitch catalog item exposed only path, description, and signature; no readOnlyHint or destructiveHint fields were present.",
+      "tools.stitch.list_projects({}) returned verbatim: MCP tool \"list_projects\" on server \"stitch\" failed: Error POSTing to endpoint: {\"id\":2,\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"text\":\"API key not valid. Please pass a valid API key.\",\"type\":\"text\"}],\"isError\":true}} (HTTP 401)",
+      "Verbatim Stitch backend message: API key not valid. Please pass a valid API key.",
+      "No Stitch tool other than list_projects was invoked, and no local repository or workspace files were created, modified, or deleted."
+    ],
+    "limitations": [
+      "Project enumeration could not be completed: item count is unknown (null), not zero; no project names or IDs were returned.",
+      "list_design_systems was not called because list_projects was exposed and invoked; this preserved the single read-only listing tool constraint.",
+      "ReadOnly and destructive annotations were not exposed through the available tool catalog metadata; classifications are inferred from tool names and descriptions.",
+      "No quota, plan, or free-tier message was returned; only the HTTP 401 authentication message was observed.",
+      "Enabling Stitch data access requires the owner or administrator to correct the existing Stitch MCP API-key configuration outside this read-only task; no credentials were requested, printed, or inspected."
+    ],
+    "requires_owner_approval": false
+  },
+  "text": "{\n  \"status\": \"completed\",\n  \"summary\": \"Read-only Stitch MCP capability probe completed. The Stitch server is connected at the OpenCode tool layer and exposes 18 tools. The sole backend call, tools.stitch.list_projects({}), returned HTTP 401 with the verbatim Stitch message \\\"API key not valid. Please pass a valid API key.\\\", so projects could not be enumerated. No create, generate, edit, update, delete, download, or upload tool was called, and no local files were modified.\",\n  \"figma_file\": null,\n  \"capabilities_verified\": [\n    \"Stitch MCP server connected at the tool layer: 18 Stitch tools exposed in this session.\",\n    \"Exact exposed tool names: apply_design_system, create_design_system, create_design_system_from_design_md, create_project, delete_project, download_file, edit_screens, generate_screen_from_text, generate_variants, get_project, get_screen, list_design_systems, list_projects, list_screens, update_design_system, update_project, update_screen, upload_design_md.\",\n    \"Tool catalog search returned count=18 and remaining=0.\",\n    \"Read-only list_projects call failed at Stitch authentication with HTTP 401; project count, names, and IDs were not retrievable.\",\n    \"Tool catalog metadata did not expose readOnly or destructive annotations.\",\n    \"No write, delete, generate, edit, upload, or download tool was invoked.\",\n    \"edits_made=false.\"\n  ],\n  \"operations\": [\n    {\n      \"operation\": \"discover_tools\",\n      \"via\": \"search({namespace:\\\"stitch\\\", limit:100})\",\n      \"result\": {\n        \"tool_count\": 18,\n        \"remaining\": 0,\n        \"exposed_tool_names\": [\n          \"apply_design_system\",\n          \"create_design_system\",\n          \"create_design_system_from_design_md\",\n          \"create_project\",\n          \"delete_project\",\n          \"download_file\",\n          \"edit_screens\",\n          \"generate_screen_from_text\",\n          \"generate_variants\",\n          \"get_project\",\n          \"get_screen\",\n          \"list_design_systems\",\n          \"list_projects\",\n          \"list_screens\",\n          \"update_design_system\",\n          \"update_project\",\n          \"update_screen\",\n          \"upload_design_md\"\n        ]\n      }\n    },\n    {\n      \"operation\": \"read_only_listing_attempt\",\n      \"tool\": \"list_projects\",\n      \"arguments\": {},\n      \"result\": {\n        \"http_status\": 401,\n        \"is_error\": true,\n        \"item_count\": null,\n        \"items\": [],\n        \"message\": \"MCP tool \\\"list_projects\\\" on server \\\"stitch\\\" failed: Error POSTing to endpoint: {\\\"id\\\":2,\\\"jsonrpc\\\":\\\"2.0\\\",\\\"result\\\":{\\\"content\\\":[{\\\"text\\\":\\\"API key not valid. Please pass a valid API key.\\\",\\\"type\\\":\\\"text\\\"}],\\\"isError\\\":true}} (HTTP 401)\",\n        \"verbatim_backend_message\": \"API key not valid. Please pass a valid API key.\"\n      }\n    },\n    {\n      \"operation\": \"classify_tools\",\n      \"annotation_source\": \"tool catalog metadata\",\n      \"read_only_annotations_available\": false,\n      \"destructive_annotations_available\": false,\n      \"classification_basis\": \"Tool names and descriptions only; no readOnly or destructive protocol annotations were exposed.\",\n      \"groups\": {\n        \"read_only\": [\n          \"get_project\",\n          \"get_screen\",\n          \"list_design_systems\",\n          \"list_projects\",\n          \"list_screens\"\n        ],\n        \"create_or_generate\": [\n          \"create_project\",\n          \"generate_screen_from_text\",\n          \"generate_variants\",\n          \"create_design_system\",\n          \"create_design_system_from_design_md\"\n        ],\n        \"edit_or_update\": [\n          \"edit_screens\",\n          \"apply_design_system\",\n          \"update_screen\",\n          \"update_project\",\n          \"update_design_system\"\n        ],\n        \"upload\": [\n          \"upload_design_md\"\n        ],\n        \"export_or_download\": [\n          \"download_file\"\n        ],\n        \"destructive\": [\n          \"delete_project\"\n        ]\n      }\n    }\n  ],\n  \"edits_made\": false,\n  \"evidence\": [\n    \"Stitch tool discovery returned count=18, remaining=0.\",\n    \"Each Stitch catalog item exposed only path, description, and signature; no readOnlyHint or destructiveHint fields were present.\",\n    \"tools.stitch.list_projects({}) returned verbatim: MCP tool \\\"list_projects\\\" on server \\\"stitch\\\" failed: Error POSTing to endpoint: {\\\"id\\\":2,\\\"jsonrpc\\\":\\\"2.0\\\",\\\"result\\\":{\\\"content\\\":[{\\\"text\\\":\\\"API key not valid. Please pass a valid API key.\\\",\\\"type\\\":\\\"text\\\"}],\\\"isError\\\":true}} (HTTP 401)\",\n    \"Verbatim Stitch backend message: API key not valid. Please pass a valid API key.\",\n    \"No Stitch tool other than list_projects was invoked, and no local repository or workspace files were created, modified, or deleted.\"\n  ],\n  \"limitations\": [\n    \"Project enumeration could not be completed: item count is unknown (null), not zero; no project names or IDs were returned.\",\n    \"list_design_systems was not called because list_projects was exposed and invoked; this preserved the single read-only listing tool constraint.\",\n    \"ReadOnly and destructive annotations were not exposed through the available tool catalog metadata; classifications are inferred from tool names and descriptions.\",\n    \"No quota, plan, or free-tier message was returned; only the HTTP 401 authentication message was observed.\",\n    \"Enabling Stitch data access requires the owner or administrator to correct the existing Stitch MCP API-key configuration outside this read-only task; no credentials were requested, printed, or inspected.\"\n  ],\n  \"requires_owner_approval\": false\n}",
+  "text_truncated": false,
+  "cost": 0.0,
+  "tokens": {
+    "input": 27782,
+    "output": 1778,
+    "reasoning": 6413,
+    "cache.read": 118016,
+    "cache.write": 0
+  },
+  "events": {
+    "total": 18,
+    "types": {
+      "step_start": 6,
+      "tool_use": 5,
+      "step_finish": 6,
+      "text": 1
+    },
+    "json_parse_errors": 0
+  },
+  "raw_output_path": "/tmp/opencode/stitch-raw.jsonl",
+  "stderr": ""
+}

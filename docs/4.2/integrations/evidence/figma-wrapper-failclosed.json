@@ -1,0 +1,19 @@
+{
+  "ok": false,
+  "status": "blocked",
+  "error": "figma_mcp_not_configured_or_not_connected",
+  "message": "OpenCode has no connected Figma MCP server; no task was sent. Use official OpenCode Figma MCP OAuth and retry, or pass --allow-missing-figma only for transport diagnostics.",
+  "delegated_to": "opencode",
+  "role": "figma-specialist",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "opencode": {
+    "path": "/home/ubuntu/.opencode/bin/opencode"
+  },
+  "figma_mcp": {
+    "checked": true,
+    "connected": false,
+    "status_lines": [],
+    "mcp_list_exit_code": 0,
+    "reason": "figma_mcp_not_configured_or_not_connected"
+  }
+}

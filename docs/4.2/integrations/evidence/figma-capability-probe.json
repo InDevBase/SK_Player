@@ -1,0 +1,278 @@
+{
+  "ok": true,
+  "status": "completed",
+  "delegated_to": "opencode",
+  "role": "figma-specialist",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "opencode": {
+    "path": "/home/ubuntu/.opencode/bin/opencode"
+  },
+  "cwd": "/tmp/opencode/figma-delegate",
+  "session_id": "ses_d65dfb124ffeWS74lAEU5sdS0D",
+  "exit_code": 0,
+  "timed_out": false,
+  "duration_ms": 95651,
+  "figma_mcp_checked": true,
+  "figma_mcp_connected": true,
+  "figma_mcp_status": {
+    "checked": true,
+    "connected": true,
+    "status_lines": [
+      "✓ figma   connected"
+    ],
+    "mcp_list_exit_code": 0
+  },
+  "used_allow_missing_figma": false,
+  "result_json_valid": true,
+  "parsed": {
+    "status": "completed",
+    "summary": "Read-only capability probe completed. The Figma MCP server is connected through the existing session authentication. Tool discovery returned 60 Figma tools, including write/create tools, and whoami succeeded for Karishan (tbkarish@gmail.com). No write, edit, create, or delete tool was called. No exposed tool lists the authenticated user's accessible or recent Figma files, and no authorized file URL/key was supplied, so no Figma file was accessed or edited; an owner-supplied Figma Design file URL is required for file-specific work.",
+    "figma_file": null,
+    "capabilities_verified": [
+      {
+        "capability": "tool_inventory",
+        "namespace": "figma",
+        "call_path_prefix": "tools.figma.",
+        "count": 60,
+        "tool_names": [
+          "add_code_connect_map",
+          "create_branch",
+          "create_custom_skill",
+          "create_generative_plugin",
+          "create_new_file",
+          "create_session",
+          "create_shader",
+          "download_assets",
+          "edit_custom_skill",
+          "export_video",
+          "generate_diagram",
+          "generate_figma_design",
+          "generate_image",
+          "generate_vector_illustration",
+          "get_code_connect_map",
+          "get_code_connect_suggestions",
+          "get_comments",
+          "get_context_for_code_connect",
+          "get_design_context",
+          "get_figjam",
+          "get_generative_plugin",
+          "get_interaction_context",
+          "get_libraries",
+          "get_library_guidelines",
+          "get_metadata",
+          "get_motion_context",
+          "get_screenshot",
+          "get_shader",
+          "get_variable_defs",
+          "html_to_figma",
+          "list_file_shaders",
+          "list_generative_plugins",
+          "list_library_guidelines",
+          "list_shaders",
+          "save_file_version",
+          "search_design_system",
+          "send_code_connect_mappings",
+          "send_code_to_figma",
+          "send_feedback",
+          "set_comment_resolved_state",
+          "update_generative_plugin",
+          "update_library_guidelines",
+          "update_shader",
+          "upload_assets",
+          "use_figma",
+          "weave_build_workflow",
+          "weave_cancel_tool_run",
+          "weave_find_model",
+          "weave_get_model_run_output",
+          "weave_get_node_catalog",
+          "weave_get_tool_inputs",
+          "weave_get_tool_run_output",
+          "weave_get_workflow",
+          "weave_list_tools",
+          "weave_request_report",
+          "weave_run_model",
+          "weave_run_tool",
+          "weave_search_workspace",
+          "weave_upload_asset",
+          "whoami"
+        ]
+      },
+      {
+        "capability": "whoami",
+        "result": {
+          "whoami": {
+            "user_id": "1716917066561341623",
+            "handle": "Karishan",
+            "email": "tbkarish@gmail.com",
+            "code_layers_enabled": true,
+            "plans": [
+              {
+                "name": "YouTube Karish's team",
+                "seat": "View",
+                "tier": "starter",
+                "key": "team::1716917068337034834",
+                "role": "admin",
+                "specs_enabled": true,
+                "code_layers_enabled": true
+              }
+            ]
+          },
+          "instructions": "For more details on rate limits and access, refer to https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/"
+        }
+      },
+      {
+        "capability": "write_create_tools_present",
+        "verified": true,
+        "requested_examples_confirmed": [
+          "use_figma",
+          "create_new_file",
+          "generate_figma_design",
+          "send_code_to_figma",
+          "add_code_connect_map"
+        ],
+        "write_edit_create_or_side_effect_tools": [
+          "add_code_connect_map",
+          "create_branch",
+          "create_custom_skill",
+          "create_generative_plugin",
+          "create_new_file",
+          "create_shader",
+          "edit_custom_skill",
+          "generate_diagram",
+          "generate_figma_design",
+          "generate_image",
+          "generate_vector_illustration",
+          "html_to_figma",
+          "save_file_version",
+          "send_code_connect_mappings",
+          "send_code_to_figma",
+          "send_feedback",
+          "set_comment_resolved_state",
+          "update_generative_plugin",
+          "update_library_guidelines",
+          "update_shader",
+          "upload_assets",
+          "use_figma",
+          "weave_build_workflow",
+          "weave_cancel_tool_run",
+          "weave_request_report",
+          "weave_run_model",
+          "weave_run_tool",
+          "weave_upload_asset"
+        ],
+        "stateful_session_tool": [
+          "create_session"
+        ],
+        "delete_tools_present": false
+      },
+      {
+        "capability": "read_only_tools_present",
+        "verified": true,
+        "read_only_tools": [
+          "get_code_connect_map",
+          "get_code_connect_suggestions",
+          "get_comments",
+          "get_context_for_code_connect",
+          "get_design_context",
+          "get_figjam",
+          "get_generative_plugin",
+          "get_interaction_context",
+          "get_libraries",
+          "get_library_guidelines",
+          "get_metadata",
+          "get_motion_context",
+          "get_screenshot",
+          "get_shader",
+          "get_variable_defs",
+          "list_file_shaders",
+          "list_generative_plugins",
+          "list_library_guidelines",
+          "list_shaders",
+          "search_design_system",
+          "whoami",
+          "weave_find_model",
+          "weave_get_model_run_output",
+          "weave_get_node_catalog",
+          "weave_get_tool_inputs",
+          "weave_get_tool_run_output",
+          "weave_get_workflow",
+          "weave_list_tools",
+          "weave_search_workspace"
+        ],
+        "export_or_download_tools": [
+          "download_assets",
+          "export_video"
+        ]
+      },
+      {
+        "capability": "accessible_or_recent_file_listing",
+        "verified": false,
+        "finding": "No exposed Figma tool lists the authenticated user's accessible or recent files. File-scoped tools require identifiers such as fileKey or nodeId. File lookup was therefore not attempted, and no file key was guessed."
+      }
+    ],
+    "operations": [
+      {
+        "operation": "tool_inventory",
+        "method": "search namespace figma",
+        "arguments": {
+          "namespace": "figma",
+          "limit": 200
+        },
+        "result": "60 tools returned; remaining=0; next=null"
+      },
+      {
+        "operation": "whoami",
+        "method": "tools.figma.whoami",
+        "arguments": {},
+        "result": "Succeeded"
+      },
+      {
+        "operation": "accessible_or_recent_file_lookup",
+        "method": "none",
+        "result": "Not attempted: no accessible/recent-file listing tool is exposed and no authorized file was supplied"
+      },
+      {
+        "operation": "write_edit_create_delete_calls",
+        "method": "none",
+        "result": "Zero calls made"
+      }
+    ],
+    "edits_made": false,
+    "evidence": [
+      "Tool inventory returned exactly 60 Figma MCP tools under the 'figma' namespace with remaining=0 and next=null; exact names are listed in capabilities_verified.",
+      "whoami returned: {\"whoami\":{\"user_id\":\"1716917066561341623\",\"handle\":\"Karishan\",\"email\":\"tbkarish@gmail.com\",\"code_layers_enabled\":true,\"plans\":[{\"name\":\"YouTube Karish's team\",\"seat\":\"View\",\"tier\":\"starter\",\"key\":\"team::1716917068337034834\",\"role\":\"admin\",\"specs_enabled\":true,\"code_layers_enabled\":true}]},\"instructions\":\"For more details on rate limits and access, refer to https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/\"}",
+      "No MCP tool call returned an error or blocker message.",
+      "None of the 60 exposed tool names or descriptions provides an accessible/recent Figma file listing."
+    ],
+    "limitations": [
+      "No authorized Figma file URL/key was supplied; no Figma file was opened, read, or modified.",
+      "No exposed tool lists accessible or recent Figma files. The owner must provide a Figma Design file URL for file-specific work; no file key was guessed.",
+      "whoami returned no numeric rate-limit quota or remaining-credit values; it returned only the general rate-limits/access documentation URL.",
+      "Write/create tools exist, but their actual permissions and behavior were not exercised because none were called.",
+      "The account plan is 'YouTube Karish's team', tier 'starter', seat 'View', role 'admin'; plan/seat-based write access was not tested."
+    ],
+    "requires_owner_approval": false
+  },
+  "text": "{\n  \"status\": \"completed\",\n  \"summary\": \"Read-only capability probe completed. The Figma MCP server is connected through the existing session authentication. Tool discovery returned 60 Figma tools, including write/create tools, and whoami succeeded for Karishan (tbkarish@gmail.com). No write, edit, create, or delete tool was called. No exposed tool lists the authenticated user's accessible or recent Figma files, and no authorized file URL/key was supplied, so no Figma file was accessed or edited; an owner-supplied Figma Design file URL is required for file-specific work.\",\n  \"figma_file\": null,\n  \"capabilities_verified\": [\n    {\n      \"capability\": \"tool_inventory\",\n      \"namespace\": \"figma\",\n      \"call_path_prefix\": \"tools.figma.\",\n      \"count\": 60,\n      \"tool_names\": [\n        \"add_code_connect_map\",\n        \"create_branch\",\n        \"create_custom_skill\",\n        \"create_generative_plugin\",\n        \"create_new_file\",\n        \"create_session\",\n        \"create_shader\",\n        \"download_assets\",\n        \"edit_custom_skill\",\n        \"export_video\",\n        \"generate_diagram\",\n        \"generate_figma_design\",\n        \"generate_image\",\n        \"generate_vector_illustration\",\n        \"get_code_connect_map\",\n        \"get_code_connect_suggestions\",\n        \"get_comments\",\n        \"get_context_for_code_connect\",\n        \"get_design_context\",\n        \"get_figjam\",\n        \"get_generative_plugin\",\n        \"get_interaction_context\",\n        \"get_libraries\",\n        \"get_library_guidelines\",\n        \"get_metadata\",\n        \"get_motion_context\",\n        \"get_screenshot\",\n        \"get_shader\",\n        \"get_variable_defs\",\n        \"html_to_figma\",\n        \"list_file_shaders\",\n        \"list_generative_plugins\",\n        \"list_library_guidelines\",\n        \"list_shaders\",\n        \"save_file_version\",\n        \"search_design_system\",\n        \"send_code_connect_mappings\",\n        \"send_code_to_figma\",\n        \"send_feedback\",\n        \"set_comment_resolved_state\",\n        \"update_generative_plugin\",\n        \"update_library_guidelines\",\n        \"update_shader\",\n        \"upload_assets\",\n        \"use_figma\",\n        \"weave_build_workflow\",\n        \"weave_cancel_tool_run\",\n        \"weave_find_model\",\n        \"weave_get_model_run_output\",\n        \"weave_get_node_catalog\",\n        \"weave_get_tool_inputs\",\n        \"weave_get_tool_run_output\",\n        \"weave_get_workflow\",\n        \"weave_list_tools\",\n        \"weave_request_report\",\n        \"weave_run_model\",\n        \"weave_run_tool\",\n        \"weave_search_workspace\",\n        \"weave_upload_asset\",\n        \"whoami\"\n      ]\n    },\n    {\n      \"capability\": \"whoami\",\n      \"result\": {\n        \"whoami\": {\n          \"user_id\": \"1716917066561341623\",\n          \"handle\": \"Karishan\",\n          \"email\": \"tbkarish@gmail.com\",\n          \"code_layers_enabled\": true,\n          \"plans\": [\n            {\n              \"name\": \"YouTube Karish's team\",\n              \"seat\": \"View\",\n              \"tier\": \"starter\",\n              \"key\": \"team::1716917068337034834\",\n              \"role\": \"admin\",\n              \"specs_enabled\": true,\n              \"code_layers_enabled\": true\n            }\n          ]\n        },\n        \"instructions\": \"For more details on rate limits and access, refer to https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/\"\n      }\n    },\n    {\n      \"capability\": \"write_create_tools_present\",\n      \"verified\": true,\n      \"requested_examples_confirmed\": [\n        \"use_figma\",\n        \"create_new_file\",\n        \"generate_figma_design\",\n        \"send_code_to_figma\",\n        \"add_code_connect_map\"\n      ],\n      \"write_edit_create_or_side_effect_tools\": [\n        \"add_code_connect_map\",\n        \"create_branch\",\n        \"create_custom_skill\",\n        \"create_generative_plugin\",\n        \"create_new_file\",\n        \"create_shader\",\n        \"edit_custom_skill\",\n        \"generate_diagram\",\n        \"generate_figma_design\",\n        \"generate_image\",\n        \"generate_vector_illustration\",\n        \"html_to_figma\",\n        \"save_file_version\",\n        \"send_code_connect_mappings\",\n        \"send_code_to_figma\",\n        \"send_feedback\",\n        \"set_comment_resolved_state\",\n        \"update_generative_plugin\",\n        \"update_library_guidelines\",\n        \"update_shader\",\n        \"upload_assets\",\n        \"use_figma\",\n        \"weave_build_workflow\",\n        \"weave_cancel_tool_run\",\n        \"weave_request_report\",\n        \"weave_run_model\",\n        \"weave_run_tool\",\n        \"weave_upload_asset\"\n      ],\n      \"stateful_session_tool\": [\n        \"create_session\"\n      ],\n      \"delete_tools_present\": false\n    },\n    {\n      \"capability\": \"read_only_tools_present\",\n      \"verified\": true,\n      \"read_only_tools\": [\n        \"get_code_connect_map\",\n        \"get_code_connect_suggestions\",\n        \"get_comments\",\n        \"get_context_for_code_connect\",\n        \"get_design_context\",\n        \"get_figjam\",\n        \"get_generative_plugin\",\n        \"get_interaction_context\",\n        \"get_libraries\",\n        \"get_library_guidelines\",\n        \"get_metadata\",\n        \"get_motion_context\",\n        \"get_screenshot\",\n        \"get_shader\",\n        \"get_variable_defs\",\n        \"list_file_shaders\",\n        \"list_generative_plugins\",\n        \"list_library_guidelines\",\n        \"list_shaders\",\n        \"search_design_system\",\n        \"whoami\",\n        \"weave_find_model\",\n        \"weave_get_model_run_output\",\n        \"weave_get_node_catalog\",\n        \"weave_get_tool_inputs\",\n        \"weave_get_tool_run_output\",\n        \"weave_get_workflow\",\n        \"weave_list_tools\",\n        \"weave_search_workspace\"\n      ],\n      \"export_or_download_tools\": [\n        \"download_assets\",\n        \"export_video\"\n      ]\n    },\n    {\n      \"capability\": \"accessible_or_recent_file_listing\",\n      \"verified\": false,\n      \"finding\": \"No exposed Figma tool lists the authenticated user's accessible or recent files. File-scoped tools require identifiers such as fileKey or nodeId. File lookup was therefore not attempted, and no file key was guessed.\"\n    }\n  ],\n  \"operations\": [\n    {\n      \"operation\": \"tool_inventory\",\n      \"method\": \"search namespace figma\",\n      \"arguments\": {\n        \"namespace\": \"figma\",\n        \"limit\": 200\n      },\n      \"result\": \"60 tools returned; remaining=0; next=null\"\n    },\n    {\n      \"operation\": \"whoami\",\n      \"method\": \"tools.figma.whoami\",\n      \"arguments\": {},\n      \"result\": \"Succeeded\"\n    },\n    {\n      \"operation\": \"accessible_or_recent_file_lookup\",\n      \"method\": \"none\",\n      \"result\": \"Not attempted: no accessible/recent-file listing tool is exposed and no authorized file was supplied\"\n    },\n    {\n      \"operation\": \"write_edit_create_delete_calls\",\n      \"method\": \"none\",\n      \"result\": \"Zero calls made\"\n    }\n  ],\n  \"edits_made\": false,\n  \"evidence\": [\n    \"Tool inventory returned exactly 60 Figma MCP tools under the 'figma' namespace with remaining=0 and next=null; exact names are listed in capabilities_verified.\",\n    \"whoami returned: {\\\"whoami\\\":{\\\"user_id\\\":\\\"1716917066561341623\\\",\\\"handle\\\":\\\"Karishan\\\",\\\"email\\\":\\\"tbkarish@gmail.com\\\",\\\"code_layers_enabled\\\":true,\\\"plans\\\":[{\\\"name\\\":\\\"YouTube Karish's team\\\",\\\"seat\\\":\\\"View\\\",\\\"tier\\\":\\\"starter\\\",\\\"key\\\":\\\"team::1716917068337034834\\\",\\\"role\\\":\\\"admin\\\",\\\"specs_enabled\\\":true,\\\"code_layers_enabled\\\":true}]},\\\"instructions\\\":\\\"For more details on rate limits and access, refer to https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/\\\"}\",\n    \"No MCP tool call returned an error or blocker message.\",\n    \"None of the 60 exposed tool names or descriptions provides an accessible/recent Figma file listing.\"\n  ],\n  \"limitations\": [\n    \"No authorized Figma file URL/key was supplied; no Figma file was opened, read, or modified.\",\n    \"No exposed tool lists accessible or recent Figma files. The owner must provide a Figma Design file URL for file-specific work; no file key was guessed.\",\n    \"whoami returned no numeric rate-limit quota or remaining-credit values; it returned only the general rate-limits/access documentation URL.\",\n    \"Write/create tools exist, but their actual permissions and behavior were not exercised because none were called.\",\n    \"The account plan is 'YouTube Karish's team', tier 'starter', seat 'View', role 'admin'; plan/seat-based write access was not tested.\"\n  ],\n  \"requires_owner_approval\": false\n}",
+  "text_truncated": false,
+  "cost": 0.0,
+  "tokens": {
+    "input": 29941,
+    "output": 2433,
+    "reasoning": 8106,
+    "cache.read": 64256,
+    "cache.write": 0
+  },
+  "events": {
+    "total": 12,
+    "types": {
+      "step_start": 4,
+      "tool_use": 3,
+      "step_finish": 4,
+      "text": 1
+    },
+    "json_parse_errors": 0
+  },
+  "raw_output_path": "/tmp/opencode/opencode-figma-runs/20261221T194353Z-2425369.jsonl",
+  "stderr": ""
+}
