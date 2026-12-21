@@ -1,0 +1,34 @@
+[
+  {
+    "os": "android11",
+    "serial": "localhost:5555",
+    "case": "upgrade:3.5.1(26)->3.5.2(27)",
+    "pass": true,
+    "detail": {
+      "baseline_installed": true,
+      "paused_before_exit": true,
+      "upgrade_install": true,
+      "version": "versionCode=27 minSdk=26 targetSdk=36 |     versionName=3.5.2",
+      "permission_kept": true,
+      "prefs_kept": true,
+      "saved_position_ms": 849,
+      "restored_after_upgrade": true
+    }
+  },
+  {
+    "os": "android16",
+    "serial": "localhost:5556",
+    "case": "upgrade:3.5.1(26)->3.5.2(27)",
+    "pass": true,
+    "detail": {
+      "baseline_installed": true,
+      "paused_before_exit": true,
+      "upgrade_install": true,
+      "version": "versionCode=27 minSdk=26 targetSdk=36 |     versionName=3.5.2",
+      "permission_kept": true,
+      "prefs_kept": true,
+      "saved_position_ms": 2338,
+      "restored_after_upgrade": true
+    }
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "os": "android11",
+    "serial": "localhost:5555",
+    "case": "subtitle:Off then load external",
+    "pass": true,
+    "detail": "paused=True, picked=True, header=True, selected=True",
+    "screenshot": "verification/3.5.2/evidence/after/final-android11-off-then-external-srt.png"
+  },
+  {
+    "os": "android11",
+    "serial": "localhost:5555",
+    "case": "queue:next and previous",
+    "pass": true,
+    "detail": "index 6->7->6, name long_120s.mp4->multitrack.mkv->long_120s.mp4",
+    "screenshot": null
+  },
+  {
+    "os": "android11",
+    "serial": "localhost:5555",
+    "case": "feature:PiP",
+    "pass": true,
+    "detail": "paused=True, pip_lines=['Stack #1171: type=standard mode=pinned']",
+    "screenshot": null
+  }
+]

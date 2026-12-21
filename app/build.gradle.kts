@@ -24,8 +24,8 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 26
-        versionName = "3.5.1"
+        versionCode = 27
+        versionName = "3.5.2"
     }
 
     signingConfigs {
@@ -46,7 +46,12 @@ android {
         release {
             // A release build without the upload key stays unsigned on purpose: an unsigned
             // artefact cannot be mistaken for a publishable one.
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             if (hasUploadKey) signingConfig = signingConfigs.getByName("release")
         }
     }

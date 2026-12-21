@@ -1,5 +1,60 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session — SK Player 3.5.2 closed-testing maintenance (2026-12-21)
+
+Baseline: exact Google Play 3.5.1 source `release/3.5.1-playstore` at
+`b9f21a255ceb4896ea740e65eb39c9be693e3ff5` (tag `v3.5.1-signed-rc` `688609d`;
+app source identical), versionCode 26 / versionName 3.5.1. Dedicated branch
+`release/3.5.2-maintenance` in `/home/ubuntu/SK-3.5.2`; 4.1 (`feat/4.1-monetization`)
+and 4.2 (`develop/4.2`) worktrees were not modified.
+
+Release: **versionName 3.5.2, versionCode 27**, signed with the same upload key
+as 3.5.1 (cert SHA-256 `D1:87:24:BE:A8:05:6F:93:4D:D8:98:59:6C:8B:F5:C2:B4:BD:B8:EC:55:55:EB:C8:C4:C4:42:1B:99:6D:99:30`;
+Play App Signing unchanged; no key created/rotated). Not uploaded to Google Play;
+owner approval pending.
+
+### Playback defects reproduced on 3.5.1 (Android 11 API 30 + Android 16 API 36, real ffmpeg media) and fixed
+
+| ID | Defect | Fix |
+|---|---|---|
+| 352-01 | External `.vtt`/`.ass` from DocumentsUI/Downloads showed no captions: `msf:NN` URI + `application/octet-stream` fell back to SubRip parser | `ExternalSubtitles.kt`: display name / URI hint / provider MIME / content sniff MIME resolution + real file-name label |
+| 352-02 | Loading external subtitle after embedded “Off” (or stale text override) left it unselected (header On, no check mark, no captions) | Clear text overrides + re-enable text track on external load/restore; select external group once by label while preserving later manual choices |
+| 352-03 | Restored paused session showed clock 00:00 / seek bar 0 although video frame was at restored position | Initialise `positionMs` from start; update on READY and while prepared when not dragging |
+| 352-04 | Subtitles obscured by transport deck/play button when controls visible (VTT/ASS explicit line ignored bottomPaddingFraction) | Reserve deck height as subtitle viewport bottom inset while controls visible; restore normal placement when hidden |
+
+### R8 optimisation
+
+- Default R8 8.9.35 full optimisation caused `VerifyError` in Compose
+  `PlayerScreenKt.PlayerScreen` on both OS versions when launching playback.
+- Conservative rules (`-keep class com.skplayer.app.** { *; }` + XML-inflated
+  `androidx.media3.ui.PlayerView`) fixed it; minify + resource shrink remain
+  enabled. Signed release APK 2,500,567 B vs baseline 13,757,192 B (~82% smaller);
+  signed AAB 5,479,104 B. Mapping kept compressed at
+  `artifacts/3.5.2/mapping.txt.gz`. Full R8 device regression passed with no
+  VerifyError or playback regression.
+
+### Verification (final signed 3.5.2 R8 build)
+
+| Check | Result |
+|---|---|
+| JVM unit tests | **176 / 176 pass** (170 baseline + 6 `SubtitleMimeTest`) |
+| Lint | **0 errors, 22 warnings** |
+| Builds | debug + androidTest + signed R8 release APK + signed AAB: BUILD SUCCESSFUL |
+| Device audit | Raw 29-case matrix: Android 11 26/29, Android 16 28/29; 4 timing-sensitive script misses passed targeted rechecks (`recheck-android11.json` 3/3, `recheck-android16-completed.json` 1/1) → effective **29/29 PASS both OS** |
+| Instrumentation `NetworkStreamScreenTest` | **2/2 PASS Android 11; 2/2 PASS Android 16** |
+| Upgrade 3.5.1 (26) → 3.5.2 (27) | **PASS both OS**: permissions/prefs/session preserved, playback restored |
+| Signing / bundle | AAB `bundletool validate` PASS; manifest `versionCode 27 / versionName 3.5.2`; cert matches 3.5.1 upload key. APK `zipalign -P 16` PASS, v2/v3 verified, same cert |
+| 4.1/4.2 isolation | No writes to `/home/ubuntu/SK` (4.1) or `/home/ubuntu/SK-4.2` (4.2); no 4.1/4.2 refs changed |
+
+### Deliverables
+
+- Signed AAB/APK + checksums: `artifacts/3.5.2/` (`SK-Player-3.5.2-release.aab` SHA-256 `21d03f5009c34db2019b8b44704b6cf6ee0353a759750aa745f114b4e05fc181`)
+- Release notes: `docs/RELEASE_NOTES_3.5.2.md`
+- Change report: `docs/MAINTENANCE_CHANGE_REPORT_3.5.2.md`
+- Final test report + evidence: `verification/3.5.2/DEVICE_AUDIT_REPORT.md`, `verification/3.5.2/`
+- Next action: owner reviews signed AAB/test evidence and explicitly approves Google Play closed-testing upload. Do not publish automatically.
+
+
 ## Session 5 — MX Player 2025 polish (this run)
 
 Reference: the published MX Player 1.99.1 feature list and support docs

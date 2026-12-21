@@ -1,0 +1,234 @@
+[
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "codec:H.264/AAC MP4",
+    "pass": true,
+    "detail": "labels=['00:12', '00:12'], decoder=OMX.google.h264.decoder, fatal=False",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "codec:HEVC/AAC MP4",
+    "pass": true,
+    "detail": "labels=['00:02', '00:10'], decoder=OMX.google.hevc.decoder, fatal=False",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "codec:VP9/Opus WebM",
+    "pass": true,
+    "detail": "labels=['00:02', '00:10'], decoder=OMX.google.vp9.decoder, fatal=False",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "codec:AV1/Opus MP4",
+    "pass": true,
+    "detail": "labels=['00:01', '00:06'], decoder=None, fatal=False",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "codec:portrait H.264",
+    "pass": true,
+    "detail": "labels=['00:02', '00:14'], decoder=OMX.google.h264.decoder, fatal=False",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "codec:rotation metadata",
+    "pass": true,
+    "detail": "labels=['00:07', '00:12'], decoder=OMX.google.h264.decoder, fatal=False",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "codec:MKV 2 audio + SRT",
+    "pass": true,
+    "detail": "labels=['00:07', '00:25'], decoder=OMX.google.h264.decoder, fatal=False",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "audio:track switch",
+    "pass": true,
+    "detail": "sheet_rows=True, header_hindi=True, selected=True",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "subtitle:embedded above deck",
+    "pass": true,
+    "detail": "embedded English SDH selected; screenshot captured for visual check above deck",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-embedded-subtitle-controls-visible.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "subtitle:Off then load external",
+    "pass": true,
+    "detail": "picked=True, header_external.srt=True, selected=True",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-off-then-external-srt.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "subtitle:external WebVTT",
+    "pass": true,
+    "detail": "paused=True, picked=True, header=True, selected=True, fatal=False",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-external.vtt.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "subtitle:external ASS",
+    "pass": true,
+    "detail": "paused=True, picked=True, header=True, selected=True, fatal=False",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-external.ass.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "controls:seekbar and +-10s",
+    "pass": true,
+    "detail": "mid=0.5, forward=0.5833333, rewind=0.5",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "controls:aspect and orientation",
+    "pass": true,
+    "detail": "aspect=Aspect ratio: Fit Screen. Tap to change.->Aspect ratio: Crop / Zoom. Tap to change.; rotations=1->0->1",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "controls:speed 1.5x",
+    "pass": true,
+    "detail": "meta=['480\u00d7270  \u00b7  8.4 MB  \u00b7  02:00  \u00b7  1.5\u00d7']",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "queue:next and previous",
+    "pass": true,
+    "detail": "index 5->6->5",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "restore:paused position clock/seekbar",
+    "pass": true,
+    "detail": "saved=7866ms, restored_labels=['00:07', '02:00'], frac=0.065633334, expected=0.0655, progressed=True",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-restore-paused.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "restore:external subtitle",
+    "pass": true,
+    "detail": "picked=True, restored_header=True, selected=True",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-restore-external-vtt.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "history:completed video replays from start",
+    "pass": false,
+    "detail": "ended=True, replay_labels=['00:11', '00:12'], replay_frac=0.9385",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "error:broken local file",
+    "pass": true,
+    "detail": "error_ui=True, retry=True, close=True",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-broken-file.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "error:truncated local file",
+    "pass": true,
+    "detail": "error_ui=True",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-truncated-file.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "network:direct MP4",
+    "pass": true,
+    "detail": "labels=['00:07', '00:12'], insecure_banner=True, fatal=False",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-net-mp4.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "network:HLS with query token",
+    "pass": true,
+    "detail": "labels=['00:03', '00:12'], insecure_banner=True, fatal=False",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-net-hls-query.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "network:DASH",
+    "pass": true,
+    "detail": "labels=['00:03', '00:11'], insecure_banner=True, fatal=False",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-net-dash.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "network:404 error redaction",
+    "pass": true,
+    "detail": "error_ui=True, secret_leaked=False",
+    "screenshot": "verification/3.5.2/evidence/after/final-android16-net-404.png"
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "network:extensionless HLS limitation",
+    "pass": true,
+    "detail": "clean_error=True, secret_leaked=False (documented extensionless-HLS limitation)",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "feature:screenshot capture",
+    "pass": true,
+    "detail": "files=['SKPlayer_20261221_113128_642.png']",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "feature:lock screen",
+    "pass": true,
+    "detail": "stay_on_back=True, package=com.skplayer.app, unlock_visible=True",
+    "screenshot": null
+  },
+  {
+    "serial": "localhost:5556",
+    "os": "android16",
+    "case": "feature:PiP",
+    "pass": true,
+    "detail": "pip_lines=['* Task{5ff6b58 #114 type=standard A=10088:com.skplayer.app U=0 visible=true visibleRequested=true mode=pinned translucent=false sz=1}']",
+    "screenshot": null
+  }
+]

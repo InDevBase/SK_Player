@@ -186,6 +186,7 @@ import com.skplayer.app.ScreenshotStore
 import com.skplayer.app.data.PlaybackHistory
 import com.skplayer.app.data.PlaybackSession
 import com.skplayer.app.data.UriSafety
+import com.skplayer.app.data.resolveExternalSubtitle
 import com.skplayer.app.formatDuration
 import com.skplayer.app.formatSize
 import kotlinx.coroutines.CancellationException
@@ -219,6 +220,14 @@ private data class LevelHudState(
     val fraction: Float,
     val muted: Boolean = false,
 )
+
+private const val SUBTITLE_PADDING_HIDDEN = 0.16f
+// Reserve the transport deck's height (buttons + seekbar + padding + margin)
+// by shrinking the subtitle viewport while controls are visible. Some external
+// formats (WebVTT/ASS) carry their own line positioning, which ignores
+// SubtitleView's bottom-padding fraction, so a viewport inset is needed to keep
+// every caption readable above the deck.
+private const val SUBTITLE_DECK_EXTRA_DP = 104
 
 private data class AudioChoice(val label: String, val group: TrackGroup)
 
@@ -334,6 +343,12 @@ fun PlayerScreen(
     var subtitleUri by remember(uri) {
         mutableStateOf(restoreSubtitleUri?.let { runCatching { Uri.parse(it) }.getOrNull() })
     }
+    var subtitleMime by remember { mutableStateOf<String?>(null) }
+    var subtitleLabel by remember { mutableStateOf<String?>(null) }
+    // Set after an external subtitle is chosen/restored; consumed once when
+    // the provider reports the text tracks so the new file is actually selected
+    // even if the previous state had subtitles Off or another track overridden.
+    var selectExternalPending by remember { mutableStateOf(false) }
     var lastLoadedUri by remember { mutableStateOf<String?>(null) }
     var videoWidth by remember { mutableStateOf(0) }
     var videoHeight by remember { mutableStateOf(0) }
@@ -541,6 +556,7 @@ fun PlayerScreen(
     }
 
     fun selectText(group: TrackGroup?, label: String?) {
+        selectExternalPending = false
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, group == null)
@@ -562,21 +578,22 @@ fun PlayerScreen(
         selectedAudioLabel = label
     }
 
-    fun buildItem(playUri: Uri, subtitle: Uri?): MediaItem {
+    fun buildItem(
+        playUri: Uri,
+        subtitle: Uri?,
+        subtitleMimeType: String? = subtitleMime,
+        subtitleTrackLabel: String? = subtitleLabel,
+    ): MediaItem {
         val builder = MediaItem.Builder().setUri(playUri).setMediaId(playUri.toString())
         if (subtitle != null) {
-            val extension = subtitle.lastPathSegment?.substringAfterLast('.')?.lowercase()
-            val mime = when (extension) {
-                "vtt" -> MimeTypes.TEXT_VTT
-                "ass", "ssa" -> MimeTypes.TEXT_SSA
-                else -> MimeTypes.APPLICATION_SUBRIP
-            }
-            val config = MediaItem.SubtitleConfiguration.Builder(subtitle)
-                .setMimeType(mime)
+            val configBuilder = MediaItem.SubtitleConfiguration.Builder(subtitle)
+                .setMimeType(subtitleMimeType ?: MimeTypes.APPLICATION_SUBRIP)
                 .setLanguage("und")
                 .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                .build()
-            builder.setSubtitleConfigurations(listOf(config))
+            if (!subtitleTrackLabel.isNullOrBlank()) {
+                configBuilder.setLabel(subtitleTrackLabel)
+            }
+            builder.setSubtitleConfigurations(listOf(configBuilder.build()))
         }
         return builder.build()
     }
@@ -731,14 +748,25 @@ fun PlayerScreen(
                 )
             }
             subtitleUri = picked
+            subtitleMime = null
+            subtitleLabel = null
+            selectExternalPending = true
             subtitleEnabled = true
-            selectedSubtitleLabel = picked.lastPathSegment?.substringAfterLast('/')
+            selectedSubtitleLabel = null
         }
     }
 
     LaunchedEffect(uri, subtitleUri) {
         val key = uri.toString()
         val sameVideo = lastLoadedUri == key
+        // Resolve the subtitle on IO: provider URIs such as Downloads' msf:NN
+        // have no extension and report octet-stream, so the real MIME type must
+        // come from the display name/provider rather than the URI tail.
+        val external = subtitleUri?.let { selected ->
+            withContext(Dispatchers.IO) { resolveExternalSubtitle(context, selected) }
+        }
+        subtitleMime = external?.mimeType
+        subtitleLabel = external?.label
         if (!sameVideo) savePreviousPosition(lastLoadedUri)
         val wasPlaying = if (sameVideo) player.playWhenReady else true
         val savedPosition = if (sameVideo) 0L else {
@@ -763,7 +791,7 @@ fun PlayerScreen(
             panY = 0f
             subtitleEnabled = subtitleUri != null
             textTracks = emptyList()
-            selectedSubtitleLabel = subtitleUri?.lastPathSegment?.substringAfterLast('/')
+            selectedSubtitleLabel = external?.label
             selectedAudioLabel = null
             prepared = false
             videoWidth = 0
@@ -771,7 +799,7 @@ fun PlayerScreen(
             videoFormat = null
             audioFormat = null
             // P1-037: the previous timeline must never leak into a new video.
-            positionMs = 0L
+            positionMs = start.coerceAtLeast(0L)
             durationMs = 0L
             bufferedMs = 0L
             seekPreview = 0L
@@ -785,16 +813,21 @@ fun PlayerScreen(
             lastTapTime = 0L
             lastTapX = 0f
             lastTapY = 0f
-            // P1-063: a subtitle choice for the previous video must not stick.
+        }
+        // A subtitle choice for the previous video must not stick; loading a new
+        // external file (or restoring one) must re-enable the text track type and
+        // drop an override that was made for the old embedded track or "Off".
+        if (!sameVideo || external != null) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                 .build()
         }
+        selectExternalPending = external != null
         playbackError = null
         ended = false
         resumedFromHistory = !sameVideo && !startFromBeginning && start > 0L
-        player.setMediaItem(buildItem(uri, subtitleUri), start.coerceAtLeast(0L))
+        player.setMediaItem(buildItem(uri, subtitleUri, external?.mimeType, external?.label), start.coerceAtLeast(0L))
         player.prepare()
         player.playWhenReady = playWhenReadyFor(
             sameVideo = sameVideo,
@@ -1008,6 +1041,11 @@ fun PlayerScreen(
                         // Keep the completed marker; only the start position moves.
                         runCatching { player.seekToDefaultPosition() }
                         positionMs = 0L
+                    } else {
+                        // A restored paused session is already at this position;
+                        // show it in the clock and timeline immediately instead
+                        // of leaving the UI at 00:00 until playback starts.
+                        positionMs = player.currentPosition.coerceAtLeast(0L)
                     }
                     playbackError = null
                 } else if (state == Player.STATE_ENDED) {
@@ -1054,13 +1092,44 @@ fun PlayerScreen(
                     .firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }
                     ?.getTrackFormat(0)
 
-                val selectedText = tracks.groups
-                    .firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected && it.length > 0 }
-                if (selectedText != null) {
+                val pendingExternalLabel = subtitleLabel
+                val externalGroup = if (selectExternalPending && subtitleUri != null &&
+                    pendingExternalLabel != null
+                ) {
+                    tracks.groups.firstOrNull { group ->
+                        group.type == C.TRACK_TYPE_TEXT && group.length > 0 &&
+                            group.getTrackFormat(0).label == pendingExternalLabel
+                    }
+                } else {
+                    null
+                }
+                if (externalGroup != null) {
+                    selectExternalPending = false
+                    if (!externalGroup.isSelected) {
+                        player.trackSelectionParameters = player.trackSelectionParameters
+                            .buildUpon()
+                            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                            .setOverrideForType(
+                                TrackSelectionOverride(externalGroup.mediaTrackGroup, 0)
+                            )
+                            .build()
+                    }
                     subtitleEnabled = true
-                    selectedSubtitleLabel = trackLabel(selectedText.getTrackFormat(0), "Subtitle")
-                } else if (texts.isNotEmpty()) {
-                    selectedSubtitleLabel = null
+                    selectedSubtitleLabel = trackLabel(
+                        externalGroup.getTrackFormat(0),
+                        pendingExternalLabel ?: "Subtitle",
+                    )
+                } else {
+                    val selectedText = tracks.groups
+                        .firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected && it.length > 0 }
+                    if (selectedText != null) {
+                        subtitleEnabled = true
+                        selectedSubtitleLabel = trackLabel(selectedText.getTrackFormat(0), "Subtitle")
+                    } else if (texts.isNotEmpty()) {
+                        subtitleEnabled = false
+                        selectedSubtitleLabel = null
+                    }
                 }
 
                 val selectedAudio = tracks.groups
@@ -1123,10 +1192,11 @@ fun PlayerScreen(
 
     LaunchedEffect(Unit) {
         while (true) {
-            if (player.isPlaying) {
-                positionMs = player.currentPosition
+            if (player.isPlaying || (prepared && !dragging)) {
+                val current = runCatching { player.currentPosition }.getOrDefault(positionMs)
+                if (current >= 0L) positionMs = current
                 durationMs = player.duration.coerceAtLeast(0L)
-                bufferedMs = player.bufferedPosition
+                bufferedMs = player.bufferedPosition.coerceAtLeast(0L)
             }
             volumeMuted = runCatching {
                 audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
@@ -1272,7 +1342,7 @@ fun PlayerScreen(
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         // P1-011: subtitles sit above the transport deck instead
                         // of behind it while the controls are visible.
-                        subtitleView?.setBottomPaddingFraction(0.16f)
+                        subtitleView?.setBottomPaddingFraction(SUBTITLE_PADDING_HIDDEN)
                     }
                     playerViewHolder[0] = view
                     view
@@ -1282,6 +1352,16 @@ fun PlayerScreen(
                     if (view.resizeMode != effectiveResizeMode) {
                         view.resizeMode = effectiveResizeMode
                     }
+                    // Keep cues clear of the whole transport deck while it is
+                    // shown; return to the normal spot when controls auto-hide.
+                    val deckInsetPx = if (controlsVisible && !locked && !inPip) {
+                        ((chrome.transport.playSizeDp + SUBTITLE_DECK_EXTRA_DP) * density)
+                            .toInt()
+                    } else {
+                        0
+                    }
+                    view.subtitleView?.setPadding(0, 0, 0, deckInsetPx)
+                    view.subtitleView?.setBottomPaddingFraction(SUBTITLE_PADDING_HIDDEN)
                 },
                 modifier = Modifier
                     .then(

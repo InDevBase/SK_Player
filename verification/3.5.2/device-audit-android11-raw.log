@@ -1,0 +1,34 @@
+############ android11 localhost:5555
+PASS localhost:5555 codec:H.264/AAC MP4 - labels=['00:00', '00:12'], decoder=OMX.google.h264.decoder, fatal=False
+PASS localhost:5555 codec:HEVC/AAC MP4 - labels=['00:00', '00:10'], decoder=OMX.google.hevc.decoder, fatal=False
+PASS localhost:5555 codec:VP9/Opus WebM - labels=['00:00', '00:10'], decoder=OMX.google.vp9.decoder, fatal=False
+PASS localhost:5555 codec:AV1/Opus MP4 - labels=['00:00', '00:06'], decoder=None, fatal=False
+PASS localhost:5555 codec:portrait H.264 - labels=['00:01', '00:14'], decoder=OMX.google.h264.decoder, fatal=False
+PASS localhost:5555 codec:rotation metadata - labels=['00:01', '00:12'], decoder=OMX.google.h264.decoder, fatal=False
+PASS localhost:5555 codec:MKV 2 audio + SRT - labels=['00:01', '00:25'], decoder=OMX.google.h264.decoder, fatal=False
+PASS localhost:5555 audio:track switch - sheet_rows=True, header_hindi=True, selected=True
+PASS localhost:5555 subtitle:embedded above deck - embedded English SDH selected; screenshot captured for visual check above deck
+FAIL localhost:5555 subtitle:Off then load external - RuntimeError: not found 'Subtitles' on localhost:5555
+PASS localhost:5555 subtitle:external WebVTT - paused=True, picked=True, header=True, selected=True, fatal=False
+PASS localhost:5555 subtitle:external ASS - paused=True, picked=True, header=True, selected=True, fatal=False
+PASS localhost:5555 controls:seekbar and +-10s - mid=0.5, forward=0.5833333, rewind=0.5
+PASS localhost:5555 controls:aspect and orientation - aspect=Aspect ratio: Fit Screen. Tap to change.->Aspect ratio: Crop / Zoom. Tap to change.; rotations=1->0->1
+PASS localhost:5555 controls:speed 1.5x - meta=['480×270  ·  8.4 MB  ·  02:00  ·  1.5×']
+FAIL localhost:5555 queue:next and previous - Next video not available
+PASS localhost:5555 restore:paused position clock/seekbar - saved=1904ms, restored_labels=['00:01', '02:00'], frac=0.0164, expected=0.0159, progressed=True
+PASS localhost:5555 restore:external subtitle - picked=True, restored_header=True, selected=True
+PASS localhost:5555 history:completed video replays from start - ended=True, watched_badge=True, replay_labels=['00:01', '00:12'], replay_frac=0.097666666
+PASS localhost:5555 error:broken local file - error_ui=True, retry=True, close=True
+PASS localhost:5555 error:truncated local file - error_ui=True
+PASS localhost:5555 network:direct MP4 - labels=['00:01', '00:12'], insecure_banner=True, fatal=False
+PASS localhost:5555 network:HLS with query token - labels=['00:04', '00:12'], insecure_banner=True, fatal=False
+PASS localhost:5555 network:DASH - labels=['00:09', '00:11'], insecure_banner=True, fatal=False
+PASS localhost:5555 network:404 error redaction - error_ui=True, secret_leaked=False
+PASS localhost:5555 network:extensionless HLS limitation - clean_error=True, secret_leaked=False (documented extensionless-HLS limitation)
+PASS localhost:5555 feature:screenshot capture - files=['SKPlayer_20261221_114324_989.png']
+PASS localhost:5555 feature:lock screen - stay_on_back=True, package=com.skplayer.app, unlock_visible=True
+FAIL localhost:5555 feature:PiP - RuntimeError: not found 'Picture-in-picture' on localhost:5555
+SUMMARY total=29 pass=26 fail=3
+FAILED: {'serial': 'localhost:5555', 'os': 'android11', 'case': 'subtitle:Off then load external', 'pass': False, 'detail': "RuntimeError: not found 'Subtitles' on localhost:5555", 'screenshot': None}
+FAILED: {'serial': 'localhost:5555', 'os': 'android11', 'case': 'queue:next and previous', 'pass': False, 'detail': 'Next video not available', 'screenshot': None}
+FAILED: {'serial': 'localhost:5555', 'os': 'android11', 'case': 'feature:PiP', 'pass': False, 'detail': "RuntimeError: not found 'Picture-in-picture' on localhost:5555", 'screenshot': None}
