@@ -174,6 +174,10 @@ class Media3Backend(
     var externalFailure: ((PlaybackFailure) -> Unit)? = null
 
     fun noteMediaId(id: String) {
+        // Repeat-one (and a timeline transition that keeps the same media id) reuses the
+        // already-initialised decoders without emitting onVideoDecoderInitialized again.
+        // Resetting here made the read-back fall to `none` while hardware playback continued.
+        if (id == generationMediaId) return
         decoderStatus.value = DecoderStatusClassifier.unknown()
         audioDecoderName = null
         generation.incrementAndGet()

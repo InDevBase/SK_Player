@@ -37,9 +37,7 @@ class ResumeLookup(private val byKey: Map<String, ResumePoint>) {
         fun fromEntries(entries: Map<String, *>): ResumeLookup {
             val out = HashMap<String, ResumePoint>()
             entries.forEach { (key, value) ->
-                if (!key.startsWith(HistoryKeys.PREFIX) || key.startsWith(HistoryKeys.TIMESTAMP_PREFIX)) {
-                    return@forEach
-                }
+                if (!HistoryKeys.isPositionKey(key)) return@forEach
                 val position = (value as? Long) ?: return@forEach
                 if (position <= 0L) return@forEach
                 val stampKey = HistoryKeys.TIMESTAMP_PREFIX + key.removePrefix(HistoryKeys.PREFIX)
@@ -61,6 +59,8 @@ class ResumeLookup(private val byKey: Map<String, ResumePoint>) {
 data class LibraryDerived(
     val newIds: Set<Long>,
     val continueWatching: List<VideoItem>,
+    /** Resume points precomputed in the background pass, keyed by [VideoItem.id]. */
+    val resumes: Map<Long, ResumePoint> = emptyMap(),
 ) {
     companion object {
         /** How recently a file must have been added to count as new. */
@@ -72,6 +72,18 @@ data class LibraryDerived(
         /** The Continue-watching rail is bounded; it is a shortcut, not a library view. */
         const val MAX_CONTINUE = 20
 
+        /** Pure resume-point precomputation, unit-testable without Android Uri. */
+        fun resumePointsFor(
+            identities: List<Pair<Long, String>>,
+            lookup: ResumeLookup,
+        ): Map<Long, ResumePoint> {
+            val out = HashMap<Long, ResumePoint>(identities.size)
+            identities.forEach { (id, uri) ->
+                lookup.pointFor(uri)?.let { out[id] = it }
+            }
+            return out
+        }
+
         fun compute(
             videos: List<VideoItem>,
             lookup: ResumeLookup,
@@ -81,8 +93,12 @@ data class LibraryDerived(
             if (videos.isEmpty()) return LibraryDerived(emptySet(), emptyList())
             val newIds = HashSet<Long>()
             val resumed = ArrayList<Pair<VideoItem, Long>>()
+            val resumes = resumePointsFor(
+                videos.map { it.id to it.uri.toString() },
+                lookup,
+            )
             videos.forEach { video ->
-                val point = lookup.pointFor(video.uri.toString())
+                val point = resumes[video.id]
                 if (LibraryRules.isNew(video.dateAddedMs, point != null, nowMs, newWindowMs)) {
                     newIds += video.id
                 }
@@ -100,6 +116,7 @@ data class LibraryDerived(
             return LibraryDerived(
                 newIds = newIds,
                 continueWatching = resumed.take(MAX_CONTINUE).map { it.first },
+                resumes = resumes,
             )
         }
     }

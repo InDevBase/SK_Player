@@ -1,25 +1,35 @@
 package com.skplayer.app.ui.player4
 
 import android.content.Context
+import com.skplayer.app.data.PlaybackHistory
 
 /**
  * Small persistent store for the integrated player.
  *
- * Two things here are real user state, so they live across process restarts rather than in the
- * composition: the last position of each clip (resume/history) and the player preferences that the
- * Settings sheet offers. Keys are the clip key (`demo42/demo_16x9.mp4`, or a content uri string).
+ * Resume positions and durations are delegated to the unified [PlaybackHistory] store
+ * (`sk_positions.xml`, hashed keys) so the 4.2 player and the Library read and write the exact
+ * same history. The old `pos:<uri>` / `dur:<uri>` records are migrated once by
+ * [PlaybackHistory.ensureMigrated]. Player-only preferences (resume enabled, aspect, offsets,
+ * decoder, sleep timer) stay in `sk_player_p4.xml`.
  *
  * Values are written on a throttle (every 2 s while playing and once on release) so playback does
  * not hammer the disk.
  */
 class Player4Prefs(context: Context) {
 
-    private val prefs = context.applicationContext.getSharedPreferences("sk_player_p4", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("sk_player_p4", Context.MODE_PRIVATE)
+
+    init {
+        PlaybackHistory.ensureMigrated(appContext)
+    }
 
     // ---- resume / history -------------------------------------------------------------
 
-    fun positionMs(key: String): Long = prefs.getLong("pos:$key", 0L)
-    fun durationMs(key: String): Long = prefs.getLong("dur:$key", 0L)
+    fun positionMs(key: String): Long =
+        PlaybackHistory.resumePoint(appContext, key)?.positionMs ?: 0L
+
+    fun durationMs(key: String): Long = PlaybackHistory.durationMs(appContext, key)
 
     /**
      * Where playback should start.
@@ -60,21 +70,26 @@ class Player4Prefs(context: Context) {
     }
 
     fun savePosition(key: String, positionMs: Long, durationMs: Long) {
-        prefs.edit().putLong("pos:$key", positionMs).putLong("dur:$key", durationMs).apply()
+        PlaybackHistory.save(appContext, key, positionMs, durationMs)
+    }
+
+    fun markCompleted(key: String, durationMs: Long) {
+        PlaybackHistory.markCompleted(appContext, key, durationMs)
     }
 
     fun clearPosition(key: String) {
-        prefs.edit().remove("pos:$key").remove("dur:$key").apply()
+        PlaybackHistory.clear(appContext, key)
     }
 
-    /** First N clips we watched, most recent first: the history list. */
+    /**
+     * Resume history now lives in [PlaybackHistory] with timestamps per clip; opening a clip no
+     * longer stores a second raw-URI list here. Kept as a no-op for existing call sites.
+     */
     fun markWatched(key: String) {
-        val list = prefs.getString("history", "").orEmpty().split('\n').filter { it.isNotBlank() }
-        val updated = (listOf(key) + list.filter { it != key }).take(MAX_HISTORY)
-        prefs.edit().putString("history", updated.joinToString("\n")).apply()
+        // Intentionally empty: PlaybackHistory records the position and timestamp as playback runs.
     }
 
-    fun history(): List<String> = prefs.getString("history", "").orEmpty().split('\n').filter { it.isNotBlank() }
+    fun history(): List<String> = emptyList()
 
     // ---- preferences --------------------------------------------------------------------
 

@@ -28,20 +28,29 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
+/** Two decode targets: 50 dp folder previews and 132 dp video rows/rail cards. */
+enum class ThumbnailSize(val width: Int, val height: Int) {
+    Small(192, 108),
+    Row(384, 216),
+}
+
 private object ThumbnailCache {
+    private val lock = Any()
     private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
-    fun get(key: String): Bitmap? = cache.get(key)
-    fun put(key: String, bitmap: Bitmap) = cache.put(key, bitmap)
+    fun get(key: String): Bitmap? = synchronized(lock) { cache.get(key) }
+    fun put(key: String, bitmap: Bitmap) = synchronized(lock) { cache.put(key, bitmap) }
 }
 
-private fun loadThumbnail(context: Context, uri: Uri): Bitmap? = runCatching {
+private fun decodeThumbnail(context: Context, uri: Uri, size: Size): Bitmap? = runCatching {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        context.contentResolver.loadThumbnail(uri, Size(384, 216), null)
+        context.contentResolver.loadThumbnail(uri, size, null)
     } else {
         val id = ContentUris.parseId(uri)
         MediaStore.Video.Thumbnails.getThumbnail(
@@ -53,23 +62,49 @@ private fun loadThumbnail(context: Context, uri: Uri): Bitmap? = runCatching {
     }
 }.getOrNull()
 
+/**
+ * Loads thumbnails off the main thread with a hard concurrency bound: at most
+ * [MAX_CONCURRENT_DECODES] MediaStore decodes run at once, so a fast fling cannot launch dozens of
+ * decodes together and starve the UI thread. Requests are cancelled when their row leaves the
+ * composition, and decoded bitmaps are shared through a byte-bounded [LruCache] (separate cache
+ * entries for the 50 dp folder preview and the 132 dp row/rail size).
+ */
+object ThumbnailLoader {
+    private const val MAX_CONCURRENT_DECODES = 3
+
+    private val permits = Semaphore(MAX_CONCURRENT_DECODES)
+
+    suspend fun load(context: Context, uri: Uri, size: ThumbnailSize): Bitmap? {
+        val cacheKey = "${uri}@${size.width}x${size.height}"
+        ThumbnailCache.get(cacheKey)?.let { return it }
+        val appContext = context.applicationContext
+        return withContext(Dispatchers.IO) {
+            permits.withPermit {
+                ThumbnailCache.get(cacheKey) ?: decodeThumbnail(
+                    appContext,
+                    uri,
+                    Size(size.width, size.height),
+                )?.also { ThumbnailCache.put(cacheKey, it) }
+            }
+        }
+    }
+}
+
 @Composable
 fun VideoThumbnail(
     uri: Uri,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    size: ThumbnailSize = ThumbnailSize.Row,
 ) {
     val context = LocalContext.current
-    val key = uri.toString()
+    val key = "${uri}@${size.width}x${size.height}"
     var bitmap by remember(key) { mutableStateOf(ThumbnailCache.get(key)) }
 
     LaunchedEffect(key) {
         if (bitmap == null) {
-            val loaded = withContext(Dispatchers.IO) { loadThumbnail(context, uri) }
-            if (loaded != null) {
-                ThumbnailCache.put(key, loaded)
-                bitmap = loaded
-            }
+            val loaded = ThumbnailLoader.load(context, uri, size)
+            if (loaded != null) bitmap = loaded
         }
     }
 

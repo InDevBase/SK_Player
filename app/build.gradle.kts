@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 28
-        versionName = "4.1.0"
+        versionCode = 29
+        versionName = "4.2.0"
     }
 
     buildTypes {
@@ -35,7 +35,14 @@ android {
         }
 
         release {
-            isMinifyEnabled = false
+            // Owner-approved Phase 2 fix: R8 code + resource shrinking, verified by
+            // assembleRelease, mapping/seed inspection and an installed release smoke test.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 

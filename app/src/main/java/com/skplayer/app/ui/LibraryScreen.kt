@@ -108,6 +108,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -120,6 +122,7 @@ import com.skplayer.app.data.LibraryFailureReason
 import com.skplayer.app.data.LibraryScanException
 import com.skplayer.app.data.HiddenFoldersStore
 import com.skplayer.app.data.PlaybackHistory
+import com.skplayer.app.data.ResumePoint
 import com.skplayer.app.data.UriSafety
 import com.skplayer.app.data.VideoItem
 import com.skplayer.app.data.VideoRepository
@@ -146,6 +149,9 @@ private val NewRed = Color(0xFFD31E33)
 
 private const val NEW_WINDOW_MS = 7L * 24L * 60L * 60L * 1000L
 
+private val ThumbnailScrim = Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))
+private val FolderScrim = Brush.verticalGradient(listOf(Color.Transparent, Color(0x99040A14)))
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
@@ -168,6 +174,8 @@ fun LibraryScreen(
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
     var showHidden by rememberSaveable { mutableStateOf(false) }
+    var selectedFolders by remember { mutableStateOf(emptySet<String>()) }
+    val selectionMode = selectedFolders.isNotEmpty()
     var showSettings by remember { mutableStateOf(false) }
     var showLegal by remember { mutableStateOf(false) }
     var showClearHistory by remember { mutableStateOf(false) }
@@ -200,9 +208,37 @@ fun LibraryScreen(
         hiddenFolders = HiddenFoldersStore.load(context, videos)
     }
 
-    fun setHidden(key: String, displayName: String, hide: Boolean) {
+    fun setHiddenMany(keys: Set<String>, hide: Boolean, displayNames: Map<String, String>) {
+        if (keys.isEmpty()) return
         val before = hiddenFolders
-        hiddenFolders = if (hide) before + key else before - key
+        val normalized = if (hide) before + keys else before - keys
+        if (normalized == before) return
+        hiddenFolders = normalized
+        HiddenFoldersStore.save(context, hiddenFolders)
+        val message = if (keys.size == 1) {
+            val name = keys.firstNotNullOfOrNull { displayNames[it] } ?: "Folder"
+            if (hide) "\"$name\" hidden" else "\"$name\" visible again"
+        } else {
+            if (hide) "${keys.size} folders hidden" else "${keys.size} folders visible again"
+        }
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = "Undo",
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                hiddenFolders = before
+                HiddenFoldersStore.save(context, before)
+            }
+        }
+    }
+
+    fun setHidden(key: String, displayName: String, hide: Boolean) {
+        // Keep the old one-folder message wording for the explicit overflow menu action.
+        val before = hiddenFolders
+        val normalized = if (hide) before + key else before - key
+        if (normalized == before) return
+        hiddenFolders = normalized
         HiddenFoldersStore.save(context, hiddenFolders)
         scope.launch {
             val result = snackbarHostState.showSnackbar(
@@ -214,6 +250,17 @@ fun LibraryScreen(
                 HiddenFoldersStore.save(context, before)
             }
         }
+    }
+
+    fun exitSelection() {
+        selectedFolders = FolderSelection.clear()
+    }
+
+    fun hideSelectedFolders(displayNames: Map<String, String>) {
+        val keys = selectedFolders
+        if (keys.isEmpty()) return
+        setHiddenMany(keys, hide = true, displayNames = displayNames)
+        exitSelection()
     }
 
     fun changeSort(next: LibrarySort) {
@@ -389,8 +436,10 @@ fun LibraryScreen(
     val showingSearchResults = searchOpen && query.isNotBlank()
     val visibleVideoCount = visibleFolders.sumOf { it.count }
 
-    BackHandler(enabled = searchOpen || folder != null) {
-        if (searchOpen) {
+    BackHandler(enabled = selectionMode || searchOpen || folder != null) {
+        if (selectionMode) {
+            exitSelection()
+        } else if (searchOpen) {
             searchOpen = false
             query = ""
         } else {
@@ -399,11 +448,13 @@ fun LibraryScreen(
     }
 
     val titleText = when {
+        selectionMode -> "${selectedFolders.size} selected"
         searchOpen -> "Search"
         folder != null -> folderTitle
         else -> "SK Player"
     }
     val subtitleText = when {
+        selectionMode -> "Tap folders to select"
         loading -> "Loading videos…"
         searchOpen && query.isBlank() -> "Type a file name"
         showingSearchResults -> "${searchResults.size} result${if (searchResults.size == 1) "" else "s"}"
@@ -423,7 +474,15 @@ fun LibraryScreen(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
                 navigationIcon = {
-                    if (folder != null) {
+                    if (selectionMode) {
+                        IconButton(onClick = { exitSelection() }) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "Clear selection",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    } else if (folder != null) {
                         IconButton(
                             onClick = {
                                 folder = null
@@ -441,7 +500,7 @@ fun LibraryScreen(
                 },
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!searchOpen && folder == null) {
+                        if (!selectionMode && !searchOpen && folder == null) {
                             SKLogo(size = 28.dp)
                             Spacer(Modifier.width(10.dp))
                         }
@@ -469,6 +528,27 @@ fun LibraryScreen(
                     }
                 },
                 actions = {
+                    if (selectionMode) {
+                        TextButton(
+                            onClick = {
+                                hideSelectedFolders(folders.associate { it.key to it.name })
+                            }
+                        ) {
+                            Icon(
+                                Icons.Filled.VisibilityOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Hide",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    } else {
                     if (folder == null && !searchOpen) {
                         IconButton(onClick = { onOpenNetwork(null) }) {
                             Icon(
@@ -514,6 +594,7 @@ fun LibraryScreen(
                                     searchOpen = false
                                     query = ""
                                 } else {
+                                    exitSelection()
                                     searchOpen = true
                                 }
                             }
@@ -531,6 +612,7 @@ fun LibraryScreen(
                             contentDescription = "Settings",
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
+                    }
                     }
                 },
             )
@@ -591,6 +673,7 @@ fun LibraryScreen(
                             VideoList(
                                 videos = searchResults,
                                 newIds = newIds,
+                                resumes = derived.resumes,
                                 state = videoListState,
                                 showFolderName = true,
                                 onOpen = { video, startOver ->
@@ -607,6 +690,7 @@ fun LibraryScreen(
                             VideoList(
                                 videos = folderVideos,
                                 newIds = newIds,
+                                resumes = derived.resumes,
                                 state = videoListState,
                                 showFolderName = false,
                                 onOpen = { video, startOver ->
@@ -627,8 +711,15 @@ fun LibraryScreen(
                         newCounts = folderNewCounts,
                         hidden = hiddenFolders,
                         continueWatching = continueWatching,
+                        resumes = derived.resumes,
+                        selectionMode = selectionMode,
+                        selectedKeys = selectedFolders,
+                        onToggleSelect = { key ->
+                            selectedFolders = FolderSelection.toggle(selectedFolders, key)
+                        },
                         onOpenVideo = { video -> onOpen(video, continueWatching, false) },
                         onOpenFolder = { key ->
+                            exitSelection()
                             folder = key
                             query = ""
                             searchOpen = false
@@ -723,6 +814,10 @@ private fun FolderList(
     newCounts: Map<String, Int>,
     hidden: Set<String>,
     continueWatching: List<VideoItem>,
+    resumes: Map<Long, ResumePoint>,
+    selectionMode: Boolean,
+    selectedKeys: Set<String>,
+    onToggleSelect: (String) -> Unit,
     onOpenVideo: (VideoItem) -> Unit,
     onOpenFolder: (String) -> Unit,
     onHideFolder: (String) -> Unit,
@@ -732,24 +827,34 @@ private fun FolderList(
         state = state,
         contentPadding = PaddingValues(bottom = 32.dp),
     ) {
-        if (continueWatching.isNotEmpty()) {
-            item(key = "continue_watching") {
+        if (continueWatching.isNotEmpty() && !selectionMode) {
+            item(key = "continue_watching", contentType = "continue_watching") {
                 ContinueWatchingSection(
                     videos = continueWatching,
+                    resumes = resumes,
                     screenWidthDp = LocalConfiguration.current.screenWidthDp,
                     onOpen = onOpenVideo,
                 )
             }
         }
-        items(folders, key = { "folder_${it.key}" }) { entry ->
+        items(
+            folders,
+            key = { "folder_${it.key}" },
+            contentType = { "folder" },
+        ) { entry ->
             FolderRow(
                 name = entry.name,
                 count = entry.count,
                 preview = previews[entry.key],
                 newCount = newCounts[entry.key] ?: 0,
                 hidden = entry.key in hidden,
-                onClick = { onOpenFolder(entry.key) },
-                onLongClick = { onHideFolder(entry.key) },
+                selectionMode = selectionMode,
+                selected = entry.key in selectedKeys,
+                onClick = {
+                    if (selectionMode) onToggleSelect(entry.key) else onOpenFolder(entry.key)
+                },
+                onLongClick = { onToggleSelect(entry.key) },
+                onHideFolder = { onHideFolder(entry.key) },
             )
             HorizontalDivider(
                 modifier = Modifier.padding(start = 80.dp, end = 16.dp),
@@ -769,6 +874,7 @@ private data class FolderEntry(
 @Composable
 private fun ContinueWatchingSection(
     videos: List<VideoItem>,
+    resumes: Map<Long, ResumePoint>,
     screenWidthDp: Int,
     onOpen: (VideoItem) -> Unit,
 ) {
@@ -787,9 +893,10 @@ private fun ContinueWatchingSection(
             // V03: the card width follows the window instead of a fixed 164dp, so a narrow
             // phone shows ~2.2 cards instead of 1.5 and a tablet stops at the ceiling.
             val cardWidth = Sizes.railCardWidthDp(screenWidthDp).dp
-            items(videos, key = { "resume_${it.id}" }) { video ->
+            items(videos, key = { "resume_${it.id}" }, contentType = { "resume_card" }) { video ->
                 ContinueWatchingCard(
                     video = video,
+                    resume = resumes[video.id],
                     cardWidth = cardWidth,
                     onOpen = { onOpen(video) },
                 )
@@ -799,11 +906,12 @@ private fun ContinueWatchingSection(
 }
 
 @Composable
-private fun ContinueWatchingCard(video: VideoItem, cardWidth: Dp, onOpen: () -> Unit) {
-    val context = LocalContext.current
-    val resume = remember(video.id, video.uri) {
-        PlaybackHistory.resumePoint(context, video.uri)
-    }
+private fun ContinueWatchingCard(
+    video: VideoItem,
+    resume: ResumePoint?,
+    cardWidth: Dp,
+    onOpen: () -> Unit,
+) {
     val progress = remember(resume, video.durationMs) {
         if (resume != null && video.durationMs > 0L) {
             (resume.positionMs.toFloat() / video.durationMs).coerceIn(0f, 1f)
@@ -883,16 +991,30 @@ private fun FolderRow(
     preview: VideoItem?,
     newCount: Int,
     hidden: Boolean,
+    selectionMode: Boolean,
+    selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onHideFolder: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
+            .then(
+                if (selectionMode) {
+                    Modifier.semantics { this.selected = selected }
+                } else {
+                    Modifier
+                }
+            )
             .combinedClickable(
-                onClickLabel = "Open folder",
-                onLongClickLabel = "Hide folder",
+                onClickLabel = when {
+                    selectionMode && selected -> "Deselect folder"
+                    selectionMode -> "Select folder"
+                    else -> "Open folder"
+                },
+                onLongClickLabel = if (selected) "Deselect folder" else "Select folder",
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
@@ -913,15 +1035,11 @@ private fun FolderRow(
         ) {
             val previewUri = preview?.uri
             if (previewUri != null) {
-                VideoThumbnail(previewUri, contentDescription = null)
+                VideoThumbnail(previewUri, contentDescription = null, size = ThumbnailSize.Small)
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0x99040A14))
-                            )
-                        )
+                        .background(FolderScrim)
                 )
             } else {
                 Icon(
@@ -1004,17 +1122,41 @@ private fun FolderRow(
                     leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
                     onClick = {
                         menuOpen = false
-                        onLongClick()
+                        onHideFolder()
                     },
                 )
             }
         }
-        Icon(
-            Icons.Filled.ChevronRight,
-            contentDescription = null,
-            tint = TextSecondary.copy(alpha = 0.7f),
-            modifier = Modifier.size(20.dp),
-        )
+        if (selectionMode) {
+            Box(
+                Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) Accent else Color.Transparent)
+                    .border(
+                        1.5.dp,
+                        if (selected) Accent else TextSecondary.copy(alpha = 0.7f),
+                        CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Icon(
+                        Icons.Filled.Check,
+                        contentDescription = "Selected",
+                        tint = Color(0xFF04121F),
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+        } else {
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = TextSecondary.copy(alpha = 0.7f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
@@ -1022,6 +1164,7 @@ private fun FolderRow(
 private fun VideoList(
     videos: List<VideoItem>,
     newIds: Set<Long>,
+    resumes: Map<Long, ResumePoint>,
     showFolderName: Boolean,
     state: LazyListState = rememberLazyListState(),
     onOpen: (VideoItem, Boolean) -> Unit,
@@ -1031,9 +1174,10 @@ private fun VideoList(
         state = state,
         contentPadding = PaddingValues(bottom = 32.dp),
     ) {
-        items(videos, key = { it.id }) { video ->
+        items(videos, key = { it.id }, contentType = { "video" }) { video ->
             VideoRow(
                 video = video,
+                resume = resumes[video.id],
                 isNew = video.id in newIds,
                 showFolderName = showFolderName,
                 onOpen = { startOver -> onOpen(video, startOver) },
@@ -1049,14 +1193,12 @@ private fun VideoList(
 @Composable
 private fun VideoRow(
     video: VideoItem,
+    resume: ResumePoint?,
     isNew: Boolean,
     showFolderName: Boolean,
     onOpen: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    val resume = remember(video.id, video.uri) {
-        PlaybackHistory.resumePoint(context, video.uri)
-    }
     val completed = remember(resume, video.durationMs) {
         resume != null && !PlaybackHistory.shouldResume(resume.positionMs, video.durationMs)
     }
@@ -1097,11 +1239,7 @@ private fun VideoRow(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, Color(0x99000000))
-                        )
-                    )
+                    .background(ThumbnailScrim)
             )
             if (isNew) {
                 NewBadge(

@@ -598,13 +598,17 @@ class Player4State(
     fun openQueue(newEntries: List<MediaEntry>, index: Int, startMs: Long) {
         val startPolicy = Player4MediaPolicy.startPolicy(startMs)
         val startAt = if (startPolicy == Player4MediaPolicy.StartPolicy.AT_POSITION) startMs else 0L
+        val safeIndex = index.coerceIn(0, (newEntries.size - 1).coerceAtLeast(0))
+        val selected = newEntries.getOrNull(safeIndex)
+        // "Play from beginning" / Replay must discard the old resume record immediately: if the
+        // user exits before the first 2 s checkpoint, the previous position must not return.
+        if (startPolicy == Player4MediaPolicy.StartPolicy.FROM_BEGINNING && selected != null) {
+            prefs.clearPosition(selected.key)
+        }
         setQueue(newEntries, index, startAt, startPlaying = true)
-        if (startPolicy == Player4MediaPolicy.StartPolicy.RESUME) {
-            val safeIndex = index.coerceIn(0, (newEntries.size - 1).coerceAtLeast(0))
-            newEntries.getOrNull(safeIndex)?.let { entry ->
-                val resume = prefs.resumeAt(entry.key)
-                if (resume > 0L) exo.seekTo(resume)
-            }
+        if (startPolicy == Player4MediaPolicy.StartPolicy.RESUME && selected != null) {
+            val resume = prefs.resumeAt(selected.key)
+            if (resume > 0L) exo.seekTo(resume)
         }
     }
 
@@ -858,6 +862,9 @@ class Player4State(
                 }
                 if (state == Player.STATE_ENDED) {
                     isPlaying = false
+                    // R03: keep a durable watched record in the unified history store so the
+                    // Library shows Watched after the player closes.
+                    if (durationMs > 0L) prefs.markCompleted(clip.key, durationMs)
                     showChrome(keep = true)
                     // The engine timeline is the real queue, so REPEAT_MODE_ALL advances by
                     // itself; only the OFF case needs the end message.

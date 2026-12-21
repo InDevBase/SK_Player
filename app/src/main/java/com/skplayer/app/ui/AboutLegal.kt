@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.skplayer.app.BuildConfig
 
 /**
  * In-app About & Legal content.
@@ -30,7 +31,8 @@ import androidx.compose.ui.unit.sp
 object Legal {
 
     const val APP_NAME = "SK Player"
-    const val VERSION = "4.1.0"
+    /** Single source of truth: the Gradle `versionName` (e.g. 4.2.0-preview). */
+    val VERSION: String = BuildConfig.VERSION_NAME
     const val DEVELOPER = "KARISHAN SIVAKUMAR"
     const val SUPPORT_EMAIL = "sk@vizhi.me"
     const val WEBSITE = "https://sk.vizhi.me"

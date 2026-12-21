@@ -43,6 +43,11 @@ object PlaybackHistory {
 
     private const val PREFS = "sk_positions"
 
+    private val migrationLock = Any()
+
+    @Volatile
+    private var migrationChecked = false
+
     /** Keep this many resume/watched records; older ones are pruned on scan. */
     const val MAX_RECORDS = 500
 
@@ -62,19 +67,80 @@ object PlaybackHistory {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    private fun legacyPrefs(context: Context) =
+        context.applicationContext.getSharedPreferences(
+            ResumeMigration.LEGACY_PREFS,
+            Context.MODE_PRIVATE,
+        )
+
+    /**
+     * Migrates the integrated 4.2 player's raw `pos:<uri>` / `dur:<uri>` records into this
+     * hashed store exactly once. Runs in this process at most once; a durable flag in the
+     * legacy file makes later launches a single boolean read. The unified values are committed
+     * before any legacy raw key is removed, so a crash mid-migration cannot lose a position.
+     */
+    fun ensureMigrated(context: Context) {
+        if (migrationChecked) return
+        synchronized(migrationLock) {
+            if (migrationChecked) return
+            val app = context.applicationContext
+            val legacy = legacyPrefs(app)
+            if (legacy.getBoolean(ResumeMigration.MIGRATED_FLAG, false)) {
+                migrationChecked = true
+                return
+            }
+            val current = prefs(app)
+            val legacyEntries = legacy.all.orEmpty()
+            val historyEntries = current.all.orEmpty()
+            val positions = ResumeMigration.pendingPositions(legacyEntries, historyEntries)
+            val durations = ResumeMigration.pendingDurations(legacyEntries, historyEntries)
+            if (positions.isNotEmpty() || durations.isNotEmpty()) {
+                val now = System.currentTimeMillis()
+                val editor = current.edit()
+                positions.forEach { (uri, position) ->
+                    editor.putLong(HistoryKeys.key(uri), position)
+                    editor.putLong(HistoryKeys.timestampKey(uri), now)
+                }
+                durations.forEach { (uri, duration) ->
+                    editor.putLong(HistoryKeys.durationKey(uri), duration)
+                }
+                // Commit before deleting the legacy copy: never lose the only record.
+                editor.commit()
+            }
+            val legacyEditor = legacy.edit()
+            ResumeMigration.legacyResumeKeys(legacyEntries).forEach { legacyEditor.remove(it) }
+            legacyEditor.remove(ResumeMigration.LEGACY_HISTORY_KEY)
+            legacyEditor.putBoolean(ResumeMigration.MIGRATED_FLAG, true)
+            legacyEditor.commit()
+            migrationChecked = true
+        }
+    }
+
     fun save(context: Context, uri: Uri, positionMs: Long) {
-        if (positionMs <= 0L) return
         save(context, uri.toString(), positionMs)
     }
 
-    fun save(context: Context, uriString: String, positionMs: Long) {
+    fun save(context: Context, uriString: String, positionMs: Long, durationMs: Long = 0L) {
         if (positionMs <= 0L) return
+        ensureMigrated(context)
         prefs(context).edit {
             putLong(HistoryKeys.key(uriString), positionMs)
             putLong(HistoryKeys.timestampKey(uriString), System.currentTimeMillis())
+            if (durationMs > 0L) putLong(HistoryKeys.durationKey(uriString), durationMs)
             remove(HistoryKeys.legacyPositionKey(uriString))
             remove(HistoryKeys.legacyTimestampKey(uriString))
         }
+        // Raw keys left in the old 4.2 store must not survive a unified save.
+        legacyPrefs(context).edit {
+            remove(ResumeMigration.LEGACY_POS_PREFIX + uriString)
+            remove(ResumeMigration.LEGACY_DUR_PREFIX + uriString)
+        }
+    }
+
+    /** Duration last reported for [uriString], used only for the resume end-guard. */
+    fun durationMs(context: Context, uriString: String): Long {
+        ensureMigrated(context)
+        return prefs(context).getLong(HistoryKeys.durationKey(uriString), 0L)
     }
 
     /**
@@ -84,8 +150,10 @@ object PlaybackHistory {
      * unlike [resumePoint], which the library used to call once per video on the composition
      * thread.
      */
-    fun snapshot(context: Context): ResumeLookup =
-        ResumeLookup.fromEntries(prefs(context).all.orEmpty())
+    fun snapshot(context: Context): ResumeLookup {
+        ensureMigrated(context)
+        return ResumeLookup.fromEntries(prefs(context).all.orEmpty())
+    }
 
     /**
      * R03: a finished video keeps a durable "watched" record instead of being
@@ -98,7 +166,7 @@ object PlaybackHistory {
             clear(context, uriString)
             return
         }
-        save(context, uriString, durationMs)
+        save(context, uriString, durationMs, durationMs)
     }
 
     /** True when the stored record says the video was watched to the end. */
@@ -111,6 +179,7 @@ object PlaybackHistory {
         resumePoint(context, uri.toString())
 
     fun resumePoint(context: Context, uriString: String): ResumePoint? {
+        ensureMigrated(context)
         val p = prefs(context)
         val key = HistoryKeys.key(uriString)
         val position = p.getLong(key, 0L)
@@ -135,11 +204,17 @@ object PlaybackHistory {
     }
 
     fun clear(context: Context, uriString: String) {
+        ensureMigrated(context)
         prefs(context).edit {
             remove(HistoryKeys.key(uriString))
             remove(HistoryKeys.timestampKey(uriString))
+            remove(HistoryKeys.durationKey(uriString))
             remove(HistoryKeys.legacyPositionKey(uriString))
             remove(HistoryKeys.legacyTimestampKey(uriString))
+        }
+        legacyPrefs(context).edit {
+            remove(ResumeMigration.LEGACY_POS_PREFIX + uriString)
+            remove(ResumeMigration.LEGACY_DUR_PREFIX + uriString)
         }
     }
 
@@ -154,14 +229,23 @@ object PlaybackHistory {
         preferences.edit {
             stale.forEach { timestampKey ->
                 remove(timestampKey)
+                val suffix = timestampKey.removePrefix(HistoryKeys.TIMESTAMP_PREFIX)
                 remove(HistoryRetention.positionKeyFor(timestampKey))
+                remove(HistoryKeys.DURATION_PREFIX + suffix)
             }
         }
     }
 
-    /** P3-050: user-initiated removal of all resume data. */
+    /** P3-050: user-initiated removal of all resume data, including legacy raw keys. */
     fun clearAll(context: Context) {
+        ensureMigrated(context)
         prefs(context).edit { clear() }
+        val legacy = legacyPrefs(context)
+        val legacyEditor = legacy.edit()
+        ResumeMigration.legacyResumeKeys(legacy.all.orEmpty()).forEach { legacyEditor.remove(it) }
+        legacyEditor.remove(ResumeMigration.LEGACY_HISTORY_KEY)
+        legacyEditor.putBoolean(ResumeMigration.MIGRATED_FLAG, true)
+        legacyEditor.apply()
     }
 
     fun progress(context: Context, video: VideoItem): Float {
