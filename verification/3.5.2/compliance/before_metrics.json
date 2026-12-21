@@ -1,0 +1,147 @@
+{
+  "release_3_5_1": {
+    "path": "artifacts/3.5.1/SK-Player-3.5.1-release.aab",
+    "size_bytes": 13236657,
+    "sha256": "fb02c26603755091e5803894690b5093c04be923f026d6c4245de4fb00f20e65",
+    "dex_files": [
+      {
+        "name": "base/dex/classes.dex",
+        "uncompressed_bytes": 31705588,
+        "compressed_bytes": 7294285
+      },
+      {
+        "name": "base/dex/classes2.dex",
+        "uncompressed_bytes": 8690884,
+        "compressed_bytes": 3422548
+      },
+      {
+        "name": "base/dex/classes3.dex",
+        "uncompressed_bytes": 5785628,
+        "compressed_bytes": 2013632
+      }
+    ],
+    "dex_uncompressed_bytes": 46182100,
+    "has_r8_json": false,
+    "r8_json": null
+  },
+  "release_3_5_2_previous_candidate": {
+    "path": "artifacts/3.5.2/SK-Player-3.5.2-release.aab",
+    "size_bytes": 5479104,
+    "sha256": "21d03f5009c34db2019b8b44704b6cf6ee0353a759750aa745f114b4e05fc181",
+    "dex_files": [
+      {
+        "name": "base/dex/classes.dex",
+        "uncompressed_bytes": 3825192,
+        "compressed_bytes": 1884740
+      }
+    ],
+    "dex_uncompressed_bytes": 3825192,
+    "has_r8_json": true,
+    "r8_json": {
+      "options": {
+        "hasObfuscationDictionary": false,
+        "hasClassObfuscationDictionary": false,
+        "hasPackageObfuscationDictionary": false,
+        "keepAttributes": {
+          "isAnnotationDefaultKept": true,
+          "isEnclosingMethodKept": true,
+          "isExceptionsKept": false,
+          "isInnerClassesKept": true,
+          "isLocalVariableTableKept": false,
+          "isLocalVariableTypeTableKept": false,
+          "isMethodParametersKept": false,
+          "isPermittedSubclassesKept": false,
+          "isRuntimeInvisibleAnnotationsKept": false,
+          "isRuntimeInvisibleParameterAnnotationsKept": false,
+          "isRuntimeInvisibleTypeAnnotationsKept": false,
+          "isRuntimeVisibleAnnotationsKept": true,
+          "isRuntimeVisibleParameterAnnotationsKept": true,
+          "isRuntimeVisibleTypeAnnotationsKept": true,
+          "isSignatureKept": true,
+          "isSourceDebugExtensionKept": false,
+          "isSourceDirKept": false,
+          "isSourceFileKept": false,
+          "isStackMapTableKept": false
+        },
+        "isAccessModificationEnabled": true,
+        "isFlattenPackageHierarchyEnabled": false,
+        "isObfuscationEnabled": true,
+        "isOptimizationsEnabled": true,
+        "isProGuardCompatibilityModeEnabled": false,
+        "isProtoLiteOptimizationEnabled": false,
+        "isRepackageClassesEnabled": false,
+        "isShrinkingEnabled": true,
+        "apiModeling": {},
+        "minApiLevel": "26",
+        "isDebugModeEnabled": false
+      },
+      "baselineProfileRewriting": {},
+      "compilation": {
+        "buildTimeNs": 823935388716,
+        "numberOfThreads": 2
+      },
+      "dexFiles": [
+        {
+          "checksum": "396a9472f6071f5fcd86b9a04b761ca09298e29ad744409117b2cd391e140ca8",
+          "startup": false
+        }
+      ],
+      "stats": {
+        "noObfuscationPercentage": 11.09,
+        "noOptimizationPercentage": 12.25,
+        "noShrinkingPercentage": 11.85
+      },
+      "featureSplits": {
+        "featureSplits": [
+          {
+            "dexFiles": []
+          }
+        ],
+        "isolatedSplits": false
+      },
+      "resourceOptimization": {
+        "isOptimizedShrinkingEnabled": false
+      },
+      "version": "8.9.35"
+    }
+  },
+  "release_3_5_1_apk": {
+    "path": "artifacts/3.5.1/SK-Player-3.5.1-release.apk",
+    "size_bytes": 13757192,
+    "sha256": "967eae573dca8e569af17cf442a2118c5faa57e9bec53389b95d20b61572259f"
+  },
+  "release_3_5_2_previous_candidate_apk": {
+    "path": "artifacts/3.5.2/SK-Player-3.5.2-release.apk",
+    "size_bytes": 2500567,
+    "sha256": "21962cc2e305f64630b9480f4652f714dd2c220becf166824f2eb2cf9611a684"
+  },
+  "compiler_versions_before": {
+    "agp": "8.9.2",
+    "gradle": "8.11.1",
+    "kotlin": "2.0.20",
+    "jdk": "17",
+    "compileSdk": 36,
+    "targetSdk": 36,
+    "r8": "8.9.35"
+  },
+  "dependencies_before": {
+    "core-ktx": "1.13.1",
+    "activity-compose": "1.9.2",
+    "lifecycle-runtime-compose": "2.8.6",
+    "compose-bom": "2024.09.03",
+    "media3": "1.4.1",
+    "coroutines": "1.8.1"
+  },
+  "lint_before": {
+    "errors": 0,
+    "warnings": 22,
+    "warning_type": "UseKtx"
+  },
+  "play_console_findings_mapped": {
+    "uncompressed_dex_mb": 46.2,
+    "obfuscation_percent": 0,
+    "dex_code_optimization": "Low",
+    "r8_configuration": "Not reported",
+    "explanation": "Matches 3.5.1 AAB exactly: 46,182,100 uncompressed DEX bytes (46.2 MB) and no BUNDLE-METADATA/com.android.tools/r8.json; unminified release."
+  }
+}

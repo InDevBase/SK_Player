@@ -283,6 +283,7 @@ class DataPolicyTest {
     }
 
     @Test
+    @Suppress("DEPRECATION") // Explicitly asserts that legacy keys are rejected.
     fun historyTimestampsHaveTheirOwnNamespace() {
         val uri = "content://media/external/video/media/7"
         assertTrue(HistoryKeys.timestampKey(uri).startsWith("ht_"))

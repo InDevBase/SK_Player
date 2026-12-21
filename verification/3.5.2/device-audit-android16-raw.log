@@ -1,11 +1,11 @@
 ############ android16 localhost:5556
-PASS localhost:5556 codec:H.264/AAC MP4 - labels=['00:12', '00:12'], decoder=OMX.google.h264.decoder, fatal=False
-PASS localhost:5556 codec:HEVC/AAC MP4 - labels=['00:02', '00:10'], decoder=OMX.google.hevc.decoder, fatal=False
-PASS localhost:5556 codec:VP9/Opus WebM - labels=['00:02', '00:10'], decoder=OMX.google.vp9.decoder, fatal=False
-PASS localhost:5556 codec:AV1/Opus MP4 - labels=['00:01', '00:06'], decoder=None, fatal=False
-PASS localhost:5556 codec:portrait H.264 - labels=['00:02', '00:14'], decoder=OMX.google.h264.decoder, fatal=False
-PASS localhost:5556 codec:rotation metadata - labels=['00:07', '00:12'], decoder=OMX.google.h264.decoder, fatal=False
-PASS localhost:5556 codec:MKV 2 audio + SRT - labels=['00:07', '00:25'], decoder=OMX.google.h264.decoder, fatal=False
+PASS localhost:5556 codec:H.264/AAC MP4 - labels=['00:08', '00:12'], decoder=OMX.google.h264.decoder, fatal=False
+PASS localhost:5556 codec:HEVC/AAC MP4 - labels=['00:06', '00:10'], decoder=OMX.google.hevc.decoder, fatal=False
+PASS localhost:5556 codec:VP9/Opus WebM - labels=['00:10'], decoder=OMX.google.vp9.decoder, fatal=False
+PASS localhost:5556 codec:AV1/Opus MP4 - labels=['00:02', '00:06'], decoder=None, fatal=False
+PASS localhost:5556 codec:portrait H.264 - labels=['00:06', '00:14'], decoder=OMX.google.h264.decoder, fatal=False
+PASS localhost:5556 codec:rotation metadata - labels=['00:06', '00:12'], decoder=OMX.google.h264.decoder, fatal=False
+PASS localhost:5556 codec:MKV 2 audio + SRT - labels=['00:12', '00:25'], decoder=OMX.google.h264.decoder, fatal=False
 PASS localhost:5556 audio:track switch - sheet_rows=True, header_hindi=True, selected=True
 PASS localhost:5556 subtitle:embedded above deck - embedded English SDH selected; screenshot captured for visual check above deck
 PASS localhost:5556 subtitle:Off then load external - picked=True, header_external.srt=True, selected=True
@@ -15,18 +15,17 @@ PASS localhost:5556 controls:seekbar and +-10s - mid=0.5, forward=0.5833333, rew
 PASS localhost:5556 controls:aspect and orientation - aspect=Aspect ratio: Fit Screen. Tap to change.->Aspect ratio: Crop / Zoom. Tap to change.; rotations=1->0->1
 PASS localhost:5556 controls:speed 1.5x - meta=['480×270  ·  8.4 MB  ·  02:00  ·  1.5×']
 PASS localhost:5556 queue:next and previous - index 5->6->5
-PASS localhost:5556 restore:paused position clock/seekbar - saved=7866ms, restored_labels=['00:07', '02:00'], frac=0.065633334, expected=0.0655, progressed=True
+PASS localhost:5556 restore:paused position clock/seekbar - saved=2631ms, restored_labels=['00:02', '02:00'], frac=0.021966666, expected=0.0219, progressed=True
 PASS localhost:5556 restore:external subtitle - picked=True, restored_header=True, selected=True
-FAIL localhost:5556 history:completed video replays from start - ended=True, replay_labels=['00:11', '00:12'], replay_frac=0.9385
+PASS localhost:5556 history:completed video replays from start - ended=True, ended_labels=['00:12', '00:12'], watched_badge=True, replay_labels=['00:00', '00:12'], replay_frac=0.045333333
 PASS localhost:5556 error:broken local file - error_ui=True, retry=True, close=True
 PASS localhost:5556 error:truncated local file - error_ui=True
-PASS localhost:5556 network:direct MP4 - labels=['00:07', '00:12'], insecure_banner=True, fatal=False
+PASS localhost:5556 network:direct MP4 - labels=['00:12', '00:12'], insecure_banner=True, fatal=False
 PASS localhost:5556 network:HLS with query token - labels=['00:03', '00:12'], insecure_banner=True, fatal=False
-PASS localhost:5556 network:DASH - labels=['00:03', '00:11'], insecure_banner=True, fatal=False
+PASS localhost:5556 network:DASH - labels=['00:04', '00:11'], insecure_banner=True, fatal=False
 PASS localhost:5556 network:404 error redaction - error_ui=True, secret_leaked=False
 PASS localhost:5556 network:extensionless HLS limitation - clean_error=True, secret_leaked=False (documented extensionless-HLS limitation)
 PASS localhost:5556 feature:screenshot capture - files=['SKPlayer_20261221_113128_642.png']
 PASS localhost:5556 feature:lock screen - stay_on_back=True, package=com.skplayer.app, unlock_visible=True
-PASS localhost:5556 feature:PiP - pip_lines=['* Task{5ff6b58 #114 type=standard A=10088:com.skplayer.app U=0 visible=true visibleRequested=true mode=pinned translucent=false sz=1}']
-SUMMARY total=29 pass=28 fail=1
-FAILED: {'serial': 'localhost:5556', 'os': 'android16', 'case': 'history:completed video replays from start', 'pass': False, 'detail': "ended=True, replay_labels=['00:11', '00:12'], replay_frac=0.9385", 'screenshot': None}
+PASS localhost:5556 feature:PiP - pip_lines=['* Task{eaf164f #172 type=standard A=10097:com.skplayer.app U=0 visible=true visibleRequested=true mode=pinned translucent=false sz=1}']
+SUMMARY total=29 pass=29 fail=0

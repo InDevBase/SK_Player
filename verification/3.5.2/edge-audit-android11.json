@@ -1,0 +1,54 @@
+{
+  "serial": "localhost:5555",
+  "os": "android11",
+  "display": [
+    1080,
+    1920
+  ],
+  "insets": {
+    "top": 63,
+    "bottom": 126,
+    "raw": [
+      "InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][1080,63] visible=true",
+      "      InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,1794][1080,1920] visible=true",
+      "   mSource=    InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,1794][1080,1920] visible=true",
+      "   mControl=    InsetsSourceControl type=ITYPE_NAVIGATION_BAR mLeash=Surface(name=Surface(name=ed5c1a6 NavigationBar0)/@0xb7e56fe - animation-leash)/@0xb6a912b mSurfacePosition=Point(0, 1794)",
+      "   mFakeControl=    InsetsSourceControl type=ITYPE_NAVIGATION_BAR mLeash=null mSurfacePosition=Point(0, 0)",
+      "   mSource=    InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][1080,63] visible=true",
+      "   mControl=    InsetsSourceControl type=ITYPE_STATUS_BAR mLeash=Surface(name=Surface(name=51900ea StatusBar)/@0xb922b9 - animation-leash)/@0x11b7f21 mSurfacePosition=Point(0, 0)",
+      "   mFakeControl=    InsetsSourceControl type=ITYPE_STATUS_BAR mLeash=null mSurfacePosition=Point(0, 0)"
+    ]
+  },
+  "cases": [
+    {
+      "case": "permission screen respects safe insets",
+      "pass": true,
+      "detail": "title=(371, 429, 710, 522), grant=(431, 1052, 649, 1105), topInset=63, bottomInset=126",
+      "screenshot": "verification/3.5.2/edge-evidence/edge-android11-permission.png"
+    },
+    {
+      "case": "library top bar below status bar",
+      "pass": true,
+      "detail": "title=(143, 93, 388, 161), topInset=63",
+      "screenshot": "verification/3.5.2/edge-evidence/edge-android11-library.png"
+    },
+    {
+      "case": "settings bottom sheet below status bar",
+      "pass": true,
+      "detail": "settings=(42, 111, 239, 174), close=(944, 143, 1007, 206), topInset=63",
+      "screenshot": "verification/3.5.2/edge-evidence/edge-android11-settings.png"
+    },
+    {
+      "case": "network screen below status bar",
+      "pass": true,
+      "detail": "title=(284, 84, 664, 147), topInset=63",
+      "screenshot": "verification/3.5.2/edge-evidence/edge-android11-network.png"
+    },
+    {
+      "case": "player controls visible on edge-to-edge window",
+      "pass": true,
+      "detail": "node_count=71, controls_visible=True",
+      "screenshot": "verification/3.5.2/edge-evidence/edge-android11-player-controls.png"
+    }
+  ]
+}

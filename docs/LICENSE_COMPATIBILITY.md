@@ -4,22 +4,25 @@ Scope: the licences of everything in the 3.5 build and every candidate for
 4.0. Goal: no reciprocal obligation may be introduced into the shipped
 application without an explicit, recorded decision.
 
-## 1. Current shipping set (3.5)
+## 1. Current shipping set (3.5.2)
 
 | Component | Version | Licence | Obligation |
 |---|---|---|---|
-| androidx.core:core-ktx | 1.13.1 | Apache-2.0 | attribution/NOTICE |
-| androidx.activity:activity-compose | 1.9.2 | Apache-2.0 | attribution |
-| androidx.lifecycle:lifecycle-runtime-compose | 2.8.6 | Apache-2.0 | attribution |
-| androidx.compose (BOM 2024.09.03: ui, material3, material-icons-extended, ui-tooling-preview) | 1.7.3 / 1.3.0 | Apache-2.0 | attribution |
-| androidx.media3 (exoplayer, hls, dash, rtsp, ui, common) | 1.4.1 | Apache-2.0 | attribution |
-| kotlin-stdlib | 2.0.20 | Apache-2.0 | attribution |
-| kotlinx-coroutines-android | 1.8.1 | Apache-2.0 | attribution |
+| androidx.core:core-ktx | 1.20.0 | Apache-2.0 | attribution/NOTICE |
+| androidx.activity:activity-compose | 1.13.1 | Apache-2.0 | attribution |
+| androidx.lifecycle:lifecycle-runtime-compose | 2.11.1 | Apache-2.0 | attribution |
+| androidx.compose (BOM 2026.12.00: ui, material3, material-icons-extended, ui-tooling-preview) | 1.13.1 / 1.5.0 / 1.7.8 | Apache-2.0 | attribution |
+| androidx.media3 (exoplayer, hls, dash, rtsp, ui, common) | 1.11.2 | Apache-2.0 | attribution |
+| kotlin-stdlib | 2.2.20 | Apache-2.0 | attribution |
+| kotlinx-coroutines-android | 1.11.0 | Apache-2.0 | attribution |
 | junit:junit (test only) | 4.13.2 | EPL-1.0 | test scope only, not shipped |
-| androidx.test / compose ui-test (androidTest only) | 1.2.1 / 1.6.2 | Apache-2.0 | test scope only |
+| androidx.test ext:junit / runner (androidTest only) | 1.3.0 / 1.7.0 | Apache-2.0 | test scope only |
+| compose ui-test (androidTest only, BOM 2026.12.00) | 1.13.1 | Apache-2.0 | test scope only |
 
 Result: the application APK contains **Apache-2.0 code only** (plus platform
 APIs). No copyleft or reciprocal licence is present in the shipped artefact.
+The 3.5.2 dependency modernisation only changed versions of Apache-2.0
+components already in the shipping set; it added no new runtime dependency.
 
 ## 2. Candidate licences
 

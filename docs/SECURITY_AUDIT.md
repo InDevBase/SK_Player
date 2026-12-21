@@ -98,17 +98,17 @@ regenerated, overwritten or exported by this work; resolving this needs the
 original 3.4 key (or a user-authorized release key), which are not available in
 this environment.
 
-Runtime classpath:
+Runtime classpath (3.5.2 modernisation audit):
 
 | Group | Version | Licence |
 |---|---|---|
-| androidx.core:core-ktx | 1.13.1 | Apache-2.0 |
-| androidx.activity:activity-compose | 1.9.2 | Apache-2.0 |
-| androidx.lifecycle:lifecycle-runtime-compose | 2.8.6 | Apache-2.0 |
-| androidx.compose (BOM) ui, material3, material-icons-extended, ui-tooling-preview | 2024.09.03 / 1.7.3 / 1.3.0 | Apache-2.0 |
-| androidx.media3 exoplayer, -hls, -dash, -rtsp, -ui, -common | 1.4.1 | Apache-2.0 |
-| org.jetbrains.kotlin:kotlin-stdlib | 2.0.20 | Apache-2.0 |
-| org.jetbrains.kotlinx:kotlinx-coroutines-android | 1.8.1 | Apache-2.0 |
+| androidx.core:core-ktx | 1.20.0 | Apache-2.0 |
+| androidx.activity:activity-compose | 1.13.1 | Apache-2.0 |
+| androidx.lifecycle:lifecycle-runtime-compose | 2.11.1 | Apache-2.0 |
+| androidx.compose (BOM 2026.12.00) ui, material3, material-icons-extended, ui-tooling-preview | 1.13.1 / 1.5.0 / 1.7.8 | Apache-2.0 |
+| androidx.media3 exoplayer, -hls, -dash, -rtsp, -ui, -common | 1.11.2 | Apache-2.0 |
+| org.jetbrains.kotlin:kotlin-stdlib | 2.2.20 | Apache-2.0 |
+| org.jetbrains.kotlinx:kotlinx-coroutines-android | 1.11.0 | Apache-2.0 |
 | junit:junit (test only) | 4.13.2 | EPL-1.0 |
 
 - No dependency with a copyleft runtime obligation.

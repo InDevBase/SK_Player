@@ -1,4 +1,4 @@
-# GOOGLE PLAY — PERMISSIONS DECLARATION (3.5.1)
+# GOOGLE PLAY — PERMISSIONS DECLARATION (3.5.2)
 
 Source of truth: the **merged** release manifest produced by the build
 (`app/build/intermediates/merged_manifest/release/AndroidManifest.xml`), not this
@@ -19,7 +19,7 @@ document. Everything below is justified by code that exists in the repository.
 |---|---|
 | `MANAGE_EXTERNAL_STORAGE` | **Not requested.** The app browses video files through MediaStore, not arbitrary file paths. No approved core-functionality justification exists, so `READ_MEDIA_VIDEO` + partial access is the correct model. |
 | `READ_MEDIA_IMAGES` / `READ_MEDIA_AUDIO` | Not requested — the app does not read images or audio files. |
-| `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE*` | Not in 3.5.1. Background audio is a 4.0 experimental feature and is **not** part of this release. |
+| `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE*` | Not in 3.5.2. Background audio is a 4.0 experimental feature and is **not** part of this release. |
 | `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `ACCESS_MEDIA_LOCATION` | Not requested and not needed. |
 | Any analytics/crash SDK permission | None; the app contains no analytics or crash-reporting SDK. |
 

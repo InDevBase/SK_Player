@@ -1,5 +1,88 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session — 3.5.2 Play compliance & modernisation audit (2026-12-21)
+
+Continuation on `release/3.5.2-maintenance` (`/home/ubuntu/SK-3.5.2`); baseline
+3.5.1 (`b9f21a2`) and 4.1 (`feat/4.1-monetization`, `65ad6aa`) / 4.2
+(`develop/4.2`, `532058e`) worktrees untouched by this pass. Release identity
+stays `com.skplayer.app` versionName **3.5.2** / versionCode **27**, signed with
+the existing upload key (`D1:87:24:…:9930`), not uploaded to Google Play.
+
+### Completed
+
+- **Play findings mapped and fixed:** 3.5.1 baseline had 46,182,100 B (46.2 MB)
+  uncompressed DEX and no `r8.json` (unminified AGP 8.9.2). Final 3.5.2 DEX is
+  **3,982,452 B (3.98 MB, 91.4 % smaller)** with bundled
+  R8 9.5.29 `r8.json`: noObfuscation **1.76 %**, noOptimization
+  **2.58 %**, noShrinking **1.84 %**; mapping renames
+  **170/171** app classes (4723 total);
+  R8 Configuration Analyzer report generated; no app-package keep rule.
+- **R8 `VerifyError` root cause:** R8 8.9.35 full-mode optimizer/outliner bug in
+  Compose `PlayerScreenKt.PlayerScreen` (AGP 9.3 fixed R8 issues #551348855 /
+  #514117718). AGP 9.5.3 bundles R8 9.5.29; broad
+  `-keep class com.skplayer.app.** { *; }` removed, only XML-inflated
+  `PlayerView` constructors kept (analyzer: 1 class, 3 constructors, 0 fields).
+  No VerifyError/fatal crash on either OS in full 29-case playback audit.
+- **Modernisation:** AGP 8.9.2→**9.5.3**, Gradle 8.11.1→**9.6.1** (wrapper
+  updated), Kotlin/Compose plugin 2.0.20→**2.2.20** via AGP 9 built-in Kotlin
+  (`kotlin-android` removed; `kotlin.compilerOptions`), compileSdk 36→**37.1**
+  (Compose BOM 2026.12.00 requires 37.1), targetSdk **36** retained (Play API
+  36 requirement from 31 Aug 2026), minSdk 26; Compose BOM 2026.12.00 (UI
+  1.13.1/M3 1.5.0/icons 1.7.8), Media3 1.11.2, core-ktx 1.20.0,
+  activity-compose 1.13.1, lifecycle-runtime-compose 2.11.1, coroutines 1.11.0,
+  test ext junit 1.3.0/runner 1.7.0.
+- **Deprecated APIs/lint:** removed old lint suppressions; compiler warnings
+  **0**, lint **0 errors / 2 warnings**
+  (AndroidGradlePluginVersion, OldTargetApi; both intentional/documented). Fixed
+  `LocalLifecycleOwner`→lifecycle-compose, `Locale(String)`→`forLanguageTag`,
+  Material3 `rememberModalBottomSheetState`→`rememberBottomSheetState
+  (Hidden/Expanded)`, `Configuration.screenWidthDp/screenHeightDp`→
+  `LocalWindowInfo.current.containerSize`, `Icons.Filled.Sort`→AutoMirrored,
+  Compose v2 androidTest rule, 22 KTX warnings; legacy thumbnail branch and
+  HistoryKeys migration suppressions localized with rationale.
+- **Android 15/16 edge-to-edge:** targetSdk 36 enforced edge-to-edge; device
+  inset/bounds + screenshots pass (Android 11 **5/5**,
+  Android 16 **6/6** including large-screen resize
+  smoke test); pre-35 theme behavior intentionally unchanged.
+- **16 KB pages:** all 4 ABI `libandroidx.graphics.path.so` ELF LOAD align
+  `0x4000`, APK `zipalign -c -P 16` pass, AAB `PAGE_ALIGNMENT_16K`; 4 KB kernel
+  devices only, runtime 16 KB not claimed.
+- **Build-environment correction:** inherited `~/.gradle/gradle.properties`
+  `android.aapt2FromMavenOverride` pointed at old 8.6.1 `aapt2`, causing AGP
+  9.5.3 optimised-resource release APK to silently omit manifest/resources
+  (AAB valid). Cleared override for final build so AGP resolves matching
+  official **aapt2 2.20-16666295**; APK now valid (manifest/resources present,
+  `aapt2 dump badging`, `apksigner` v2/v3, `zipalign -P 16` pass).
+- **`tools/verify_release.sh`:** fixed predicate bug (DEX/BundleConfig checks
+  evaluated per string) and apksigner PATH fallback; final run exits 0.
+
+### Verification (final clean signed build)
+
+| Check | Result |
+|---|---|
+| Clean build `testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease bundleRelease` | **BUILD SUCCESSFUL** (`verification/3.5.2/build-clean-final.log`) |
+| JVM unit tests | **176 / 176 pass**, 0 failures/errors/skipped |
+| Lint / compiler warnings | **0 errors, 2 warnings** (AndroidGradlePluginVersion, OldTargetApi); compiler warnings 0 |
+| Signed release APK / AAB | APK **2,661,958 B** (`c5a71856313e81ac52085188060711b358fbfc3900d979bc683617a4b857906c`), AAB **6,267,221 B** (`1303585539200760dcc854417fcfb330ce10a9341c11feef7f441024950a0a6e`); mapping.gz `3b55b383f3cb9a8cfb1a1dd0b05889746d37dc9db1d5dc4d23e8b165745f48e1` |
+| Device audit (29 cases per OS, real ffmpeg media) | Android 11 raw **26/29** (rechecks 3/3 PASS, effective **29/29**); Android 16 raw **29/29** (rechecks 0 (none needed), effective **29/29**); no VerifyError |
+| Instrumentation `NetworkStreamScreenTest` | **2/2 Android 11, 2/2 Android 16** (Compose v2 rule) |
+| Upgrade 3.5.1 (26) → 3.5.2 (27) same upload key | **PASS both OS**, permissions/prefs/session preserved |
+| AAB/APK verification | `bundletool validate` PASS; signer `D1:87:24:…:9930` matches 3.5.1; APK v2/v3 + `zipalign -P 16` PASS; ELF load align 0x4000 |
+| 4.1 / 4.2 isolation | `/home/ubuntu/SK` HEAD `65ad6aa` and `/home/ubuntu/SK-4.2` HEAD `532058e` unchanged; no refs changed |
+
+### Evidence / next action
+
+- Full audit: `verification/3.5.2/COMPLIANCE_MODERNIZATION_AUDIT.md`,
+  `verification/3.5.2/compliance/{before,after}_metrics.json`.
+- Device report/evidence: `verification/3.5.2/DEVICE_AUDIT_REPORT.md`,
+  screenshots/logs/JSONs under `verification/3.5.2/` and `evidence/after/`.
+- Release docs/store docs updated (`RELEASE_NOTES_3.5.2.md`,
+  `MAINTENANCE_CHANGE_REPORT_3.5.2.md`, `LICENSE_COMPATIBILITY.md`,
+  `SECURITY_AUDIT.md`, `docs/store/*`).
+- Commit + push on `release/3.5.2-maintenance`; no Google Play upload. Next:
+  owner reviews signed AAB/evidence and explicitly approves closed-testing
+  upload.
+
 ## Session — SK Player 3.5.2 closed-testing maintenance (2026-12-21)
 
 Baseline: exact Google Play 3.5.1 source `release/3.5.1-playstore` at

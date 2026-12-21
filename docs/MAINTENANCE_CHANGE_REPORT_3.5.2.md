@@ -1,6 +1,6 @@
 # SK PLAYER 3.5.2 — MAINTENANCE CHANGE REPORT
 
-**Status: release candidate prepared; not published. Owner approval required.**
+**Status: release candidate prepared and verified locally; not published. Owner approval required.**
 Date: 2026-12-21
 
 ## 1. Scope and baseline isolation
@@ -12,13 +12,19 @@ Date: 2026-12-21
   SHA-256 `967eae573dca8e569af17cf442a2118c5faa57e9bec53389b95d20b61572259f`,
   `com.skplayer.app` versionCode 26 / versionName 3.5.1, upload-key certificate
   SHA-256 `D1:87:24:BE:A8:05:6F:93:4D:D8:98:59:6C:8B:F5:C2:B4:BD:B8:EC:55:55:EB:C8:C4:C4:42:1B:99:6D:99:30`.
-- Worktree created for this release: `/home/ubuntu/SK-3.5.2` on branch
+- Worktree for this release: `/home/ubuntu/SK-3.5.2` on branch
   `release/3.5.2-maintenance`.
-- The ongoing 4.2 worktree `/home/ubuntu/SK-4.2` (`develop/4.2`) and the main
-  working tree were not modified or interrupted. The 4.2 worktree received no
-  writes from this maintenance task; its own working set continued independently
-  (its tracked modified files match the pre-task snapshot; its generated
-  `harness/__pycache__` is its own activity).
+- The ongoing 4.2 worktree `/home/ubuntu/SK-4.2` (`develop/4.2`, HEAD
+  `532058e01034a1db4c9ba4c4dec056888b4d2f91`) and the main working tree
+  `/home/ubuntu/SK` (`feat/4.1-monetization`, HEAD
+  `65ad6aa3667e776f6d9c2bf098d29ee30cd28134`) were not modified or interrupted.
+  Their pre-existing working-set changes and refs stayed unchanged; this audit
+  made no writes to either worktree and changed no 4.1/4.2 refs.
+- This pass also includes the full Google Play release compliance and
+  modernisation audit (R8 root cause, toolchain/dependency modernisation,
+  deprecated APIs/lint, Android 15/16 edge-to-edge, 16 KB pages). Detailed
+  before/after evidence is in `verification/3.5.2/COMPLIANCE_MODERNIZATION_AUDIT.md`
+  and `verification/3.5.2/compliance/`.
 
 ## 2. Tester feedback reviewed
 
@@ -41,6 +47,7 @@ SurfaceFlinger frames):
 | `localhost:5555` | Android 11 | 30 | `redroid11_arm64` (1080×1920, 420 dpi) |
 | `localhost:5556` | Android 16 | 36 | `redroid16_arm64` (1080×1920, 420 dpi) |
 
+Both containers share the host 4 KB-page kernel (`getconf PAGESIZE` = 4096).
 Android 16 needed the host `ashmem_linux` kernel module built from the
 redroid-modules PR #23 branch (kernel 7.0 compatibility) and the
 `/dev/ashmem` node; this was an environment setup prerequisite, not an app
@@ -76,61 +83,174 @@ extensionless `/noext` HLS playlist), port-forwarded to each device.
 | **352-03** | Medium (session restore / player UI) | After killing and reopening a paused session, the video frame was at the restored position but elapsed clock read `00:00` and seek bar was at 0. Reproduced on Android 11 and 16. | `positionMs` was only updated while `player.isPlaying`; `STATE_READY` set `durationMs` but not `positionMs`. Fix initialises from `start`, updates on `STATE_READY`, and refreshes while prepared when not dragging. | Baseline: `before/cold-restore-paused-5555.png`, `before/cold-restore-paused-5556.png` (frame 2.79 s/3.79 s vs 00:00); final: `after/final-*-restore-paused.png` (clock/seekbar match restored position; Play continues forward). | Device checks both OS |
 | **352-04** | Medium (subtitles / accessibility) | While controls were visible, captions were hidden behind the transport deck/play button; WebVTT/ASS cues with explicit line positions ignored `bottomPaddingFraction`. Reproduced on Android 11 and 16. | Fix reserves the transport-deck height as bottom padding on the subtitle viewport while controls are visible (and restores normal placement when controls auto-hide); works for fraction-positioned SRT and explicit-line VTT/ASS cues. | Baseline: `before/D4-controls-visible-11.png`, `before/D4-controls-visible-16.png`; final: `after/final-*-embedded-subtitle-controls-visible.png`, `final-*-external.vtt.png`, `final-*-external.ass.png` (captions clear above deck). | Device checks both OS |
 
-## 5. R8 optimisation check
+## 5. R8 root cause, fix and Play DEX compliance
 
-- Tried default R8 (`isMinifyEnabled = true`, `isShrinkResources = true`,
-  `proguard-android-optimize.txt`) with R8 8.9.35. Build succeeded, but launching
-  a video crashed on both OS versions with
-  `VerifyError: Verifier rejected class V2.A2` (`com.skplayer.app.ui.PlayerScreenKt.PlayerScreen`),
-  a type-verification failure in R8-optimised Compose code.
-- Added safe keep rules (`-keep class com.skplayer.app.** { *; }` plus keep for
-  XML-inflated `androidx.media3.ui.PlayerView`). Dependency shrinking/resource
-  shrinking remains enabled. Rebuilt, installed and ran the full device
-  regression on the R8 build (no crash / no regression).
-- Size effect: signed release APK **2,500,567 B** vs baseline **13,757,192 B**
-  (about 82 % smaller); signed AAB **5,479,104 B**. Mapping is kept compressed as
-  `artifacts/3.5.2/mapping.txt.gz`; hashes are in
-  `artifacts/3.5.2/SHA256SUMS.txt`.
-- The R8 config is intentionally conservative. If closed testing surfaces an
-  R8-only issue, the documented rollback is to disable minify/shrink and ship a
-  new versionCode.
+- **Play Console findings:** Play reported uncompressed DEX 46.2 MB, obfuscation
+  0 %, DEX code optimisation Low, R8 configuration Not reported and recommended
+  AGP 9.0. The 3.5.1 AAB contains three DEX files totalling **46,182,100 bytes
+  (46.2 MB)** and no `BUNDLE-METADATA/com.android.tools/r8.json` (no R8 on AGP
+  8.9.2); this matches the report exactly.
+- **Earlier 3.5.2 candidate (R8 8.9.35):** default R8 full optimisation crashed
+  on playback on both OS versions with `VerifyError: Verifier rejected class
+  V2.A2` (`com.skplayer.app.ui.PlayerScreenKt.PlayerScreen`: register type
+  `Reference: k3.a` but expected `Float`). The workaround kept the entire app
+  package (`-keep class com.skplayer.app.** { *; }`), which preserved runtime
+  behaviour but left app code un-obfuscated (old `r8.json`: noObfuscation
+  11.09 %, noOptimization 12.25 %, noShrinking 11.85 %).
+- **Root cause and permanent fix:** the crash was an R8 8.9.35 full-mode
+  optimizer/verifier bug in large Compose code. AGP 9.3 release notes record the
+  fixed R8 verifier issues (#551348855 outliner try-catch/uninitialized register
+  and #514117718 invalid DEX verification). Upgrading to **AGP 9.5.3** with its
+  bundled **R8 9.5.29**, Gradle 9.6.1 and built-in Kotlin/Compose plugin
+  2.2.20 fixes it.
+- **Rules now:** the app-package keep rule is **removed**. `app/proguard-rules.pro`
+  keeps only the XML-inflated `androidx.media3.ui.PlayerView` constructors; AAPT
+  keeps manifest/XML components. R8 full mode, shrinking, optimisation,
+  obfuscation and optimised resource shrinking remain enabled
+  (`isMinifyEnabled = true`, `isShrinkResources = true`,
+  `proguard-android-optimize.txt` + `proguard-rules.pro`).
+- **Result:** one DEX of **3,982,452 bytes (3.98 MB)** — **91.4
+  % smaller** than 3.5.1. AAB contains `r8.json` (R8 9.5.29):
+  noObfuscation **1.76 %**, noOptimization **2.58 %**, noShrinking
+  **1.84 %**. Mapping: **170 / 171** app classes
+  renamed (4723 total classes); archived compressed as
+  `artifacts/3.5.2/mapping.txt.gz`. `configuration.txt` contains no app-package
+  keep rule. R8 Configuration Analyzer report generated at
+  `app/build/outputs/mapping/release/configanalyzer.html`; its keep-rule impact shows the project's
+  PlayerView rule keeps only 1 class and 3 constructors (0 fields).
+- **Device verification:** full 29-case playback audit passed on Android 11 and
+  Android 16 with no `VerifyError`/fatal exception; instrumentation, session
+  restore, subtitle and upgrade paths all passed.
+- Size effect: signed release APK **2,661,958 B** vs baseline 13,757,192 B
+  (**80.7 % smaller**); signed AAB **6,267,221 B**.
 
-## 6. Verification summary
+## 6. Toolchain modernisation, deprecated APIs, edge-to-edge and 16 KB audit
+
+### 6.1 Toolchain and dependencies
+
+| Component | Before | After |
+|---|---|---|
+| AGP / Gradle | 8.9.2 / 8.11.1 | **9.5.3 / 9.6.1** |
+| Kotlin / Compose plugin | 2.0.20 + `kotlin-android` | **2.2.20** built-in Kotlin (plugin only) |
+| JDK / compileSdk / targetSdk / minSdk | 17 / 36 / 36 / 26 | 17 / **37.1** / 36 / 26 |
+| Compose BOM | 2024.09.03 (UI 1.7.3 / M3 1.3.0) | **2026.12.00** (UI 1.13.1 / M3 1.5.0 / icons 1.7.8) |
+| Media3 | 1.4.1 | **1.11.2** |
+| core-ktx / activity-compose / lifecycle-runtime-compose | 1.13.1 / 1.9.2 / 2.8.6 | **1.20.0 / 1.13.1 / 2.11.1** |
+| coroutines | 1.8.1 | **1.11.0** |
+| AndroidX Test ext:junit / runner | 1.2.1 / 1.6.2 | **1.3.0 / 1.7.0** |
+
+CompileSdk 37.1 is required by Compose 1.13.1 AAR metadata; platform
+`android-37.1` was installed. targetSdk stays 36 (Google Play requirement from
+31 Aug 2026; no API 37 runtime device). No new runtime dependency or permission
+was added; all shipping dependencies remain Apache-2.0. Details and official
+source URLs (accessed 2026-12-21) are in
+`verification/3.5.2/COMPLIANCE_MODERNIZATION_AUDIT.md`.
+
+### 6.2 Deprecated APIs and lint
+
+- Removed the prior `lint { disable += setOf("GradleDependency", "OldTargetApi") }`
+  block; final lint is **0 errors / 2 warnings**
+  (AndroidGradlePluginVersion, OldTargetApi) and **0 compiler warnings**. The two advisories are
+  intentional and documented (targetSdk 36 Play requirement; Gradle 9.6.1 is the
+  documented AGP 9.5 default/minimum line).
+- Fixed deprecated `LocalLifecycleOwner` → `androidx.lifecycle.compose.LocalLifecycleOwner`,
+  `Locale(String)` → `Locale.forLanguageTag`, `Icons.Filled.Sort` →
+  `Icons.AutoMirrored.Filled.Sort`, `rememberModalBottomSheetState` →
+  `rememberBottomSheetState` (Hidden/Expanded-only), and
+  `Configuration.screenWidthDp/screenHeightDp` →
+  `LocalWindowInfo.current.containerSize`.
+- Resolved all 22 KTX warnings (`SharedPreferences.edit`, `String.toUri`,
+  `createBitmap`) with equivalent behavior.
+- Deprecated legacy `MediaStore.Video.Thumbnails` remains only in the API 26–28
+  fallback branch (API 29+ uses `loadThumbnail`) with a targeted rationale
+  suppression; deprecated `HistoryKeys` legacy helpers are localized to
+  `PlaybackHistory` migration and the explicit rejection test.
+
+### 6.3 Android 15/16 edge-to-edge
+
+targetSdk 36 enforces edge-to-edge on Android 15/16; no opt-out is declared.
+Library uses Material3 `Scaffold`/`TopAppBar` insets, settings sheet applies
+`WindowInsets.statusBars`, Permission and Network screens use
+`WindowInsets.safeDrawing`, and Player uses `WindowInsetsControllerCompat` with
+deck-aware subtitle padding. Device inset/bounds checks and screenshots passed
+on both devices (Android 11 **5/5**, Android 16
+**6/6**), including permission screen, library,
+settings sheet, network screen, player controls and an Android 16 large-screen
+resize smoke test. Pre-API-35 keeps the existing dark system-bar theme
+intentionally; `enableEdgeToEdge()` is not needed when target 35+ enforces it.
+
+### 6.4 16 KB page compatibility
+
+The app has no NDK/native source and ships only AndroidX's prebuilt
+`libandroidx.graphics.path.so` for four ABIs. All ELF `LOAD` segments have
+alignment **0x4000 (16 KiB)**; APK `zipalign -c -P 16 -v 4` passes; AAB
+`BundleConfig` requests `PAGE_ALIGNMENT_16K` for uncompressed native libraries.
+No 16 KB-page kernel device is available (devices use 4 KB host kernel), so
+runtime 16 KB testing is not claimed.
+
+- **Build-environment correction (tooling only):** the host's inherited
+  `android.aapt2FromMavenOverride` pointed to a legacy 8.6.1 `aapt2`; with AGP
+  9.5.3 optimised resource shrinking this could omit manifest/resources from
+  the release APK (the AAB remained valid). Final builds clear that override so
+  AGP uses its matching aapt2 2.20-16666295; the APK is verified by
+  `aapt2 dump badging`, `apksigner` and `zipalign`. No app source change is
+  needed; normal CI resolves the official aapt2 automatically.
+
+## 7. Verification summary
 
 | Check | Result |
 |---|---|
-| Baseline device audit (3.5.1 release, real media, both OS) | Completed; four playback defects reproduced (above) |
-| Final signed 3.5.2 device audit (Android 11 + Android 16) | Raw matrix: Android 11 26/29, Android 16 28/29; all 4 misses were timing-sensitive test-script assertions (auto-hide control click / 12 s clip not `ENDED` at 13 s). Targeted rechecks passed 3/3 Android 11 and 1/1 Android 16, including screenshot evidence. Effective final regression: **29/29 cases PASS on both OS** (`verification/3.5.2/DEVICE_AUDIT_REPORT.md`, raw + recheck JSONs). |
-| `clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest` (and final-source incremental rerun) | BUILD SUCCESSFUL (clean 7m14s; final-source 4m22s); **176/176 tests, 0 failures**; lint **0 errors, 22 warnings** (`build-debug-regression.log`, `build-debug-final-source.log`) |
-| `assembleRelease bundleRelease` (signed, R8, versionCode 27) | BUILD SUCCESSFUL (17m20s); signed APK 2,500,567 B; signed AAB 5,479,104 B |
-| Instrumentation (`NetworkStreamScreenTest`) on devices | **2/2 PASS Android 11; 2/2 PASS Android 16** (`verification/3.5.2/instrumentation.log`) |
-| Upgrade install 3.5.1 (26) → 3.5.2 (27), same upload key | **PASS both OS**: update installed, versionCode 27 / versionName 3.5.2, media permission and prefs/session preserved, saved playback restored (`verification/3.5.2/upgrade-results.json`, `upgrade-check.log`) |
-| Signed AAB validation and certificate | `bundletool validate` PASS; manifest `versionCode=27 versionName=3.5.2`; signer SHA-256 `D1:87:24:…:9930` matches 3.5.1. APK: `zipalign -c -P 16 -v 4` PASS; v2/v3 verified; same signer. SHA-256 AAB `21d03f50…fc181`, APK `21962cc2…1a684`. |
-| 4.2 worktree isolation check | `/home/ubuntu/SK-4.2` `develop/4.2` received no maintenance writes; its tracked modified set is unchanged from the pre-task snapshot (check logs in progress doc) |
+| Baseline device audit (3.5.1 release, real media, both OS) | Completed; four playback defects reproduced (section 4) |
+| Clean build: `testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease bundleRelease` (signed) | **BUILD SUCCESSFUL** (`verification/3.5.2/build-clean-final.log`); debug APK, androidTest APK, signed release APK and signed AAB produced |
+| JVM unit tests | **176 / 176 PASS**, 0 failures/errors/skipped |
+| Lint | **0 errors, 2 warnings** (AndroidGradlePluginVersion, OldTargetApi); compiler warnings 0 |
+| Final signed 3.5.2 device audit (Android 11 + Android 16) | Android 11 **26/29 raw**, rechecks 3/3 PASS, effective **29/29**; Android 16 **29/29 raw**, rechecks 0 (none needed), effective **29/29**. `verification/3.5.2/DEVICE_AUDIT_REPORT.md`, raw/recheck JSONs |
+| Instrumentation (`NetworkStreamScreenTest`) | **2/2 PASS Android 11; 2/2 PASS Android 16** (`verification/3.5.2/instrumentation.log`) |
+| Upgrade install 3.5.1 (26) → 3.5.2 (27), same upload key | **PASS both OS**: update installed, versionCode 27/versionName 3.5.2, permissions/prefs/session preserved, saved playback restored (`upgrade-results.json`) |
+| Signed AAB validation and certificate | `bundletool validate` PASS; manifest `versionCode=27 versionName=3.5.2`; signer SHA-256 `D1:87:24:…:9930` matches 3.5.1; AAB SHA-256 `1303585539200760dcc854417fcfb330ce10a9341c11feef7f441024950a0a6e` |
+| APK signing/alignment | `apksigner`: v2/v3 verified, same certificate; `zipalign -c -P 16 -v 4` PASS; APK SHA-256 `c5a71856313e81ac52085188060711b358fbfc3900d979bc683617a4b857906c` |
+| R8 metadata/mapping | `r8.json` (R8 9.5.29) in AAB; noObfuscation 1.76 %, noOptimization 2.58 %, noShrinking 1.84 %; 170/171 app classes renamed; mapping archived |
+| R8 config analyzer | Report generated `app/build/outputs/mapping/release/configanalyzer.html`; no app-package keep rule in configuration |
+| 16 KB page size | ELF LOAD alignment 0x4000 all 4 ABIs, `zipalign -P 16` PASS, AAB PAGE_ALIGNMENT_16K |
+| Edge-to-edge | Android 11 5/5, Android 16 6/6 checks pass; screenshots in `verification/3.5.2/edge-evidence/` |
+| 4.1/4.2 isolation | `/home/ubuntu/SK` (4.1 HEAD `65ad6aa`) and `/home/ubuntu/SK-4.2` (4.2 HEAD `532058e`) unchanged; no refs changed |
 
-## 7. Files changed
+## 8. Files changed
 
-- `app/build.gradle.kts` — versionCode 27 / versionName 3.5.2; release R8 minify + resource shrink with `proguard-android-optimize.txt` and `proguard-rules.pro`.
-- `app/proguard-rules.pro` — safe keep rules documented above.
-- `app/src/main/java/com/skplayer/app/data/ExternalSubtitles.kt` — subtitle MIME/sniffing/label resolution.
-- `app/src/main/java/com/skplayer/app/ui/PlayerScreen.kt` — external subtitle MIME/label use, reliable selection with overrides, saved/restored timeline position, subtitle viewport inset above transport deck.
-- `app/src/test/java/com/skplayer/app/SubtitleMimeTest.kt` — 6 new regression tests.
-- Release docs/evidence/artefacts under `docs/`, `verification/3.5.2/`, `artifacts/3.5.2/`, plus `WORK_PROGRESS.md`.
+- `build.gradle.kts` / `app/build.gradle.kts` — AGP 9.5.3, built-in Kotlin/Compose 2.2.20, Gradle 9.6.1 wrapper, compileSdk 37.1, `kotlin.compilerOptions`, current stable dependencies, removed lint suppressions.
+- `gradle/wrapper/*`, `gradlew`, `gradlew.bat` — Gradle 9.6.1 wrapper.
+- `app/proguard-rules.pro` — removed broad app keep; kept targeted `PlayerView` XML constructors.
+- Source files for deprecated/API/KTX cleanup: `MainActivity.kt`, `PlayerScreen.kt`, `LibraryScreen.kt`, `AspectMode.kt`, `LibrarySort.kt`, `VideoThumbnail.kt`, `data/FolderIdentity.kt`, `data/PlaybackHistory.kt`, `data/SessionStore.kt`, `data/UriSafety.kt`, `test/DataPolicyTest.kt`; `androidTest/.../NetworkStreamScreenTest.kt` migrated to Compose v2 rule.
+- `tools/verify_release.sh` — fixed AAB predicate bug and added apksigner SDK fallback; now exits 0 on final artifacts.
+- Prior 3.5.2 playback fixes (`ExternalSubtitles.kt`, `PlayerScreen.kt`, `SubtitleMimeTest.kt`) preserved.
+- Docs: `docs/RELEASE_NOTES_3.5.2.md`, this report, `docs/LICENSE_COMPATIBILITY.md`, `docs/SECURITY_AUDIT.md`, `docs/CODEC_COMPATIBILITY_MATRIX.md`, `docs/ADR_PLAYBACK_ENGINE.md`, `docs/PLAYBACK_ENGINE_COMPARISON.md`, `docs/store/COMPATIBILITY_REPORT_3.5.2.md`, `docs/store/*` checklist/permissions/data-safety/signing updates, `WORK_PROGRESS.md`.
+- Evidence/artifacts: `verification/3.5.2/` (device audit report, screenshots, logs, compliance before/after, edge evidence), `artifacts/3.5.2/` (signed AAB/APK, debug/androidTest, mapping.txt.gz, SHA256SUMS).
 
-## 8. Known limitations and non-defects observed
+## 9. Known limitations and non-defects observed
 
-- **Extensionless HLS URL:** `http://127.0.0.1:8123/noext?token=…` (playlist served
-  with `Content-Type: application/vnd.apple.mpegurl` but no `.m3u8` path) is
-  treated as a progressive source and shows the clean “Stream unavailable” UI.
-  HLS with `.m3u8` (including query tokens), DASH `.mpd` and direct MP4 all play.
+- Play Console itself is not accessible (no credentials); local `r8.json`, R8
+  Configuration Analyzer, mapping, DEX size, `bundletool` and signing evidence
+  stand in. Local stats match Play's documented calculation; Play's own console
+  display cannot be observed.
+- No physical phone/hardware codec/audible output or 16 KB-page kernel device
+  was available; both devices are ARM64 redroid containers with `OMX.google.*`
+  software codecs on a 4 KB host kernel. Static ELF/zip 16 KB checks pass.
+- **Extensionless HLS URL:** `http://127.0.0.1:8123/noext?token=…` (playlist
+  served with `Content-Type: application/vnd.apple.mpegurl` but no `.m3u8` path)
+  is treated as a progressive source and shows the clean “Stream unavailable”
+  UI. HLS with `.m3u8` (including query tokens), DASH `.mpd` and direct MP4 play.
   This is documented in the release notes; no promise was made for extensionless
   HLS in the 3.5.1 UI copy (“HLS (.m3u8)”).
+- targetSdk remains 36 (current Play requirement); Android 17 behavior was not
+  opted into without an API 37 device. Gradle 9.6.1 is the supported AGP 9.5
+  default/minimum line; lint's newer-Gradle advisory is documented.
 - PiP, lock screen, screenshot capture, orientation, aspect and all four codecs
-  worked on both OS versions in the audit; no physical-device/hardware-codec/
-  audible-output measurement is claimed.
+  worked on both OS versions in the audit; extensionless HLS and physical
+  hardware/audible/16 KB runtime measurements remain unclaimed.
 - Play Store upload and rollout are not performed.
 
-## 9. Approval gate
+## 10. Approval gate
 
-Do not upload. Owner must review the signed AAB, release notes and test evidence,
-then approve the closed-testing release and confirm Play Console rollout details.
+Do not upload. Owner must review the signed AAB, release notes and test
+evidence, then approve the closed-testing release and confirm Play Console
+rollout details.

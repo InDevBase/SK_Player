@@ -34,7 +34,7 @@ INSTRUMENTATION_STATUS: test=invalidSchemeShowsAClearErrorAndDoesNotStartPlaybac
 INSTRUMENTATION_STATUS_CODE: 0
 INSTRUMENTATION_RESULT: stream=
 
-Time: 4.488
+Time: 13.885
 
 OK (2 tests)
 
@@ -77,7 +77,7 @@ INSTRUMENTATION_STATUS: test=invalidSchemeShowsAClearErrorAndDoesNotStartPlaybac
 INSTRUMENTATION_STATUS_CODE: 0
 INSTRUMENTATION_RESULT: stream=
 
-Time: 6.473
+Time: 11.768
 
 OK (2 tests)
 

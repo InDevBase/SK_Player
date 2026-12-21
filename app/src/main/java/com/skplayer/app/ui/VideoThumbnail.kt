@@ -39,6 +39,7 @@ private object ThumbnailCache {
     fun put(key: String, bitmap: Bitmap) = cache.put(key, bitmap)
 }
 
+@Suppress("DEPRECATION") // Pre-API 29 fallback has no non-deprecated equivalent.
 private fun loadThumbnail(context: Context, uri: Uri): Bitmap? = runCatching {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         context.contentResolver.loadThumbnail(uri, Size(384, 216), null)

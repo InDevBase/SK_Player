@@ -4,7 +4,7 @@
     "os": "android16",
     "case": "codec:H.264/AAC MP4",
     "pass": true,
-    "detail": "labels=['00:12', '00:12'], decoder=OMX.google.h264.decoder, fatal=False",
+    "detail": "labels=['00:08', '00:12'], decoder=OMX.google.h264.decoder, fatal=False",
     "screenshot": null
   },
   {
@@ -12,7 +12,7 @@
     "os": "android16",
     "case": "codec:HEVC/AAC MP4",
     "pass": true,
-    "detail": "labels=['00:02', '00:10'], decoder=OMX.google.hevc.decoder, fatal=False",
+    "detail": "labels=['00:06', '00:10'], decoder=OMX.google.hevc.decoder, fatal=False",
     "screenshot": null
   },
   {
@@ -20,7 +20,7 @@
     "os": "android16",
     "case": "codec:VP9/Opus WebM",
     "pass": true,
-    "detail": "labels=['00:02', '00:10'], decoder=OMX.google.vp9.decoder, fatal=False",
+    "detail": "labels=['00:10'], decoder=OMX.google.vp9.decoder, fatal=False",
     "screenshot": null
   },
   {
@@ -28,7 +28,7 @@
     "os": "android16",
     "case": "codec:AV1/Opus MP4",
     "pass": true,
-    "detail": "labels=['00:01', '00:06'], decoder=None, fatal=False",
+    "detail": "labels=['00:02', '00:06'], decoder=None, fatal=False",
     "screenshot": null
   },
   {
@@ -36,7 +36,7 @@
     "os": "android16",
     "case": "codec:portrait H.264",
     "pass": true,
-    "detail": "labels=['00:02', '00:14'], decoder=OMX.google.h264.decoder, fatal=False",
+    "detail": "labels=['00:06', '00:14'], decoder=OMX.google.h264.decoder, fatal=False",
     "screenshot": null
   },
   {
@@ -44,7 +44,7 @@
     "os": "android16",
     "case": "codec:rotation metadata",
     "pass": true,
-    "detail": "labels=['00:07', '00:12'], decoder=OMX.google.h264.decoder, fatal=False",
+    "detail": "labels=['00:06', '00:12'], decoder=OMX.google.h264.decoder, fatal=False",
     "screenshot": null
   },
   {
@@ -52,7 +52,7 @@
     "os": "android16",
     "case": "codec:MKV 2 audio + SRT",
     "pass": true,
-    "detail": "labels=['00:07', '00:25'], decoder=OMX.google.h264.decoder, fatal=False",
+    "detail": "labels=['00:12', '00:25'], decoder=OMX.google.h264.decoder, fatal=False",
     "screenshot": null
   },
   {
@@ -132,7 +132,7 @@
     "os": "android16",
     "case": "restore:paused position clock/seekbar",
     "pass": true,
-    "detail": "saved=7866ms, restored_labels=['00:07', '02:00'], frac=0.065633334, expected=0.0655, progressed=True",
+    "detail": "saved=2631ms, restored_labels=['00:02', '02:00'], frac=0.021966666, expected=0.0219, progressed=True",
     "screenshot": "verification/3.5.2/evidence/after/final-android16-restore-paused.png"
   },
   {
@@ -147,8 +147,8 @@
     "serial": "localhost:5556",
     "os": "android16",
     "case": "history:completed video replays from start",
-    "pass": false,
-    "detail": "ended=True, replay_labels=['00:11', '00:12'], replay_frac=0.9385",
+    "pass": true,
+    "detail": "ended=True, ended_labels=['00:12', '00:12'], watched_badge=True, replay_labels=['00:00', '00:12'], replay_frac=0.045333333",
     "screenshot": null
   },
   {
@@ -172,7 +172,7 @@
     "os": "android16",
     "case": "network:direct MP4",
     "pass": true,
-    "detail": "labels=['00:07', '00:12'], insecure_banner=True, fatal=False",
+    "detail": "labels=['00:12', '00:12'], insecure_banner=True, fatal=False",
     "screenshot": "verification/3.5.2/evidence/after/final-android16-net-mp4.png"
   },
   {
@@ -188,7 +188,7 @@
     "os": "android16",
     "case": "network:DASH",
     "pass": true,
-    "detail": "labels=['00:03', '00:11'], insecure_banner=True, fatal=False",
+    "detail": "labels=['00:04', '00:11'], insecure_banner=True, fatal=False",
     "screenshot": "verification/3.5.2/evidence/after/final-android16-net-dash.png"
   },
   {
@@ -228,7 +228,7 @@
     "os": "android16",
     "case": "feature:PiP",
     "pass": true,
-    "detail": "pip_lines=['* Task{5ff6b58 #114 type=standard A=10088:com.skplayer.app U=0 visible=true visibleRequested=true mode=pinned translucent=false sz=1}']",
+    "detail": "pip_lines=['* Task{eaf164f #172 type=standard A=10097:com.skplayer.app U=0 visible=true visibleRequested=true mode=pinned translucent=false sz=1}']",
     "screenshot": null
   }
 ]

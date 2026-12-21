@@ -1,6 +1,7 @@
 package com.skplayer.app.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Durable storage for the playback session. The record lives in app-private
@@ -20,9 +21,9 @@ class SessionStore(context: Context) : SessionSink {
     /** [SessionSink]: an already serialised record, or `null` to remove it. */
     override fun store(encoded: String?) {
         if (encoded == null) {
-            prefs.edit().remove(KEY).apply()
+            prefs.edit { remove(KEY) }
         } else {
-            prefs.edit().putString(KEY, encoded).apply()
+            prefs.edit { putString(KEY, encoded) }
         }
     }
 

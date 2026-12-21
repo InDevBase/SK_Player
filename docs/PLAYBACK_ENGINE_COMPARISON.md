@@ -38,7 +38,7 @@ Comparison of the realistic engine options for SK Player 4.0. All figures marked
 | Fact | Source |
 |---|---|
 | Media3 is actively maintained (commit `8c6678b657ed`, 2026-09-08) and Apache-2.0 | GitHub API, 2026-12-01 |
-| Media3 1.4.1 is what the 3.5 build uses and passes its tests with | Gradle dependency report |
+| Media3 1.4.1 was the 3.5.1 baseline; 3.5.2 modernisation upgrades to 1.11.2 and passes the same device matrix | Gradle dependency report + 3.5.2 device audit |
 | mpv-android repository is active (`1d3d90ab7c4f`, 2026-11-29); repo licence metadata MIT, but bundled libmpv licensing depends on build flags | GitHub API |
 | libVLC Android Maven artefact `org.videolan.android:libvlc-all` latest is `4.0.0-eap20` (EAP, not stable) | Maven Central search |
 | VLC Android **app** is GPL-2.0 | GitHub API |

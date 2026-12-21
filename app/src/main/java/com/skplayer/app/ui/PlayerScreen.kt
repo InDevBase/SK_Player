@@ -112,9 +112,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.DisposableEffect
@@ -138,11 +139,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -161,6 +162,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -341,7 +344,7 @@ fun PlayerScreen(
     var captureMessage by remember { mutableStateOf<String?>(null) }
     var captureUri by remember { mutableStateOf<Uri?>(null) }
     var subtitleUri by remember(uri) {
-        mutableStateOf(restoreSubtitleUri?.let { runCatching { Uri.parse(it) }.getOrNull() })
+        mutableStateOf(restoreSubtitleUri?.let { runCatching { it.toUri() }.getOrNull() })
     }
     var subtitleMime by remember { mutableStateOf<String?>(null) }
     var subtitleLabel by remember { mutableStateOf<String?>(null) }
@@ -359,16 +362,17 @@ fun PlayerScreen(
     var seekable by remember { mutableStateOf(false) }
     var sleepRemainingSec by remember { mutableStateOf(0L) }
 
-    val configuration = LocalConfiguration.current
     val density = LocalDensity.current.density
-    val screenWidthDp = configuration.screenWidthDp
+    val windowSize = LocalWindowInfo.current.containerSize
+    val screenWidthDp = (windowSize.width / density).roundToInt()
+    val screenHeightDp = (windowSize.height / density).roundToInt()
     val compact = screenWidthDp < 560
     // P2: the side rails follow the window size (they are side elements and are
     // never clipped by the transport row), while the transport row itself is
     // sized from the width actually available (R09, BoxWithConstraints below).
     val chrome = TransportLayout.planChrome(
         availableWidthDp = TransportLayout.availableForScreen(screenWidthDp),
-        availableHeightDp = configuration.screenHeightDp,
+        availableHeightDp = screenHeightDp,
         hasPrev = hasPrev && onPlayPrev != null,
         hasNext = hasNext && onPlayNext != null,
     )
@@ -380,10 +384,10 @@ fun PlayerScreen(
         screenWidthDp < 640 -> 12.dp
         else -> 20.dp
     }
-    val centerPlaySize = if (configuration.screenHeightDp < 420) 72.dp else 86.dp
+    val centerPlaySize = if (screenHeightDp < 420) 72.dp else 86.dp
     val centerLift = when {
-        configuration.screenHeightDp < 340 -> 36.dp
-        configuration.screenHeightDp < 480 -> 28.dp
+        screenHeightDp < 340 -> 36.dp
+        screenHeightDp < 480 -> 28.dp
         else -> 0.dp
     }
     val isNetworkStream = uri.scheme?.lowercase() in setOf("http", "https", "rtsp")
@@ -678,7 +682,7 @@ fun PlayerScreen(
         // P1-071: allocation failures (low memory, huge surfaces) are reported
         // instead of crashing, and the bitmap is always recycled exactly once.
         val bitmap = runCatching {
-            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            createBitmap(width, height, Bitmap.Config.ARGB_8888)
         }.getOrNull()
         if (bitmap == null) {
             captureMessage = "Not enough memory to save a screenshot"
@@ -2619,7 +2623,7 @@ private fun queryFileSize(context: Context, uri: Uri): Long {
 private fun trackLabel(format: Format, fallback: String): String {
     val language = format.language
         ?.takeIf { it.isNotBlank() && it != "und" }
-        ?.let { runCatching { Locale(it).displayLanguage }.getOrNull() }
+        ?.let { runCatching { Locale.forLanguageTag(it).displayLanguage }.getOrNull() }
     // Issue #5: a provider-supplied track label is untrusted text.
     val label = listOfNotNull(
         format.label?.takeIf { it.isNotBlank() }?.let { UriSafety.safeLabel(it, "") },
@@ -3196,7 +3200,10 @@ private fun PlayerSettingsSheet(
     onResetZoom: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = sheetState,
@@ -3578,7 +3585,10 @@ private fun TrackPickerSheet(
     footerLabel: String? = null,
     onFooter: (() -> Unit)? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,

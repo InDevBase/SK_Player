@@ -1,11 +1,16 @@
 # SIGNING, PLAY APP SIGNING AND ROLLBACK — SK Player
 
-## Current state (verified in this environment)
-- The release build produces `app-release-unsigned.apk` and `app-release.aab` — **no
-  signing config exists in the Gradle build** and **no keystore exists in the repository**.
-- `artifacts/3.5.1/*` therefore carry an **unsigned** AAB/APK. Google Play will reject an
-  unsigned AAB: uploading requires the owner's upload key.
-- BUG18 (the 3.4 private key was not available in this environment) is **still open**.
+## Current state (verified in this environment, 2026-12-21)
+- The 3.5.2 maintenance release is built **signed** with the existing upload key
+  (`CN=SK Player Upload`, certificate SHA-256
+  `D1:87:24:BE:A8:05:6F:93:4D:D8:98:59:6C:8B:F5:C2:B4:BD:B8:EC:55:55:EB:C8:C4:C4:42:1B:99:6D:99:30`,
+  same as the 3.5.1 release). The keystore/password are supplied only through
+  environment variables; no key material is committed.
+- `artifacts/3.5.2/SK-Player-3.5.2-release.aab` and `.apk` are signed and verified;
+  the release is **not uploaded to Google Play** (owner approval pending).
+- Play App Signing is unchanged. BUG18 (the earlier 3.4 private key) remains a
+  historical baseline limitation; the 3.5.1→3.5.2 upgrade path uses the same
+  upload key and passed on both test devices.
 
 ## Is this the first publication of `com.skplayer.app`?
 **Unverified — the owner must confirm.** Check in Play Console → *All apps* and in

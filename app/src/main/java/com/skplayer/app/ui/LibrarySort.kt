@@ -1,6 +1,7 @@
 package com.skplayer.app.ui
 
 import android.content.Context
+import androidx.core.content.edit
 import com.skplayer.app.data.VideoItem
 
 /**
@@ -40,7 +41,5 @@ fun loadSortMode(context: Context): LibrarySort {
 
 fun saveSortMode(context: Context, sort: LibrarySort) {
     context.getSharedPreferences(SORT_PREFS, Context.MODE_PRIVATE)
-        .edit()
-        .putString(SORT_KEY, sort.name)
-        .apply()
+        .edit { putString(SORT_KEY, sort.name) }
 }

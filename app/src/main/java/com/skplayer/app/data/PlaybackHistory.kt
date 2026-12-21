@@ -2,6 +2,7 @@ package com.skplayer.app.data
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.content.edit
 
 data class ResumePoint(
     val positionMs: Long,
@@ -38,6 +39,7 @@ object HistoryRetention {
         }
 }
 
+@Suppress("DEPRECATION") // Legacy key access is confined to this migration-aware store.
 object PlaybackHistory {
 
     private const val PREFS = "sk_positions"
@@ -68,12 +70,12 @@ object PlaybackHistory {
 
     fun save(context: Context, uriString: String, positionMs: Long) {
         if (positionMs <= 0L) return
-        prefs(context).edit()
-            .putLong(HistoryKeys.key(uriString), positionMs)
-            .putLong(HistoryKeys.timestampKey(uriString), System.currentTimeMillis())
-            .remove(HistoryKeys.legacyPositionKey(uriString))
-            .remove(HistoryKeys.legacyTimestampKey(uriString))
-            .apply()
+        prefs(context).edit {
+            putLong(HistoryKeys.key(uriString), positionMs)
+            putLong(HistoryKeys.timestampKey(uriString), System.currentTimeMillis())
+            remove(HistoryKeys.legacyPositionKey(uriString))
+            remove(HistoryKeys.legacyTimestampKey(uriString))
+        }
     }
 
     /**
@@ -110,12 +112,12 @@ object PlaybackHistory {
         val legacy = p.getLong(HistoryKeys.legacyPositionKey(uriString), 0L)
         if (legacy <= 0L) return null
         val stamp = p.getLong(HistoryKeys.legacyTimestampKey(uriString), 0L)
-        p.edit()
-            .putLong(key, legacy)
-            .putLong(HistoryKeys.timestampKey(uriString), stamp)
-            .remove(HistoryKeys.legacyPositionKey(uriString))
-            .remove(HistoryKeys.legacyTimestampKey(uriString))
-            .apply()
+        p.edit {
+            putLong(key, legacy)
+            putLong(HistoryKeys.timestampKey(uriString), stamp)
+            remove(HistoryKeys.legacyPositionKey(uriString))
+            remove(HistoryKeys.legacyTimestampKey(uriString))
+        }
         return ResumePoint(legacy, stamp)
     }
 
@@ -124,12 +126,12 @@ object PlaybackHistory {
     }
 
     fun clear(context: Context, uriString: String) {
-        prefs(context).edit()
-            .remove(HistoryKeys.key(uriString))
-            .remove(HistoryKeys.timestampKey(uriString))
-            .remove(HistoryKeys.legacyPositionKey(uriString))
-            .remove(HistoryKeys.legacyTimestampKey(uriString))
-            .apply()
+        prefs(context).edit {
+            remove(HistoryKeys.key(uriString))
+            remove(HistoryKeys.timestampKey(uriString))
+            remove(HistoryKeys.legacyPositionKey(uriString))
+            remove(HistoryKeys.legacyTimestampKey(uriString))
+        }
     }
 
     /** Drops the oldest records beyond [limit]; safe to call from the IO scan. */
@@ -140,17 +142,17 @@ object PlaybackHistory {
             .associate { it.key to it.value as Long }
         val stale = HistoryRetention.keysToPrune(timestamps, limit)
         if (stale.isEmpty()) return
-        val editor = preferences.edit()
-        stale.forEach { timestampKey ->
-            editor.remove(timestampKey)
-            editor.remove(HistoryRetention.positionKeyFor(timestampKey))
+        preferences.edit {
+            stale.forEach { timestampKey ->
+                remove(timestampKey)
+                remove(HistoryRetention.positionKeyFor(timestampKey))
+            }
         }
-        editor.apply()
     }
 
     /** P3-050: user-initiated removal of all resume data. */
     fun clearAll(context: Context) {
-        prefs(context).edit().clear().apply()
+        prefs(context).edit { clear() }
     }
 
     fun progress(context: Context, video: VideoItem): Float {

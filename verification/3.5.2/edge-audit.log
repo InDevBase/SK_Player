@@ -1,0 +1,13 @@
+PASS android11 permission screen respects safe insets - title=(371, 429, 710, 522), grant=(431, 1052, 649, 1105), topInset=63, bottomInset=126
+PASS android11 library top bar below status bar - title=(143, 93, 388, 161), topInset=63
+PASS android11 settings bottom sheet below status bar - settings=(42, 111, 239, 174), close=(944, 143, 1007, 206), topInset=63
+PASS android11 network screen below status bar - title=(284, 84, 664, 147), topInset=63
+PASS android11 player controls visible on edge-to-edge window - node_count=71, controls_visible=True
+SUMMARY android11 5 / 5
+PASS android16 permission screen respects safe insets - title=(369, 429, 711, 522), grant=(432, 1052, 648, 1105), topInset=63, bottomInset=126
+PASS android16 library top bar below status bar - title=(143, 93, 391, 161), topInset=63
+PASS android16 settings bottom sheet below status bar - settings=(42, 111, 241, 174), close=(944, 143, 1007, 206), topInset=63
+PASS android16 network screen below status bar - title=(284, 84, 664, 147), topInset=63
+PASS android16 player controls visible on edge-to-edge window - node_count=71, controls_visible=True
+PASS android16 large-screen resize library renders - package=com.skplayer.app, title=(108, 72, 299, 124)
+SUMMARY android16 6 / 6

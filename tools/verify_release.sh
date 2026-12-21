@@ -12,9 +12,9 @@ import sys, zipfile
 z = zipfile.ZipFile(sys.argv[1]); n = z.namelist()
 ok = True
 for label, pred in (("base module", lambda x: 'base/manifest/AndroidManifest.xml' in x),
-                    ("BundleConfig.pb", lambda x: x == 'BundleConfig.pb'),
+                    ("BundleConfig.pb", lambda x: 'BundleConfig.pb' in x),
                     ("DEX in base", lambda x: any(v.startswith('base/dex/') for v in x))):
-    hit = any(pred(v) for v in n)
+    hit = bool(pred(n))
     print(f"  {label}: {'present' if hit else 'MISSING'}"); ok &= hit
 sig = [v for v in n if v.startswith('META-INF/') and v.endswith(('.RSA', '.DSA', '.EC'))]
 print("  upload signature:", sig if sig else "ABSENT (unsigned)")
@@ -25,8 +25,15 @@ PYEOF
       jarsigner -verify "$f" >/dev/null 2>&1 && echo "  jarsigner: verified" || { echo "  jarsigner: NOT verified"; fail=1; }
       ;;
     *.apk)
-      if command -v apksigner >/dev/null; then apksigner verify --print-certs "$f" || fail=1
-      else echo "  apksigner not available"; fi
+      apksigner_bin="${APKSIGNER:-$(command -v apksigner || true)}"
+      if [ -z "$apksigner_bin" ] && [ -d "$HOME/android-sdk/build-tools" ]; then
+        apksigner_bin="$(find "$HOME/android-sdk/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1)"
+      fi
+      if [ -n "$apksigner_bin" ] && [ -x "$apksigner_bin" ]; then
+        "$apksigner_bin" verify --print-certs "$f" || fail=1
+      else
+        echo "  apksigner not available"; fail=1
+      fi
       ;;
   esac
 done

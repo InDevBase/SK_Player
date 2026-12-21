@@ -2,25 +2,25 @@
   {
     "os": "android11",
     "serial": "localhost:5555",
-    "case": "subtitle:Off then load external",
+    "case": "subtitle:external WebVTT",
     "pass": true,
-    "detail": "paused=True, picked=True, header=True, selected=True",
-    "screenshot": "verification/3.5.2/evidence/after/final-android11-off-then-external-srt.png"
+    "detail": "paused=True, picked=True, header=True, selected=True, fatal=False",
+    "screenshot": "verification/3.5.2/evidence/after/final-android11-external.vtt.png"
+  },
+  {
+    "os": "android11",
+    "serial": "localhost:5555",
+    "case": "controls:aspect and orientation",
+    "pass": true,
+    "detail": "aspect=Aspect ratio: Fit Screen. Tap to change.->Aspect ratio: Crop / Zoom. Tap to change.; names=True,True,True; rotations=1->0->1",
+    "screenshot": null
   },
   {
     "os": "android11",
     "serial": "localhost:5555",
     "case": "queue:next and previous",
     "pass": true,
-    "detail": "index 6->7->6, name long_120s.mp4->multitrack.mkv->long_120s.mp4",
-    "screenshot": null
-  },
-  {
-    "os": "android11",
-    "serial": "localhost:5555",
-    "case": "feature:PiP",
-    "pass": true,
-    "detail": "paused=True, pip_lines=['Stack #1171: type=standard mode=pinned']",
+    "detail": "index 6->7->6; names long_120s.mp4->multitrack.mkv->long_120s.mp4",
     "screenshot": null
   }
 ]

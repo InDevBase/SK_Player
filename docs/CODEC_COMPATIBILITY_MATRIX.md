@@ -11,7 +11,7 @@ Two different things are tracked here:
 Nothing in this document is a PASS claim. Verified results only come from the
 device matrix in `docs/TEST_MATRIX.md` §5.
 
-## 1. Current 3.5 (Media3 1.4.1 + platform decoders)
+## 1. Current 3.5.2 (Media3 1.11.2 + platform decoders)
 
 | Container | Extractor | Status |
 |---|---|---|

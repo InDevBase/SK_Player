@@ -1,0 +1,351 @@
+{
+  "generated_date": "2026-12-21",
+  "aab": {
+    "path": "/home/ubuntu/SK-3.5.2/artifacts/3.5.2/SK-Player-3.5.2-release.aab",
+    "size_bytes": 6267221,
+    "sha256": "1303585539200760dcc854417fcfb330ce10a9341c11feef7f441024950a0a6e",
+    "dex_files": [
+      {
+        "name": "base/dex/classes.dex",
+        "uncompressed_bytes": 3982452,
+        "compressed_bytes": 2109677
+      }
+    ],
+    "dex_uncompressed_bytes": 3982452,
+    "dex_uncompressed_mb": 3.98
+  },
+  "apk": {
+    "path": "/home/ubuntu/SK-3.5.2/artifacts/3.5.2/SK-Player-3.5.2-release.apk",
+    "size_bytes": 2661958,
+    "sha256": "c5a71856313e81ac52085188060711b358fbfc3900d979bc683617a4b857906c"
+  },
+  "r8_json": {
+    "options": {
+      "hasObfuscationDictionary": false,
+      "hasClassObfuscationDictionary": false,
+      "hasPackageObfuscationDictionary": false,
+      "keepAnnotations": {
+        "numberOfKeepAnnotations": 0
+      },
+      "keepAttributes": {
+        "isAnnotationDefaultKept": true,
+        "isEnclosingMethodKept": true,
+        "isExceptionsKept": false,
+        "isInnerClassesKept": true,
+        "isMethodParametersKept": false,
+        "isPermittedSubclassesKept": false,
+        "isRuntimeInvisibleAnnotationsKept": false,
+        "isRuntimeInvisibleParameterAnnotationsKept": false,
+        "isRuntimeInvisibleTypeAnnotationsKept": false,
+        "isRuntimeVisibleAnnotationsKept": true,
+        "isRuntimeVisibleParameterAnnotationsKept": true,
+        "isRuntimeVisibleTypeAnnotationsKept": true,
+        "isSignatureKept": true,
+        "isSourceDebugExtensionKept": false,
+        "isSourceFileKept": false,
+        "isStackMapTableKept": false
+      },
+      "isAccessModificationEnabled": true,
+      "isFlattenPackageHierarchyEnabled": false,
+      "isObfuscationEnabled": true,
+      "isOptimizationsEnabled": true,
+      "isProGuardCompatibilityModeEnabled": false,
+      "isProtoLiteOptimizationEnabled": false,
+      "isRepackageClassesEnabled": true,
+      "isShrinkingEnabled": true,
+      "apiModeling": {},
+      "minApiLevel": "26",
+      "isDebugModeEnabled": false
+    },
+    "baselineProfileRewriting": {},
+    "dexFiles": [
+      {
+        "checksum": "2c000fe46e79089a86309fa02ae8ffd83305cd54c749020f714e4cb07582e3b8",
+        "sizeInBytes": 3982452,
+        "startup": false
+      }
+    ],
+    "stats": {
+      "noObfuscationPercentage": 1.76,
+      "noOptimizationPercentage": 2.58,
+      "noShrinkingPercentage": 1.84
+    },
+    "featureSplits": {
+      "featureSplits": [
+        {
+          "dexFiles": []
+        }
+      ],
+      "isolatedSplits": false
+    },
+    "resourceOptimization": {
+      "isOptimizedShrinkingEnabled": true
+    },
+    "version": "9.5.29"
+  },
+  "r8_version": "9.5.29",
+  "r8_stats": {
+    "noObfuscationPercentage": 1.76,
+    "noOptimizationPercentage": 2.58,
+    "noShrinkingPercentage": 1.84
+  },
+  "r8_options": {
+    "hasObfuscationDictionary": false,
+    "hasClassObfuscationDictionary": false,
+    "hasPackageObfuscationDictionary": false,
+    "keepAnnotations": {
+      "numberOfKeepAnnotations": 0
+    },
+    "keepAttributes": {
+      "isAnnotationDefaultKept": true,
+      "isEnclosingMethodKept": true,
+      "isExceptionsKept": false,
+      "isInnerClassesKept": true,
+      "isMethodParametersKept": false,
+      "isPermittedSubclassesKept": false,
+      "isRuntimeInvisibleAnnotationsKept": false,
+      "isRuntimeInvisibleParameterAnnotationsKept": false,
+      "isRuntimeInvisibleTypeAnnotationsKept": false,
+      "isRuntimeVisibleAnnotationsKept": true,
+      "isRuntimeVisibleParameterAnnotationsKept": true,
+      "isRuntimeVisibleTypeAnnotationsKept": true,
+      "isSignatureKept": true,
+      "isSourceDebugExtensionKept": false,
+      "isSourceFileKept": false,
+      "isStackMapTableKept": false
+    },
+    "isAccessModificationEnabled": true,
+    "isFlattenPackageHierarchyEnabled": false,
+    "isObfuscationEnabled": true,
+    "isOptimizationsEnabled": true,
+    "isProGuardCompatibilityModeEnabled": false,
+    "isProtoLiteOptimizationEnabled": false,
+    "isRepackageClassesEnabled": true,
+    "isShrinkingEnabled": true,
+    "apiModeling": {},
+    "minApiLevel": "26",
+    "isDebugModeEnabled": false
+  },
+  "r8_resource_optimization": {
+    "isOptimizedShrinkingEnabled": true
+  },
+  "mapping": {
+    "size_bytes": 54397514,
+    "sha256": "a87c6f4bf7d1deff5cff639cf95a0c8ca009d237d6f4b91916d3d92bdb991b06",
+    "total_classes": 4723,
+    "app_classes": 171,
+    "app_classes_obfuscated": 170,
+    "sample_app_mappings": [
+      "com.skplayer.app.MainActivity -> com.skplayer.app.MainActivity:",
+      "com.skplayer.app.MainActivity$$ExternalSyntheticLambda0 -> ta1:",
+      "com.skplayer.app.MainActivity$$ExternalSyntheticLambda13 -> ua1:",
+      "com.skplayer.app.MainActivity$$ExternalSyntheticLambda15 -> va1:",
+      "com.skplayer.app.MainActivity$$ExternalSyntheticLambda18 -> wa1:",
+      "com.skplayer.app.MainActivity$$ExternalSyntheticLambda20 -> xa1:",
+      "com.skplayer.app.MainActivity$$ExternalSyntheticLambda31 -> ya1:",
+      "com.skplayer.app.MainActivity$restoreDurably$1$current$1 -> za1:"
+    ]
+  },
+  "configuration": {
+    "size_bytes": 58763,
+    "has_app_package_keep": false,
+    "app_rules": [],
+    "player_rules": [
+      "# PlayerView is named from res/layout/view_player.xml and instantiated by",
+      "-keep class androidx.media3.ui.PlayerView {",
+      "# Constructor method and classes accessed via reflection in PlayerView"
+    ]
+  },
+  "config_analyzer": {
+    "path": "app/build/outputs/mapping/release/configanalyzer.html",
+    "size_bytes": 584102,
+    "build_info": {
+      "classCount": 31306,
+      "fieldCount": 69346,
+      "methodCount": 170037,
+      "liveClassCount": 10921,
+      "liveFieldCount": 25814,
+      "liveMethodCount": 60944
+    },
+    "rule_count": 105,
+    "rules_with_impact": [
+      {
+        "id": 90,
+        "source": "-keepclassmembers public class * extends android.view.View {\n    void set*(***);\n    *** get*();\n}",
+        "classes": 0,
+        "fields": 0,
+        "methods": 344
+      },
+      {
+        "id": 88,
+        "source": "-keepclassmembers enum * {\n    public static **[] values();\n    public static ** valueOf(java.lang.String);\n}",
+        "classes": 0,
+        "fields": 0,
+        "methods": 180
+      },
+      {
+        "id": 49,
+        "source": "-keepclassmembernames,allowobfuscation,allowshrinking class androidx.core.view.WindowInsetsCompat$*Impl* {\n  <methods>;\n}",
+        "classes": 0,
+        "fields": 0,
+        "methods": 146
+      },
+      {
+        "id": 28,
+        "source": "-keep,allowobfuscation,allowshrinking class * extends androidx.compose.ui.node.ModifierNodeElement",
+        "classes": 87,
+        "fields": 0,
+        "methods": 0
+      },
+      {
+        "id": 85,
+        "source": "-keepclassmembers class kotlinx.coroutines.** {\n    volatile <fields>;\n}",
+        "classes": 0,
+        "fields": 61,
+        "methods": 0
+      },
+      {
+        "id": 97,
+        "source": "-keepclassmembers,allowobfuscation class * {\n  @androidx.annotation.DoNotInline <methods>;\n}",
+        "classes": 0,
+        "fields": 0,
+        "methods": 40
+      },
+      {
+        "id": 99,
+        "source": "-keepclassmembers,allowshrinking,allowobfuscation class androidx.compose.**.* {\n    static void throw*Exception(...);\n    static void throw*ExceptionForNullCheck(...);\n    # For methods returning Nothing\n    static java.lang.Void throw*Exception(...);\n    static java.lang.Void throw*ExceptionForNullCheck(...);\n    # For functions generating error messages\n    static java.lang.String exceptionMessage*(...);\n    java.lang.String exceptionMessage*(...);\n}",
+        "classes": 0,
+        "fields": 0,
+        "methods": 35
+      },
+      {
+        "id": 100,
+        "source": "-keepclassmembers,allowshrinking,allowobfuscation class androidx.compose.**.* {\n    static void throw*Exception(...);\n    static void throw*ExceptionForNullCheck(...);\n    # For methods returning Nothing\n    static java.lang.Void throw*Exception(...);\n    static java.lang.Void throw*ExceptionForNullCheck(...);\n}",
+        "classes": 0,
+        "fields": 0,
+        "methods": 34
+      },
+      {
+        "id": 98,
+        "source": "-keepclassmembers,allowshrinking,allowobfuscation class androidx.compose.**.* {\n    static void throw*Exception(...);\n    # For methods returning Nothing\n    static java.lang.Void throw*Exception(...);\n}",
+        "classes": 0,
+        "fields": 0,
+        "methods": 29
+      },
+      {
+        "id": 52,
+        "source": "-keepclassmembers class * extends androidx.lifecycle.EmptyActivityLifecycleCallbacks { *; }",
+        "classes": 0,
+        "fields": 2,
+        "methods": 17
+      }
+    ],
+    "player_view_rule": {
+      "id": 15,
+      "source": "-keep class androidx.media3.ui.PlayerView {\n    public <init>(android.content.Context);\n    public <init>(android.content.Context, android.util.AttributeSet);\n    public <init>(android.content.Context, android.util.AttributeSet, int);\n}",
+      "classes": 1,
+      "fields": 0,
+      "methods": 3
+    }
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 2,
+    "issues": [
+      "/home/ubuntu/SK-3.5.2/app/build.gradle.kts:28: Warning: Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the android.os.Build.VERSION_CODES javadoc for details. [OldTargetApi]",
+      "/home/ubuntu/SK-3.5.2/gradle/wrapper/gradle-wrapper.properties:3: Warning: A newer version of Gradle than 9.6.1 is available: 9.9.4 [AndroidGradlePluginVersion]"
+    ]
+  },
+  "unit_tests": {
+    "tests": 176,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "checks": {
+    "aab_validate": {
+      "rc": 0,
+      "stdout_tail": "INF/androidx.interpolator_interpolator.version\n\t\tFile: root/META-INF/androidx.lifecycle_lifecycle-livedata-core.version\n\t\tFile: root/META-INF/androidx.lifecycle_lifecycle-process.version\n\t\tFile: root/META-INF/androidx.lifecycle_lifecycle-runtime-compose.version\n\t\tFile: root/META-INF/androidx.lifecycle_lifecycle-runtime-ktx.version\n\t\tFile: root/META-INF/androidx.lifecycle_lifecycle-runtime.version\n\t\tFile: root/META-INF/androidx.lifecycle_lifecycle-viewmodel-ktx.version\n\t\tFile: root/META-INF/androidx.lifecycle_lifecycle-viewmodel-savedstate.version\n\t\tFile: root/META-INF/androidx.lifecycle_lifecycle-viewmodel.version\n\t\tFile: root/META-INF/androidx.navigationevent_navigationevent-compose.version\n\t\tFile: root/META-INF/androidx.navigationevent_navigationevent.version\n\t\tFile: root/META-INF/androidx.profileinstaller_profileinstaller.version\n\t\tFile: root/META-INF/androidx.recyclerview_recyclerview.version\n\t\tFile: root/META-INF/androidx.savedstate_savedstate-compose.version\n\t\tFile: root/META-INF/androidx.savedstate_savedstate-ktx.version\n\t\tFile: root/META-INF/androidx.savedstate_savedstate.version\n\t\tFile: root/META-INF/androidx.startup_startup-runtime.version\n\t\tFile: root/META-INF/androidx.tracing_tracing.version\n\t\tFile: root/META-INF/androidx.versionedparcelable_versionedparcelable.version\n\t\tFile: root/META-INF/androidx.window_window-core.version\n\t\tFile: root/META-INF/androidx.window_window.version\n\t\tFile: root/META-INF/androidx/annotation/annotation/LICENSE.txt\n\t\tFile: root/META-INF/androidx/collection/collection-ktx/LICENSE.txt\n\t\tFile: root/META-INF/androidx/collection/collection/LICENSE.txt\n\t\tFile: root/META-INF/androidx/lifecycle/lifecycle-common-java8/LICENSE.txt\n\t\tFile: root/META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt\n\t\tFile: root/META-INF/com/android/build/gradle/app-metadata.properties\n\t\tFile: root/META-INF/kotlinx_coroutines_android.version\n\t\tFile: root/META-INF/kotlinx_coroutines_core.version\n\t\tFile: root/META-INF/services/k8\n\t\tFile: root/META-INF/services/r00\n\t\tFile: root/META-INF/version-control-info.textproto\n\t\tFile: root/kotlin/annotation/annotation.kotlin_builtins\n\t\tFile: root/kotlin/collections/collections.kotlin_builtins\n\t\tFile: root/kotlin/concurrent/atomics/atomics.kotlin_builtins\n\t\tFile: root/kotlin/coroutines/coroutines.kotlin_builtins\n\t\tFile: root/kotlin/internal/internal.kotlin_builtins\n\t\tFile: root/kotlin/kotlin.kotlin_builtins\n\t\tFile: root/kotlin/ranges/ranges.kotlin_builtins\n\t\tFile: root/kotlin/reflect/reflect.kotlin_builtins\n",
+      "stderr_tail": ""
+    },
+    "aab_manifest": {
+      "rc": 0,
+      "stdout_tail": "         \n        <category android:name=\"android.intent.category.DEFAULT\"/>\n                        \n        <category android:name=\"android.intent.category.BROWSABLE\"/>\n                        \n        <data android:scheme=\"rtsp\"/>\n                    \n      </intent-filter>\n              \n    </activity>\n            \n    <provider android:authorities=\"com.skplayer.app.fileprovider\" android:exported=\"false\" android:grantUriPermissions=\"true\" android:name=\"androidx.core.content.FileProvider\">\n                  \n      <meta-data android:name=\"android.support.FILE_PROVIDER_PATHS\" android:resource=\"@xml/file_paths\"/>\n              \n    </provider>\n            \n    <provider android:authorities=\"com.skplayer.app.androidx-startup\" android:exported=\"false\" android:name=\"androidx.startup.InitializationProvider\">\n                  \n      <meta-data android:name=\"androidx.emoji2.text.EmojiCompatInitializer\" android:value=\"androidx.startup\"/>\n                  \n      <meta-data android:name=\"androidx.lifecycle.ProcessLifecycleInitializer\" android:value=\"androidx.startup\"/>\n                  \n      <meta-data android:name=\"androidx.profileinstaller.ProfileInstallerInitializer\" android:value=\"androidx.startup\"/>\n              \n    </provider>\n            \n    <uses-library android:name=\"androidx.window.extensions\" android:required=\"false\"/>\n            \n    <uses-library android:name=\"androidx.window.sidecar\" android:required=\"false\"/>\n            \n    <receiver android:directBootAware=\"false\" android:enabled=\"true\" android:exported=\"true\" android:name=\"androidx.profileinstaller.ProfileInstallReceiver\" android:permission=\"android.permission.DUMP\">\n                  \n      <intent-filter>\n                        \n        <action android:name=\"androidx.profileinstaller.action.INSTALL_PROFILE\"/>\n                    \n      </intent-filter>\n                  \n      <intent-filter>\n                        \n        <action android:name=\"androidx.profileinstaller.action.SKIP_FILE\"/>\n                    \n      </intent-filter>\n                  \n      <intent-filter>\n                        \n        <action android:name=\"androidx.profileinstaller.action.SAVE_PROFILE\"/>\n                    \n      </intent-filter>\n                  \n      <intent-filter>\n                        \n        <action android:name=\"androidx.profileinstaller.action.BENCHMARK_OPERATION\"/>\n                    \n      </intent-filter>\n              \n    </receiver>\n        \n  </application>\n  \n</manifest>\n",
+      "stderr_tail": ""
+    },
+    "aab_signer": {
+      "rc": 0,
+      "stdout_tail": "Signer #1:\n\nCertificate #1:\nOwner: CN=SK Player Upload, OU=Release, O=SK Player, C=IN\nIssuer: CN=SK Player Upload, OU=Release, O=SK Player, C=IN\nSerial number: f2d8a98396ef4214\nValid from: Wed Dec 02 08:35:23 UTC 2026 until: Sun Apr 19 08:35:23 UTC 2054\nCertificate fingerprints:\n\t SHA1: EC:8F:1E:5D:36:C1:9C:62:94:39:C6:73:2B:D5:82:B7:A6:87:AE:61\n\t SHA256: D1:87:24:BE:A8:05:6F:93:4D:D8:98:59:6C:8B:F5:C2:B4:BD:B8:EC:55:55:EB:C8:C4:C4:42:1B:99:6D:99:30\nSignature algorithm name: SHA384withRSA\nSubject Public Key Algorithm: 4096-bit RSA key\nVersion: 3\n\nExtensions: \n\n#1: ObjectId: 2.5.29.14 Criticality=false\nSubjectKeyIdentifier [\nKeyIdentifier [\n0000: 0C AB 48 8B 06 2B 9D B7   38 AC 1D D4 A9 DC EB 0E  ..H..+..8.......\n0010: F2 22 C8 BE                                        .\"..\n]\n]\n\n\n",
+      "stderr_tail": ""
+    },
+    "apk_signer": {
+      "rc": 0,
+      "stdout_tail": "Verifies\nVerified using v1 scheme (JAR signing): false\nVerified using v2 scheme (APK Signature Scheme v2): true\nVerified using v3 scheme (APK Signature Scheme v3): true\nVerified using v3.1 scheme (APK Signature Scheme v3.1): false\nVerified using v3.2 scheme (APK Signature Scheme v3.2): false\nVerified using v4 scheme (APK Signature Scheme v4): false\nVerified for SourceStamp: false\nNumber of signers: 1\nV3.0 Signer: certificate DN: CN=SK Player Upload, OU=Release, O=SK Player, C=IN\nV3.0 Signer: certificate SHA-256 digest: d18724bea8056f934dd898596c8bf5c2b4bdb8ec5555ebc8c4c4421b996d9930\nV3.0 Signer: certificate SHA-1 digest: ec8f1e5d36c19c629439c6732bd582b7a687ae61\nV3.0 Signer: certificate MD5 digest: f3a1f9b4f63cddbee2375e92857e869a\nV3.0 Signer: key algorithm: RSA\nV3.0 Signer: key size (bits): 4096\nV3.0 Signer: public key SHA-256 digest: c8ed751e981853d968f6811e8f79bf5af9ea3306b60669f033172b3642c8f9fd\nV3.0 Signer: public key SHA-1 digest: bb49248013b15032015a21b9abc7ebb2799e1b1b\nV3.0 Signer: public key MD5 digest: 9f98d670d30c1c6a410040ad15c41ef0\n",
+      "stderr_tail": ""
+    },
+    "apk_zipalign_16k": {
+      "rc": 0,
+      "stdout_tail": ".kotlin_builtins (OK - compressed)\n 2217389 kotlin/coroutines/coroutines.kotlin_builtins (OK - compressed)\n 2217575 kotlin/internal/internal.kotlin_builtins (OK - compressed)\n 2217991 kotlin/kotlin.kotlin_builtins (OK - compressed)\n 2223399 kotlin/ranges/ranges.kotlin_builtins (OK - compressed)\n 2224821 kotlin/reflect/reflect.kotlin_builtins (OK - compressed)\n 2226305 AndroidManifest.xml (OK - compressed)\n 2228905 res/06.xml (OK - compressed)\n 2229521 res/0V.xml (OK - compressed)\n 2230169 res/0w.xml (OK - compressed)\n 2230591 res/3h.xml (OK - compressed)\n 2230855 res/4j.xml (OK - compressed)\n 2231201 res/6H.xml (OK - compressed)\n 2231484 res/77.xml (OK - compressed)\n 2231853 res/8G.xml (OK - compressed)\n 2232119 res/8K.xml (OK - compressed)\n 2232393 res/Ce.xml (OK - compressed)\n 2232749 res/DG.xml (OK - compressed)\n 2233318 res/E4.xml (OK - compressed)\n 2233601 res/Fg.xml (OK - compressed)\n 2233955 res/Fr.xml (OK - compressed)\n 2234314 res/G0.xml (OK - compressed)\n 2235035 res/G01.xml (OK - compressed)\n 2236641 res/GC.xml (OK - compressed)\n 2237202 res/H4.xml (OK - compressed)\n 2237563 res/IG.xml (OK - compressed)\n 2237846 res/Ja.xml (OK - compressed)\n 2238201 res/M-.xml (OK - compressed)\n 2238647 res/NH.xml (OK - compressed)\n 2239152 res/Nn.xml (OK - compressed)\n 2239553 res/P8.xml (OK - compressed)\n 2240039 res/PN.xml (OK - compressed)\n 2241215 res/Pu.xml (OK - compressed)\n 2241588 res/Qq.xml (OK - compressed)\n 2241866 res/Qr.xml (OK - compressed)\n 2242539 res/RV.ttf (OK - compressed)\n 2244873 res/RV.xml (OK - compressed)\n 2245260 res/TV.xml (OK - compressed)\n 2245657 res/UH.xml (OK - compressed)\n 2246101 res/Ui.xml (OK - compressed)\n 2246487 res/Vx.xml (OK - compressed)\n 2247103 res/Vy.xml (OK - compressed)\n 2247730 res/XR.xml (OK - compressed)\n 2247995 res/Y-.xml (OK - compressed)\n 2248391 res/Yj.xml (OK - compressed)\n 2248652 res/a9.xml (OK - compressed)\n 2249057 res/aT.xml (OK - compressed)\n 2249417 res/av.xml (OK - compressed)\n 2249700 res/gM.xml (OK - compressed)\n 2250338 res/ge.xml (OK - compressed)\n 2251129 res/kD.xml (OK - compressed)\n 2251521 res/lD.xml (OK - compressed)\n 2251903 res/n-.xml (OK - compressed)\n 2252597 res/r2.xml (OK - compressed)\n 2252982 res/t6.xml (OK - compressed)\n 2253470 res/um.xml (OK - compressed)\n 2253866 res/zZ.xml (OK - compressed)\n 2254172 resources.arsc (OK)\n 2626010 META-INF/CERT.SF (OK - compressed)\n 2632281 META-INF/CERT.RSA (OK - compressed)\n 2634210 META-INF/MANIFEST.MF (OK - compressed)\nVerification successful\n",
+      "stderr_tail": ""
+    }
+  },
+  "native_libs": [
+    {
+      "path": "lib/arm64-v8a/libandroidx.graphics.path.so",
+      "load_align": [
+        "0x4000",
+        "0x4000",
+        "0x4000"
+      ],
+      "all_load_at_least_16k": true,
+      "relro": [
+        "GNU_RELRO      0x001b40 0x0000000000005b40 0x0000000000005b40 0x000398 0x0004c0 R   0x1"
+      ]
+    },
+    {
+      "path": "lib/armeabi-v7a/libandroidx.graphics.path.so",
+      "load_align": [
+        "0x4000",
+        "0x4000",
+        "0x4000"
+      ],
+      "all_load_at_least_16k": true,
+      "relro": [
+        "GNU_RELRO      0x001450 0x00005450 0x00005450 0x001d0 0x00bb0 R   0x1"
+      ]
+    },
+    {
+      "path": "lib/x86/libandroidx.graphics.path.so",
+      "load_align": [
+        "0x4000",
+        "0x4000",
+        "0x4000"
+      ],
+      "all_load_at_least_16k": true,
+      "relro": [
+        "GNU_RELRO      0x001900 0x00005900 0x00005900 0x001cc 0x00700 R   0x1"
+      ]
+    },
+    {
+      "path": "lib/x86_64/libandroidx.graphics.path.so",
+      "load_align": [
+        "0x4000",
+        "0x4000",
+        "0x4000"
+      ],
+      "all_load_at_least_16k": true,
+      "relro": [
+        "GNU_RELRO      0x001bc0 0x0000000000005bc0 0x0000000000005bc0 0x0003b0 0x000440 R   0x1"
+      ]
+    }
+  ],
+  "toolchain": {
+    "agp": "9.5.3",
+    "gradle": "9.6.1",
+    "kotlin_compose_plugin": "2.2.20",
+    "compile_sdk_block": "compileSdk {\n        version = release(37) {\n            minorApiLevel = 1\n        }\n    }",
+    "target_sdk": "36",
+    "min_sdk": "26",
+    "jdk": "openjdk version \"17.0.21.1\" 2026-11-17"
+  }
+}

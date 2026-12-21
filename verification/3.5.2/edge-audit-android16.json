@@ -1,0 +1,60 @@
+{
+  "serial": "localhost:5556",
+  "os": "android16",
+  "display": [
+    1080,
+    1920
+  ],
+  "insets": {
+    "top": 63,
+    "bottom": 126,
+    "raw": [
+      "InsetsSource id=b27e0001 type=navigationBars frame=[0,1794][1080,1920] visible=true flags=INSETS_ROUNDED_CORNER sideHint=BOTTOM boundingRects=null",
+      "        InsetsSource id=1dc0000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP boundingRects=null",
+      "        InsetsSourceControl: {b27e0001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 1794) mInsetsHint=Insets{left=0, top=0, right=0, bottom=126}}",
+      "        InsetsSourceControl: {1dc0000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=63, right=0, bottom=0}}",
+      "        mSource=InsetsSource id=1dc0000 type=statusBars frame=[0,0][1080,63] visible=true flags= sideHint=TOP boundingRects=null",
+      "        mControl=InsetsSourceControl mId=1dc0000 mType=statusBars mLeash=Surface(name=Surface(name=9bcd346 StatusBar)/@0x75b3559 - animation-leash of insets_animation)/@0x406be42 mInitiallyVisible=true mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=63, right=0, bottom=0} mSkipAnimationOnce=false mImeStatsToken=null",
+      "        mSource=InsetsSource id=b27e0001 type=navigationBars frame=[0,1794][1080,1920] visible=true flags=INSETS_ROUNDED_CORNER sideHint=BOTTOM boundingRects=null",
+      "        mControl=InsetsSourceControl mId=b27e0001 mType=navigationBars mLeash=Surface(name=Surface(name=6b3cd19 Taskbar)/@0xa66899f - animation-leash of insets_animation)/@0x2d7d390 mInitiallyVisible=true mSurfacePosition=Point(0, 1794) mInsetsHint=Insets{left=0, top=0, right=0, bottom=126} mSkipAnimationOnce=false mImeStatsToken=null"
+    ]
+  },
+  "cases": [
+    {
+      "case": "permission screen respects safe insets",
+      "pass": true,
+      "detail": "title=(369, 429, 711, 522), grant=(432, 1052, 648, 1105), topInset=63, bottomInset=126",
+      "screenshot": "verification/3.5.2/edge-evidence/edge-android16-permission.png"
+    },
+    {
+      "case": "library top bar below status bar",
+      "pass": true,
+      "detail": "title=(143, 93, 391, 161), topInset=63",
+      "screenshot": "verification/3.5.2/edge-evidence/edge-android16-library.png"
+    },
+    {
+      "case": "settings bottom sheet below status bar",
+      "pass": true,
+      "detail": "settings=(42, 111, 241, 174), close=(944, 143, 1007, 206), topInset=63",
+      "screenshot": "verification/3.5.2/edge-evidence/edge-android16-settings.png"
+    },
+    {
+      "case": "network screen below status bar",
+      "pass": true,
+      "detail": "title=(284, 84, 664, 147), topInset=63",
+      "screenshot": "verification/3.5.2/edge-evidence/edge-android16-network.png"
+    },
+    {
+      "case": "player controls visible on edge-to-edge window",
+      "pass": true,
+      "detail": "node_count=71, controls_visible=True",
+      "screenshot": "verification/3.5.2/edge-evidence/edge-android16-player-controls.png"
+    },
+    {
+      "case": "large-screen resize library renders",
+      "pass": true,
+      "detail": "package=com.skplayer.app, title=(108, 72, 299, 124)",
+      "screenshot": "verification/3.5.2/edge-evidence/edge-android16-large-library.png"
+    }
+  ]
+}

@@ -8,8 +8,9 @@
 
 ## Context
 
-3.5 uses Media3 1.4.1 with the Android platform decoders. It is stable, small,
-battery-efficient and fully covered by the current test suite, but codec coverage
+3.5.2 uses Media3 1.11.2 (3.5.1 used 1.4.1) with the Android platform decoders.
+It is stable, small, battery-efficient and fully covered by the current test
+suite, but codec coverage
 is limited by what each device's `MediaCodec` offers: AC-3/E-AC-3, DTS, 10-bit
 HEVC and some MKV/AVI corner cases can fail. The product goal is "VLC-level
 practical compatibility" while keeping MX-familiar playback UX.

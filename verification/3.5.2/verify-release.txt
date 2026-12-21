@@ -1,0 +1,13 @@
+=== artifacts/3.5.2/SK-Player-3.5.2-release.aab
+1303585539200760dcc854417fcfb330ce10a9341c11feef7f441024950a0a6e  artifacts/3.5.2/SK-Player-3.5.2-release.aab
+  base module: present
+  BundleConfig.pb: present
+  DEX in base: present
+  upload signature: ['META-INF/SK-UPLOA.RSA']
+  jarsigner: verified
+=== artifacts/3.5.2/SK-Player-3.5.2-release.apk
+c5a71856313e81ac52085188060711b358fbfc3900d979bc683617a4b857906c  artifacts/3.5.2/SK-Player-3.5.2-release.apk
+V3.0 Signer: certificate DN: CN=SK Player Upload, OU=Release, O=SK Player, C=IN
+V3.0 Signer: certificate SHA-256 digest: d18724bea8056f934dd898596c8bf5c2b4bdb8ec5555ebc8c4c4421b996d9930
+V3.0 Signer: certificate SHA-1 digest: ec8f1e5d36c19c629439c6732bd582b7a687ae61
+V3.0 Signer: certificate MD5 digest: f3a1f9b4f63cddbee2375e92857e869a

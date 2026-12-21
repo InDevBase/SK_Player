@@ -1,0 +1,4 @@
+raw failures ['subtitle:external WebVTT', 'controls:aspect and orientation', 'queue:next and previous']
+RECHECK PASS android11 subtitle:external WebVTT - paused=True, picked=True, header=True, selected=True, fatal=False
+RECHECK PASS android11 controls:aspect and orientation - aspect=Aspect ratio: Fit Screen. Tap to change.->Aspect ratio: Crop / Zoom. Tap to change.; names=True,True,True; rotations=1->0->1
+RECHECK PASS android11 queue:next and previous - index 6->7->6; names long_120s.mp4->multitrack.mkv->long_120s.mp4

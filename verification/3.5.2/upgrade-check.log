@@ -1,3 +1,3 @@
-RESULT PASS android11 {'baseline_installed': True, 'paused_before_exit': True, 'upgrade_install': True, 'version': 'versionCode=27 minSdk=26 targetSdk=36 |     versionName=3.5.2', 'permission_kept': True, 'prefs_kept': True, 'saved_position_ms': 849, 'restored_after_upgrade': True}
-RESULT PASS android16 {'baseline_installed': True, 'paused_before_exit': True, 'upgrade_install': True, 'version': 'versionCode=27 minSdk=26 targetSdk=36 |     versionName=3.5.2', 'permission_kept': True, 'prefs_kept': True, 'saved_position_ms': 2338, 'restored_after_upgrade': True}
+RESULT PASS android11 {'baseline_installed': True, 'paused_before_exit': True, 'upgrade_install': True, 'version': 'versionCode=27 minSdk=26 targetSdk=36 |     versionName=3.5.2', 'permission_kept': True, 'prefs_kept': True, 'saved_position_ms': 1694, 'restored_after_upgrade': True}
+RESULT PASS android16 {'baseline_installed': True, 'paused_before_exit': True, 'upgrade_install': True, 'version': 'versionCode=27 minSdk=26 targetSdk=36 |     versionName=3.5.2', 'permission_kept': True, 'prefs_kept': True, 'saved_position_ms': 8064, 'restored_after_upgrade': True}
 SUMMARY 2 / 2

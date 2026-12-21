@@ -1,13 +1,13 @@
-# GOOGLE PLAY PUBLISHING CHECKLIST — SK Player 3.5.1 (com.skplayer.app)
+# GOOGLE PLAY PUBLISHING CHECKLIST — SK Player 3.5.2 (com.skplayer.app)
 
 Identity (locked): app **SK Player** · developer **KARISHAN SIVAKUMAR** ·
 `sk@vizhi.me` · `https://sk.vizhi.me` · privacy `https://sk.vizhi.me/privacy`.
 
 ## A. Before uploading
-- [ ] Signed AAB (`artifacts/3.5.1/SK-Player-3.5.1-release.aab`) verified with `tools/verify_release.sh`.
+- [ ] Signed AAB (`artifacts/3.5.2/SK-Player-3.5.2-release.aab`) verified with `tools/verify_release.sh`, `bundletool validate`, and the 3.5.2 compliance audit evidence (`verification/3.5.2/COMPLIANCE_MODERNIZATION_AUDIT.md`).
 - [ ] Upload key backed up twice offline; password in a password manager (`~/.sk-keys/` is a working copy, not a backup).
 - [ ] Play App Signing enrolled (this is the first release, so Google holds the app-signing key).
-- [ ] `versionCode 26` is higher than anything uploaded before — confirm in Play Console → Release history.
+- [ ] `versionCode 27` is higher than anything uploaded before — confirm in Play Console → Release history.
 - [ ] Website deployed and reachable: `/`, `/privacy`, `/terms`, `/support`, `/app-ads.txt`.
 
 ## B. Store listing
@@ -21,7 +21,7 @@ Identity (locked): app **SK Player** · developer **KARISHAN SIVAKUMAR** ·
 - [ ] Privacy policy URL `https://sk.vizhi.me/privacy`.
 - [ ] **Data safety**: no data collected/shared (see `DATA_SAFETY.md`); re-check that no ads SDK is present in this build.
 - [ ] **Photo and video permissions**: `READ_MEDIA_VIDEO` + `READ_MEDIA_VISUAL_USER_SELECTED` justification from `PERMISSIONS_DECLARATION.md`; `READ_EXTERNAL_STORAGE` capped at API 32.
-- [ ] **Ads**: "No ads" for 3.5.1.
+- [ ] **Ads**: "No ads" for 3.5.2.
 - [ ] **Content rating questionnaire**: utility/media player, all sensitive answers "No".
 - [ ] **Target audience**: 13+/general; not child-directed.
 - [ ] **App access**: all functionality available without credentials.

@@ -1,4 +1,4 @@
-# DATA SAFETY DECLARATION WORKSHEET — SK Player 3.5.1
+# DATA SAFETY DECLARATION WORKSHEET — SK Player 3.5.2
 
 Answers are derived from the source tree, not assumed. Evidence references are file paths
 in the release branch.
@@ -45,7 +45,7 @@ The next release is planned to add AdMob advertising plus a one-time "Remove Ads
 When that is built, the form **must** change to: *contains ads: yes*; data collected/shared
 by the AdMob SDK (advertising ID, approximate location if enabled, app-set ID, diagnostics),
 purpose "Advertising or marketing"; Play Billing purchase history for the entitlement.
-Version **3.5.1 must not** be filed with those answers, and must not be filed as
+Version **3.5.2 must not** be filed with those answers, and must not be filed as
 "no data collected" while the store listing promises something different.
 
 ## Section 5 — What must not be claimed
