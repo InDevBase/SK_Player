@@ -31,7 +31,7 @@
       ${opts.checkbox ? `<button class="checkbox" data-toggle-select="${v.id}" aria-checked="${sel}" aria-label="Select ${esc(v.title)}">${sel ? ic('check', 'ic-sm') : ''}</button>` : ''}
       <div class="art ${v.art} thumb"><span class="art-tag">${v.dur}</span></div>
       <div class="vmeta">
-        <div class="vtitle">${esc(v.title)}${v.isNew && !opts.noNew ? ' <span class="pill new">New</span>' : ''}</div>
+        <div class="vtitle"><span class="vt-name">${esc(v.title)}</span>${v.isNew && !opts.noNew ? '<span class="pill new">New</span>' : ''}</div>
         <div class="vsub"><span>${esc(v.folderName)}</span><span>${v.res}</span><span>${v.size}</span>${opts.showWhen ? `<span>${esc(v.when)}</span>` : ''}</div>
         ${v.progress > 0 && v.progress < 1 ? `<div class="vprogress"><div class="progress"><i style="width:${Math.round(v.progress * 100)}%"></i></div><span>${v.left}</span></div>` : (v.progress >= 1 ? `<div class="vprogress"><span>Watched</span></div>` : '')}
       </div>

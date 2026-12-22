@@ -69,12 +69,45 @@
     const html = window.Screens[state.screen](state);
     $device.innerHTML = state.screen === 'playback' ? html : `<div class="screen" data-screen="${state.screen}">${html}</div>`;
     renderNotes();
+    fitLayout();
     if (state.audit) runAudit();
+  }
+
+  function fitLayout() {
+    const note = document.getElementById('scaledNote');
+    const shell = document.getElementById('deviceShell');
+    const dev = $device;
+    if (!dev || !shell) return;
+    dev.style.transform = ''; dev.style.transformOrigin = 'top left';
+    dev.style.width = ''; dev.style.height = '';
+    shell.style.width = ''; shell.style.height = '';
+    if (note) { note.hidden = true; note.textContent = ''; }
+    if (state.embed) return;
+    const mobile = window.innerWidth <= 760;
+    if (mobile) {
+      if (state.device === 'tablet') {
+        const scale = window.innerWidth / 1180;
+        dev.style.width = '1180px'; dev.style.height = '820px';
+        dev.style.transform = `scale(${scale})`;
+        shell.style.height = `${Math.round(820 * scale)}px`;
+        if (note) { note.hidden = false; note.textContent = `Tablet layout scaled to ${Math.round(scale * 100)}% to fit · open on desktop/tablet for 1:1`; }
+      }
+      return;
+    }
+    if (state.device === 'tablet' && window.innerWidth - 44 < 1194) {
+      const scale = (window.innerWidth - 44) / 1194;
+      dev.style.width = '1180px'; dev.style.height = '820px';
+      dev.style.transform = `scale(${scale})`;
+      shell.style.width = `${Math.round(1180 * scale)}px`;
+      shell.style.height = `${Math.round(820 * scale)}px`;
+      if (note) { note.hidden = false; note.textContent = `Tablet layout scaled to ${Math.round(scale * 100)}% to fit this window`; }
+    }
   }
 
   function runAudit() {
     const W = window.innerWidth, H = window.innerHeight;
     const issues = [];
+    if (document.documentElement.scrollWidth > W + 1) issues.push({ t: 'page-overflow-x', sw: document.documentElement.scrollWidth, iw: W });
     document.querySelectorAll('#device *').forEach(el => {
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') return;
@@ -108,6 +141,12 @@
   }
 
   document.addEventListener('click', ev => {
+    const screenBtn = ev.target.closest('.studio-screens [data-screen]');
+    if (screenBtn) {
+      state.screen = screenBtn.dataset.screen;
+      if (state.screen !== 'playback') { state.chrome = true; state.drawer = false; }
+      update(); return;
+    }
     const setBtn = ev.target.closest('[data-set]');
     if (setBtn) { state[setBtn.dataset.set] = setBtn.dataset.value; update(); return; }
     const nav = ev.target.closest('[data-nav]');
@@ -172,6 +211,8 @@
       else if (a === 'fwd') { state.seek = Math.min(1, state.seek + 0.06); update(); }
     }
   });
+
+  window.addEventListener('resize', () => { fitLayout(); });
 
   document.addEventListener('input', ev => {
     if (ev.target && ev.target.id === 'searchInput') {

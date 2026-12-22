@@ -1,0 +1,105 @@
+# SK Player 4.2 design preview — hosting verification
+Date (UTC): 2026-12-22T18:35:53Z
+URL: https://sk-preview.140-245-240-222.sslip.io/
+
+## HTTPS status + headers
+HTTP/2 200 
+accept-ranges: bytes
+alt-svc: h3=":443"; ma=2592000
+cache-control: no-cache
+content-security-policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+etag: "tqgmbh2ag"
+last-modified: Tue, 22 Dec 2026 18:35:41 GMT
+permissions-policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+referrer-policy: no-referrer
+strict-transport-security: max-age=31536000
+x-content-type-options: nosniff
+x-frame-options: DENY
+x-robots-tag: noindex, nofollow, noarchive
+content-length: 2968
+date: Tue, 22 Dec 2026 18:35:53 GMT
+
+
+## TLS certificate
+subject=CN = sk-preview.140-245-240-222.sslip.io
+issuer=C = US, O = Let's Encrypt, CN = YE2
+notBefore=Dec 22 17:24:36 2026 GMT
+notAfter=Mar 22 17:24:35 2027 GMT
+
+## Deployed asset checks
+/                    HTTP 200 text/html; charset=utf-8 2968B
+/css/tokens.css      HTTP 200 text/css; charset=utf-8 7338B
+/css/app.css         HTTP 200 text/css; charset=utf-8 22406B
+/css/concepts.css    HTTP 200 text/css; charset=utf-8 32239B
+/js/icons.js         HTTP 200 text/javascript; charset=utf-8 4765B
+/js/data.js          HTTP 200 text/javascript; charset=utf-8 4662B
+/js/screens.js       HTTP 200 text/javascript; charset=utf-8 17996B
+/js/screens2.js      HTTP 200 text/javascript; charset=utf-8 16567B
+/js/app.js           HTTP 200 text/javascript; charset=utf-8 12378B
+
+## Isolation: non-public paths (must be 404)
+/.env                                          HTTP 404
+/.git/config                                   HTTP 404
+/Caddyfile                                     HTTP 404
+/README.md                                     HTTP 404
+/docs/                                         HTTP 404
+/tools/                                        HTTP 404
+/previews/                                     HTTP 404
+/server-status                                 HTTP 404
+/js/../prototypes/index.html                   HTTP 404
+/index.html/../js/../../docs/README.md         HTTP 404
+
+## HTTP port 80 does not serve the prototype (separate nginx default)
+<title>Welcome to nginx!</title>
+
+## Deployed directory (static files only; root-owned)
+-rw-r--r-- root:root /var/www/sk-design-preview/css/app.css
+-rw-r--r-- root:root /var/www/sk-design-preview/css/concepts.css
+-rw-r--r-- root:root /var/www/sk-design-preview/css/tokens.css
+-rw-r--r-- root:root /var/www/sk-design-preview/index.html
+-rw-r--r-- root:root /var/www/sk-design-preview/js/app.js
+-rw-r--r-- root:root /var/www/sk-design-preview/js/data.js
+-rw-r--r-- root:root /var/www/sk-design-preview/js/icons.js
+-rw-r--r-- root:root /var/www/sk-design-preview/js/screens.js
+-rw-r--r-- root:root /var/www/sk-design-preview/js/screens2.js
+drwxr-xr-x root:root /var/www/sk-design-preview
+drwxr-xr-x root:root /var/www/sk-design-preview/css
+drwxr-xr-x root:root /var/www/sk-design-preview/js
+
+## Secret scan of deployed files and repo prototype
+0 secret-pattern matches
+
+## Caddy + nginx services
+active active
+
+## Existing Caddy site blocks unchanged (sample)
+remote.140-245-240-222.sslip.io               HTTP 502
+staging-edge.140-245-240-222.sslip.io         HTTP 302
+functional.vizhi.140-245-240-222.sslip.io     HTTP 403
+
+## Caddyfile site block appended (backup kept in /etc/caddy/)
+# SK Player 4.2 design-lab preview (owner review). Static files only; no reverse proxy.
+sk-preview.140-245-240-222.sslip.io {
+    tls {
+        issuer acme {
+            dir https://acme-v02.api.letsencrypt.org/directory
+            disable_http_challenge
+        }
+    }
+    root * /var/www/sk-design-preview
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "no-referrer"
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        X-Robots-Tag "noindex, nofollow, noarchive"
+        Cache-Control "no-cache"
+        -Server
+    }
+    file_server {
+        hide .*
+    }
+}

@@ -1,0 +1,63 @@
+PASS load preview — https://sk-preview.140-245-240-222.sslip.io/
+PASS no page JS errors on load
+PASS no external network requests or credential exposure
+PASS switch concept A → B
+PASS switch concept B → C
+PASS switch concept C → A
+PASS switch theme dark → light
+PASS switch theme light → dark
+PASS switch phone → tablet layout
+PASS switch tablet → phone layout
+PASS nav Home → Library
+PASS open folder Movies
+PASS folder exposes Sort and Search actions
+PASS open Sort menu from folder
+PASS select sort option Duration
+PASS sort label reflected in Library
+PASS video options menu shows resume/details/delete
+PASS close menu returns to Library
+PASS nav → Search
+PASS search empty state shown
+PASS search filters live for "signal" — 2 RESULTS · “signal” 48:30 Signal Lost · S02E04 Series1080p1.1 GB3 days ago 26:1
+PASS search no-results state
+PASS recent-search chip filters results
+PASS selection opens with 2 selected
+PASS toggle video checkbox → 3 selected
+PASS toggle folder checkbox → 4 selected
+PASS select-all selects 5 items
+PASS clear selection disables toolbar
+PASS single item selection enables toolbar
+PASS Hide action is explicit in selection bar
+PASS Settings shows 4.2.0-preview version
+PASS Settings includes all sections
+PASS Show hidden folders toggle works
+PASS Background audio toggle works
+PASS Settings theme switch works
+PASS Components board renders primitives
+PASS playback opens with approved chrome
+PASS playback has 196px-style drawer toggle and playlist
+PASS play/pause toggles aria-label
+PASS tap video hides chrome
+PASS second tap restores chrome
+PASS overflow opens 6-row player drawer
+PASS next changes title and keeps player state
+PASS seek bar click updates fill to 75%
+PASS back exits playback to Home
+PASS mobile 360×640 page reloads
+PASS mobile 360×640 no horizontal page overflow — scrollWidth=360 innerWidth=360
+PASS mobile 360×640 phone fills stage below controls — dev=360×517 bar=123 bottom=640/640
+PASS mobile 360×640 hides background notes and keeps bottom tabs
+PASS mobile 360×640 screen controls reachable — 9 controls
+PASS mobile 360×640 search interaction works
+PASS mobile 360×640 tablet layout scales to fit — Tablet layout scaled to 31% to fit · open on desktop/tablet for 1:1 right=360.0/360
+PASS mobile 320×568 page reloads
+PASS mobile 320×568 no horizontal page overflow — scrollWidth=320 innerWidth=320
+PASS mobile 320×568 phone fills stage below controls — dev=320×445 bar=123 bottom=568/568
+PASS mobile 320×568 hides background notes and keeps bottom tabs
+PASS mobile 320×568 screen controls reachable — 9 controls
+PASS mobile 320×568 search interaction works
+PASS mobile 320×568 tablet layout scales to fit — Tablet layout scaled to 27% to fit · open on desktop/tablet for 1:1 right=320.0/320
+PASS no page JS errors after interaction + mobile suites
+PASS no external requests across full suite
+
+SUMMARY 61/61 passed

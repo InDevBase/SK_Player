@@ -35,10 +35,10 @@
 [data-concept="a"] .rail-card .rc-body { padding: 8px 10px 10px; }
 [data-concept="a"] .rail-card .rc-title { font-size: 12.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-concept="a"] .rail-card .rc-sub { font-size: 10.5px; color: var(--muted); margin: 2px 0 7px; }
-[data-concept="a"] .folder-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+[data-concept="a"] .folder-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
 [data-concept="a"] .folder-tile {
   display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; border: 1px solid var(--line);
-  background: var(--surface); color: var(--text); text-align: left; min-height: 66px; width: 100%;
+  background: var(--surface); color: var(--text); text-align: left; min-height: 66px; width: 100%; min-width: 0;
 }
 [data-concept="a"] .folder-tile .ft-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--surface-2); color: var(--accent); display: grid; place-items: center; flex: none; }
 [data-concept="a"] .folder-tile strong { display: block; font-size: 12.5px; }
@@ -293,7 +293,7 @@
 [data-device="tablet"] [data-concept="a"] .a-hero { min-height: 250px; padding: 22px; }
 [data-device="tablet"] [data-concept="a"] .a-hero h2 { font-size: 30px; }
 [data-device="tablet"] [data-concept="a"] .a-hero p { font-size: 13px; }
-[data-device="tablet"] [data-concept="a"] .folder-grid { grid-template-columns: repeat(4, 1fr); }
+[data-device="tablet"] [data-concept="a"] .folder-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 [data-device="tablet"] [data-concept="a"] .rail-row { gap: 14px; }
 [data-device="tablet"] [data-concept="a"] .rail-card { width: 236px; }
 [data-device="tablet"] [data-concept="a"] .rail-card .art { height: 132px; }

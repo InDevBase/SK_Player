@@ -1,0 +1,316 @@
+{
+  "url": "https://sk-preview.140-245-240-222.sslip.io/",
+  "timestamp": "2026-12-22T18:35:43.810Z",
+  "total": 61,
+  "passed": 61,
+  "failed": 0,
+  "pageErrors": [],
+  "externalRequests": [],
+  "results": [
+    {
+      "name": "load preview",
+      "ok": true,
+      "detail": "https://sk-preview.140-245-240-222.sslip.io/"
+    },
+    {
+      "name": "no page JS errors on load",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no external network requests or credential exposure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch concept A → B",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch concept B → C",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch concept C → A",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch theme dark → light",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch theme light → dark",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch phone → tablet layout",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch tablet → phone layout",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav Home → Library",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open folder Movies",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "folder exposes Sort and Search actions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "open Sort menu from folder",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "select sort option Duration",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sort label reflected in Library",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "video options menu shows resume/details/delete",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "close menu returns to Library",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav → Search",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "search empty state shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "search filters live for \"signal\"",
+      "ok": true,
+      "detail": "2 RESULTS · “signal” 48:30 Signal Lost · S02E04 Series1080p1.1 GB3 days ago 26:1"
+    },
+    {
+      "name": "search no-results state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recent-search chip filters results",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "selection opens with 2 selected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "toggle video checkbox → 3 selected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "toggle folder checkbox → 4 selected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "select-all selects 5 items",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clear selection disables toolbar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "single item selection enables toolbar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Hide action is explicit in selection bar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Settings shows 4.2.0-preview version",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Settings includes all sections",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Show hidden folders toggle works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Background audio toggle works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Settings theme switch works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Components board renders primitives",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "playback opens with approved chrome",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "playback has 196px-style drawer toggle and playlist",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "play/pause toggles aria-label",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tap video hides chrome",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "second tap restores chrome",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "overflow opens 6-row player drawer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "next changes title and keeps player state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "seek bar click updates fill to 75%",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "back exits playback to Home",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile 360×640 page reloads",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile 360×640 no horizontal page overflow",
+      "ok": true,
+      "detail": "scrollWidth=360 innerWidth=360"
+    },
+    {
+      "name": "mobile 360×640 phone fills stage below controls",
+      "ok": true,
+      "detail": "dev=360×517 bar=123 bottom=640/640"
+    },
+    {
+      "name": "mobile 360×640 hides background notes and keeps bottom tabs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile 360×640 screen controls reachable",
+      "ok": true,
+      "detail": "9 controls"
+    },
+    {
+      "name": "mobile 360×640 search interaction works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile 360×640 tablet layout scales to fit",
+      "ok": true,
+      "detail": "Tablet layout scaled to 31% to fit · open on desktop/tablet for 1:1 right=360.0/360"
+    },
+    {
+      "name": "mobile 320×568 page reloads",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile 320×568 no horizontal page overflow",
+      "ok": true,
+      "detail": "scrollWidth=320 innerWidth=320"
+    },
+    {
+      "name": "mobile 320×568 phone fills stage below controls",
+      "ok": true,
+      "detail": "dev=320×445 bar=123 bottom=568/568"
+    },
+    {
+      "name": "mobile 320×568 hides background notes and keeps bottom tabs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile 320×568 screen controls reachable",
+      "ok": true,
+      "detail": "9 controls"
+    },
+    {
+      "name": "mobile 320×568 search interaction works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile 320×568 tablet layout scales to fit",
+      "ok": true,
+      "detail": "Tablet layout scaled to 27% to fit · open on desktop/tablet for 1:1 right=320.0/320"
+    },
+    {
+      "name": "no page JS errors after interaction + mobile suites",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no external requests across full suite",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

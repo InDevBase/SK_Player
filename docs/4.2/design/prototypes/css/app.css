@@ -48,6 +48,8 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
   border: 7px solid #1c2229; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); background: var(--bg);
 }
 [data-device="tablet"] .device { width: 1180px; height: 820px; border-radius: 28px; border-width: 9px; }
+.stage { flex-wrap: wrap; }
+.scaled-note { display: none; width: 100%; margin: 0 0 6px; text-align: center; font-size: 11px; color: #9fb0bf; background: #14181d; border: 1px solid #262c33; border-radius: 8px; padding: 5px 10px; }
 .notes {
   width: 300px; color: #c6d0da; font-size: 12.5px; line-height: 1.55;
   background: #14181d; border: 1px solid #262c33; border-radius: 14px; padding: 16px 18px;
@@ -147,7 +149,9 @@ body.embed .device { width: 100vw; height: 100vh; border: 0; border-radius: 0; b
 .vrow { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 8px 0; }
 .vrow .thumb { width: 108px; height: 64px; border-radius: 10px; }
 .vrow .vmeta { flex: 1; min-width: 0; }
-.vrow .vtitle { font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vrow .vtitle { font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.vrow .vtitle .vt-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vrow .vtitle .pill { flex: none; }
 .vrow .vsub { margin-top: 3px; font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .vrow .vprogress { margin-top: 8px; display: flex; align-items: center; gap: 8px; }
 .vrow .vprogress .progress { flex: 1; }
@@ -288,3 +292,66 @@ body.embed .device { width: 100vw; height: 100vh; border: 0; border-radius: 0; b
 [data-device="tablet"] .sheet.menu-sheet { width: 470px; }
 [data-concept="b"] .mtab { border-radius: 4px; }
 [data-concept="c"] .mtab { border-radius: 5px; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; }
+
+/* ── Host page responsiveness (not used in embed previews) ── */
+@media (max-width: 1439px) {
+  .notes { width: 100%; max-width: 1180px; }
+}
+@media (max-width: 760px) {
+  body:not(.embed) { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  body:not(.embed) .studio-bar { position: static; flex: none; padding: 8px 10px 6px; gap: 6px; }
+  body:not(.embed) .studio-brand { flex: 1 1 100%; min-width: 0; }
+  body:not(.embed) .studio-brand strong { font-size: 12px; }
+  body:not(.embed) .studio-brand span { font-size: 10px; }
+  body:not(.embed) .studio-mark { width: 28px; height: 28px; border-radius: 8px; font-size: 11px; }
+  body:not(.embed) .studio-controls { width: 100%; flex-wrap: nowrap; overflow-x: auto; gap: 10px; padding-bottom: 2px; }
+  body:not(.embed) .seg { flex: none; }
+  body:not(.embed) .seg legend { display: none; }
+  body:not(.embed) .seg button { min-height: 32px; padding: 5px 8px; font-size: 11px; white-space: nowrap; }
+  body:not(.embed) .studio-screens { width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+  body:not(.embed) .studio-screens button { min-height: 32px; padding: 5px 8px; font-size: 11px; white-space: nowrap; }
+  body:not(.embed) .stage { flex: 1; min-height: 0; padding: 0; display: flex; flex-direction: column; flex-wrap: nowrap; overflow: hidden; }
+  body:not(.embed) .notes { display: none; }
+  body:not(.embed) .scaled-note { border-radius: 0; border-left: 0; border-right: 0; border-top: 0; margin: 0; padding: 4px 8px; }
+  body:not(.embed) .device-shell { flex: 1; min-height: 0; width: 100%; display: block; overflow: hidden; background: var(--bg, #0e1114); }
+  body:not(.embed) .device { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+}
+@media (max-width: 360px) {
+  .statusbar { padding: 0 14px; }
+  .topbar { padding: 2px 8px 6px 10px; gap: 6px; min-height: 52px; }
+  .topbar h1 { font-size: 18px; }
+  .topbar .iconbtn { width: 44px; height: 44px; }
+  .topbar .brandmark { width: 30px; height: 30px; border-radius: 9px; font-size: 11px; }
+  .a-hero { min-height: 186px; padding: 13px; }
+  .a-hero h2 { font-size: 20px; }
+  .a-hero p { font-size: 10.5px; }
+  .a-hero .hero-actions .btn { min-height: 40px; padding: 0 12px; font-size: 12px; }
+  .home-scroll { padding-left: 12px; padding-right: 12px; }
+  .lib-wrap, .search-body, .sel-wrap, .settings-wrap, .comp-wrap { padding-left: 12px; padding-right: 12px; }
+  .rail-card { width: 152px; }
+  .folder-grid { gap: 8px; }
+  .folder-tile { padding: 8px; gap: 8px; }
+  .folder-tile .ft-icon { width: 34px; height: 34px; border-radius: 10px; }
+  .folder-tile > span:last-child { min-width: 0; overflow: hidden; }
+  .folder-tile strong, .folder-tile span span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .folder-tile strong { font-size: 11.5px; }
+  .folder-tile span span { font-size: 9.5px; }
+  .b-masthead h2 { font-size: 22px; }
+  .vrow { gap: 10px; }
+  .vrow .thumb { width: 96px; height: 57px; }
+  .vrow .more { width: 40px; height: 40px; }
+  .folder-row { gap: 8px; padding: 8px; }
+  .folder-row .folder-art { width: 46px; height: 46px; }
+  .selbar { left: 6px; right: 6px; padding: 5px 6px; flex-wrap: wrap; justify-content: center; border-radius: 16px; }
+  .selbar .selcount { width: 100%; text-align: center; padding: 2px 0 0; }
+  .sheet { padding: 8px 12px 14px; }
+  .mtab { padding: 0 9px; font-size: 11px; min-height: 36px; }
+  .menu-item { min-height: 46px; font-size: 13px; gap: 8px; padding: 0 4px; }
+  .theme-opts button { padding: 0 7px; font-size: 10px; min-height: 32px; }
+  .player .slot { width: 48px; }
+  .player .transport { gap: 1px; }
+  .c-quick button { min-height: 60px; font-size: 9px; }
+  .c-now-body { padding: 8px; }
+  .settings-head h1 { font-size: 19px; }
+  .statusbar .sb-right span:nth-child(2) { display: none; }
+}

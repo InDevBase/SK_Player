@@ -1,6 +1,7 @@
 # SK Player 4.2 — Design concepts (owner approval checkpoint)
 
 Date: 2026-12-22 · Branch `develop/4.2` · Workspace `/home/ubuntu/SK-4.2`
+**Hosted preview (HTTPS, mobile-accessible):** https://sk-preview.140-245-240-222.sslip.io/
 Status: **READY FOR OWNER REVIEW — no visual redesign implemented; no application code changed.**
 Playback interface preserved (approved chrome untouched). Stable releases and Google Play testing configuration untouched.
 
@@ -17,11 +18,15 @@ Playback interface preserved (approved chrome untouched). Stable releases and Go
 | `components/COMPONENTS.md` | Shared component inventory, sizes, states, contrast table, adaptive + Compose mapping notes. |
 | `prototypes/index.html` + `css/` + `js/` | Interactive prototype: all 3 concepts × light/dark × phone/tablet × 9 screens, live interactions. |
 | `previews/` | 36 rendered PNG previews (phone @2×, tablet @1.5×). |
+| `HOSTED_PREVIEW.md` | Hosted HTTPS preview: Caddy site, isolation/security checks, update/revert steps. |
 | `tools/generate_previews.sh` | Reproducible local Chromium screenshot generation. |
+| `tools/verify_preview.mjs` | CDP interaction + mobile-responsiveness suite (runs against local or live URL). |
+| `tools/audit_layout.mjs` / `.sh` | Single-browser 232-state layout overflow audit. |
+| `evidence/` | Live verification logs/JSON, hosting evidence, responsive audit log. |
 
 ## 2. Open the interactive prototype
 
-Open `docs/4.2/design/prototypes/index.html` in any local browser (file:// works; no network, no fonts/assets fetched).
+Open the hosted preview **https://sk-preview.140-245-240-222.sslip.io/** on phone or desktop, or open `docs/4.2/design/prototypes/index.html` locally (file:// works; no network, no fonts/assets fetched).
 
 Controls in the top lab bar:
 - **Concept:** A · Meridian / B · Counterpoint / C · Signal
@@ -45,9 +50,11 @@ URL parameters also drive state for screenshots/deep links:
 
 ## 3. Verification performed
 
-- **Prototype layout audit:** all **108 states** (3 concepts × 2 themes × 2 devices × 9 screens) checked with the in-browser `?audit=1` overflow/clipping probe → **0 issues** at 390×844 and 1180×820.
-- **Syntax:** all five prototype JS files pass `node --check`; CSS has no build step.
-- **Rendered previews:** 36 PNGs generated locally with Chromium headless; list below. Visual spot-checks done on A Home (dark), B Home (light), B Home (tablet light), C Home (dark) via local image inspection; minor notes addressed (pluralized counts, AA contrast tuning).
+- **Prototype layout audit:** **232/232 states pass, 0 issues** (`evidence/responsive-audit.log`, `tools/audit_layout.mjs`): 108 baseline states (3 concepts × 2 themes × 2 devices × 9 screens), 54 small-screen states at 320×568, and 70 host-page checks across 320–1440 px viewports.
+- **Interaction suite:** **61/61 pass against the live HTTPS URL** (`evidence/preview-verification.json` + `.log`, `tools/verify_preview.mjs`): concept/theme/device switching, all screen navigation, folder actions, menu tabs + sort, live search/no-results/chips, selection checkboxes/select-all/clear/disabled toolbar, Settings sections/toggles, Components board, preserved playback controls, mobile 360×640 and 320×568, tablet scale-to-fit, 0 JS errors, 0 external requests.
+- **Hosted HTTPS verification:** Let's Encrypt certificate issued for `sk-preview.140-245-240-222.sslip.io`; static-only web root; CSP/HSTS/security headers active; non-public paths return 404; no secret-pattern matches (`evidence/hosting-verification.txt`).
+- **Syntax:** all prototype JS/tool files pass `node --check`; CSS has no build step.
+- **Rendered previews:** 36 PNGs generated locally with Chromium headless; list below. Visual spot-checks done via local image inspection; minor notes addressed (pluralized counts, AA contrast tuning, mobile host layout).
 - **Contrast:** all primary token pairs computed ≥ 4.5:1 across all 6 palettes (`COMPONENTS.md` table).
 - **No app code touched:** only `docs/4.2/design/**` added in this pass; release/Play config unchanged.
 - **Reuse:** every icon is an original inline SVG path in `js/icons.js`; all art is deterministic CSS gradient tokens; fonts are system/bundled-OS in browser and map to existing Android system fonts (no bundled font, no third-party assets).
@@ -101,5 +108,6 @@ Shared (approved playback, not redesigned):
 2. **Implementation scope after approval:** implement in `develop/4.2` only (no stable branches), combining the chosen design with the open F1–F11 fixes and regression harness re-run.
 3. **Stitch/Figma (optional):** provide a Stitch API key or Figma file URL only if you want the concepts imported into those tools later; not required for local implementation.
 4. **Guardrails confirmed:** no redesign implemented yet, playback preserved, no paid credits/plans, no changes to `v4.2.0-rc1`, `release/3.5.2-maintenance`, `main`, or Google Play testing configuration.
+5. **Review URL:** https://sk-preview.140-245-240-222.sslip.io/ (hosted static prototype; owner mobile review).
 
-Checkpoint commits: `d77ed3d` (review + research), plus the design-lab commit that adds this folder and previews.
+Checkpoint commits: `d77ed3d` (review + research), `baeac89` (concepts/prototype/previews), plus the hosting-evidence commit recorded in git log.

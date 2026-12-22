@@ -149,7 +149,7 @@
           <h3>Video row & progress</h3>
           ${videoRow(D.videos[0])}
           <div class="progress" style="margin-top:6px"><i style="width:62%"></i></div>
-          <div style="display:flex;gap:8px;margin-top:10px"><span class="pill">${ic('check', 'ic-sm')} Selected</span><span class="pill">48 px target</span><span class="pill amber">Overlay ≥ 11 px</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><span class="pill">${ic('check', 'ic-sm')} Selected</span><span class="pill">48 px target</span><span class="pill amber">Overlay ≥ 11 px</span></div>
         </div>
         <div class="comp-card">
           <h3>Sheet & menu items</h3>
