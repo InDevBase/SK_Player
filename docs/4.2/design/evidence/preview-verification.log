@@ -1,11 +1,16 @@
 PASS load preview — https://sk-preview.140-245-240-222.sslip.io/
 PASS no page JS errors on load
 PASS no external network requests or credential exposure
-PASS switch concept A → B
-PASS switch concept B → C
-PASS switch concept C → A
-PASS switch theme dark → light
-PASS switch theme light → dark
+PASS default landing is Concept B2
+PASS B2 uses real loaded video thumbnails
+PASS B2 home prioritizes titles, duration, resolution, subtitles, resume and play
+PASS B2 mini-player present with playback + dismiss controls
+PASS switch B2 → A
+PASS switch A → B (original kept)
+PASS switch B → C
+PASS switch C → B2
+PASS switch theme dark → light (B2 white/blue)
+PASS switch theme light → dark (B2 charcoal/cyan)
 PASS switch phone → tablet layout
 PASS switch tablet → phone layout
 PASS nav Home → Library
@@ -18,7 +23,7 @@ PASS video options menu shows resume/details/delete
 PASS close menu returns to Library
 PASS nav → Search
 PASS search empty state shown
-PASS search filters live for "signal" — 2 RESULTS · “signal” 48:30 Signal Lost · S02E04 Series1080p1.1 GB3 days ago 26:1
+PASS search filters live for "signal" — 2 RESULTS · “signal” 48:30 Signal Lost · S02E04 1080pCC · EN1.1 GBSeries3 days a
 PASS search no-results state
 PASS recent-search chip filters results
 PASS selection opens with 2 selected
@@ -34,6 +39,10 @@ PASS Show hidden folders toggle works
 PASS Background audio toggle works
 PASS Settings theme switch works
 PASS Components board renders primitives
+PASS B2 mini-player persists on Library
+PASS B2 mini-player can be dismissed
+PASS B2 thumbnail play action opens player and restores mini-player state
+PASS B2 mini-player restored after playback exit
 PASS playback opens with approved chrome
 PASS playback has 196px-style drawer toggle and playlist
 PASS play/pause toggles aria-label
@@ -60,4 +69,4 @@ PASS mobile 320×568 tablet layout scales to fit — Tablet layout scaled to 27%
 PASS no page JS errors after interaction + mobile suites
 PASS no external requests across full suite
 
-SUMMARY 61/61 passed
+SUMMARY 70/70 passed

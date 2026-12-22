@@ -1,8 +1,8 @@
 {
   "url": "https://sk-preview.140-245-240-222.sslip.io/",
-  "timestamp": "2026-12-22T18:35:43.810Z",
-  "total": 61,
-  "passed": 61,
+  "timestamp": "2026-12-22T19:13:59.632Z",
+  "total": 70,
+  "passed": 70,
   "failed": 0,
   "pageErrors": [],
   "externalRequests": [],
@@ -23,27 +23,52 @@
       "detail": ""
     },
     {
-      "name": "switch concept A → B",
+      "name": "default landing is Concept B2",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch concept B → C",
+      "name": "B2 uses real loaded video thumbnails",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch concept C → A",
+      "name": "B2 home prioritizes titles, duration, resolution, subtitles, resume and play",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch theme dark → light",
+      "name": "B2 mini-player present with playback + dismiss controls",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch theme light → dark",
+      "name": "switch B2 → A",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch A → B (original kept)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch B → C",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch C → B2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch theme dark → light (B2 white/blue)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "switch theme light → dark (B2 charcoal/cyan)",
       "ok": true,
       "detail": ""
     },
@@ -110,7 +135,7 @@
     {
       "name": "search filters live for \"signal\"",
       "ok": true,
-      "detail": "2 RESULTS · “signal” 48:30 Signal Lost · S02E04 Series1080p1.1 GB3 days ago 26:1"
+      "detail": "2 RESULTS · “signal” 48:30 Signal Lost · S02E04 1080pCC · EN1.1 GBSeries3 days a"
     },
     {
       "name": "search no-results state",
@@ -184,6 +209,26 @@
     },
     {
       "name": "Components board renders primitives",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B2 mini-player persists on Library",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B2 mini-player can be dismissed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B2 thumbnail play action opens player and restores mini-player state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B2 mini-player restored after playback exit",
       "ok": true,
       "detail": ""
     },

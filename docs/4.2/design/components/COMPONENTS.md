@@ -1,6 +1,6 @@
 # SK Player 4.2 design lab — reusable components and tokens
 
-Companion to `tokens.json` and the live CSS in `../prototypes/css/` (`tokens.css` = palettes/scale, `app.css` = shared primitives, `concepts.css` = per-concept layout). All three concepts and both themes are driven by the same semantic component classes; changing `data-concept` / `data-theme` only swaps tokens and layout rules.
+Companion to `tokens.json` and the live CSS in `../prototypes/css/` (`tokens.css` = palettes/scale, `app.css` = shared primitives, `concepts.css` = per-concept layout). All concepts (A, B original, B2 refined, C) and both themes are driven by the same semantic component classes; changing `data-concept` / `data-theme` only swaps tokens and layout rules.
 
 ## 1. Token architecture
 
@@ -20,6 +20,8 @@ Companion to `tokens.json` and the live CSS in `../prototypes/css/` (`tokens.css
 | B Counterpoint dark | 15.55 | 10.07 | 5.84 | 9.67 | 9.07 | 8.00 | 6.59 | 10.08 |
 | C Signal dark | 18.11 | 10.32 | 6.51 | 15.08 | 14.68 | 8.26 | 6.78 | 12.29 |
 | C Signal light | 17.03 | 8.96 | 5.01 | 5.85 | 6.58 | 5.39 | 5.88 | 5.12 |
+| B2 Counterpoint refined light | 17.75 | 10.46 | 5.70 | 4.84 | 4.84 | 6.65 | 5.62 | 5.41 |
+| B2 Counterpoint refined dark | 17.03 | 11.58 | 7.17 | 8.18 | 8.31 | 8.99 | 6.67 | 10.45 |
 
 Every listed pair is ≥ 4.5:1. Rules: `accent` is never used as text on `bg` without checking the pair; `on-accent` always accompanies an accent fill; art-overlaid text sits on a dark scrim (≥ 60 % black at the text edge) or uses a solid pill.
 
@@ -49,15 +51,15 @@ Every listed pair is ≥ 4.5:1. Rules: `accent` is never used as text on `bg` wi
 
 ## 3. Concept-specific treatment
 
-| Token / component | A · Meridian | B · Counterpoint | C · Signal |
-|---|---|---|---|
-| Display face | System sans, tight tracking | Built-in serif (`--font-serif`) | Mono uppercase headings/labels |
-| Radii | 14–28 px (cards 16, hero 22) | 4–14 px (crisp, editorial) | 5–10 px (instrument) |
-| Folders | 2-col rounded tiles (Home) / mosaic cards | Numbered ruled ledger | Dense mono rows |
-| Home layout | Billboard hero + horizontal rail + folder grid | Masthead + bento + continue shelf + ledger | Status strip + now card + quick tiles + two-column |
-| Tablet | 108 px rail, 4-col folder grid, two-pane library | 124 px rail, bento spans, ruled two-pane | 132 px rail, side-by-side panels, 3-stat strip |
-| Accent usage | Cyan signal + amber for “new/resume” | Teal + copper highlights | Lime signal only on dark-friendly combinations; olive on light |
-| Density | Medium (72 px rows) | Airy/editorial (~64 px rows) | Dense (56 px rows) |
+| Token / component | A · Meridian | B · Counterpoint | B2 · Counterpoint refined | C · Signal |
+|---|---|---|---|---|
+| Display face | System sans, tight tracking | Built-in serif (`--font-serif`) | System sans only (native Android media player); sans 18 px toolbar / 15 px sections | Mono uppercase headings/labels |
+| Radii | 14–28 px (cards 16, hero 22) | 4–14 px (crisp, editorial) | 6–12 px (thumbs 8, settings cards 12, sheet 18) | 5–10 px (instrument) |
+| Folders | 2-col rounded tiles (Home) / mosaic cards | Numbered ruled ledger | Compact rows/tiles with 16:9 photo cover, name, count, chevron (no numbering) | Dense mono rows |
+| Home layout | Billboard hero + horizontal rail + folder grid | Masthead + bento + continue shelf + ledger | Continue-winning 16:9 rail + compact folders + recent media rows with progress/CC/play + mini-player | Status strip + now card + quick tiles + two-column |
+| Tablet | 108 px rail, 4-col folder grid, two-pane library | 124 px rail, bento spans, ruled two-pane | 84 px rail, 4-across continue rail, 4-col folders, 2-col recent list, two-pane library | 132 px rail, side-by-side panels, 3-stat strip |
+| Accent usage | Cyan signal + amber for “new/resume” | Teal + copper highlights | Single brand accent: blue `#1768F5` (light), cyan `#43B5FF` (dark); no decorative badges | Lime signal only on dark-friendly combinations; olive on light |
+| Density | Medium (72 px rows) | Airy/editorial (~64 px rows) | Medium-compact (≈86 px media rows, 64 px folder rows) | Dense (56 px rows) |
 
 ## 4. Adaptive rules (phone / tablet)
 
@@ -74,6 +76,14 @@ Every listed pair is ≥ 4.5:1. Rules: `accent` is never used as text on `bg` wi
 - Components → Compose equivalents: `VideoRow`, `FolderRow`, `ContinueCard`, `SelectionBar`, `SettingsSheet`, `LibraryTopBar`, `NowPlayingBar` (4.2-aware), `EmptyState`; hoist state, stable keys for Lazy lists, precomputed resume points (already in `LibraryDerived`).
 - Avoid blur/glass (`Modifier.blur`/RenderEffect) on scrolling lists; use flat fills/shadows sparingly. Keep thumbnail decode bounds from `1c497ae`.
 - Playback screens (`PlayerScreen`/`Player4*`) are unchanged; only entry/exit surfaces adopt the chosen concept.
+
+## 5a. Concept B2 additions
+
+- **Thumbnail button** (`.b2-thumb-btn`) — 100×56 phone / 112×63 tablet 16:9 photo still, play glyph centre, duration overlay bottom-right; clicking opens the preserved player.
+- **Continue rail card** (`.b2-card`) — 218 px phone / 244 px tablet; 16:9 still + duration, title, `res · CC · left`, 30 px play affordance, 3 px progress bar.
+- **Mini-player** (`.b2-miniplayer`) — 56 px strip above the tab bar on Home/Library/Folder: 64×36 still, title, elapsed/duration · resolution, progress, pause/play (48 px) and dismiss (×). It is a 4.2-aware design contract (bind to the integrated Player4 engine/notification state, not the legacy 4.1 service — closes Phase 2 audit F6 in implementation).
+- **Folder cover** — single 16:9 photo cover (no gradient mosaic) on Home/Library/Selection folder rows; count/size text stays compact.
+- **Realistic thumbnail assets** — 8 local JPEGs in `prototypes/assets/thumbs/` (credits in `THUMBNAIL_CREDITS.md`); implementation will generate per-video thumbnails from MediaStore with the bounded decode/cache rules from `1c497ae`.
 
 ## 6. Prototype component board
 

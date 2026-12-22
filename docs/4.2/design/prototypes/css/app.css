@@ -355,3 +355,8 @@ body.embed .device { width: 100vw; height: 100vh; border: 0; border-radius: 0; b
   .settings-head h1 { font-size: 19px; }
   .statusbar .sb-right span:nth-child(2) { display: none; }
 }
+
+/* Hidden by default; Concept B2 renders real video thumbnails */
+.art-img, .folder-img { display: none; }
+.folder-row .fnum { display: none; }
+.comp-display { font-family: var(--font-serif); font-size: 24px; font-weight: 600; line-height: 1.1; }

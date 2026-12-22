@@ -5,7 +5,7 @@
   const pick = (k, allowed, fallback) => (allowed.includes(params.get(k)) ? params.get(k) : fallback);
 
   const state = {
-    concept: pick('concept', ['a', 'b', 'c'], 'a'),
+    concept: pick('concept', ['a', 'b', 'b2', 'c'], 'b2'),
     theme: pick('theme', ['light', 'dark'], 'dark'),
     device: pick('device', ['phone', 'tablet'], 'phone'),
     screen: pick('screen', ['home', 'library', 'folder', 'search', 'selection', 'menus', 'settings', 'components', 'playback'], 'home'),
@@ -16,6 +16,7 @@
     selection: ['v1', 'v2'],
     settings: Object.assign({ compact: false }, D.settings),
     playing: true,
+    miniDismissed: false,
     chrome: true,
     drawer: params.get('drawer') === '1',
     seek: 0.44,
@@ -66,6 +67,7 @@
   function render() {
     shellClasses();
     syncControls();
+    window.SKConcept = state.concept;
     const html = window.Screens[state.screen](state);
     $device.innerHTML = state.screen === 'playback' ? html : `<div class="screen" data-screen="${state.screen}">${html}</div>`;
     renderNotes();
@@ -114,7 +116,7 @@
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
       if (r.right > W + 1 || r.left < -1) {
-        const scrollable = el.closest('.rail-row, .b-continue');
+        const scrollable = el.closest('.rail-row, .b-continue, .b2-rail');
         if (!scrollable) issues.push({ t: 'outside-viewport', cls: el.className || el.tagName, right: Math.round(r.right), left: Math.round(r.left) });
       }
       if (el.children.length === 0 && (el.textContent || '').trim() && el.scrollWidth > el.clientWidth + 2 && cs.textOverflow !== 'ellipsis' && cs.overflowX !== 'auto' && cs.overflowX !== 'scroll' && cs.whiteSpace !== 'nowrap') {
@@ -154,6 +156,7 @@
       if (nav.dataset.nav === 'menus' && nav.dataset.menuTab) state.menuTab = nav.dataset.menuTab;
       if (nav.dataset.nav === 'search' && nav.dataset.clearSearch) state.query = '';
       state.screen = nav.dataset.nav;
+      if (state.screen === 'playback') state.miniDismissed = false;
       if (state.screen !== 'playback') { state.chrome = true; state.drawer = false; }
       update();
       return;
@@ -204,6 +207,7 @@
       else if (a === 'exit-playback') { state.screen = 'home'; state.chrome = true; state.drawer = false; update(); }
       else if (a === 'toggle-chrome') { state.chrome = !state.chrome; state.drawer = false; update(); }
       else if (a === 'toggle-play') { state.playing = !state.playing; update(); }
+      else if (a === 'dismiss-mini') { state.miniDismissed = true; update(); }
       else if (a === 'toggle-drawer') { state.drawer = !state.drawer; update(); }
       else if (a === 'next') { state.playIndex = (state.playIndex + 1) % D.videos.length; state.playing = true; update(); }
       else if (a === 'prev') { state.playIndex = (state.playIndex - 1 + D.videos.length) % D.videos.length; state.playing = true; update(); }
@@ -232,12 +236,19 @@
 
   function update() { render(); syncURL(); }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    document.body.insertAdjacentHTML('afterbegin', window.SPIconSprite);
-    render();
-  });
-  if (document.readyState !== 'loading') {
-    document.body.insertAdjacentHTML('afterbegin', window.SPIconSprite);
-    render();
+  let centeredOnce = false;
+  function centerActiveConcept() {
+    if (centeredOnce || window.innerWidth > 760) return;
+    const wrap = document.querySelector('.studio-controls');
+    const act = wrap && wrap.querySelector('.seg button.on');
+    if (wrap && act) { wrap.scrollLeft = Math.max(0, act.offsetLeft - (wrap.clientWidth - act.offsetWidth) / 2); centeredOnce = true; }
   }
+
+  function boot() {
+    document.body.insertAdjacentHTML('afterbegin', window.SPIconSprite);
+    render();
+    requestAnimationFrame(centerActiveConcept);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();

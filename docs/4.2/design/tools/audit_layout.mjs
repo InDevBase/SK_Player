@@ -31,7 +31,7 @@ async function getWS() {
   throw new Error('CDP not ready');
 }
 const specs = [];
-for (const c of ['a', 'b', 'c']) for (const t of ['light', 'dark']) for (const d of ['phone', 'tablet']) {
+for (const c of ['a', 'b', 'b2', 'c']) for (const t of ['light', 'dark']) for (const d of ['phone', 'tablet']) {
   const [w, h] = d === 'phone' ? [390, 844] : [1180, 820];
   for (const s of ['home', 'library', 'folder', 'search', 'selection', 'menus', 'settings', 'components', 'playback']) {
     let q = `concept=${c}&theme=${t}&device=${d}&screen=${s}&embed=1&audit=1`;
@@ -39,14 +39,14 @@ for (const c of ['a', 'b', 'c']) for (const t of ['light', 'dark']) for (const d
     specs.push({ group: 'baseline', label: `${c}/${t}/${d}/${s}`, url: fileUrl(q), w, h });
   }
 }
-for (const c of ['a', 'b', 'c']) for (const t of ['light', 'dark']) for (const s of ['home', 'library', 'folder', 'search', 'selection', 'menus', 'settings', 'components', 'playback']) {
+for (const c of ['a', 'b', 'b2', 'c']) for (const t of ['light', 'dark']) for (const s of ['home', 'library', 'folder', 'search', 'selection', 'menus', 'settings', 'components', 'playback']) {
   let q = `concept=${c}&theme=${t}&device=phone&screen=${s}&embed=1&audit=1`;
   if (s === 'search') q += '&q=signal'; if (s === 'settings') q += '&hidden=1';
   specs.push({ group: 'small-320', label: `${c}/${t}/${s}`, url: fileUrl(q), w: 320, h: 568 });
 }
 for (const [w, h] of [[360, 640], [320, 568], [390, 844], [768, 900], [1024, 800], [1280, 900], [1440, 900]]) {
-  for (const dev of ['phone', 'tablet']) for (const s of ['home', 'library', 'selection', 'menus', 'settings']) {
-    specs.push({ group: 'host', label: `${w}x${h} ${dev}/${s}`, url: fileUrl(`concept=a&theme=dark&device=${dev}&screen=${s}&audit=1`), w, h });
+  for (const c of ['a', 'b2']) for (const dev of ['phone', 'tablet']) for (const s of ['home', 'library', 'selection', 'menus', 'settings']) {
+    specs.push({ group: 'host', label: `${w}x${h} ${c}/${dev}/${s}`, url: fileUrl(`concept=${c}&theme=dark&device=${dev}&screen=${s}&audit=1`), w, h });
   }
 }
 
@@ -67,12 +67,12 @@ async function main() {
       await sleep(50);
     }
     if (txt && txt.trim().endsWith('[]')) pass++;
-    else { issues.push({ ...sp, audit: txt || 'NO_AUDIT' }); if (issues.length === 1) { const env = await evaluate(`return { iw: window.innerWidth, ih: window.innerHeight, cw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, dpr: window.devicePixelRatio, screenW: screen.width, visual: window.visualViewport && window.visualViewport.width }`); console.log('DEBUG_ENV', JSON.stringify(env), 'spec', sp.w, sp.h, sp.label); } }
+    else { issues.push({ ...sp, audit: txt || 'NO_AUDIT' }); }
   }
   console.log('== SK Player 4.2 design-lab layout audit ==');
-  console.log('baseline states (3 concepts × 2 themes × 2 devices × 9 screens): 108');
-  console.log('small-screen states (3 concepts × 2 themes × 9 screens @ 320×568): 54');
-  console.log('host pages (7 viewports × 2 devices × 5 screens): 70');
+  console.log('baseline states (4 concepts × 2 themes × 2 devices × 9 screens): 144');
+  console.log('small-screen states (4 concepts × 2 themes × 9 screens @ 320×568): 72');
+  console.log('host pages (7 viewports × 2 concepts × 2 devices × 5 screens): 140');
   console.log(`total: ${specs.length}  pass: ${pass}  issues: ${issues.length}`);
   for (const it of issues.slice(0, 20)) console.log('ISSUE', it.label, '=>', it.audit.slice(0, 300));
   chrome.kill('SIGTERM');

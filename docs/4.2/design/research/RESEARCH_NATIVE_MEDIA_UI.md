@@ -63,6 +63,15 @@ Evidence base in this repository (read-only for this pass):
 | Playback | **Preserved approved chrome** (not redesigned) | Same screen in every concept |
 | Components | Tokens → buttons, chips, field, switch, row, progress, sheet, menu | One component CSS layer driven by 3 token sets |
 
+## 5a. B2 refinement applied to Concept B after owner feedback
+
+Owner feedback: Concept B's navigation/interaction structure is preferred, but its editorial catalogue look did not read as a professional Android video player. B2 keeps B's structure (bottom tabs / tablet rail, Home → continue → folders → recent, folder-first Library, one menu sheet with Video + Sort tabs, Settings sections) and replaces only the presentation layer:
+
+- **Palette:** warm paper/teal/copper replaced by white/blue light (`#FFFFFF` / brand blue `#1768F5`) and charcoal/cyan dark (`#101418` / brand cyan `#43B5FF`) — SK's existing brand accent values extended to the library skin.
+- **Type & hierarchy:** serif display, masthead, numbered ledger and dashboard stat cards removed; compact system-sans titles and section headers with a single accent.
+- **Media-first signals:** realistic 16:9 video stills, duration overlays, resolution + `CC` subtitle metadata, resume progress + time-left, thumbnail play actions, and a 4.2-aware mini-player strip.
+- **MX/VLC usability lessons applied (identity not copied):** tap-thumbnail-to-play media rows, fixed 16:9 thumbnail ratio, compact folder list with direct navigation, visible sort/search/select actions, minimal sheets, no catalogue-style chrome. SK's own identity: brand blue/cyan accents, compact SK wordmark, preserved approved playback interface and original SK icon set.
+
 ## 6. Accessibility and performance checklist for the prototypes
 
 - All interactive elements ≥ 44–48 px; phone top icons 48 px; selection bar icons 44+ px within a 48 px bar; primary rows ≥ 56 px.

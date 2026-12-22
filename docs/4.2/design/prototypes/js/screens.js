@@ -1,6 +1,8 @@
 /* SK Player 4.2 design lab — shared screen primitives + Home / Library / Folder / Search. */
 (function () {
   const D = window.SKData, ic = window.icon;
+  const isB2 = () => window.SKConcept === 'b2';
+  const thumbImg = v => `<img class="art-img" src="${v.thumb}" alt="">`;
   const vcount = n => `${n} video${n === 1 ? '' : 's'}`;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -22,17 +24,25 @@
     </nav>`;
   }
   function artBox(v, cls) {
-    return `<div class="art ${v.art} ${cls || ''}"><span class="art-tag">${v.dur}</span></div>`;
+    return `<div class="art ${v.art} ${cls || ''}">${thumbImg(v)}<span class="art-tag">${v.dur}</span></div>`;
   }
   function videoRow(v, opts) {
     opts = opts || {};
     const sel = opts.selection !== undefined ? opts.selection : false;
+    const b2 = isB2();
+    const meta = b2
+      ? `<span>${v.res}</span>${v.subs ? `<span class="b2-subs">CC · ${esc(v.subs)}</span>` : ''}<span>${v.size}</span>${opts.showContext ? `<span>${esc(v.folderName)}</span>` : ''}${opts.showWhen ? `<span>${esc(v.when)}</span>` : ''}`
+      : `<span>${esc(v.folderName)}</span><span>${v.res}</span><span>${v.size}</span>${opts.showWhen ? `<span>${esc(v.when)}</span>` : ''}`;
+    const thumbInner = `${thumbImg(v)}${b2 ? `<span class="b2-thumb-play" aria-hidden="true">${ic('play')}</span>` : ''}<span class="art-tag">${v.dur}</span>`;
+    const thumbEl = b2
+      ? `<button class="art ${v.art} thumb b2-thumb-btn" data-nav="playback" aria-label="Play ${esc(v.title)}">${thumbInner}</button>`
+      : `<div class="art ${v.art} thumb">${thumbInner}</div>`;
     return `<div class="vrow" data-video-row="${v.id}">
       ${opts.checkbox ? `<button class="checkbox" data-toggle-select="${v.id}" aria-checked="${sel}" aria-label="Select ${esc(v.title)}">${sel ? ic('check', 'ic-sm') : ''}</button>` : ''}
-      <div class="art ${v.art} thumb"><span class="art-tag">${v.dur}</span></div>
+      ${thumbEl}
       <div class="vmeta">
         <div class="vtitle"><span class="vt-name">${esc(v.title)}</span>${v.isNew && !opts.noNew ? '<span class="pill new">New</span>' : ''}</div>
-        <div class="vsub"><span>${esc(v.folderName)}</span><span>${v.res}</span><span>${v.size}</span>${opts.showWhen ? `<span>${esc(v.when)}</span>` : ''}</div>
+        <div class="vsub">${meta}</div>
         ${v.progress > 0 && v.progress < 1 ? `<div class="vprogress"><div class="progress"><i style="width:${Math.round(v.progress * 100)}%"></i></div><span>${v.left}</span></div>` : (v.progress >= 1 ? `<div class="vprogress"><span>Watched</span></div>` : '')}
       </div>
       ${opts.noMenu ? '' : `<button class="iconbtn more" data-nav="menus" data-video="${v.id}" aria-label="Options for ${esc(v.title)}">${ic('more')}</button>`}
@@ -47,7 +57,7 @@
     return `<div class="folder-row" ${attrs}>
       ${idx !== undefined && !opts.selection ? `<span class="fnum">${String(idx + 1).padStart(2, '0')}</span>` : ''}
       ${checkbox}
-      <span class="folder-art" aria-hidden="true">${mosaic}</span>
+      <span class="folder-art" aria-hidden="true"><img class="folder-img" src="assets/thumbs/${f.cover}" alt="">${mosaic}</span>
       <span class="folder-info"><span class="folder-name">${esc(f.name)}</span><span class="folder-sub">${vcount(f.count)} · ${f.size}</span></span>
       ${trailing}
     </div>`;
@@ -59,8 +69,25 @@
       ${(opts.actions || []).join('')}
     </header>`;
   }
-  function shell(active, top, scroll) {
-    return `${statusbar()}<div class="appframe">${rail(active)}<div class="maincol">${top}${scroll}${tabbar(active)}</div></div>`;
+  function shell(active, top, scroll, extraBottom) {
+    return `${statusbar()}<div class="appframe">${rail(active)}<div class="maincol">${top}${scroll}${extraBottom || ''}${tabbar(active)}</div></div>`;
+  }
+  function miniPlayer(s) {
+    if (s.miniDismissed) return '';
+    const list = D.videos, v = list[(s.playIndex || 0) % list.length];
+    const pos = Math.round(v.secs * (s.seek !== undefined ? s.seek : 0.44));
+    const fmt = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    const pct = Math.round((s.seek !== undefined ? s.seek : 0.44) * 100);
+    return `<div class="b2-miniplayer" aria-label="Now playing">
+      <button class="b2-mini-thumb" data-nav="playback" aria-label="Open player"><span class="art ${v.art}">${thumbImg(v)}</span></button>
+      <button class="b2-mini-info" data-nav="playback" aria-label="Open ${esc(v.title)}">
+        <span class="b2-mini-title">${esc(v.title)}</span>
+        <span class="b2-mini-sub">${fmt(pos)} / ${v.dur} · ${v.res}</span>
+        <span class="progress"><i style="width:${pct}%"></i></span>
+      </button>
+      <button class="iconbtn b2-mini-play" data-action="toggle-play" aria-label="${s.playing ? 'Pause' : 'Play'}">${ic(s.playing ? 'pause' : 'play')}</button>
+      <button class="iconbtn b2-mini-close" data-action="dismiss-mini" aria-label="Close mini-player">${ic('close', 'ic-sm')}</button>
+    </div>`;
   }
 
   /* ── HOME ─────────────────────────────────────────── */
@@ -178,6 +205,38 @@
       </div></div>`);
   }
 
+
+  /* ── HOME · B2 media-first ─────────────────────────── */
+  function homeB2(s) {
+    const cont = [D.videos[0], D.videos[1], D.videos[5], D.videos[3]];
+    return shell('home',
+      topbar({ title: 'SK Player', sub: 'Local videos', brand: true, actions: [
+        `<button class="iconbtn" data-nav="search" aria-label="Search">${ic('search')}</button>`,
+        `<button class="iconbtn" data-nav="settings" aria-label="Settings">${ic('settings')}</button>`
+      ] }),
+      `<div class="scroll"><div class="home-scroll b2-home">
+        <div class="b2-section-head"><h2>Continue watching</h2><button class="b2-link" data-nav="library">See all</button></div>
+        <div class="b2-rail">
+          ${cont.map(v => `<button class="b2-card" data-nav="playback" aria-label="Resume ${esc(v.title)}">
+            ${artBox(v, 'b2-card-art')}
+            <span class="b2-card-body">
+              <span class="b2-card-text"><span class="b2-card-title">${esc(v.title)}</span><span class="b2-card-meta">${v.res}${v.subs ? ` · CC ${esc(v.subs)}` : ''} · ${v.left || v.folderName}</span></span>
+              <span class="b2-card-play" aria-hidden="true">${ic('play')}</span>
+            </span>
+            <span class="b2-card-progress progress"><i style="width:${Math.round((v.progress || 0.2) * 100)}%"></i></span>
+          </button>`).join('')}
+        </div>
+        <div class="b2-section-head"><h2>Folders</h2><button class="b2-link" data-nav="library">Manage</button></div>
+        <div class="b2-folder-grid">
+          ${D.folders.map(f => `<button class="b2-folder" data-open-folder="${f.id}"><span class="folder-art"><img class="folder-img" src="assets/thumbs/${f.cover}" alt=""></span><span class="b2-folder-text"><strong>${esc(f.name)}</strong><span>${vcount(f.count)}</span></span>${ic('chev', 'ic-sm')}</button>`).join('')}
+        </div>
+        <div class="b2-section-head"><h2>Recent videos</h2><button class="b2-link" data-nav="library">All videos</button></div>
+        <div class="b2-video-list">
+          ${[D.videos[0], D.videos[1], D.videos[3], D.videos[5]].map(v => videoRow(v)).join('')}
+        </div>
+      </div></div>`, miniPlayer(s));
+  }
+
   /* ── LIBRARY ──────────────────────────────────────── */
   function library(s) {
     return shell('library',
@@ -188,7 +247,7 @@
       ] }),
       `<div class="scroll"><div class="lib-wrap">
         <div class="lib-head">
-          <span class="count">${s.sort.toUpperCase()} · TAP A FOLDER TO OPEN</span>
+          <span class="count">${isB2() ? `Sort: ${esc(s.sort)}` : `${s.sort.toUpperCase()} · TAP A FOLDER TO OPEN`}</span>
           <div class="lib-tools">
             <button class="btn small ghost" data-nav="selection">${ic('check', 'ic-sm')} Select</button>
           </div>
@@ -200,7 +259,7 @@
             ${D.videos.slice(0, 4).map(v => videoRow(v)).join('')}
           </div>
         </div>
-      </div></div>`);
+      </div></div>`, isB2() ? miniPlayer(s) : '');
   }
 
   /* ── FOLDER ───────────────────────────────────────── */
@@ -215,16 +274,16 @@
       ] }),
       `<div class="scroll"><div class="lib-wrap">
         <div class="lib-head">
-          <span class="count">SORT · ${s.sort.toUpperCase()}</span>
+          <span class="count">${isB2() ? `Sort: ${esc(s.sort)}` : `SORT · ${s.sort.toUpperCase()}`}</span>
           <div class="lib-tools">
-            <button class="btn small ghost" data-nav="search">${ic('search', 'ic-sm')} Find</button>
+            ${isB2() ? '' : `<button class="btn small ghost" data-nav="search">${ic('search', 'ic-sm')} Find</button>`}
             <button class="btn small ghost" data-nav="selection">${ic('check', 'ic-sm')} Select</button>
           </div>
         </div>
         <div class="video-section" style="margin-top:4px">
           ${list.map(v => videoRow(v, { showWhen: true })).join('')}
         </div>
-      </div></div>`);
+      </div></div>`, isB2() ? miniPlayer(s) : '');
   }
 
   /* ── SEARCH ───────────────────────────────────────── */
@@ -240,7 +299,7 @@
         <button class="btn ghost small" data-search-chip="">Clear search</button></div>`;
     }
     return `<div class="search-hint">${hits.length} RESULT${hits.length === 1 ? '' : 'S'} · “${esc(s.query.trim())}”</div>
-      <div class="b-ledger" style="border-top:1px solid var(--line)">${hits.map(v => videoRow(v, { showWhen: true })).join('')}</div>`;
+      <div class="b-ledger" style="border-top:1px solid var(--line)">${hits.map(v => videoRow(v, { showWhen: true, showContext: true })).join('')}</div>`;
   }
   function search(s) {
     return shell('search',
@@ -257,6 +316,6 @@
   }
 
   window.SKShared = { esc, statusbar, rail, tabbar, artBox, videoRow, folderRow, topbar, shell };
-  window.Screens = { home: s => ({ a: homeA, b: homeB, c: homeC }[s.concept])(s), library, folder, search };
+  window.Screens = { home: s => ({ a: homeA, b: homeB, b2: homeB2, c: homeC }[s.concept])(s), library, folder, search };
   window.searchResultsHTML = resultsHTML;
 })();

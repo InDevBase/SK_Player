@@ -128,7 +128,7 @@
         </div>
         <div class="comp-card">
           <h3>Typography</h3>
-          <div style="font-family:var(--font-serif);font-size:24px;font-weight:600;line-height:1.1">Display / 24 serif</div>
+          <div class="comp-display">Display / 24 heading</div>
           <div style="font-size:20px;font-weight:700;margin-top:4px">Title / 20 bold</div>
           <div style="font-size:14px;margin-top:4px">Body / 14 regular — video titles and rows</div>
           <div style="font-size:11.5px;color:var(--muted);margin-top:4px">Meta / 11.5 muted — resolution, size, age</div>
@@ -174,6 +174,7 @@
     return `<div class="player ${s.chrome === false ? 'chrome-hidden' : ''}" data-screen="playback">
       <div class="video" data-action="toggle-chrome" aria-label="Video surface">
         <div class="video-frame ${v.art}">
+          <img class="art-img" src="${v.thumb}" alt="">
           <div class="vf-plane"></div>
           <div class="vf-caption"><small>${esc(v.folderName)} · ${v.res}</small><strong>${esc(v.title)}</strong></div>
         </div>

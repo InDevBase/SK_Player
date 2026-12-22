@@ -78,19 +78,26 @@ async function main() {
   check('no page JS errors on load', pageErrors.length === 0, pageErrors.join('; '));
   check('no external network requests or credential exposure', externalRequests.size === 0, [...externalRequests].join(', '));
 
-  // Concept switching
-  await click('[data-set="concept"][data-value="b"]');
-  check('switch concept A → B', await evalJS(`return document.documentElement.dataset.concept === 'b' && !!document.querySelector('#device .b-masthead')`));
-  await click('[data-set="concept"][data-value="c"]');
-  check('switch concept B → C', await evalJS(`return document.documentElement.dataset.concept === 'c' && !!document.querySelector('#device .c-strip')`));
+  // Concept switching (default landing is refined B2)
+  check('default landing is Concept B2', await evalJS(`return document.documentElement.dataset.concept === 'b2' && !!document.querySelector('#device .b2-home')`));
+  check('B2 uses real loaded video thumbnails', await evalJS(`const imgs = [...document.querySelectorAll('#device .b2-home img.art-img, #device .b2-home img.folder-img')]; return imgs.length >= 6 && imgs.every(i => i.complete && i.naturalWidth > 0 && getComputedStyle(i).display !== 'none');`));
+  const b2HomeText = await text('#device .b2-home');
+  check('B2 home prioritizes titles, duration, resolution, subtitles, resume and play', b2HomeText.includes('Monsoon Letters') && b2HomeText.includes('42:18') && b2HomeText.includes('1080p') && b2HomeText.includes('CC') && b2HomeText.includes('23:36 left') && (await evalJS(`return document.querySelectorAll('#device .b2-home .b2-card-play').length >= 3 && !!document.querySelector('#device .b2-thumb-play')`)));
+  check('B2 mini-player present with playback + dismiss controls', await evalJS(`return !!document.querySelector('#device .b2-miniplayer .b2-mini-play') && !!document.querySelector('#device .b2-mini-close') && !!document.querySelector('#device .b2-mini-thumb[data-nav="playback"]')`));
   await click('[data-set="concept"][data-value="a"]');
-  check('switch concept C → A', await evalJS(`return document.documentElement.dataset.concept === 'a' && !!document.querySelector('#device .a-hero')`));
+  check('switch B2 → A', await evalJS(`return document.documentElement.dataset.concept === 'a' && !!document.querySelector('#device .a-hero')`));
+  await click('[data-set="concept"][data-value="b"]');
+  check('switch A → B (original kept)', await evalJS(`return document.documentElement.dataset.concept === 'b' && !!document.querySelector('#device .b-masthead')`));
+  await click('[data-set="concept"][data-value="c"]');
+  check('switch B → C', await evalJS(`return document.documentElement.dataset.concept === 'c' && !!document.querySelector('#device .c-strip')`));
+  await click('[data-set="concept"][data-value="b2"]');
+  check('switch C → B2', await evalJS(`return document.documentElement.dataset.concept === 'b2' && !!document.querySelector('#device .b2-home')`));
 
   // Theme switching
   await click('[data-set="theme"][data-value="light"]');
-  check('switch theme dark → light', await evalJS(`return document.documentElement.dataset.theme === 'light' && getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase() === '#eef4fb'`));
+  check('switch theme dark → light (B2 white/blue)', await evalJS(`return document.documentElement.dataset.theme === 'light' && getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase() === '#ffffff' && getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase() === '#1768f5'`));
   await click('[data-set="theme"][data-value="dark"]');
-  check('switch theme light → dark', await evalJS(`return document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase() === '#050b14'`));
+  check('switch theme light → dark (B2 charcoal/cyan)', await evalJS(`return document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase() === '#101418' && getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase() === '#43b5ff'`));
 
   // Device switching
   await click('[data-set="device"][data-value="tablet"]');
@@ -111,7 +118,7 @@ async function main() {
   await click('#device [data-sort-option="Duration"]');
   check('select sort option Duration', (await text('#device .mtab.on')).includes('Duration'));
   await click('.studio-screens [data-screen="library"]');
-  check('sort label reflected in Library', (await text('#device .lib-head .count')).includes('DURATION'));
+  check('sort label reflected in Library', /duration/i.test(await text('#device .lib-head .count')));
   await click('#device [data-nav="menus"][data-menu-tab="sort"]');
   await click('#device [data-menu-tab="video"]');
   check('video options menu shows resume/details/delete', await evalJS(`const t = document.querySelector('#device .msheet-body').textContent; return t.includes('Resume') && t.includes('Play from beginning') && t.includes('Video details') && t.includes('Delete');`));
@@ -163,6 +170,17 @@ async function main() {
   // Components screen
   await click('.studio-screens [data-screen="components"]');
   check('Components board renders primitives', await evalJS(`return document.querySelectorAll('#device .comp-card').length >= 6 && document.querySelector('#device .comp-wrap').textContent.includes('Colour tokens')`));
+
+  // B2 mini-player dismissal + restore through playback
+  await click('.studio-screens [data-screen="library"]');
+  check('B2 mini-player persists on Library', await evalJS(`return !!document.querySelector('#device .b2-miniplayer')`));
+  await click('#device .b2-mini-close');
+  check('B2 mini-player can be dismissed', await evalJS(`return !document.querySelector('#device .b2-miniplayer')`));
+  await click('.studio-screens [data-screen="home"]');
+  await click('#device .b2-row-play, #device .b2-thumb-btn');
+  check('B2 thumbnail play action opens player and restores mini-player state', (await screenIs('playback')));
+  await click('#device [data-action="exit-playback"]');
+  check('B2 mini-player restored after playback exit', await evalJS(`return !!document.querySelector('#device .b2-miniplayer')`));
 
   // Playback (preserved approved interface)
   await click('.studio-screens [data-screen="playback"]');
