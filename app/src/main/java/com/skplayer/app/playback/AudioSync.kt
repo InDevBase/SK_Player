@@ -47,12 +47,13 @@ class DelayAudioProcessor(
 
     private var pendingFrames: Int = 0
 
-    /** True when a negative offset was requested; this mechanism cannot advance audio. */
-    var unsupportedRequest: Boolean = false
+    /** Delay actually inserted at the most recent flush; the clock uses the same value. */
+    @Volatile
+    var appliedDelayMs: Long = 0L
         private set
 
     /** The currently applied delay in microseconds (0 when disabled). */
-    fun delayUs(): Long = AudioDelayClock.delayUs(delayMsProvider())
+    fun delayUs(): Long = AudioDelayClock.delayUs(appliedDelayMs)
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
@@ -67,11 +68,13 @@ class DelayAudioProcessor(
      * by exactly the delay, which is what keeps the clock mapping consistent.
      */
     override fun getDurationAfterProcessorApplied(inputDurationUs: Long): Long =
-        AudioDelayClock.outputDurationUs(inputDurationUs, delayMsProvider())
+        AudioDelayClock.outputDurationUs(inputDurationUs, appliedDelayMs)
 
     override fun onFlush() {
-        val delayMs = delayMsProvider()
-        unsupportedRequest = delayMs < 0L
+        val delayMs = delayMsProvider().coerceAtLeast(0L)
+        // Snapshot the delay AT FLUSH: pending silence and the clock mapping must come from the
+        // same value until the next flush (a mid-stream nudge takes effect at the next seek/start).
+        appliedDelayMs = delayMs
         val sampleRate = inputAudioFormat.sampleRate
         val channelCount = inputAudioFormat.channelCount
         pendingFrames = AudioDelayClock.silenceFrames(delayMs, sampleRate, channelCount)
@@ -79,7 +82,7 @@ class DelayAudioProcessor(
 
     override fun onReset() {
         pendingFrames = 0
-        unsupportedRequest = false
+        appliedDelayMs = 0L
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -146,6 +149,11 @@ internal object AudioBufferCopy {
         reader.limit(reader.position() + sampleBytes)
         output.put(ByteArray(silenceBytes))
         output.put(reader)
+        // Consume the copied samples from the real input buffer: Media3 computes consumed bytes
+        // as before.remaining() - after.remaining(). Leaving the source untouched re-queued the
+        // same samples a second time after the silence-prefixed buffer.
+        val advance = sampleBytes.coerceAtMost(input.remaining())
+        input.position(input.position() + advance)
     }
 }
 
@@ -186,7 +194,7 @@ object AudioDelayClock {
  */
 @UnstableApi
 class DelayAudioProcessorChain(
-    private val delayMsProvider: () -> Long,
+    private val appliedDelayMsProvider: () -> Long,
     private val delegate: DefaultAudioSink.DefaultAudioProcessorChain,
 ) : AudioProcessorChain {
 
@@ -199,7 +207,7 @@ class DelayAudioProcessorChain(
         delegate.applySkipSilenceEnabled(skipSilenceEnabled)
 
     override fun getMediaDuration(playbackDurationUs: Long): Long =
-        AudioDelayClock.mediaDurationUs(delegate.getMediaDuration(playbackDurationUs), delayMsProvider())
+        AudioDelayClock.mediaDurationUs(delegate.getMediaDuration(playbackDurationUs), appliedDelayMsProvider())
 
     override fun getSkippedOutputFrameCount(): Long = delegate.skippedOutputFrameCount
 }
@@ -214,10 +222,13 @@ class SyncAwareRenderersFactory(
     subtitleOffsetUs: () -> Long,
     private val audioOffsetMs: () -> Long,
     preferSoftwareDecoder: Boolean = false,
+    softwareFirstProvider: (() -> Boolean)? = null,
 ) : SkRenderersFactory(
     context,
     subtitleOffsetUs,
-    DecoderSelectorFactory.create(preferSoftware = preferSoftwareDecoder),
+    DecoderSelectorFactory.createDynamic(
+        preferSoftware = { softwareFirstProvider?.invoke() ?: preferSoftwareDecoder },
+    ),
 ) {
 
     private val delayProcessor = DelayAudioProcessor(audioOffsetMs)
@@ -229,7 +240,7 @@ class SyncAwareRenderersFactory(
     ): AudioSink {
         val chain = DefaultAudioSink.DefaultAudioProcessorChain(delayProcessor)
         return DefaultAudioSink.Builder(context)
-            .setAudioProcessorChain(DelayAudioProcessorChain(audioOffsetMs, chain))
+            .setAudioProcessorChain(DelayAudioProcessorChain({ delayProcessor.appliedDelayMs }, chain))
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
             .build()

@@ -193,3 +193,58 @@ recognises the CLI's working markers. Final run: 175 s, 12 findings (1 high, 4 m
 After fixes: preview APK rebuilt (`26,147,970` bytes, SHA-256
 `d8a9990b988a5212db608cf00bd000cf579da21b879546bfb018e21bdb7f3f7b`), 387 JVM tests pass, Emuly
 Android 16 suite 17/17 PASS, prototype live suite 128/128 + layout 384/384.
+
+---
+
+# Round 24 — StreamBoost & Playback Rescue implementation (2026-12-23)
+
+Independent GLM audit (`docs/4.2/audit/round-24-glm.md`) of the StreamBoost/Rescue implementation.
+Audit harness auto-continues the CLI 40-turn pause (`glm_pty.py`); final duration ~402 s.
+Findings: 13 (2 high, 4 medium, 7 low). All actionable findings fixed:
+
+| id | sev | finding | fix | verification |
+|---|---|---|---|---|
+| G24-01 | **high** | `AudioBufferCopy.withSilencePrefix` copied via duplicate without advancing real input, so Media3 re-queued the first post-flush samples (double audio after seek/start with positive delay) | Non-aliased branch now advances `input.position` by copied sample bytes | `AudioSyncTest.aDistinctSilencePrefixIsSilenceThenTheSamples` asserts input `remaining()==0`; 399 JVM tests pass |
+| G24-02 | medium | Audio delay clock read live provider while silence was inserted only at flush; mid-stream nudge shifted mapping in opposite direction; dialog copy wrong | `DelayAudioProcessor.appliedDelayMs` snapshotted at `onFlush`; duration mapping and `DelayAudioProcessorChain` use the applied value; dialog copy says applied at next seek/stream start | `theAppliedDelayIsSnapshottedAtFlushForClockConsistency`; updated duration test flushes first |
+| G24-03 | **high** | `Player4State.release()` called `exo.release()` without `backend.release()`, leaving 1 Hz StreamBoost sampler/writes alive after closing screen-owned player | `Player4State.release()` now calls `backend.release()`; `Media3Backend.release()` is idempotent and removes handler callbacks, saves diagnostics once, releases player | compile + 399 JVM; Emuly playback/close tests pass |
+| G24-04 | medium | Adopt-only notification reopen for an item not in `entries` (URL/external) replaced it with library item 0 | `openRequested()` calls `adoptIfPlaying()` when the current media item is not in the entry list | compile; existing player tests pass |
+| G24-05 | medium | Enabling StreamBoost/Pro mid-session updated plan/diagnostics while engine LoadControl/cache were fixed at construction | `StreamBoostRuntime` keeps construction snapshot (`enabledForEngine`, `proExtendedForEngine`, `proDiskForEngine`); Network copy says changes apply to next playback | Emuly StreamBoost/Pro UI test; policy tests |
+| G24-06 | medium | Per-second diagnostics prefs write and recursive cache-directory walk while cache enabled | `cacheBytes()` caches directory size for 5 s; diagnostics persisted every 10 samples + on READY/ENDED/IDLE/error/release instead of every second | compile + Emuly diagnostics test still passes |
+| G24-07 | low | Error arriving while rescue timer pending could fire GIVE_UP UI then recover | `handlePlaybackError` returns early when `pendingRescue != null` | review/compile; device outage recovery unchanged |
+| G24-08 | low | Negative audio offset was silently inert (`unsupportedRequest` dead flag) | Clamp audio offset to ≥ 0 at nudge/load/restore; toast explains negative delay unsupported; remove dead flag | `aNegativeAudioOffsetClampsToZeroInsteadOfBeingFaked` |
+| G24-09 | low | B2NetworkScreen KDoc claimed StreamBoost controls not present | Header updated to current panel/entitlement/diagnostics state | review |
+| G24-10 | low | B2Switch touch target was 46×28 dp | Outer 48×48 dp toggle hit area with 46×28 visual track inside | compile; Emuly toggles pass via semantics/touch |
+| G24-11 | low | Network diagnostics froze while tab open (no live collector / relative time update) | `LaunchedEffect` polls live `PlaybackEngineHolder.backend.diagnosticsState` (fallback store) and `nowMs` every 2 s while Network tab visible | Emuly diagnostics + network tests pass |
+| G24-12 | low | Duplicate `"queue"` branch in DebugBridge made intended `playQueueItem` handler unreachable | Removed line-49 duplicate; `queue:N` now calls `playQueueItem` | compile |
+| G24-13 | low | Adaptive LoadControl stopped forward buffering on pause without documented behaviour | Removed pause short-circuit (stock parity; pause can pre-buffer; stop/release stops loading); UI copy updated to player-open/stop wording | policy/compile + Emuly tests |
+
+Post-fix verification: 399 JVM tests pass; preview APK rebuilt (26,147,970 bytes, SHA-256
+`8890b6732646d253932feb458c7d2468fcc244bc801b7d298b9b6515dac392b3`); Emuly Android 16 suite
+18/18 PASS; prototype still 128/128 + 384/384 from the design checkpoint.
+
+---
+
+# Round 25 — re-audit after round-24 fixes (2026-12-23)
+
+Independent GLM-4.6 audit (`docs/4.2/audit/round-25-glm.md`) of the fixed StreamBoost/Rescue code.
+Findings: 14 (1 high, 3 medium, 10 low). Fixes applied:
+
+| id | sev | finding | fix |
+|---|---|---|---|
+| G25-01 | medium | Audio mute from `RETRY_MUTED_AUDIO` leaked into subsequent queue items; backend `selectAudio` could not re-enable audio | Snapshot pre-rescue track parameters and restore on media transition; backend `selectAudio` clears audio-disabled flag |
+| G25-02 | **high** | A queued rescue could run on a different item after Next/transition, seeking it to the old failure position | Capture rescue media key; cancel pending rescue and reset budgets on item transition; `executeRescue` bails when current media id differs |
+| G25-03 | medium | Recovery counted for another item's playback after a failed stream | Recovery progress requires current media id == rescue media key; transition clears failure position/outcome/notice |
+| G25-04 | low | Orphaned KDoc blocks on `Media3Backend.externalFailure` and `Player4State.livePosition` | Moved to `noteMediaId` / `detach` |
+| G25-05 | low | Info-only dialog rows were clickable with empty lambdas | `OptionRow(info = true)` skips clickable/ripple for Active decoder, Auto-hide, Audio output, Prototype build, Geometry source |
+| G25-06 | low | Audio-track footer claimed SW decoder was “not wired” | Copy now points to Settings → Decoder → Prefer software decoder |
+| G25-07 | low | Speed/sync chips below 48 dp touch target | Added `sizeIn(minWidth=48.dp, minHeight=48.dp)` hit areas |
+| G25-08 | low | StreamRow favourite/remove buttons 44 dp | Set both to 48 dp |
+| G25-09 | low | Network diagnostics 2 s loop kept running when app backgrounded | Lifecycle-gated loop (`lifecycleResumed` from ON_PAUSE/ON_RESUME) |
+| G25-10 | low | Cache directory walk + environment probes on main thread | Moved to single background daemon executor with cached snapshot; playback reads published values |
+| G25-11 | low | Dead state `recoveryInFlight`, unused `playing` parameter, unused `DecoderSelectorFactory.create` | Removed; plan reconnect fields retained for tests |
+| G25-12 | low | A-B loop under 200 ms hidden-chrome cadence | Already present in ticker condition; verified unchanged |
+| G25-13 | low | “Changes apply to next playback” inaccurate with pinned background engine | Copy clarifies “or after restarting a live background engine” |
+| G25-14 | low | Duplicate `"Speed"` branch in Dialogs | Removed |
+
+Final verification after round-25 fixes: 399 JVM tests pass; Emuly Android 16 suite 18/18 PASS;
+preview APK 26,147,970 bytes, SHA-256 `934c0b18419e2fa2b29e9fc1443d67b77c1ac9405ea9e64758bbe6ad1dcec395`.

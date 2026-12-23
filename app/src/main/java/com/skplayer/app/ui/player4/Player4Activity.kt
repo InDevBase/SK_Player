@@ -175,7 +175,12 @@ class Player4Activity : ComponentActivity() {
         )
         backend = engine
         // G6-03: with a process-owned engine the failure channel must be attached to it too.
-        engine.externalFailure = { f -> failureState.value = f.message(isNetwork = false) }
+        engine.externalFailure = { f ->
+            failureState.value = engine.lastFailureMessage ?: f.message(isNetwork = false)
+        }
+        engine.externalRecoveryNotice = { notice ->
+            android.widget.Toast.makeText(applicationContext, notice, android.widget.Toast.LENGTH_SHORT).show()
+        }
         if (holder != null) holder.attach(ownerKey)
 
         setContent {

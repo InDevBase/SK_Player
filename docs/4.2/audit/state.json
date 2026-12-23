@@ -347,6 +347,53 @@
       "finished": "2026-12-23T14:04:29Z",
       "duration_s": 175.1,
       "report": "docs/4.2/audit/round-23-glm.md"
+    },
+    "round-24": {
+      "status": "done",
+      "scope": "ee0a8ebd9b3547df",
+      "files": [
+        "app/src/main/java/com/skplayer/app/playback/AudioSync.kt",
+        "app/src/main/java/com/skplayer/app/playback/DecoderSelectorFactory.kt",
+        "app/src/main/java/com/skplayer/app/playback/Media3Backend.kt",
+        "app/src/main/java/com/skplayer/app/ui/b2/B2App.kt",
+        "app/src/main/java/com/skplayer/app/ui/b2/B2NetworkScreen.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/DebugBridge.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/main/java/com/skplayer/app/playback/StreamBoostPolicy.kt",
+        "app/src/main/java/com/skplayer/app/playback/StreamBoostRuntime.kt",
+        "app/src/test/java/com/skplayer/app/playback/StreamBoostRescuePolicyTest.kt"
+      ],
+      "started": "2026-12-23T18:54:27Z",
+      "attempts": 3,
+      "finished": "2026-12-23T19:01:09Z",
+      "duration_s": 402.0,
+      "report": "docs/4.2/audit/round-24-glm.md"
+    },
+    "round-25": {
+      "status": "done",
+      "scope": "22a29b35209cf128",
+      "files": [
+        "app/src/main/java/com/skplayer/app/playback/AudioSync.kt",
+        "app/src/main/java/com/skplayer/app/playback/DecoderSelectorFactory.kt",
+        "app/src/main/java/com/skplayer/app/playback/Media3Backend.kt",
+        "app/src/main/java/com/skplayer/app/ui/b2/B2App.kt",
+        "app/src/main/java/com/skplayer/app/ui/b2/B2Components.kt",
+        "app/src/main/java/com/skplayer/app/ui/b2/B2NetworkScreen.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/DebugBridge.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Dialogs.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4Activity.kt",
+        "app/src/main/java/com/skplayer/app/ui/player4/Player4State.kt",
+        "app/src/test/java/com/skplayer/app/AudioSyncTest.kt",
+        "app/src/main/java/com/skplayer/app/playback/StreamBoostPolicy.kt",
+        "app/src/main/java/com/skplayer/app/playback/StreamBoostRuntime.kt",
+        "app/src/test/java/com/skplayer/app/playback/StreamBoostRescuePolicyTest.kt"
+      ],
+      "started": "2026-12-23T19:16:59Z",
+      "attempts": 1,
+      "finished": "2026-12-23T19:25:21Z",
+      "duration_s": 502.0,
+      "report": "docs/4.2/audit/round-25-glm.md"
     }
   },
   "created": "2026-12-13T19:03:20Z"

@@ -143,8 +143,17 @@ def main():
             type_text(fd, prompt)
             deadline = time.time() + timeout
             idle_since = None
+            last_pause_reply = 0.0
             while time.time() < deadline:
                 buf = drain(fd, buf, quiet=2.0, hard=5.0)
+                tail_now = clean(buf)[-6000:]
+                if "paused after" in tail_now and "Continue" in tail_now and time.time() - last_pause_reply > 3.0:
+                    # The CLI pauses interactive sessions after 40 turns; keep the audit moving
+                    # until its own deadline/report completion.
+                    os.write(fd, b"\r")
+                    last_pause_reply = time.time()
+                    idle_since = None
+                    continue
                 if done_file:
                     try:
                         done_path = os.path.join(cwd, done_file)

@@ -1,6 +1,6 @@
 # SK StreamBoost — architecture and entitlement design
 
-Status: **design + architecture proposal for owner review**. No native Android code was changed in this pass. No pricing, SKU, buffer limits, cache budgets or performance thresholds are finalised: they must follow benchmarks (see §8). No paid APIs or services are introduced.
+Status: architecture reference. Native implementation landed in the verified StreamBoost/Rescue checkpoint (`docs/4.2/STREAMBOOST_RESCUE_CHECKPOINT.md`); benchmark-driven limits remain tunable and no pricing/SKU is finalised. No paid APIs or services are introduced.
 
 Scope: Network Stream page + optional StreamBoost / StreamBoost Pro capabilities, preserving the approved playback interface and all existing playback behaviour.
 

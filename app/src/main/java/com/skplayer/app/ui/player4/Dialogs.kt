@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -152,7 +153,6 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
         "Stereo mode" -> state.showDialog(PlayerDialog.SpecOnly("Stereo mode", "Media3 does not expose channel mixing on the audio sink in this version, so the control is listed but not available. Audio track selection above does work."))
         "AV sync" -> state.showDialog(PlayerDialog.AvSync)
         "Synchronization" -> state.showDialog(PlayerDialog.SubtitleSync)
-        "Speed" -> state.showDialog(PlayerDialog.Speed)
         "Panel" -> state.showDialog(PlayerDialog.SubtitlePanel)
         "Online subtitles" -> state.showDialog(PlayerDialog.SpecOnly("Online subtitles", "Downloads a subtitle by file hash. Out of scope for the prototype: it needs a network service."))
         "Sleep Timer" -> state.showDialog(PlayerDialog.SleepTimer)
@@ -222,7 +222,7 @@ private fun DecoderDialog(state: Player4State) {
         Column {
             val name = state.decoderName ?: "not started yet"
             val kind = state.decoderKind
-            OptionRow("Active decoder", true, trailing = kind.label) {}
+            OptionRow("Active decoder", true, trailing = kind.label, info = true)
             Text(
                 name,
                 color = BrandText,
@@ -265,9 +265,11 @@ internal fun DialogShell(title: String, onClose: () -> Unit, content: @Composabl
 object ColumnScopeHolder
 
 @Composable
-internal fun OptionRow(label: String, selected: Boolean, trailing: String? = null, onClick: () -> Unit) {
+internal fun OptionRow(label: String, selected: Boolean, trailing: String? = null, info: Boolean = false, onClick: () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onClick).padding(horizontal = 18.dp),
+        Modifier.fillMaxWidth().height(48.dp)
+            .then(if (info) Modifier else Modifier.clickable(onClick = onClick))
+            .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = BrandText, fontSize = Tokens.DialogRowLabelSp.sp, modifier = Modifier.weight(1f))
@@ -294,7 +296,7 @@ private fun SpeedDialog(state: Player4State) {
             listOf(0.5f, 1f, 1.5f, 2f).forEach { v ->
                 Text(
                     "${v}×", color = if (state.speed == v) BrandCyan else TextSecondary, fontSize = 13.sp,
-                    modifier = Modifier.clickable { state.applySpeed(v) }.padding(6.dp),
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable { state.applySpeed(v) }.padding(6.dp),
                 )
             }
         }
@@ -388,7 +390,9 @@ private fun TrackDialog(
             // drawer's SPEC-only rows do.
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
                 Text(
-                    "$footer - not wired in this preview",
+                    if (footer == "Use SW audio decoder")
+                        "Software decoding: Settings → Decoder → Prefer software decoder (rebuilds the engine)."
+                    else "$footer",
                     color = TextSecondary,
                     fontSize = Tokens.DialogRowLabelSp.sp,
                 )
@@ -589,7 +593,7 @@ private fun SettingsScreen(state: Player4State) {
             // which Compose rejects at measure time (found by the GLM round-4 run on this screen).
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                 SettingsGroup("Player")
-                OptionRow("Auto-hide controls", false, trailing = "${state.autoHideMs / 1000f} s") {}
+                OptionRow("Auto-hide controls", false, trailing = "${state.autoHideMs / 1000f} s", info = true)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1500L, 2000L, 3000L).forEach { ms ->
                         Chip("${ms / 1000f} s", state.autoHideMs == ms) { state.autoHideMs = ms }
@@ -626,7 +630,7 @@ private fun SettingsScreen(state: Player4State) {
                     "Active decoder", false,
                     trailing = state.decoderKind.label + " · " + (state.decoderName ?: "—"),
                 ) {}
-                OptionRow("Audio output", false, trailing = "PCM stereo") {}
+                OptionRow("Audio output", false, trailing = "PCM stereo", info = true)
                 OptionRow(
                     "Subtitle timing", false,
                     trailing = if (state.subtitleOffsetMs == 0L) "0.0 s" else
@@ -662,8 +666,8 @@ private fun SettingsScreen(state: Player4State) {
                     state.refreshDialog()
                 }
                 SettingsGroup("Development")
-                OptionRow("Prototype build", false, trailing = "4.2-demo") {}
-                OptionRow("Geometry source", false, trailing = "MX 3.7.1 dump") {}
+                OptionRow("Prototype build", false, trailing = "4.2-demo", info = true)
+                OptionRow("Geometry source", false, trailing = "MX 3.7.1 dump", info = true)
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -733,6 +737,7 @@ private fun SyncDialog(state: Player4State, subtitle: Boolean) {
                         .clickable {
                             if (subtitle) state.nudgeSubtitleOffset(delta) else state.nudgeAudioOffset(delta)
                         }
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Text(label, color = BrandText, fontSize = 13.sp)
@@ -744,7 +749,7 @@ private fun SyncDialog(state: Player4State, subtitle: Boolean) {
             else state.nudgeAudioOffset(-state.audioOffsetMs)
         }
         Text(
-            "Applied by the Media3 renderer on the next cue or buffer.",
+            "Applied at the next seek or stream start.",
             color = TextSecondary, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
         )

@@ -25,8 +25,12 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 @UnstableApi
 object DecoderSelectorFactory {
 
-    fun create(
-        preferSoftware: Boolean = false,
+    /**
+     * Dynamic variant read on every decoder query: Playback Rescue can flip to software-first
+     * after a decoder failure and re-prepare without rebuilding the engine.
+     */
+    fun createDynamic(
+        preferSoftware: () -> Boolean,
         capabilities: () -> List<CodecCapability> = { CodecProbe.cachedOrNull().orEmpty() },
         delegate: MediaCodecSelector = MediaCodecSelector.DEFAULT,
     ): MediaCodecSelector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
@@ -37,7 +41,7 @@ object DecoderSelectorFactory {
             val order = DecoderPolicy.selectionOrder(
                 request = DecoderRequest(mimeType = mimeType),
                 capabilities = capabilities(),
-                softwareFirst = preferSoftware,
+                softwareFirst = preferSoftware(),
             )
             if (order.isEmpty()) {
                 candidates

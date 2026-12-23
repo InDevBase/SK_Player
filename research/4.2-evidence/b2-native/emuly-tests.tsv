@@ -5,7 +5,7 @@ PASS	video-menu-restored-actions	Rename, Hide folder, Delete + existing actions
 PASS	delete-confirmation-cancel-keeps-file	safe confirmation shown; Cancel kept the file
 PASS	rename-validation-and-mediastore-consent	empty name blocked; Android 16 write consent granted; row and snackbar updated
 PASS	delete-confirmed-removes-file	deleted via MediaStore; folder count 1 video; file absent
-PASS	local-playback-and-return-preserved	played=True playing=True back=True hist=True state=12-23 14:16:14.809 15522 15522 I SKSTATE : playing=true locked=false chrome=true drawer=fa
+PASS	local-playback-and-return-preserved	played=True playing=True back=True hist=True state=12-23 19:31:48.390 12650 12650 I SKSTATE : playing=true locked=false chrome=false drawer=f
 PASS	hide-folder-explicit-undo-and-settings-recovery	Hide explicit only; Undo restored; Settings hidden list restored folder
 PASS	search-titles-folders-metadata-subtitles	offline search matched ClipOne with CC SRT
 PASS	global-sort-and-view-controls	sort sheet has 5 global options; list/grid toggle works
@@ -13,5 +13,6 @@ PASS	settings-categories-and-appearance-themes	cats=True forbidden=True palette=
 PASS	playback-settings-resume-and-auto-play-next	both switches exist and persist real Player4Prefs values
 PASS	library-clear-history-confirmation	Cancel kept history; confirm cleared sk_positions.xml
 PASS	about-and-legal-dialog	offline legal dialog opens and closes
+PASS	streamboost-toggle-pro-gate-and-diagnostics	defaultOff=True on=True panel=True proSheet=True copy=True diag=True
 PASS	network-validation-playback-recents-favourites	empty=True err=True played=True recent=True fav=True clear=True favstays=True favgone=True
-PASS	background-audio-permission-gate-and-disable-stops-service	dialog=True denied=True allowed=True service=True off=True stopped=True
+PASS	background-audio-permission-gate-and-disable-stops-service	dialog=True denied=True allowed=True played=True back=True service=True services=True off=True stopped=True

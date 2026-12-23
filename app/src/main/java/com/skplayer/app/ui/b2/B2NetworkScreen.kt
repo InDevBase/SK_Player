@@ -18,13 +18,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,13 +48,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skplayer.app.data.StreamEntry
+import com.skplayer.app.playback.StreamBoostDiagnostics
 
 /**
  * Flagship Network page from the approved B2 design: URL input, Paste, validation,
  * real persisted recent streams and favourites, and playback through the existing 4.2 player.
  *
- * SK StreamBoost controls are intentionally not shown at this checkpoint: the owner asked to
- * stop before the advanced StreamBoost engine is implemented, and dead toggles are not allowed.
+ * StreamBoost is optional (default standard streaming), StreamBoost Pro is gated by the existing
+ * premium entitlement seam, and the diagnostics card shows the last real session snapshot from
+ * the engine. Preference changes apply to the next playback session.
  */
 @Composable
 fun B2NetworkContent(
@@ -58,6 +64,11 @@ fun B2NetworkContent(
     urlError: String?,
     recentStreams: List<StreamEntry>,
     favourites: List<StreamEntry>,
+    streamBoostEnabled: Boolean,
+    proExtended: Boolean,
+    proDiskCache: Boolean,
+    premiumActive: Boolean,
+    diagnostics: StreamBoostDiagnostics?,
     nowMs: Long,
     onUrlChange: (String) -> Unit,
     onPlayUrl: () -> Unit,
@@ -67,6 +78,10 @@ fun B2NetworkContent(
     onToggleFavourite: (StreamEntry) -> Unit,
     onRemoveRecent: (StreamEntry) -> Unit,
     onClearRecents: () -> Unit,
+    onStreamBoostChange: (Boolean) -> Unit,
+    onProExtendedChange: (Boolean) -> Unit,
+    onProDiskCacheChange: (Boolean) -> Unit,
+    onOpenPro: () -> Unit,
 ) {
     val c = LocalB2Colors.current
     Column(
@@ -136,11 +151,22 @@ fun B2NetworkContent(
         }
 
         Spacer(Modifier.height(14.dp))
+        StreamBoostPanel(
+            enabled = streamBoostEnabled,
+            proExtended = proExtended,
+            proDiskCache = proDiskCache,
+            premiumActive = premiumActive,
+            onEnabledChange = onStreamBoostChange,
+            onProExtendedChange = onProExtendedChange,
+            onProDiskCacheChange = onProDiskCacheChange,
+            onOpenPro = onOpenPro,
+        )
+        Spacer(Modifier.height(8.dp))
         Text(
-            "Recent streams and favourites stay on this device. StreamBoost controls arrive with the StreamBoost engine checkpoint.",
+            "Runs while the player is open; stops buffering and reconnect work when playback stops or the player closes. Changes apply to the next playback session (or after restarting a live background engine). Respects battery saver, mobile data, RAM and storage — free streaming is never degraded.",
             color = c.muted,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 15.sp,
             modifier = Modifier.padding(horizontal = 2.dp),
         )
 
@@ -185,7 +211,169 @@ fun B2NetworkContent(
                 )
             }
         }
+
+        NetworkSectionHeader("Playback diagnostics", null, null)
+        DiagnosticsPanel(diagnostics)
     }
+}
+
+@Composable
+private fun StreamBoostPanel(
+    enabled: Boolean,
+    proExtended: Boolean,
+    proDiskCache: Boolean,
+    premiumActive: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    onProExtendedChange: (Boolean) -> Unit,
+    onProDiskCacheChange: (Boolean) -> Unit,
+    onOpenPro: () -> Unit,
+) {
+    val c = LocalB2Colors.current
+    B2Card {
+        Column(Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = c.accent, modifier = Modifier.size(22.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("StreamBoost", color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        B2Pill("Optional", accent = true)
+                    }
+                    Text(
+                        "Smart adaptive buffering · Auto reconnect",
+                        color = c.muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                    Text(
+                        if (enabled) "On — adapts buffering to the network and reconnects automatically."
+                        else "Standard streaming by default — efficient, never artificially slowed.",
+                        color = c.text2,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                B2Switch(
+                    checked = enabled,
+                    onCheckedChange = onEnabledChange,
+                    label = "StreamBoost",
+                )
+            }
+            B2RowDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Rounded.Storage, contentDescription = null, tint = c.accent, modifier = Modifier.size(22.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("StreamBoost Pro", color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        B2Pill("Pro", accent = true)
+                    }
+                    Text(
+                        "Extended buffering · Disk caching",
+                        color = c.muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                    Text(
+                        if (premiumActive) "Premium entitlement active — advanced options unlocked."
+                        else "Requires the existing Premium entitlement.",
+                        color = c.text2,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                if (premiumActive) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = "Pro active", tint = c.ok, modifier = Modifier.size(22.dp))
+                } else {
+                    Icon(Icons.Rounded.Lock, contentDescription = "Pro locked", tint = c.muted, modifier = Modifier.size(20.dp))
+                    B2Button("Details", onOpenPro, kind = B2ButtonKind.Ghost, small = true)
+                }
+            }
+            if (premiumActive) {
+                B2RowDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Extended buffering", color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Larger adaptive forward window", color = c.muted, fontSize = 10.5.sp)
+                    }
+                    B2Switch(proExtended, onProExtendedChange, "Extended buffering")
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Disk cache", color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Bounded cache for seeks and reconnects", color = c.muted, fontSize = 10.5.sp)
+                    }
+                    B2Switch(proDiskCache, onProDiskCacheChange, "Disk cache")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(diagnostics: StreamBoostDiagnostics?) {
+    val c = LocalB2Colors.current
+    if (diagnostics == null) {
+        Text(
+            "Play a stream to collect real network, buffer and recovery diagnostics.",
+            color = c.muted,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp),
+        )
+        return
+    }
+    B2Card {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            DiagnosticLine("Mode", diagnostics.mode)
+            DiagnosticLine("Stream", diagnostics.streamKind)
+            DiagnosticLine("Peak bandwidth", "${diagnostics.peakBandwidthKbps} kbps")
+            DiagnosticLine("Buffer target", "${diagnostics.bufferTargetMs / 1000} s")
+            DiagnosticLine("Rebuffer events", diagnostics.rebufferCount.toString())
+            DiagnosticLine("Recoveries", "${diagnostics.recoveries} recovered · ${diagnostics.reconnectAttempts} attempts")
+            DiagnosticLine(
+                "Disk cache",
+                if (diagnostics.cacheActive) "On · ${B2LibraryPolicy.formatBytes(diagnostics.cacheBytes)}"
+                else "Off (standard or guarded)",
+            )
+            DiagnosticLine("Last outcome", outcomeLabel(diagnostics.outcome))
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticLine(label: String, value: String) {
+    val c = LocalB2Colors.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = c.muted, fontSize = 11.5.sp)
+        Text(value, color = c.text2, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun outcomeLabel(raw: String): String = when (raw) {
+    "recovered" -> "Recovered after retry"
+    "failed" -> "Failed with actionable error"
+    "recovering" -> "Recovering"
+    "cancelled" -> "Cancelled"
+    "playing", "" -> "Played"
+    else -> raw
 }
 
 @Composable
@@ -265,7 +453,7 @@ private fun StreamRow(
             contentDescription = if (favourite) "Remove from favourites" else "Add to favourites",
             onClick = onToggleFavourite,
             tint = if (favourite) c.accent else c.text2,
-            size = 44,
+            size = 48,
         )
         if (onRemove != null) {
             B2IconButton(
@@ -273,7 +461,7 @@ private fun StreamRow(
                 contentDescription = "Remove ${entry.title} from recent streams",
                 onClick = onRemove,
                 tint = c.text2,
-                size = 44,
+                size = 48,
             )
         }
     }

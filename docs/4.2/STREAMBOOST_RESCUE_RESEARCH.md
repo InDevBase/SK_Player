@@ -21,10 +21,10 @@ Same app, same 45 s H.264/AAC 800 kbps MP4, local deterministic server (`harness
 
 | Profile | TTF | Max position in window | Stall episodes | Stalled time | Result |
 |---|---:|---:|---:|---:|---|
-| clean 45 s (22 s window) | 6.44 s | 28.0 s | 1 | 2.4 s | plays |
-| throttle 65 kbps (20 s window) | 12.27 s | 5.2 s | 2 | 10.1 s | plays with stalls |
-| 9 s outage at 1 MB (30 s window) | 6.47 s | 6.8 s | 1 | 1.9 s | **fails** — "The network connection dropped. Check your connection and retry." |
-| seek +15 s from 3 s (18 s window) | 7.34 s | 19.9 s | 0 | 0 s | seek resume in 2.56 s |
+| clean 45 s (22 s window) | 4.58 s | 17.9 s | 1 | 2.0 s | plays |
+| throttle 65 kbps (20 s window) | 10.1 s | 5.17 s | 2 | 11.8 s | plays with stalls |
+| 9 s outage at 1 MB (30 s window) | 4.07 s | 6.8 s | 0 | 0 s | **fails** — "The network connection dropped. Check your connection and retry." |
+| seek +15 s from 3 s (18 s window) | 4.66 s | 28.1 s | 1 | 1.0 s | seek resume in 1.32 s |
 
 TTF here includes cold Activity start and debug-report polling overhead; it is used as a relative baseline, not a production startup promise. The outage row proves the gap StreamBoost/Rescue must close: stock retries exhausted before the 9 s outage ended and the player gave up without resume.
 

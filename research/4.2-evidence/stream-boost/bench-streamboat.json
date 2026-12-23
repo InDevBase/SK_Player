@@ -1,0 +1,1967 @@
+{
+  "serial": "localhost:5555",
+  "results": [
+    {
+      "profile": "clean-45s",
+      "duration_s": 22,
+      "ttf_s": 6.93,
+      "max_position_ms": 15364,
+      "stall_episodes": 1,
+      "stalled_ms": 1992,
+      "errors": [],
+      "pss_kb": "247971",
+      "seek_resume_s": null,
+      "server": {
+        "profile": "clean",
+        "rate_bps": 0,
+        "drop_at": 0,
+        "outage_s": 0.0,
+        "dropped": false,
+        "blocked_until": 0.0,
+        "requests": 1,
+        "bytes": 5162123,
+        "events": []
+      },
+      "last_sample": {
+        "t": 21.65,
+        "pos": 15364,
+        "playing": true,
+        "err": "-",
+        "sb": {
+          "sbMode": "BOOST",
+          "sbKind": "VOD",
+          "sbBufTarget": "50000",
+          "sbBuf": "29635",
+          "sbBwKbps": "38595",
+          "sbCache": "false",
+          "sbRebuf": "0",
+          "sbNet": "0",
+          "sbRec": "0",
+          "sbRescue": "playing"
+        }
+      },
+      "samples": [
+        {
+          "t": 4.06,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "0",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 6.06,
+          "pos": 74,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "16226",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 6.93,
+          "pos": 717,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "44282",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 7.46,
+          "pos": 1245,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "43754",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 7.94,
+          "pos": 1745,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "43254",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 8.65,
+          "pos": 2737,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "42262",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 9.51,
+          "pos": 3569,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "41430",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 10.42,
+          "pos": 4183,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "40816",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 10.93,
+          "pos": 4655,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "40344",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 11.34,
+          "pos": 5073,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "39926",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 11.77,
+          "pos": 5480,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "39519",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 12.18,
+          "pos": 5891,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "39108",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 12.57,
+          "pos": 6290,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "38709",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 12.99,
+          "pos": 6749,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "38250",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 13.45,
+          "pos": 7177,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "37822",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 13.87,
+          "pos": 7746,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "37253",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 14.48,
+          "pos": 8186,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "36813",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 14.88,
+          "pos": 8616,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "36383",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 15.36,
+          "pos": 9088,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "35911",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 15.8,
+          "pos": 9507,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "35492",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 16.21,
+          "pos": 9973,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "35026",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 16.68,
+          "pos": 10644,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "34355",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 17.45,
+          "pos": 11327,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "33672",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 18.1,
+          "pos": 11940,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "33059",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 18.76,
+          "pos": 12457,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "32542",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 19.17,
+          "pos": 12852,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "32147",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 19.55,
+          "pos": 13248,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "31751",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 19.94,
+          "pos": 13636,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "31363",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 20.42,
+          "pos": 14103,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "30896",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 20.81,
+          "pos": 14499,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "30500",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 21.25,
+          "pos": 14948,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "30051",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 21.65,
+          "pos": 15364,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "29635",
+            "sbBwKbps": "38595",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        }
+      ]
+    },
+    {
+      "profile": "throttle-65kbps-20s",
+      "duration_s": 20,
+      "ttf_s": 12.87,
+      "max_position_ms": 5251,
+      "stall_episodes": 2,
+      "stalled_ms": 10138,
+      "errors": [],
+      "pss_kb": "239620",
+      "seek_resume_s": null,
+      "server": {
+        "profile": "throttle",
+        "rate_bps": 65000,
+        "drop_at": 0,
+        "outage_s": 0.0,
+        "dropped": false,
+        "blocked_until": 0.0,
+        "requests": 1,
+        "bytes": 950272,
+        "events": []
+      },
+      "last_sample": {
+        "t": 19.94,
+        "pos": 5251,
+        "playing": false,
+        "err": "-",
+        "sb": {
+          "sbMode": "BOOST",
+          "sbKind": "VOD",
+          "sbBufTarget": "100000",
+          "sbBuf": "1436",
+          "sbBwKbps": "2400",
+          "sbCache": "false",
+          "sbRebuf": "1",
+          "sbNet": "0",
+          "sbRec": "0",
+          "sbRescue": "playing"
+        }
+      },
+      "samples": [
+        {
+          "t": 5.36,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "0",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 8.26,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "441",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 9.12,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "882",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 10.17,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "1253",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 10.64,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "1555",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 11.05,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "1811",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 11.43,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "1950",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 11.82,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "2182",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 12.43,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "2438",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 12.87,
+          "pos": 686,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "2193",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 13.75,
+          "pos": 1216,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "2024",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 14.3,
+          "pos": 1918,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "1634",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 14.99,
+          "pos": 2862,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "1177",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 15.88,
+          "pos": 3544,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "960",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 16.59,
+          "pos": 4203,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "602",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 17.2,
+          "pos": 4675,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "409",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 17.74,
+          "pos": 5251,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "623",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 19.02,
+          "pos": 5251,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "855",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 19.49,
+          "pos": 5251,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "1134",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 19.94,
+          "pos": 5251,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "1436",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        }
+      ]
+    },
+    {
+      "profile": "outage-9s-at-1mb",
+      "duration_s": 30,
+      "ttf_s": 9.6,
+      "max_position_ms": 18279,
+      "stall_episodes": 2,
+      "stalled_ms": 4912,
+      "errors": [],
+      "pss_kb": "251126",
+      "seek_resume_s": null,
+      "server": {
+        "profile": "drop",
+        "rate_bps": 0,
+        "drop_at": 1000000,
+        "outage_s": 9.0,
+        "dropped": true,
+        "blocked_until": 1798050564.6020136,
+        "requests": 9,
+        "bytes": 10564590,
+        "events": [
+          {
+            "t": 1798050555.6020148,
+            "event": "connection_dropped",
+            "outage_s": 9.0
+          },
+          {
+            "t": 1798050556.6459236,
+            "event": "rejected_during_outage"
+          },
+          {
+            "t": 1798050557.7613573,
+            "event": "rejected_during_outage"
+          },
+          {
+            "t": 1798050559.7725906,
+            "event": "rejected_during_outage"
+          },
+          {
+            "t": 1798050562.7863073,
+            "event": "rejected_during_outage"
+          },
+          {
+            "t": 1798050564.2605557,
+            "event": "rejected_during_outage"
+          },
+          {
+            "t": 1798050564.278474,
+            "event": "rejected_during_outage"
+          }
+        ]
+      },
+      "last_sample": {
+        "t": 29.39,
+        "pos": 18279,
+        "playing": true,
+        "err": "-",
+        "sb": {
+          "sbMode": "BOOST",
+          "sbKind": "VOD",
+          "sbBufTarget": "50000",
+          "sbBuf": "26720",
+          "sbBwKbps": "46481",
+          "sbCache": "false",
+          "sbRebuf": "1",
+          "sbNet": "1",
+          "sbRec": "1",
+          "sbRescue": "recovered"
+        }
+      },
+      "samples": [
+        {
+          "t": 5.89,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "0",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 8.52,
+          "pos": 31,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "7143",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 9.6,
+          "pos": 1595,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "5579",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 11.21,
+          "pos": 2968,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "4206",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 12.39,
+          "pos": 3652,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "3522",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 12.99,
+          "pos": 4156,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "3018",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 13.55,
+          "pos": 4687,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "2487",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 14.02,
+          "pos": 5234,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "1940",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 14.56,
+          "pos": 5887,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "1287",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 15.37,
+          "pos": 6628,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "546",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 16.04,
+          "pos": 6967,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "0",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "0",
+            "sbRescue": "recovering"
+          }
+        },
+        {
+          "t": 16.97,
+          "pos": 6967,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "0",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "0",
+            "sbRescue": "recovering"
+          }
+        },
+        {
+          "t": 17.44,
+          "pos": 6967,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "0",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "0",
+            "sbRescue": "recovering"
+          }
+        },
+        {
+          "t": 18.32,
+          "pos": 7201,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "37798",
+            "sbBwKbps": "8432",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "0",
+            "sbRescue": "recovering"
+          }
+        },
+        {
+          "t": 19.09,
+          "pos": 7745,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "37254",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "0",
+            "sbRescue": "recovering"
+          }
+        },
+        {
+          "t": 19.56,
+          "pos": 8399,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "36600",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "0",
+            "sbRescue": "recovering"
+          }
+        },
+        {
+          "t": 20.28,
+          "pos": 9583,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "35416",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "0",
+            "sbRescue": "recovering"
+          }
+        },
+        {
+          "t": 21.46,
+          "pos": 10282,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "34717",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "0",
+            "sbRescue": "recovering"
+          }
+        },
+        {
+          "t": 22.13,
+          "pos": 11072,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "33917",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "1",
+            "sbRescue": "recovered"
+          }
+        },
+        {
+          "t": 23.22,
+          "pos": 12239,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "32760",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "1",
+            "sbRescue": "recovered"
+          }
+        },
+        {
+          "t": 24.13,
+          "pos": 12950,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "32049",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "1",
+            "sbRescue": "recovered"
+          }
+        },
+        {
+          "t": 24.77,
+          "pos": 13963,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "31036",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "1",
+            "sbRescue": "recovered"
+          }
+        },
+        {
+          "t": 26.21,
+          "pos": 15049,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "29914",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "1",
+            "sbRescue": "recovered"
+          }
+        },
+        {
+          "t": 27.05,
+          "pos": 15719,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "29280",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "1",
+            "sbRescue": "recovered"
+          }
+        },
+        {
+          "t": 27.51,
+          "pos": 16417,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "28582",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "1",
+            "sbRescue": "recovered"
+          }
+        },
+        {
+          "t": 28.52,
+          "pos": 17506,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "27493",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "1",
+            "sbRescue": "recovered"
+          }
+        },
+        {
+          "t": 29.39,
+          "pos": 18279,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "26720",
+            "sbBwKbps": "46481",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "1",
+            "sbRec": "1",
+            "sbRescue": "recovered"
+          }
+        }
+      ]
+    },
+    {
+      "profile": "seek-clean",
+      "duration_s": 18,
+      "ttf_s": 7.16,
+      "max_position_ms": 24824,
+      "stall_episodes": 1,
+      "stalled_ms": 1889,
+      "errors": [],
+      "pss_kb": "248333",
+      "seek_resume_s": 1.57,
+      "server": {
+        "profile": "clean",
+        "rate_bps": 0,
+        "drop_at": 0,
+        "outage_s": 0.0,
+        "dropped": false,
+        "blocked_until": 0.0,
+        "requests": 1,
+        "bytes": 5162123,
+        "events": []
+      },
+      "last_sample": {
+        "t": 17.36,
+        "pos": 24824,
+        "playing": true,
+        "err": "-",
+        "sb": {
+          "sbMode": "BOOST",
+          "sbKind": "VOD",
+          "sbBufTarget": "100000",
+          "sbBuf": "20175",
+          "sbBwKbps": "21309",
+          "sbCache": "false",
+          "sbRebuf": "1",
+          "sbNet": "0",
+          "sbRec": "0",
+          "sbRescue": "playing"
+        }
+      },
+      "samples": [
+        {
+          "t": 5.28,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "0",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 6.62,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "0",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 7.16,
+          "pos": 930,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "32761",
+            "sbBwKbps": "2400",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 8.35,
+          "pos": 1431,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "43568",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 8.83,
+          "pos": 2062,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "42937",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 9.6,
+          "pos": 2954,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "42045",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 10.38,
+          "pos": 3464,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "50000",
+            "sbBuf": "41535",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "0",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 10.96,
+          "pos": 18800,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "26199",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 11.95,
+          "pos": 19334,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "25665",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 12.45,
+          "pos": 19990,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "25009",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 13.13,
+          "pos": 20638,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "24361",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 13.88,
+          "pos": 21258,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "23741",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 14.38,
+          "pos": 21691,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "23308",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 14.94,
+          "pos": 22250,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "22749",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 15.43,
+          "pos": 22816,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "22183",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 15.93,
+          "pos": 23225,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "21774",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 16.39,
+          "pos": 23731,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "21268",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 16.84,
+          "pos": 24164,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "20835",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        },
+        {
+          "t": 17.36,
+          "pos": 24824,
+          "playing": true,
+          "err": "-",
+          "sb": {
+            "sbMode": "BOOST",
+            "sbKind": "VOD",
+            "sbBufTarget": "100000",
+            "sbBuf": "20175",
+            "sbBwKbps": "21309",
+            "sbCache": "false",
+            "sbRebuf": "1",
+            "sbNet": "0",
+            "sbRec": "0",
+            "sbRescue": "playing"
+          }
+        }
+      ]
+    }
+  ]
+}

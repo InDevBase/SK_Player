@@ -2,6 +2,9 @@ package com.skplayer.app.playback
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -15,6 +18,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -46,6 +51,56 @@ class Media3Backend(
 ) : PlaybackBackend {
 
     private val appContext = context.applicationContext
+    private val streamRuntime = StreamBoostRuntime(appContext)
+    private val diagnosticsStore = StreamBoostDiagnosticsStore(appContext)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val random = java.util.Random()
+    private val streamPrefs = StreamBoostPrefs(appContext)
+    private val bandwidthMeter = DefaultBandwidthMeter.Builder(appContext).build()
+
+    @Volatile
+    private var released = false
+
+    @Volatile
+    private var forceSoftwarePreferred = false
+
+    @Volatile
+    private var lastPlayWhenReady = true
+
+    @Volatile
+    private var lastFailurePositionMs = -1L
+
+    @Volatile
+    private var peakBandwidthBps = 0L
+
+    private var streamKind = StreamKind.VOD
+    private var rebufferCount = 0
+    private var lastRebufferAtMs = 0L
+    private var wasBuffering = false
+    private var hasPlaybackStarted = false
+    private var reconnectAttemptsTotal = 0
+    private var recoveriesTotal = 0
+    private var networkAttempts = 0
+    private var softwareAttempts = 0
+    private var audioAttempts = 0
+    private var subtitleAttempts = 0
+    private var rescueTotalAttempts = 0
+    private var pendingRescue: Runnable? = null
+    private var preRescueTrackParams: androidx.media3.common.TrackSelectionParameters? = null
+    private var lastOutcome = ""
+    private var sampleTick = 0
+    private var rescueMediaKey: String? = null
+    private var noticeOnRecovery = false
+
+    /** Latest StreamBoost diagnostics snapshot (numeric, sanitised). */
+    val diagnosticsState = MutableStateFlow<StreamBoostDiagnostics?>(null)
+
+    /** Final sanitised failure message after Rescue gives up (or null). */
+    @Volatile
+    var lastFailureMessage: String? = null
+
+    /** Human notice when rescue starts or recovers (toast surface in the player). */
+    var externalRecoveryNotice: ((String) -> Unit)? = null
 
     private val player: ExoPlayer = ExoPlayer.Builder(
         appContext,
@@ -54,10 +109,19 @@ class Media3Backend(
             subtitleOffsetUs = { subtitleOffsetMs() * 1_000L },
             audioOffsetMs = audioOffsetMs,
             preferSoftwareDecoder = preferSoftwareDecoder,
+            softwareFirstProvider = { forceSoftwarePreferred },
         )
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF),
-    ).build().apply {
+    ).apply {
+        setBandwidthMeter(bandwidthMeter)
+        // StreamBoost only replaces the default LoadControl when the user opted in. Standard
+        // streaming keeps Media3's stock load control and buffer behavior untouched.
+        if (streamRuntime.enabledAtStart) setLoadControl(streamRuntime.adaptiveLoadControl)
+        streamRuntime.dataSourceFactory?.let { factory ->
+            setMediaSourceFactory(DefaultMediaSourceFactory(appContext).setDataSourceFactory(factory))
+        }
+    }.build().apply {
         setAudioAttributes(
             androidx.media3.common.AudioAttributes.Builder()
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
@@ -72,11 +136,57 @@ class Media3Backend(
         setWakeMode(C.WAKE_MODE_LOCAL)
         addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                val failure = PlaybackFailureClassifier.classify(error.errorCode)
-                onFailure(failure)
-                // G6-03: a screen can attach to an engine it did not build (background audio),
-                // so the failure channel must be settable after construction as well.
-                externalFailure?.invoke(failure)
+                handlePlaybackError(error)
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                lastPlayWhenReady = playWhenReady
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_BUFFERING) {
+                    if (!wasBuffering && lastPlayWhenReady && hasPlaybackStarted) {
+                        rebufferCount += 1
+                        lastRebufferAtMs = SystemClock.elapsedRealtime()
+                    }
+                    wasBuffering = true
+                } else {
+                    if (playbackState == Player.STATE_READY) {
+                        hasPlaybackStarted = true
+                        saveDiagnostics()
+                    } else if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                        saveDiagnostics()
+                    }
+                    wasBuffering = false
+                }
+                sampleStreamState()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                sampleStreamState()
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val key = mediaItem?.mediaId
+                if (key != null && key != rescueMediaKey) {
+                    // G25-02/03: a rescue belongs to the media item that failed. Moving to another
+                    // item cancels any queued recovery and clears recovery bookkeeping.
+                    pendingRescue?.let { mainHandler.removeCallbacks(it) }
+                    pendingRescue = null
+                    resetRescueBudget()
+                    rescueMediaKey = key
+                    forceSoftwarePreferred = false
+                    hasPlaybackStarted = false
+                    lastFailurePositionMs = -1L
+                    noticeOnRecovery = false
+                    lastOutcome = ""
+                    // G25-01: audio muted for a rescued item must not leak into the next clip.
+                    preRescueTrackParams?.let { saved ->
+                        runCatching { player.trackSelectionParameters = saved }
+                    }
+                    preRescueTrackParams = null
+                }
+                sampleStreamState()
             }
         })
     }
@@ -112,6 +222,14 @@ class Media3Backend(
     @Volatile
     private var generationMediaId: String? = null
 
+    private val streamSampler = object : Runnable {
+        override fun run() {
+            if (released) return
+            sampleStreamState()
+            mainHandler.postDelayed(this, 1_000L)
+        }
+    }
+
     init {
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoDecoderInitialized(
@@ -142,6 +260,7 @@ class Media3Backend(
                 audioDecoderName = decoderName
             }
         })
+        mainHandler.postDelayed(streamSampler, 1_000L)
     }
 
     /**
@@ -165,14 +284,14 @@ class Media3Backend(
             ?.sampleMimeType
     }.getOrNull()
 
+    /** Screens that attach to this engine can surface failures here (G6-03). */
+    var externalFailure: ((PlaybackFailure) -> Unit)? = null
+
     /**
      * Tells the backend which media id the player is about to receive when the caller sets the
      * item itself (G5-01). Without it the decoder callbacks are dropped as belonging to another
      * generation, and the app could never report the component it really used.
      */
-    /** Screens that attach to this engine can surface failures here (G6-03). */
-    var externalFailure: ((PlaybackFailure) -> Unit)? = null
-
     fun noteMediaId(id: String) {
         // Repeat-one (and a timeline transition that keeps the same media id) reuses the
         // already-initialised decoders without emitting onVideoDecoderInitialized again.
@@ -210,6 +329,7 @@ class Media3Backend(
      */
     override fun selectAudio(trackId: String?) {
         val parameters = player.trackSelectionParameters.buildUpon()
+        parameters.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
         if (trackId == null) {
             // Default audio: clear our override, never disable audio.
             parameters.clearOverridesOfType(C.TRACK_TYPE_AUDIO)
@@ -254,8 +374,236 @@ class Media3Backend(
         return null
     }
 
+    // ---------------------------------------------------------------- StreamBoost + Rescue
+
+    private fun isNetworkUri(uri: Uri?): Boolean {
+        val scheme = uri?.scheme?.lowercase()
+        return scheme == "http" || scheme == "https" || scheme == "rtsp"
+    }
+
+    private fun currentNetworkStream(): Boolean =
+        isNetworkUri(runCatching { player.currentMediaItem?.localConfiguration?.uri }.getOrNull())
+
+    private fun currentHasSubtitleConfig(): Boolean =
+        runCatching {
+            player.currentMediaItem?.localConfiguration?.subtitleConfigurations?.isNotEmpty() == true
+        }.getOrDefault(false)
+
+    private fun sampleStreamState() {
+        if (released) return
+        val uri = runCatching { player.currentMediaItem?.localConfiguration?.uri }.getOrNull()
+        val network = isNetworkUri(uri)
+        val live = runCatching { player.isCurrentMediaItemLive }.getOrDefault(false)
+        if (uri != null) {
+            streamKind = when {
+                !network -> StreamKind.LOCAL
+                live -> StreamKind.LIVE
+                else -> StreamKind.VOD
+            }
+        }
+        val bandwidth = runCatching { bandwidthMeter.bitrateEstimate }.getOrDefault(0L)
+        if (bandwidth > peakBandwidthBps) peakBandwidthBps = bandwidth
+        val now = SystemClock.elapsedRealtime()
+        val rebufferRecent = rebufferCount > 0 && now - lastRebufferAtMs < 10_000L
+        val buffering = runCatching { player.playbackState == Player.STATE_BUFFERING }.getOrDefault(false)
+        streamRuntime.update(
+            kind = streamKind,
+            bandwidthBps = bandwidth,
+            buffering = buffering,
+            rebufferRecent = rebufferRecent,
+        )
+        // A rescue is only considered recovered after playback actually advances again.
+        val currentKey = runCatching { player.currentMediaItem?.mediaId }.getOrNull()
+        if (lastFailurePositionMs >= 0L && pendingRescue == null && !buffering &&
+            (rescueMediaKey == null || currentKey == rescueMediaKey)
+        ) {
+            val pos = runCatching { player.currentPosition }.getOrDefault(0L)
+            if (pos > lastFailurePositionMs + PlaybackRescuePolicy.PROGRESS_RESET_MS) {
+                if (rescueTotalAttempts > 0) {
+                    recoveriesTotal += 1
+                    lastOutcome = "recovered"
+                    if (noticeOnRecovery) {
+                        noticeOnRecovery = false
+                        externalRecoveryNotice?.invoke("Playback recovered")
+                    }
+                }
+                resetRescueBudget()
+                lastFailurePositionMs = -1L
+                lastFailureMessage = null
+            }
+        }
+        val snapshot = snapshotDiagnostics()
+        diagnosticsState.value = snapshot
+        sampleTick += 1
+        // G24-06: persist slowly (10 s cadence); state transitions, errors and release also save,
+        // so short streams still leave an accurate last-session snapshot without 1 Hz disk writes.
+        if (sampleTick % 10 == 0) diagnosticsStore.save(snapshot)
+    }
+
+    private fun resetRescueBudget() {
+        networkAttempts = 0
+        softwareAttempts = 0
+        audioAttempts = 0
+        subtitleAttempts = 0
+        rescueTotalAttempts = 0
+    }
+
+    private fun snapshotDiagnostics(): StreamBoostDiagnostics {
+        val plan = streamRuntime.currentPlan
+        return StreamBoostDiagnostics(
+            mode = plan.mode.name,
+            streamKind = streamKind.name,
+            peakBandwidthKbps = peakBandwidthBps / 1_000L,
+            bufferTargetMs = plan.buffer.maxBufferMs,
+            rebufferCount = rebufferCount,
+            reconnectAttempts = reconnectAttemptsTotal,
+            recoveries = recoveriesTotal,
+            cacheActive = plan.cacheAllowed && streamKind == StreamKind.VOD,
+            cacheBytes = streamRuntime.cacheBytes(),
+            outcome = lastOutcome.ifBlank { "playing" },
+            timestampMs = System.currentTimeMillis(),
+        )
+    }
+
+    private fun saveDiagnostics() {
+        val snapshot = snapshotDiagnostics()
+        diagnosticsState.value = snapshot
+        diagnosticsStore.save(snapshot)
+    }
+
+    private fun handlePlaybackError(error: PlaybackException) {
+        if (released) return
+        // G24-07: an error arriving while a recovery timer is already queued is covered by it;
+        // never surface a failure verdict while a rescue is still in flight.
+        if (pendingRescue != null) return
+        val failure = PlaybackFailureClassifier.classify(error.errorCode)
+        val network = currentNetworkStream()
+        val mediaKey = runCatching { player.currentMediaItem?.mediaId }.getOrNull()
+        if (mediaKey != null) rescueMediaKey = mediaKey
+        if (preRescueTrackParams == null) {
+            preRescueTrackParams = runCatching { player.trackSelectionParameters }.getOrNull()
+        }
+        lastFailurePositionMs = runCatching { player.currentPosition }.getOrDefault(0L)
+        val inputs = RescueInputs(
+            failure = failure,
+            wasPlaying = lastPlayWhenReady || runCatching { player.playWhenReady }.getOrDefault(false),
+            isNetworkStream = network,
+            streamBoostEnabled = streamPrefs.enabled,
+            premiumActive = streamRuntime.premiumActive,
+            totalAttempts = rescueTotalAttempts,
+            networkAttempts = networkAttempts,
+            softwareAttempts = softwareAttempts,
+            audioAttempts = audioAttempts,
+            subtitleAttempts = subtitleAttempts,
+            alreadyForcedSoftware = forceSoftwarePreferred,
+            hasSubtitleConfig = currentHasSubtitleConfig(),
+        )
+        val decision = PlaybackRescuePolicy.decide(inputs)
+        if (decision.action == RescueAction.GIVE_UP) {
+            lastOutcome = "failed"
+            lastFailureMessage = decision.finalMessage ?: failure.message(network)
+            saveDiagnostics()
+            onFailure(failure)
+            externalFailure?.invoke(failure)
+            return
+        }
+        rescueTotalAttempts += 1
+        when (decision.action) {
+            RescueAction.RECONNECT -> {
+                networkAttempts += 1
+                reconnectAttemptsTotal += 1
+            }
+            RescueAction.RETRY_SOFTWARE -> softwareAttempts += 1
+            RescueAction.RETRY_AUDIO, RescueAction.RETRY_MUTED_AUDIO -> audioAttempts += 1
+            RescueAction.RETRY_WITHOUT_SUBTITLES -> subtitleAttempts += 1
+            RescueAction.GIVE_UP -> Unit
+        }
+        lastOutcome = "recovering"
+        noticeOnRecovery = true
+        externalRecoveryNotice?.invoke(
+            decision.notice ?: PlaybackRescuePolicy.noticeForAction(decision.action) ?: "Recovering playback…"
+        )
+        diagnosticsState.value = snapshotDiagnostics()
+        val jitter = if (decision.action == RescueAction.RECONNECT) random.nextInt(250) else 0
+        val runnable = Runnable {
+            pendingRescue = null
+            executeRescue(decision.action)
+        }
+        pendingRescue = runnable
+        mainHandler.postDelayed(runnable, decision.delayMs + jitter)
+    }
+
+    private fun executeRescue(action: RescueAction) {
+        if (released) return
+        val activeKey = runCatching { player.currentMediaItem?.mediaId }.getOrNull()
+        if (rescueMediaKey != null && activeKey != rescueMediaKey) {
+            lastOutcome = "cancelled"
+            pendingRescue = null
+            return
+        }
+        val wasPlaying = lastPlayWhenReady || runCatching { player.playWhenReady }.getOrDefault(false)
+        if (!wasPlaying) {
+            lastOutcome = "cancelled"
+            saveDiagnostics()
+            return
+        }
+        val position = lastFailurePositionMs.coerceAtLeast(runCatching { player.currentPosition }.getOrDefault(0L))
+        val speed = runCatching { player.playbackParameters.speed }.getOrDefault(1f)
+        val params = runCatching { player.trackSelectionParameters }.getOrNull()
+        val live = runCatching { player.isCurrentMediaItemLive }.getOrDefault(false)
+        val item = runCatching { player.currentMediaItem }.getOrNull()
+        if (item == null) {
+            lastOutcome = "failed"
+            saveDiagnostics()
+            return
+        }
+        var adjusted = params
+        when (action) {
+            RescueAction.RETRY_SOFTWARE -> forceSoftwarePreferred = true
+            RescueAction.RETRY_MUTED_AUDIO -> if (params != null) {
+                adjusted = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+            }
+            RescueAction.RETRY_WITHOUT_SUBTITLES -> {
+                val index = runCatching { player.currentMediaItemIndex }.getOrDefault(0)
+                val stripped = item.buildUpon().setSubtitleConfigurations(emptyList()).build()
+                runCatching { player.replaceMediaItem(index, stripped) }
+                if (params != null) {
+                    adjusted = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                }
+            }
+            else -> Unit
+        }
+        if (adjusted != null) runCatching { player.trackSelectionParameters = adjusted }
+        runCatching { player.setPlaybackSpeed(speed) }
+        runCatching {
+            if (live) player.seekToDefaultPosition() else player.seekTo(position)
+            player.playWhenReady = true
+            player.prepare()
+            player.play()
+        }.onFailure {
+            lastOutcome = "failed"
+            saveDiagnostics()
+        }
+    }
+
+    /** Compact key=value diagnostics appended to the player's debug report. */
+    fun diagnosticsSummary(): String {
+        val d = diagnosticsState.value ?: snapshotDiagnostics()
+        val buffered = runCatching { player.totalBufferedDuration }.getOrDefault(0L)
+        return "sbMode=${d.mode} sbKind=${d.streamKind} sbBufTarget=${d.bufferTargetMs} " +
+            "sbBuf=$buffered sbBwKbps=${d.peakBandwidthKbps} sbCache=${d.cacheActive} " +
+            "sbRebuf=${d.rebufferCount} sbNet=${d.reconnectAttempts} sbRec=${d.recoveries} " +
+            "sbRescue=${if (d.outcome.isBlank()) "idle" else d.outcome}"
+    }
+
     override fun release() {
         // Audit item 3: a released backend reports nothing as active.
+        if (released) return
+        released = true
+        pendingRescue?.let { mainHandler.removeCallbacks(it) }
+        pendingRescue = null
+        mainHandler.removeCallbacks(streamSampler)
+        runCatching { saveDiagnostics() }
         generation.incrementAndGet()
         generationMediaId = null
         decoderStatus.value = DecoderStatusClassifier.unknown()

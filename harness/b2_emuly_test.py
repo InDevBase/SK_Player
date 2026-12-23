@@ -146,6 +146,36 @@ def shot(name):
     return path
 
 
+def scroll_down(steps=1):
+    for _ in range(steps):
+        sh("input", "swipe", "360", "1050", "360", "450", "300")
+        time.sleep(0.45)
+
+
+def scroll_up(steps=1):
+    for _ in range(steps):
+        sh("input", "swipe", "360", "450", "360", "1050", "300")
+        time.sleep(0.45)
+
+
+def scroll_find_text(text, steps=6):
+    for _ in range(steps):
+        hit = find(text=text)
+        if hit:
+            return hit
+        scroll_down(1)
+    return find(text=text)
+
+
+def scroll_find_desc(desc, steps=6):
+    for _ in range(steps):
+        hit = find(desc=desc)
+        if hit:
+            return hit
+        scroll_down(1)
+    return find(desc=desc)
+
+
 def mark(text):
     try:
         req("POST", f"/v1/phones/{PHONE}/recording/mark", {"text": text})
@@ -475,12 +505,26 @@ def main():
         # ── Network flagship: validation, recents, favourites ───────────────────────
         tap(text="Network")
         wait_text("Stream any link", 6)
-        empty_recent = bool(wait_text("No recent streams", 6))
-        sh("input", "swipe", "360", "1050", "360", "450", "300")
-        time.sleep(0.5)
-        empty_fav = bool(wait_text("No favourites yet", 6))
-        sh("input", "swipe", "360", "500", "360", "1100", "300")
-        time.sleep(0.5)
+        # StreamBoost is optional and off by default; Pro is locked without the entitlement.
+        boost_switch = find(desc="StreamBoost", cls_not="TextView")
+        boost_default_off = bool(boost_switch and "checked" not in boost_switch.get("flags", []))
+        tap_node(boost_switch)
+        boost_on = wait_for(
+            lambda: 'name="enabled" value="true"' in pref_text("sk_stream_boost.xml"), 5
+        )
+        tap(text="Details")
+        pro_sheet = wait_text("SK StreamBoost Pro", 6)
+        pro_copy = bool(
+            find(contains="cannot guarantee zero buffering")
+            and find(contains="Limits and any pricing are not finalised")
+            and find(contains="Requires the existing Premium entitlement")
+        )
+        shot("emuly-20-pro-sheet.png")
+        tap(text="Close")
+        boost_panel = bool(find(contains="On — adapts buffering"))
+        empty_recent = bool(scroll_find_text("No recent streams", 6))
+        empty_fav = bool(scroll_find_text("No favourites yet", 6))
+        scroll_up(3)
         empty_net = empty_recent and empty_fav
         shot("emuly-20-network.png")
         field = wait_desc("Stream URL", 5)
@@ -495,19 +539,32 @@ def main():
         time.sleep(1.6)
         sh("input", "keyevent", "KEYCODE_BACK")
         time.sleep(1.5)
-        recent_ok = wait_for(lambda: find(text="video.m3u8") and find(contains="example.com · HLS"), 10)
+        recent_title = wait_for(lambda: scroll_find_text("video.m3u8", 5), 8)
+        scroll_down(1)
+        time.sleep(0.4)
+        recent_sub = bool(find(contains="example.com · HLS"))
+        recent_ok = bool(recent_title and recent_sub)
         shot("emuly-21-network-recent.png")
         tap(desc="Add to favourites")
         fav_ok = wait_for(lambda: find(desc="Remove from favourites"), 6)
+        scroll_up(3)
         tap(text="Clear")
-        cleared_recent = wait_text("No recent streams", 6)
-        fav_stays = bool(find(text="video.m3u8"))
+        cleared_recent = bool(scroll_find_text("No recent streams", 5))
+        fav_stays = bool(scroll_find_text("video.m3u8", 4))
         tap(desc="Remove from favourites")
         time.sleep(0.4)
-        sh("input", "swipe", "360", "1050", "360", "450", "300")
-        time.sleep(0.5)
-        fav_gone = wait_text("No favourites yet", 6)
+        fav_gone = bool(scroll_find_text("No favourites yet", 5))
+        scroll_down(4)
+        diag_title = wait_for(lambda: find(text="Playback diagnostics"), 6)
+        diag_mode = wait_for(lambda: find(text="BOOST"), 6)
+        diag_guard = bool(find(contains="Disk cache"))
         shot("emuly-22-network-empty.png")
+        record(
+            "streamboost-toggle-pro-gate-and-diagnostics",
+            bool(boost_default_off and boost_on and boost_panel and pro_sheet and pro_copy and diag_title and diag_mode and diag_guard),
+            f"defaultOff={boost_default_off} on={bool(boost_on)} panel={boost_panel} proSheet={bool(pro_sheet)} copy={pro_copy} diag={bool(diag_title and diag_mode and diag_guard)}",
+        )
+        mark("StreamBoost Pro gate + diagnostics")
         record(
             "network-validation-playback-recents-favourites",
             bool(empty_net and err and net_played and recent_ok and fav_ok and cleared_recent and fav_stays and fav_gone),
@@ -546,12 +603,13 @@ def main():
         wait_text("ClipOne.mp4", 6)
         play = find(desc="Play ClipOne.mp4") or find(desc="Resume ClipOne.mp4") or find(desc="Replay ClipOne.mp4")
         tap_node(play)
-        wait_for(lambda: PLAYER in activity(), 10)
+        bg_played = bool(wait_for(lambda: PLAYER in activity(), 10))
         time.sleep(1.8)
         sh("input", "keyevent", "KEYCODE_BACK")
         time.sleep(1.5)
-        wait_for(lambda: MAIN in activity(), 8)
-        service_before = wait_for(lambda: "Player4NotificationService" in sh_out("dumpsys", "activity", "services"), 8)
+        bg_back = bool(wait_for(lambda: MAIN in activity(), 8))
+        service_before = wait_for(lambda: "Player4NotificationService" in sh_out("dumpsys", "activity", "services"), 10)
+        bg_services = "Player4NotificationService" in sh_out("dumpsys", "activity", "services")
         tap(text="Settings")
         wait_text("Settings", 6)
         tap(text="Playback")
@@ -569,9 +627,10 @@ def main():
         record(
             "background-audio-permission-gate-and-disable-stops-service",
             bool(notif_dialog and denied_msg and denied_pref and denied_state and allowed_pref and
-                 allowed_switch and service_before and off_pref and off_switch and service_gone),
+                 allowed_switch and bg_played and bg_back and service_before and off_pref and off_switch and service_gone),
             f"dialog={bool(notif_dialog)} denied={bool(denied_msg and denied_pref and denied_state)} "
-            f"allowed={bool(allowed_pref and allowed_switch)} service={bool(service_before)} "
+            f"allowed={bool(allowed_pref and allowed_switch)} played={bg_played} back={bg_back} "
+            f"service={bool(service_before)} services={bg_services} "
             f"off={bool(off_pref and off_switch)} stopped={bool(service_gone)}",
         )
     except Exception as exc:

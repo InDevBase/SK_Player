@@ -15,7 +15,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GridView
@@ -42,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -60,6 +64,10 @@ import com.skplayer.app.data.SubtitleSidecars
 import com.skplayer.app.data.VideoItem
 import com.skplayer.app.data.VideoRepository
 import com.skplayer.app.playback.BackgroundPlayback
+import com.skplayer.app.playback.PremiumEntitlement
+import com.skplayer.app.playback.StreamBoostDiagnostics
+import com.skplayer.app.playback.StreamBoostDiagnosticsStore
+import com.skplayer.app.playback.StreamBoostPrefs
 import com.skplayer.app.readClipboardLink
 import com.skplayer.app.ui.AboutLegalDialog
 import com.skplayer.app.ui.LibrarySort
@@ -137,6 +145,7 @@ fun B2App(
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var refreshTick by remember { mutableIntStateOf(0) }
     var refreshOnResume by remember { mutableStateOf(false) }
+    var lifecycleResumed by remember { mutableStateOf(true) }
 
     var resumeEnabled by remember { mutableStateOf(playerPrefs.resumeEnabled) }
     var autoPlayNext by remember { mutableStateOf(playerPrefs.autoPlayNext) }
@@ -146,6 +155,13 @@ fun B2App(
     var streamEntries by remember { mutableStateOf<List<StreamEntry>>(emptyList()) }
     var urlInput by rememberSaveable { mutableStateOf("") }
     var urlError by remember { mutableStateOf<String?>(null) }
+    val streamBoostPrefs = remember { StreamBoostPrefs(context) }
+    var streamBoostEnabled by remember { mutableStateOf(streamBoostPrefs.enabled) }
+    var proExtended by remember { mutableStateOf(streamBoostPrefs.proExtended) }
+    var proDiskCache by remember { mutableStateOf(streamBoostPrefs.proDiskCache) }
+    val premiumActive = remember { PremiumEntitlement.isActive(context) }
+    var diagnostics by remember { mutableStateOf<StreamBoostDiagnostics?>(null) }
+    var proSheet by remember { mutableStateOf(false) }
 
     var sheet by remember { mutableStateOf<B2SheetState?>(null) }
     var renameInput by remember { mutableStateOf("") }
@@ -210,10 +226,16 @@ fun B2App(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> refreshOnResume = true
-                Lifecycle.Event.ON_RESUME -> if (refreshOnResume) {
-                    refreshOnResume = false
-                    refreshTick += 1
+                Lifecycle.Event.ON_PAUSE -> {
+                    refreshOnResume = true
+                    lifecycleResumed = false
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    lifecycleResumed = true
+                    if (refreshOnResume) {
+                        refreshOnResume = false
+                        refreshTick += 1
+                    }
                 }
                 else -> Unit
             }
@@ -225,6 +247,23 @@ fun B2App(
     LaunchedEffect(Unit) {
         streamEntries = withContext(Dispatchers.IO) { streamStore.load() }
         nowMs = System.currentTimeMillis()
+    }
+
+    LaunchedEffect(tab, refreshTick, lifecycleResumed) {
+        if (tab == B2Tab.NETWORK && lifecycleResumed) {
+            // G24-11: keep the card live while the Network tab is open (live engine when
+            // available, otherwise the persisted last-session snapshot) and refresh relative times.
+            while (true) {
+                diagnostics = withContext(Dispatchers.IO) {
+                    val live = com.skplayer.app.playback.PlaybackEngineHolder.peek()
+                        ?.takeIf { holder -> !holder.isClosed() }
+                        ?.backend?.diagnosticsState?.value
+                    live ?: StreamBoostDiagnosticsStore(context).load()
+                }
+                nowMs = System.currentTimeMillis()
+                delay(2_000L)
+            }
+        }
     }
 
     val notificationPermission = rememberLauncherForActivityResult(
@@ -513,7 +552,7 @@ fun B2App(
         (tab == B2Tab.HOME && currentFolder != null) ||
         tab != B2Tab.HOME ||
         (tab == B2Tab.SETTINGS && settingsPage != B2SettingsPage.ROOT)
-    BackHandler(enabled = sheet == null && !showLegal && canNavigateBack) {
+    BackHandler(enabled = sheet == null && !showLegal && !proSheet && canNavigateBack) {
         when {
             tab == B2Tab.SETTINGS && settingsPage != B2SettingsPage.ROOT -> settingsPage = B2SettingsPage.ROOT
             tab != B2Tab.HOME -> tab = B2Tab.HOME
@@ -665,6 +704,11 @@ fun B2App(
                         urlError = urlError,
                         recentStreams = recentStreams,
                         favourites = favourites,
+                        streamBoostEnabled = streamBoostEnabled,
+                        proExtended = proExtended,
+                        proDiskCache = proDiskCache,
+                        premiumActive = premiumActive,
+                        diagnostics = diagnostics,
                         nowMs = nowMs,
                         onUrlChange = {
                             urlInput = it
@@ -680,6 +724,19 @@ fun B2App(
                         onToggleFavourite = { saveStreams(StreamLibrary.toggleFavourite(streamEntries, it.url)) },
                         onRemoveRecent = { saveStreams(StreamLibrary.removeRecent(streamEntries, it.url)) },
                         onClearRecents = { saveStreams(StreamLibrary.clearRecents(streamEntries)) },
+                        onStreamBoostChange = {
+                            streamBoostEnabled = it
+                            streamBoostPrefs.enabled = it
+                        },
+                        onProExtendedChange = {
+                            proExtended = it
+                            streamBoostPrefs.proExtended = it
+                        },
+                        onProDiskCacheChange = {
+                            proDiskCache = it
+                            streamBoostPrefs.proDiskCache = it
+                        },
+                        onOpenPro = { proSheet = true },
                     )
                     else -> when (settingsPage) {
                         B2SettingsPage.ROOT -> B2SettingsRootContent(
@@ -864,6 +921,12 @@ fun B2App(
                     )
                     null -> Unit
                 }
+                if (proSheet) {
+                    ProInfoSheet(
+                        premiumActive = premiumActive,
+                        onDismiss = { proSheet = false },
+                    )
+                }
                 if (showLegal) {
                     AboutLegalDialog(show = true, onClose = { showLegal = false })
                 }
@@ -878,6 +941,54 @@ fun B2App(
                     }
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
+    val c = LocalB2Colors.current
+    B2Sheet(onDismiss = onDismiss, title = "SK StreamBoost Pro") {
+        Text(
+            "Advanced streaming for difficult networks",
+            color = c.text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 6.dp),
+        )
+        Text(
+            "Standard streaming stays efficient and unchanged. StreamBoost Pro adds optional extended buffering and bounded disk caching under the existing premium entitlement.",
+            color = c.text2,
+            fontSize = 12.5.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+        )
+        Text(
+            "• Extended buffering — larger adaptive forward window for unstable connections\n" +
+                "• Disk caching — bounded cache for reconnects and short seek-backs\n" +
+                "• Stops all buffering and cache work when playback stops\n" +
+                "• Respects battery saver, mobile data, RAM and storage\n" +
+                "• Limits and any pricing are not finalised; they follow benchmarks\n" +
+                "• StreamBoost improves resilience — it cannot guarantee zero buffering",
+            color = c.text2,
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 8.dp),
+        )
+        Text(
+            if (premiumActive) "Premium entitlement active — extended buffering and disk cache are unlocked."
+            else "Requires the existing Premium entitlement. StreamBoost (without Pro) remains available to everyone.",
+            color = c.muted,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        B2Button(
+            text = "Close",
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+            kind = B2ButtonKind.Ghost,
         )
     }
 }

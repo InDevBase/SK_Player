@@ -46,7 +46,6 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             val idx = (arg.toIntOrNull() ?: 0)
             if (idx in entries.indices) playQueueItem(idx)
         }
-        "queue" -> setQueue(entries, (arg.toIntOrNull() ?: 0).coerceIn(0, entries.lastIndex.coerceAtLeast(0)))
         "hold" -> { holdChrome = true; showChrome() }
         "release" -> { holdChrome = false; showChrome() }
         "chrome" -> showChrome()
@@ -128,7 +127,8 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
                 "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
                 "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
                 "livePos=${livePosition()} sleepRemainMs=${sleepRemainingMs()} " +
-                "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.key} q=${queueIndex}/${entries.size} err=${(lastError ?: "-").replace(' ', '_')} loop=${loopMode.name} shuffle=$shuffle",
+                "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.key} q=${queueIndex}/${entries.size} err=${(lastError ?: "-").replace(' ', '_')} loop=${loopMode.name} shuffle=$shuffle " +
+                streamBoostDiagnostics(),
         )
         else -> return false
     }

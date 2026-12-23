@@ -59,15 +59,28 @@ class AudioSyncTest {
     }
 
     @Test
-    fun aNegativeOffsetIsReportedAsUnsupportedInsteadOfFaked() {
+    fun aNegativeAudioOffsetClampsToZeroInsteadOfBeingFaked() {
         val processor = processor(-250L)
         processor.configure(format)
         processor.flush()
-        assertTrue(processor.unsupportedRequest)
-        // No silence is invented for a request the mechanism cannot honour.
+        assertEquals(0L, processor.appliedDelayMs)
         val input = pcm(100)
         processor.queueInput(input)
         assertEquals(400, processor.output.remaining())
+    }
+
+    @Test
+    fun theAppliedDelayIsSnapshottedAtFlushForClockConsistency() {
+        var delayMs = 100L
+        val processor = DelayAudioProcessor { delayMs }
+        processor.configure(format)
+        processor.flush()
+        assertEquals(100L, processor.appliedDelayMs)
+        // A mid-stream nudge does not change the inserted/clocked value until the next flush.
+        delayMs = 250L
+        assertEquals(100L, processor.appliedDelayMs)
+        processor.flush()
+        assertEquals(250L, processor.appliedDelayMs)
     }
 
     @Test
@@ -124,6 +137,7 @@ class AudioSyncTest {
         val mediaUs = 2_000_000L
         val processor = processor(delayMs)
         processor.configure(format)
+        processor.flush()
         val declared = processor.getDurationAfterProcessorApplied(mediaUs)
         assertEquals(AudioDelayClock.outputDurationUs(mediaUs, delayMs), declared)
         assertEquals(mediaUs, AudioDelayClock.mediaDurationUs(declared, delayMs))
@@ -198,5 +212,7 @@ class AudioSyncTest {
         repeat(4) { assertEquals(0, output.short.toInt()) }
         assertEquals(1, output.short.toInt())
         assertEquals(2, output.short.toInt())
+        // G24-01: the copied samples must be consumed from the real input buffer too.
+        assertEquals("all sample bytes consumed", 0, input.remaining())
     }
 }

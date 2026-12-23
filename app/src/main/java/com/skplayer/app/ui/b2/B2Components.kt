@@ -356,27 +356,32 @@ fun B2Switch(
     val offset by animateDpAsState(if (checked) 18.dp else 0.dp, label = "b2SwitchThumb")
     Box(
         modifier = modifier
-            .size(width = 46.dp, height = 28.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(
-                when {
-                    !enabled -> c.surface3
-                    checked -> c.accent
-                    else -> c.lineStrong
-                }
-            )
+            .size(48.dp)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
-            .semantics { contentDescription = label }
-            .padding(3.dp),
-        contentAlignment = Alignment.CenterStart,
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .padding(start = offset)
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(if (checked) c.onAccent else Color.White),
-        )
+                .size(width = 46.dp, height = 28.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    when {
+                        !enabled -> c.surface3
+                        checked -> c.accent
+                        else -> c.lineStrong
+                    }
+                ),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                Modifier
+                    .padding(start = 3.dp + offset)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(if (checked) c.onAccent else Color.White),
+            )
+        }
     }
 }
 

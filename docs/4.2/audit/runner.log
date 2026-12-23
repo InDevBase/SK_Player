@@ -67,3 +67,12 @@
 2026-12-23T13:58:15Z round-23 attempt 2 failed, sleeping 20s
 2026-12-23T14:01:34Z round-23 start files=19 scope=bee73c7da0641808
 2026-12-23T14:04:29Z attempt round=23 rc=0 dur=175s
+2026-12-23T18:30:26Z round-24 start files=11 scope=ee0a8ebd9b3547df
+2026-12-23T18:45:14Z round-24 resuming after interrupted attempt
+2026-12-23T18:45:14Z round-24 start files=11 scope=ee0a8ebd9b3547df
+2026-12-23T18:52:59Z attempt round=24 rc=0 dur=465s
+2026-12-23T18:52:59Z round-24 attempt 1 failed, sleeping 10s
+2026-12-23T18:54:27Z round-24 start files=11 scope=ee0a8ebd9b3547df
+2026-12-23T19:01:09Z attempt round=24 rc=0 dur=402s
+2026-12-23T19:16:59Z round-25 start files=14 scope=22a29b35209cf128
+2026-12-23T19:25:21Z attempt round=25 rc=0 dur=502s

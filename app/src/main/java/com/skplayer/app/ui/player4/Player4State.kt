@@ -740,11 +740,15 @@ class Player4State(
     }
 
     fun nudgeAudioOffset(deltaMs: Long) {
-        audioOffsetMs = Player4MediaPolicy.clampOffset(SyncKind.AUDIO, audioOffsetMs + deltaMs)
+        val requested = audioOffsetMs + deltaMs
+        audioOffsetMs = Player4MediaPolicy.clampOffset(SyncKind.AUDIO, requested).coerceAtLeast(0L)
         offsets.audioMs = audioOffsetMs
         syncWriter?.invoke(subtitleOffsetMs, audioOffsetMs)
         if (!processOwned) prefs.audioOffsetMs(clip.key, audioOffsetMs)
-        showToast("Audio " + (if (audioOffsetMs >= 0) "+" else "") + audioOffsetMs + "ms")
+        showToast(
+            if (requested < 0L) "Audio delay can't be negative — using 0 ms"
+            else "Audio +${audioOffsetMs}ms"
+        )
     }
 
     /** Restores this item's saved offsets when it is opened. */
@@ -764,7 +768,7 @@ class Player4State(
         val sub = fromHolder?.first ?: prefs.subtitleOffsetMs(key)
         val av = fromHolder?.second ?: prefs.audioOffsetMs(key)
         subtitleOffsetMs = sub
-        audioOffsetMs = av
+        audioOffsetMs = av.coerceAtLeast(0L)
         offsets.subtitleMs = sub
         offsets.audioMs = av
         syncWriter?.invoke(sub, av)
@@ -831,7 +835,7 @@ class Player4State(
     /** Seeds the displayed offsets from the engine that really applies them (G5-09). */
     fun restoreOffsets(subtitleMs: Long, audioMs: Long) {
         subtitleOffsetMs = subtitleMs
-        audioOffsetMs = audioMs
+        audioOffsetMs = audioMs.coerceAtLeast(0L)
         offsets.subtitleMs = subtitleMs
         offsets.audioMs = audioMs
     }
@@ -1038,6 +1042,8 @@ class Player4State(
                 adopt(playing)
                 return
             }
+            // G24-04: the engine may be playing an item not in this screen's list (URL/external).
+            if (adoptIfPlaying()) return
         }
         if (entries.isEmpty()) return
         // 0 = play from the beginning (library "Play from beginning"/replay), negative = resume
@@ -1133,6 +1139,9 @@ class Player4State(
         lastError = message
         showToast(message)
     }
+
+    /** Compact StreamBoost/Rescue diagnostics for the debug report and tests. */
+    fun streamBoostDiagnostics(): String = runCatching { backend.diagnosticsSummary() }.getOrDefault("-")
 
     /** Called when the play state changes, so the activity can keep PiP auto-enter honest. */
     var onPlayStateChanged: ((Boolean) -> Unit)? = null
@@ -1660,16 +1669,16 @@ class Player4State(
     // ---------------------------------------------------------------- lifecycle
     /** G20-03: a screen that does not own the engine must not pause it. */
     fun onPause() { if (!processOwned) exo.pause() }
+    /** The engine's position right now, safe to call during teardown (G9-01). */
+    fun livePosition(): Long =
+        runCatching { exo.currentPosition }.getOrDefault(positionMs)
+
     /**
      * Stops this screen's work without releasing the engine.
      *
      * Used when the engine is process-owned (background audio): releasing it here would kill the
      * playback the service is meant to keep alive.
      */
-    /** The engine's position right now, safe to call during teardown (G9-01). */
-    fun livePosition(): Long =
-        runCatching { exo.currentPosition }.getOrDefault(positionMs)
-
     fun detach() {
         // G8-03: the ticker runs in this screen's composition scope, so it cannot outlive the
         // screen. Playback continues in background-audio mode, but the A-B loop is screen-scoped
@@ -1690,7 +1699,8 @@ class Player4State(
         if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         // G4-14: a screen's loudness/equalizer effects must not outlive the screen that owns them.
         audioFx.release()
-        exo.release()
+        // G24-03: release through the backend so its sampler/rescue handler/diagnostics also stop.
+        backend.release()
     }
 
     companion object {

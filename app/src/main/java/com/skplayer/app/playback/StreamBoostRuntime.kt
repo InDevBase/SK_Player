@@ -1,0 +1,454 @@
+package com.skplayer.app.playback
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.PowerManager
+import android.os.StatFs
+import androidx.core.content.edit
+import androidx.media3.common.C
+import androidx.media3.common.Timeline
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.TransferListener
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.TrackGroupArray
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.exoplayer.upstream.Allocator
+import androidx.media3.exoplayer.upstream.DefaultAllocator
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Local StreamBoost preferences (all opt-in, standard streaming stays the default). */
+class StreamBoostPrefs(context: Context) {
+    private val prefs = context.applicationContext
+        .getSharedPreferences("sk_stream_boost", Context.MODE_PRIVATE)
+
+    var enabled: Boolean
+        get() = prefs.getBoolean("enabled", false)
+        set(value) = prefs.edit { putBoolean("enabled", value) }
+
+    var proExtended: Boolean
+        get() = prefs.getBoolean("pro_extended", true)
+        set(value) = prefs.edit { putBoolean("pro_extended", value) }
+
+    var proDiskCache: Boolean
+        get() = prefs.getBoolean("pro_disk_cache", true)
+        set(value) = prefs.edit { putBoolean("pro_disk_cache", value) }
+}
+
+/**
+ * Entitlement seam for StreamBoost Pro.
+ *
+ * `develop/4.2` intentionally does not carry the billing module (it lives on the untouched
+ * `feat/4.1-monetization` branch). The default source is closed, so Pro can never be unlocked
+ * without a real entitlement source. Integrating monetization later installs a source that maps
+ * `MonetizationBridge.state.entitlement == Entitlement.ACTIVE` here.
+ */
+fun interface PremiumEntitlementSource {
+    fun isActive(context: Context): Boolean
+}
+
+object PremiumEntitlement {
+    @Volatile
+    private var source: PremiumEntitlementSource = PremiumEntitlementSource { false }
+
+    fun isActive(context: Context): Boolean =
+        runCatching { source.isActive(context.applicationContext) }.getOrDefault(false)
+
+    /** Single integration point for the existing entitlement architecture. */
+    fun installSource(source: PremiumEntitlementSource) {
+        this.source = source
+    }
+}
+
+/** Sanitised numeric snapshot of the last stream session (no URLs, titles or tokens). */
+data class StreamBoostDiagnostics(
+    val mode: String,
+    val streamKind: String,
+    val peakBandwidthKbps: Long,
+    val bufferTargetMs: Int,
+    val rebufferCount: Int,
+    val reconnectAttempts: Int,
+    val recoveries: Int,
+    val cacheActive: Boolean,
+    val cacheBytes: Long,
+    val outcome: String,
+    val timestampMs: Long,
+)
+
+class StreamBoostDiagnosticsStore(context: Context) {
+    private val prefs = context.applicationContext
+        .getSharedPreferences("sk_stream_boost_diag", Context.MODE_PRIVATE)
+
+    fun save(snapshot: StreamBoostDiagnostics) {
+        prefs.edit {
+            putString("mode", snapshot.mode)
+            putString("kind", snapshot.streamKind)
+            putLong("peak_kbps", snapshot.peakBandwidthKbps)
+            putInt("buffer_target", snapshot.bufferTargetMs)
+            putInt("rebuffers", snapshot.rebufferCount)
+            putInt("reconnects", snapshot.reconnectAttempts)
+            putInt("recoveries", snapshot.recoveries)
+            putBoolean("cache", snapshot.cacheActive)
+            putLong("cache_bytes", snapshot.cacheBytes)
+            putString("outcome", snapshot.outcome)
+            putLong("ts", snapshot.timestampMs)
+        }
+    }
+
+    fun load(): StreamBoostDiagnostics? {
+        if (!prefs.contains("ts")) return null
+        return StreamBoostDiagnostics(
+            mode = prefs.getString("mode", "STANDARD") ?: "STANDARD",
+            streamKind = prefs.getString("kind", "VOD") ?: "VOD",
+            peakBandwidthKbps = prefs.getLong("peak_kbps", 0L),
+            bufferTargetMs = prefs.getInt("buffer_target", 0),
+            rebufferCount = prefs.getInt("rebuffers", 0),
+            reconnectAttempts = prefs.getInt("reconnects", 0),
+            recoveries = prefs.getInt("recoveries", 0),
+            cacheActive = prefs.getBoolean("cache", false),
+            cacheBytes = prefs.getLong("cache_bytes", 0L),
+            outcome = prefs.getString("outcome", "") ?: "",
+            timestampMs = prefs.getLong("ts", 0L),
+        )
+    }
+
+    fun clear() = prefs.edit { clear() }
+}
+
+data class StreamBoostEnvironment(
+    val metered: Boolean,
+    val batterySaver: Boolean,
+    val ramLow: Boolean,
+    val storageLow: Boolean,
+)
+
+object StreamBoostEnvironmentReader {
+    fun read(context: Context): StreamBoostEnvironment {
+        val app = context.applicationContext
+        val connectivity = app.getSystemService(ConnectivityManager::class.java)
+        val caps = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+        val metered = caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        val power = app.getSystemService(PowerManager::class.java)
+        val saver = power?.isPowerSaveMode ?: false
+        val am = app.getSystemService(ActivityManager::class.java)
+        val ramLow = am?.isLowRamDevice ?: false
+        val freeBytes = runCatching { StatFs(app.cacheDir.path).availableBytes }.getOrDefault(0L)
+        return StreamBoostEnvironment(
+            metered = metered,
+            batterySaver = saver,
+            ramLow = ramLow,
+            storageLow = freeBytes < StreamBoostPolicy.CACHE_FREE_RESERVE_BYTES,
+        )
+    }
+}
+
+/**
+ * Dynamic Media3 LoadControl used only when StreamBoost is enabled.
+ * Standard streaming keeps stock DefaultLoadControl untouched.
+ */
+class AdaptiveLoadControl : LoadControl {
+    // Standard mode delegates every call to Media3's stock control so free/local playback keeps
+    // the exact stock buffer behavior when StreamBoost is merely enabled for streams.
+    private val stock = DefaultLoadControl()
+
+    @Volatile
+    private var window: BufferWindow = StreamBoostPolicy.STANDARD_WINDOW
+
+    @Volatile
+    private var active: Boolean = false
+
+    fun update(window: BufferWindow, active: Boolean) {
+        this.window = window
+        this.active = active
+    }
+
+    override fun getAllocator(): Allocator = stock.allocator
+
+    override fun onPrepared(playerId: PlayerId) = stock.onPrepared(playerId)
+    override fun onPrepared() = stock.onPrepared()
+    override fun onStopped(playerId: PlayerId) = stock.onStopped(playerId)
+    override fun onStopped() = stock.onStopped()
+    override fun onReleased(playerId: PlayerId) = stock.onReleased(playerId)
+    override fun onReleased() = stock.onReleased()
+    override fun onTracksSelected(
+        playerId: PlayerId,
+        timeline: Timeline,
+        mediaPeriodId: MediaSource.MediaPeriodId,
+        renderers: Array<Renderer>,
+        trackGroups: TrackGroupArray,
+        trackSelections: Array<ExoTrackSelection>,
+    ) = stock.onTracksSelected(playerId, timeline, mediaPeriodId, renderers, trackGroups, trackSelections)
+
+    override fun onTracksSelected(
+        timeline: Timeline,
+        mediaPeriodId: MediaSource.MediaPeriodId,
+        renderers: Array<Renderer>,
+        trackGroups: TrackGroupArray,
+        trackSelections: Array<ExoTrackSelection>,
+    ) = stock.onTracksSelected(timeline, mediaPeriodId, renderers, trackGroups, trackSelections)
+
+    override fun onTracksSelected(
+        renderers: Array<Renderer>,
+        trackGroups: TrackGroupArray,
+        trackSelections: Array<ExoTrackSelection>,
+    ) = stock.onTracksSelected(renderers, trackGroups, trackSelections)
+
+    override fun getBackBufferDurationUs(playerId: PlayerId): Long =
+        stock.getBackBufferDurationUs(playerId)
+
+    override fun retainBackBufferFromKeyframe(playerId: PlayerId): Boolean =
+        stock.retainBackBufferFromKeyframe(playerId)
+
+    override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
+        if (!active) return stock.shouldContinueLoading(parameters)
+        // Stock parity while paused: pausing does not stop forward buffering; stopping/releasing
+        // or choosing standard mode does. StreamBoost Pro can pre-buffer while paused.
+        val bufferedMs = parameters.bufferedDurationUs / 1_000L
+        return bufferedMs < window.maxBufferMs
+    }
+
+    override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
+        if (!active) return stock.shouldStartPlayback(parameters)
+        val bufferedMs = parameters.bufferedDurationUs / 1_000L
+        val required = if (parameters.rebuffering) window.afterRebufferMs else window.playbackBufferMs
+        return bufferedMs >= required
+    }
+
+    override fun shouldContinueLoading(
+        playbackPositionUs: Long,
+        bufferedDurationUs: Long,
+        playbackSpeed: Float,
+    ): Boolean {
+        if (!active) return bufferedDurationUs / 1_000L < 50_000L
+        return bufferedDurationUs / 1_000L < window.maxBufferMs
+    }
+
+    override fun shouldStartPlayback(
+        bufferedDurationUs: Long,
+        playbackSpeed: Float,
+        rebuffering: Boolean,
+        targetLiveOffsetUs: Long,
+    ): Boolean {
+        if (!active) {
+            val required = if (rebuffering) 5_000L else 2_500L
+            return bufferedDurationUs / 1_000L >= required
+        }
+        val required = if (rebuffering) window.afterRebufferMs else window.playbackBufferMs
+        return bufferedDurationUs / 1_000L >= required
+    }
+}
+
+private object StreamBoostCache {
+    @Volatile
+    private var cache: SimpleCache? = null
+
+    fun get(context: Context, maxBytes: Long): SimpleCache? = synchronized(this) {
+        cache ?: runCatching {
+            val dir = File(context.applicationContext.cacheDir, "stream_boost_cache")
+            SimpleCache(
+                dir,
+                LeastRecentlyUsedCacheEvictor(maxBytes),
+                StandaloneDatabaseProvider(context.applicationContext),
+            )
+        }.getOrNull().also { cache = it }
+    }
+
+    fun sizeBytes(context: Context): Long = runCatching {
+        var total = 0L
+        File(context.applicationContext.cacheDir, "stream_boost_cache").walkTopDown()
+            .filter { it.isFile }
+            .forEach { total += it.length() }
+        total
+    }.getOrDefault(0L)
+}
+
+/**
+ * Routes HTTP(S) reads through the bounded Pro cache only when the gate currently allows caching
+ * (StreamBoost + Pro + VOD + resource guard). Local files, RTSP and live streams stay on the
+ * default upstream path.
+ */
+private class CacheRoutingDataSource(
+    private val cacheSource: DataSource,
+    private val fallback: DataSource,
+    private val gate: AtomicBoolean,
+) : DataSource {
+    private var active: DataSource = fallback
+
+    override fun addTransferListener(transferListener: TransferListener) {
+        fallback.addTransferListener(transferListener)
+        cacheSource.addTransferListener(transferListener)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        val scheme = dataSpec.uri.scheme?.lowercase()
+        val useCache = gate.get() && (scheme == "http" || scheme == "https")
+        active = if (useCache) cacheSource else fallback
+        return active.open(dataSpec)
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+        active.read(buffer, offset, length)
+
+    override fun getUri(): Uri? = active.uri
+
+    override fun close() {
+        runCatching { active.close() }
+        active = fallback
+    }
+}
+
+private class CacheRoutingDataSourceFactory(
+    private val context: Context,
+    private val cache: SimpleCache,
+    private val gate: AtomicBoolean,
+) : DataSource.Factory {
+    override fun createDataSource(): DataSource {
+        val upstream = DefaultDataSource.Factory(context.applicationContext)
+        val cacheSource = CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(upstream)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+            .createDataSource()
+        val fallback = upstream.createDataSource()
+        return CacheRoutingDataSource(cacheSource, fallback, gate)
+    }
+}
+
+/**
+ * Per-engine StreamBoost runtime: reads prefs + device policy, updates adaptive load control and
+ * exposes the bounded cache gate. All methods are called from the player's main thread.
+ */
+class StreamBoostRuntime(context: Context) {
+    private val appContext = context.applicationContext
+    val prefs = StreamBoostPrefs(appContext)
+    val premiumActive: Boolean = PremiumEntitlement.isActive(appContext)
+    val enabledAtStart: Boolean = prefs.enabled
+    // G24-05: engine construction snapshot; toggles in the Network page apply to the next
+    // playback session, and diagnostics reflect the engine that is actually running.
+    private val enabledForEngine: Boolean = enabledAtStart
+    private val proExtendedForEngine: Boolean = prefs.proExtended
+    private val proDiskForEngine: Boolean = prefs.proDiskCache
+    val adaptiveLoadControl = AdaptiveLoadControl()
+    private val cacheGate = AtomicBoolean(false)
+    private val cache: SimpleCache? = if (enabledForEngine && premiumActive && proDiskForEngine) {
+        StreamBoostCache.get(appContext, StreamBoostPolicy.CACHE_MAX_BYTES)
+    } else null
+
+    val dataSourceFactory: DataSource.Factory? =
+        cache?.let { CacheRoutingDataSourceFactory(appContext, it, cacheGate) }
+
+    @Volatile
+    private var lastEnvAtMs: Long = 0L
+
+    @Volatile
+    private var cachedEnv: StreamBoostEnvironment = StreamBoostEnvironment(true, false, false, false)
+    private val envRefreshInFlight = AtomicBoolean(false)
+
+    init {
+        // Initial environment/cache probe runs off the main thread.
+        ioExecutor.execute {
+            runCatching {
+                cachedEnv = StreamBoostEnvironmentReader.read(appContext)
+                lastEnvAtMs = android.os.SystemClock.elapsedRealtime()
+                cachedCacheBytes = if (cache != null) StreamBoostCache.sizeBytes(appContext) else 0L
+                cachedCacheBytesAt = lastEnvAtMs
+            }
+        }
+    }
+
+    @Volatile
+    var currentPlan: StreamBoostPlan = StreamBoostPolicy.decide(
+        StreamBoostInputs(
+            enabled = enabledAtStart,
+            premiumActive = premiumActive,
+            proExtendedEnabled = proExtendedForEngine,
+            proDiskCacheEnabled = proDiskForEngine,
+            kind = StreamKind.VOD,
+            health = StreamHealth.HEALTHY,
+            metered = false,
+            batterySaver = false,
+            ramLow = false,
+            storageLow = false,
+        )
+    )
+        private set
+
+    fun update(
+        kind: StreamKind,
+        bandwidthBps: Long,
+        buffering: Boolean,
+        rebufferRecent: Boolean,
+    ): StreamBoostPlan {
+        // G25-10: probes and cache directory walks run on a worker thread; playback reads the
+        // last published snapshot and never blocks its frame loop on filesystem/OS calls.
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastEnvAtMs > 5_000L && envRefreshInFlight.compareAndSet(false, true)) {
+            ioExecutor.execute {
+                runCatching {
+                    cachedEnv = StreamBoostEnvironmentReader.read(appContext)
+                    lastEnvAtMs = android.os.SystemClock.elapsedRealtime()
+                    if (cache != null) {
+                        cachedCacheBytes = StreamBoostCache.sizeBytes(appContext)
+                        cachedCacheBytesAt = lastEnvAtMs
+                    }
+                }
+                envRefreshInFlight.set(false)
+            }
+        }
+        val env = cachedEnv
+        val health = StreamBoostPolicy.healthFor(bandwidthBps, rebufferRecent, buffering)
+        val plan = StreamBoostPolicy.decide(
+            StreamBoostInputs(
+                enabled = enabledForEngine,
+                premiumActive = premiumActive,
+                proExtendedEnabled = proExtendedForEngine,
+                proDiskCacheEnabled = proDiskForEngine,
+                kind = kind,
+                health = health,
+                metered = env.metered,
+                batterySaver = env.batterySaver,
+                ramLow = env.ramLow,
+                storageLow = env.storageLow,
+            )
+        )
+        currentPlan = plan
+        adaptiveLoadControl.update(plan.buffer, plan.mode != StreamBoostMode.STANDARD)
+        cacheGate.set(plan.cacheAllowed)
+        return plan
+    }
+
+    private var cachedCacheBytes: Long = 0L
+    private var cachedCacheBytesAt: Long = 0L
+
+    /** G24-06: cache size walks the directory at most once per 5 s, not once per sample tick. */
+    fun cacheBytes(): Long = if (cache != null) cachedCacheBytes else 0L
+
+    fun clearCache() {
+        runCatching { cache?.release() }
+        runCatching { File(appContext.cacheDir, "stream_boost_cache").deleteRecursively() }
+        cachedCacheBytes = 0L
+        cachedCacheBytesAt = 0L
+    }
+
+    private companion object {
+        val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "sk-streamboost-io").apply { isDaemon = true }
+        }
+    }
+}
