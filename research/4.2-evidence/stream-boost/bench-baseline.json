@@ -1,0 +1,1476 @@
+{
+  "serial": "localhost:5555",
+  "results": [
+    {
+      "profile": "clean-45s",
+      "duration_s": 22,
+      "ttf_s": 4.58,
+      "max_position_ms": 17953,
+      "stall_episodes": 1,
+      "stalled_ms": 1998,
+      "errors": [],
+      "pss_kb": "195757",
+      "seek_resume_s": null,
+      "server": {
+        "profile": "clean",
+        "rate_bps": 0,
+        "drop_at": 0,
+        "outage_s": 0.0,
+        "dropped": false,
+        "blocked_until": 0.0,
+        "requests": 1,
+        "bytes": 5162123,
+        "events": []
+      },
+      "last_sample": {
+        "t": 21.9,
+        "pos": 17953,
+        "playing": true,
+        "err": "-",
+        "sb": {}
+      },
+      "samples": [
+        {
+          "t": 2.58,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 3.7,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 4.58,
+          "pos": 710,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 5.07,
+          "pos": 1161,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 5.54,
+          "pos": 1658,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 6.07,
+          "pos": 2219,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 6.79,
+          "pos": 3949,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 8.48,
+          "pos": 4745,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 9.29,
+          "pos": 5655,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 10.1,
+          "pos": 6297,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 10.8,
+          "pos": 6865,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 11.2,
+          "pos": 7269,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 11.55,
+          "pos": 7608,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 11.9,
+          "pos": 7944,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 12.24,
+          "pos": 8289,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 12.58,
+          "pos": 8633,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 12.94,
+          "pos": 8992,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 13.29,
+          "pos": 9346,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 13.64,
+          "pos": 9705,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 14.04,
+          "pos": 10224,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 14.56,
+          "pos": 10644,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 14.96,
+          "pos": 11015,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 15.32,
+          "pos": 11398,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 15.7,
+          "pos": 11759,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 16.06,
+          "pos": 12123,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 16.42,
+          "pos": 12467,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 16.78,
+          "pos": 12824,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 17.13,
+          "pos": 13197,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 17.52,
+          "pos": 13581,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 17.89,
+          "pos": 13934,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 18.24,
+          "pos": 14292,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 18.59,
+          "pos": 14648,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 18.95,
+          "pos": 15006,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 19.31,
+          "pos": 15387,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 19.69,
+          "pos": 15746,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 20.03,
+          "pos": 16099,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 20.4,
+          "pos": 16444,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 20.75,
+          "pos": 16794,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 21.09,
+          "pos": 17179,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 21.52,
+          "pos": 17594,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 21.9,
+          "pos": 17953,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        }
+      ]
+    },
+    {
+      "profile": "throttle-65kbps-20s",
+      "duration_s": 20,
+      "ttf_s": 10.1,
+      "max_position_ms": 5167,
+      "stall_episodes": 2,
+      "stalled_ms": 11826,
+      "errors": [],
+      "pss_kb": "194811",
+      "seek_resume_s": null,
+      "server": {
+        "profile": "throttle",
+        "rate_bps": 65000,
+        "drop_at": 0,
+        "outage_s": 0.0,
+        "dropped": false,
+        "blocked_until": 0.0,
+        "requests": 1,
+        "bytes": 1081344,
+        "events": []
+      },
+      "last_sample": {
+        "t": 19.92,
+        "pos": 5167,
+        "playing": false,
+        "err": "-",
+        "sb": {}
+      },
+      "samples": [
+        {
+          "t": 3.28,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 4.37,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 4.71,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 5.17,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 5.63,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 5.98,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 6.31,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 6.67,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 7.04,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 7.42,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 7.76,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 8.09,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 8.43,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 8.77,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 9.09,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 9.42,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 9.73,
+          "pos": 90,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 10.1,
+          "pos": 465,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 10.47,
+          "pos": 806,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 10.82,
+          "pos": 1140,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 11.16,
+          "pos": 1540,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 11.58,
+          "pos": 2158,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 12.31,
+          "pos": 2702,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 12.72,
+          "pos": 3059,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 13.07,
+          "pos": 3457,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 13.48,
+          "pos": 3851,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 13.87,
+          "pos": 4207,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 14.2,
+          "pos": 4530,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 14.54,
+          "pos": 4857,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 14.86,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 15.23,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 15.58,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 15.91,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 16.23,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 16.56,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 16.88,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 17.22,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 17.56,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 17.89,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 18.22,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 18.58,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 18.93,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 19.25,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 19.58,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 19.92,
+          "pos": 5167,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        }
+      ]
+    },
+    {
+      "profile": "outage-9s-at-1mb",
+      "duration_s": 30,
+      "ttf_s": 4.07,
+      "max_position_ms": 6846,
+      "stall_episodes": 0,
+      "stalled_ms": 0,
+      "errors": [
+        "The_network_connection_dropped._Check_your_connection_and_retry."
+      ],
+      "pss_kb": "191939",
+      "seek_resume_s": null,
+      "server": {
+        "profile": "drop",
+        "rate_bps": 0,
+        "drop_at": 1000000,
+        "outage_s": 9.0,
+        "dropped": true,
+        "blocked_until": 1798047836.298073,
+        "requests": 5,
+        "bytes": 1015808,
+        "events": [
+          {
+            "t": 1798047827.2980745,
+            "event": "connection_dropped",
+            "outage_s": 9.0
+          },
+          {
+            "t": 1798047827.6520538,
+            "event": "rejected_during_outage"
+          },
+          {
+            "t": 1798047828.6836703,
+            "event": "rejected_during_outage"
+          },
+          {
+            "t": 1798047830.691528,
+            "event": "rejected_during_outage"
+          },
+          {
+            "t": 1798047833.6993804,
+            "event": "rejected_during_outage"
+          }
+        ]
+      },
+      "last_sample": {
+        "t": 29.92,
+        "pos": 6846,
+        "playing": false,
+        "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+        "sb": {}
+      },
+      "samples": [
+        {
+          "t": 2.47,
+          "pos": 0,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 3.66,
+          "pos": 0,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 4.07,
+          "pos": 335,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 4.42,
+          "pos": 714,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 4.83,
+          "pos": 1069,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 5.21,
+          "pos": 1441,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 5.53,
+          "pos": 1769,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 5.88,
+          "pos": 2126,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 6.25,
+          "pos": 2479,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 6.57,
+          "pos": 2804,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 6.9,
+          "pos": 3161,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 7.25,
+          "pos": 3485,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 7.57,
+          "pos": 3810,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 7.89,
+          "pos": 4159,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 8.26,
+          "pos": 4520,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 8.62,
+          "pos": 4874,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 8.99,
+          "pos": 5279,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 9.37,
+          "pos": 5632,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 9.73,
+          "pos": 5969,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 10.06,
+          "pos": 6328,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 10.45,
+          "pos": 6693,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 10.77,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 11.13,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 11.51,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 12.0,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 12.37,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 12.68,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 13.01,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 13.36,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 13.68,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 14.01,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 14.33,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 14.64,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 15.05,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 15.39,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 15.71,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 16.05,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 16.43,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 16.82,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 17.15,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 17.48,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 17.82,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 18.15,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 18.48,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 18.81,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 19.14,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 19.46,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 19.79,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 20.11,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 20.45,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 20.83,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 21.16,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 21.57,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 21.96,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 22.31,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 22.66,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 23.0,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 23.38,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 23.76,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 24.12,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 24.46,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 24.8,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 25.13,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 25.53,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 25.86,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 26.2,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 26.53,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 26.87,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 27.2,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 27.53,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 27.88,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 28.22,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 28.56,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 28.9,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 29.25,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 29.58,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        },
+        {
+          "t": 29.92,
+          "pos": 6846,
+          "playing": false,
+          "err": "The_network_connection_dropped._Check_your_connection_and_retry.",
+          "sb": {}
+        }
+      ]
+    },
+    {
+      "profile": "seek-clean",
+      "duration_s": 18,
+      "ttf_s": 4.66,
+      "max_position_ms": 28111,
+      "stall_episodes": 1,
+      "stalled_ms": 1038,
+      "errors": [],
+      "pss_kb": "200313",
+      "seek_resume_s": 1.32,
+      "server": {
+        "profile": "clean",
+        "rate_bps": 0,
+        "drop_at": 0,
+        "outage_s": 0.0,
+        "dropped": false,
+        "blocked_until": 0.0,
+        "requests": 1,
+        "bytes": 5162123,
+        "events": []
+      },
+      "last_sample": {
+        "t": 17.66,
+        "pos": 28111,
+        "playing": true,
+        "err": "-",
+        "sb": {}
+      },
+      "samples": [
+        {
+          "t": 3.05,
+          "pos": 0,
+          "playing": false,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 4.09,
+          "pos": 152,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 4.66,
+          "pos": 558,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 5.02,
+          "pos": 937,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 5.4,
+          "pos": 1322,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 5.79,
+          "pos": 1688,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 6.14,
+          "pos": 2113,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 6.61,
+          "pos": 2542,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 7.05,
+          "pos": 2948,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 7.46,
+          "pos": 3350,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 7.87,
+          "pos": 18432,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 8.39,
+          "pos": 18812,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 8.78,
+          "pos": 19198,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 9.15,
+          "pos": 19544,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 9.52,
+          "pos": 19920,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 10.49,
+          "pos": 21830,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 12.13,
+          "pos": 22854,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 12.85,
+          "pos": 23512,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 13.59,
+          "pos": 24212,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 14.31,
+          "pos": 24775,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 14.94,
+          "pos": 25524,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 15.69,
+          "pos": 26154,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 16.36,
+          "pos": 26758,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 16.78,
+          "pos": 27253,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 17.2,
+          "pos": 27662,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        },
+        {
+          "t": 17.66,
+          "pos": 28111,
+          "playing": true,
+          "err": "-",
+          "sb": {}
+        }
+      ]
+    }
+  ]
+}
