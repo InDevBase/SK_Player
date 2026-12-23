@@ -1,3 +1,5 @@
+> **Archived concept (2026-12-22):** B2 was locked by the owner and then refined with final corrections (`B2_FINAL_CORRECTIONS.md`). This document is kept for design history; earlier previews are under `previews/archive-pre-final/`.
+
 # Concept A · Meridian
 
 *“Cinematic midnight, daybreak light.”* Light/dark-first companion to SK Player's approved playback palette.

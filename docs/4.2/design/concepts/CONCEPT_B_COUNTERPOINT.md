@@ -1,3 +1,5 @@
+> **Archived concept (2026-12-22):** B2 was locked by the owner and then refined with final corrections (`B2_FINAL_CORRECTIONS.md`). This document is kept for design history; earlier previews are under `previews/archive-pre-final/`.
+
 # Concept B · Counterpoint
 
 *“Warm paper and graphite.”* An editorial counterpoint to dark media apps: the library reads like a catalogue, not a streaming grid.

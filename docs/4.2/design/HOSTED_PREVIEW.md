@@ -2,7 +2,7 @@
 
 **Preview URL:** https://sk-preview.140-245-240-222.sslip.io/
 
-Status: live, HTTPS (Let's Encrypt), static files only, verified 2026-12-22. Root lands on **B2 · Counterpoint refined**; original B is still selectable in the lab bar.
+Status: live, HTTPS (Let's Encrypt), static files only, verified 2026-12-22. Root lands on **locked B2 final owner corrections** (B2 Blue, dark, Home folders-only, three tabs: Home / Network / Settings).
 This hosts the existing three-concept prototype from `prototypes/` for owner review. No Android app code, release branch, or Play configuration was changed.
 
 ## What is hosted
@@ -10,8 +10,8 @@ This hosts the existing three-concept prototype from `prototypes/` for owner rev
 - Dedicated hostname `sk-preview.140-245-240-222.sslip.io` (sslip.io resolves to this VPS public IP `140.245.240.222`; wildcard DNS, no external CDN or paid service).
 - Static site root `/var/www/sk-design-preview`, owned `root:root`, mode 755/644, containing only:
   - `index.html`
-  - `css/tokens.css`, `css/app.css`, `css/concepts.css`
-  - `js/icons.js`, `js/data.js`, `js/screens.js`, `js/screens2.js`, `js/app.js`
+  - `css/tokens.css`, `css/app.css`, `css/b2.css`
+  - `js/icons.js`, `js/data.js`, `js/screens.js`, `js/screens-more.js`, `js/app.js`
   - `assets/thumbs/*.jpg` — 8 local 640×360 mock video stills (~320 KB total)
 - No repository, documentation, previews, build artifacts, config, environment files, or credentials are copied into the web root.
 - No reverse proxy to any VPS service; Caddy only serves those static files on this hostname. Other Caddy sites (VIZHI, remote desktop, etc.) keep their existing blocks unchanged.
@@ -61,15 +61,15 @@ TLS uses TLS-ALPN-01 because nginx owns port 80; certificate issued by Let's Enc
 
 ## Verification evidence
 
-- **Interaction suite:** `evidence/preview-verification.json` + `.log` — **70/70 passed** against the live HTTPS URL using Chromium via CDP and Node built-ins (`tools/verify_preview.mjs`). Covers default B2 landing, B2 realistic thumbnails + media metadata + mini-player dismiss/restore, concept switching B2/A/B/C (original B retained), light/dark theme, phone/tablet layouts, Home→Library→Folder navigation, folder Sort/Search/Settings availability, sort selection + menu tabs, live search/no-results/chip search, selection checkboxes/all/clear/disabled toolbar/explicit Hide, Settings sections + toggles + theme, Components board, preserved playback (play/pause, chrome hide/show, drawer, next title, seek to 75%, exit), mobile 360×640 and 320×568 layout/interaction, tablet scale-to-fit, no JS errors, no external requests.
-- **Layout overflow audit:** `evidence/responsive-audit.log` — **356/356 states pass, 0 issues** (`tools/audit_layout.mjs`): 144 baseline (4 concepts incl. B2 × 2 themes × 2 devices × 9 screens), 72 small-screen states at 320×568, 140 host-page states across 7 viewports (320–1440 px) × 2 concepts (A, B2) × 2 devices × 5 screens.
+- **Interaction suite:** `evidence/preview-verification.json` + `.log` — **117/117 passed** against the live HTTPS URL using Chromium via CDP and Node built-ins (`tools/verify_preview.mjs`). Covers 3-tab shell, folders-only Home, removed Continue/Recent/mini-player, View toggle, Search, separate global Sort, folder/video context menus, three-dot + long-press parity, explicit Hide + Undo, Settings subpages, Appearance palettes, background audio, clear history, preserved local + network playback, Network URL/paste/play, recents/favourites, StreamBoost free/premium states, Pro sheet copy rules, components board, mobile 360×640 and 320×568 layout/interaction, tablet scale-to-fit, no JS errors, no external requests.
+- **Layout overflow audit:** `evidence/responsive-audit.log` — **384/384 states pass, 0 issues** (`tools/audit_layout.mjs`): 256 baseline (4 palettes × 2 themes × 2 devices × 16 screens), 8 premium entitlement states, 36 small-screen 320×568 states, 84 host-page states across 7 viewports (320–1440 px) × 6 screens × 2 devices.
 - **Hosting evidence:** `evidence/hosting-verification.txt` — headers, TLS cert, asset checks, 404 isolation probes, deployed file listing, secret scan, service states, Caddy block.
 
 ## Mobile usage notes
 
 - On a phone, the lab bar collapses to compact horizontally scrollable control rows; the active prototype fills the rest of the viewport (no double scrollbars, no horizontal page overflow at 320/360 px).
 - Phone mode shows the app layout full-screen. Tablet mode on a phone is scaled to fit width with a notice; open on desktop/tablet for 1:1 tablet layout (tablet frames also scale to fit desktop windows narrower than ~1200 px).
-- Deep links remain supported, e.g. `https://sk-preview.140-245-240-222.sslip.io/?concept=b2&theme=dark&device=phone&screen=home` or `?concept=b` for the original Concept B.
+- Deep links use `screen`, `palette`, `theme`, `device`, `entitlement`, `view` and `sheet` parameters, e.g. `https://sk-preview.140-245-240-222.sslip.io/?screen=network&entitlement=premium&theme=light` or `?screen=appearance&palette=emerald&theme=light`.
 
 ## Updating / reverting
 

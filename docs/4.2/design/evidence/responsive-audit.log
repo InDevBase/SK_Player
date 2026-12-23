@@ -1,5 +1,6 @@
-== SK Player 4.2 design-lab layout audit ==
-baseline states (4 concepts × 2 themes × 2 devices × 9 screens): 144
-small-screen states (4 concepts × 2 themes × 9 screens @ 320×568): 72
-host pages (7 viewports × 2 concepts × 2 devices × 5 screens): 140
-total: 356  pass: 356  issues: 0
+== SK Player 4.2 B2 design-lab layout audit ==
+baseline (4 palettes × 2 themes × 2 devices × 16 screens): 256
+premium entitlement (b2 × 2 themes × 2 devices × network/pro): 8
+small-screen 320×568 (b2 × 2 themes × 16 screens + premium): 36
+host pages (7 viewports × 6 screens × 2 devices): 84
+total: 384  pass: 384  issues: 0

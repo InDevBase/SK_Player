@@ -1,8 +1,8 @@
 {
   "url": "https://sk-preview.140-245-240-222.sslip.io/",
-  "timestamp": "2026-12-22T19:13:59.632Z",
-  "total": 70,
-  "passed": 70,
+  "timestamp": "2026-12-23T10:03:08.548Z",
+  "total": 117,
+  "passed": 117,
   "failed": 0,
   "pageErrors": [],
   "externalRequests": [],
@@ -18,232 +18,182 @@
       "detail": ""
     },
     {
-      "name": "no external network requests or credential exposure",
+      "name": "no external network requests",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "default landing is Concept B2",
+      "name": "exactly three bottom tabs: Home, Network, Settings",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "B2 uses real loaded video thumbnails",
+      "name": "no Library page or duplicate nav tab",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "B2 home prioritizes titles, duration, resolution, subtitles, resume and play",
+      "name": "Home shows device video folders only (4 folders)",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "B2 mini-player present with playback + dismiss controls",
+      "name": "Home removes Continue Watching, Recent Videos and mini-player",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch B2 → A",
+      "name": "folder thumbnail images are real and loaded",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch A → B (original kept)",
+      "name": "Home keeps SK logo, title, Search, Sort and View controls",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch B → C",
+      "name": "folder count grammar (\"1 video\")",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch C → B2",
+      "name": "View control switches folders to list layout",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch theme dark → light (B2 white/blue)",
+      "name": "View control returns to grid layout",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch theme light → dark (B2 charcoal/cyan)",
+      "name": "colour theme Emerald changes accent only",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch phone → tablet layout",
+      "name": "default B2 Blue palette restores brand cyan",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "switch tablet → phone layout",
+      "name": "theme switches to light (white background)",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "nav Home → Library",
+      "name": "theme switches to dark (charcoal background)",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "open folder Movies",
+      "name": "tablet layout uses navigation rail and hides tab bar",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "folder exposes Sort and Search actions",
+      "name": "phone layout restores bottom tabs",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "open Sort menu from folder",
+      "name": "Search opens from Home control",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "select sort option Duration",
+      "name": "Search empty prompt shown",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "sort label reflected in Library",
+      "name": "Search filters by title live",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "video options menu shows resume/details/delete",
+      "name": "Search shows no-results state",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "close menu returns to Library",
+      "name": "Search chip filters by real folder name",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "nav → Search",
+      "name": "Search back returns to Home",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "search empty state shown",
+      "name": "Sort opens dedicated global sort sheet",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "search filters live for \"signal\"",
-      "ok": true,
-      "detail": "2 RESULTS · “signal” 48:30 Signal Lost · S02E04 1080pCC · EN1.1 GBSeries3 days a"
-    },
-    {
-      "name": "search no-results state",
+      "name": "Sort sheet contains no item actions",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "recent-search chip filters results",
+      "name": "Sort applies to folders immediately",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "selection opens with 2 selected",
+      "name": "Sort restores Newest first",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "toggle video checkbox → 3 selected",
+      "name": "Folder opens with real videos",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "toggle folder checkbox → 4 selected",
+      "name": "video rows prioritise title, duration, resolution, subtitles, resume & actions",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "select-all selects 5 items",
+      "name": "Video context menu uses approved B2 sheet styling",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "clear selection disables toolbar",
+      "name": "Video menu actions preserved",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "single item selection enables toolbar",
+      "name": "Video menu is separate from sort options",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "Hide action is explicit in selection bar",
+      "name": "Video details shows real metadata",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "Settings shows 4.2.0-preview version",
+      "name": "Sheet closes back to Folder",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "Settings includes all sections",
+      "name": "Folder video opens preserved player",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "Show hidden folders toggle works",
+      "name": "playback chrome preserved (6-slot transport, 2 clocks, drawer toggle)",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "Background audio toggle works",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "Settings theme switch works",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "Components board renders primitives",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "B2 mini-player persists on Library",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "B2 mini-player can be dismissed",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "B2 thumbnail play action opens player and restores mini-player state",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "B2 mini-player restored after playback exit",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "playback opens with approved chrome",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "playback has 196px-style drawer toggle and playlist",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "play/pause toggles aria-label",
+      "name": "play/pause toggles",
       "ok": true,
       "detail": ""
     },
@@ -263,7 +213,12 @@
       "detail": ""
     },
     {
-      "name": "next changes title and keeps player state",
+      "name": "next changes queue item",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "previous returns to first item",
       "ok": true,
       "detail": ""
     },
@@ -273,12 +228,262 @@
       "detail": ""
     },
     {
-      "name": "back exits playback to Home",
+      "name": "back exits playback to Folder",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "mobile 360×640 page reloads",
+      "name": "Back to folders returns Home",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Folder three-dot opens folder context menu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "opening menu does not auto-hide the folder",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Long press opens the same folder context menu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Long press never hides automatically",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Hide folder is explicit from the context menu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Undo restores the hidden folder",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "folder hidden from Home via explicit action",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Settings shows compact categories",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Hidden folders page retains recovery",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Show restores a folder from Hidden folders",
+      "ok": true,
+      "detail": "Hidden folders are hidden from Home only — files are not encrypted, moved or deleted. Restore any folder individually or all at once. Private2 videos · 96 MB Show Unhide all foldersRestore 1 hidden folder to Home"
+    },
+    {
+      "name": "Home shows restored folder again (still-hiding Private stays hidden)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Unhide all folders restores everything",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Unhide all restores every folder to Home (incl. sampled Private)",
+      "ok": true,
+      "detail": "cards=5"
+    },
+    {
+      "name": "Settings main page has no Open Video File, metadata toggles or global Show Hidden toggle",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Appearance has 4 colour themes with B2 Blue default selected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Appearance switches to light theme",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Appearance applies Emerald palette live",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Appearance restores B2 Blue / Dark",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Playback settings background audio toggle works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Library settings has Refresh and Clear history, no Open video file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Clear history requires confirmation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Clear history confirmation completes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "About shows 4.2.0-preview",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "About opens Privacy, terms & licences",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Network tab is a dedicated page with URL input, Paste, Play",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Network has Recent streams and Favourites",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Network validates malformed URL",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Paste fills the URL field",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Network Play opens preserved playback interface",
+      "ok": true,
+      "detail": "screen=true title=Mux HLS Test Stream slots=6 hint=null"
+    },
+    {
+      "name": "Back from network playback returns to Network",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Played stream appears in Recent streams",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Favourite toggle adds a stream to Favourites",
+      "ok": true,
+      "detail": "2 favourites"
+    },
+    {
+      "name": "Favourite toggle removes it again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Recent stream remove works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Clear recents keeps favourites intact",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Favourite stream plays from Favourites",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Played favourite returns to recents list",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "StreamBoost is optional and off by default (efficient standard streaming)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "StreamBoost toggle enables adaptive buffering + auto reconnect",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "StreamBoost can be switched off again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Free entitlement keeps Pro locked behind existing Premium entitlement",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "StreamBoost Pro sheet explains architecture without pricing or zero-buffer promise",
+      "ok": true,
+      "detail": "SK StreamBoost Pro Advanced streaming for difficult networksStandard streaming stays efficient and unchanged. StreamBoost Pro adds optional extended buffering and disk caching. Extended buffering — larger forward window for unstable connect"
+    },
+    {
+      "name": "Pro sheet has no internal class names in user-facing copy",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Premium entitlement unlocks Pro options",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Pro extended buffering and disk cache toggles work",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Free entitlement relocks Pro cleanly",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Components board renders reusable primitives",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Cleared playback history removed resume progress",
+      "ok": true,
+      "detail": "42:18 Monsoon LettersNEW 1080p · CC EN · 1.2 GB 18:05 Night Market 1080p · CC EN, HI · 648 MB 1:32:10 Atlas of Dust 4K ·"
+    },
+    {
+      "name": "returned Home before mobile checks",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile 360×640 reloads",
       "ok": true,
       "detail": ""
     },
@@ -288,19 +493,34 @@
       "detail": "scrollWidth=360 innerWidth=360"
     },
     {
-      "name": "mobile 360×640 phone fills stage below controls",
+      "name": "mobile 360×640 device fills space below compact lab bar",
       "ok": true,
-      "detail": "dev=360×517 bar=123 bottom=640/640"
+      "detail": "dev=360×517 bar=123"
     },
     {
-      "name": "mobile 360×640 hides background notes and keeps bottom tabs",
+      "name": "mobile 360×640 keeps 3 reachable tabs and hides background notes",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "mobile 360×640 screen controls reachable",
+      "name": "mobile 360×640 Home folder grid fits",
       "ok": true,
-      "detail": "9 controls"
+      "detail": ""
+    },
+    {
+      "name": "mobile 360×640 Network URL input and StreamBoost fit",
+      "ok": true,
+      "detail": "inputRight=322/360"
+    },
+    {
+      "name": "mobile 360×640 Settings categories fit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile 360×640 Appearance theme cards fit",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "mobile 360×640 search interaction works",
@@ -310,10 +530,10 @@
     {
       "name": "mobile 360×640 tablet layout scales to fit",
       "ok": true,
-      "detail": "Tablet layout scaled to 31% to fit · open on desktop/tablet for 1:1 right=360.0/360"
+      "detail": ""
     },
     {
-      "name": "mobile 320×568 page reloads",
+      "name": "mobile 320×568 reloads",
       "ok": true,
       "detail": ""
     },
@@ -323,19 +543,34 @@
       "detail": "scrollWidth=320 innerWidth=320"
     },
     {
-      "name": "mobile 320×568 phone fills stage below controls",
+      "name": "mobile 320×568 device fills space below compact lab bar",
       "ok": true,
-      "detail": "dev=320×445 bar=123 bottom=568/568"
+      "detail": "dev=320×437 bar=131"
     },
     {
-      "name": "mobile 320×568 hides background notes and keeps bottom tabs",
+      "name": "mobile 320×568 keeps 3 reachable tabs and hides background notes",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "mobile 320×568 screen controls reachable",
+      "name": "mobile 320×568 Home folder grid fits",
       "ok": true,
-      "detail": "9 controls"
+      "detail": ""
+    },
+    {
+      "name": "mobile 320×568 Network URL input and StreamBoost fit",
+      "ok": true,
+      "detail": "inputRight=282/320"
+    },
+    {
+      "name": "mobile 320×568 Settings categories fit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile 320×568 Appearance theme cards fit",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "mobile 320×568 search interaction works",
@@ -345,7 +580,7 @@
     {
       "name": "mobile 320×568 tablet layout scales to fit",
       "ok": true,
-      "detail": "Tablet layout scaled to 27% to fit · open on desktop/tablet for 1:1 right=320.0/320"
+      "detail": ""
     },
     {
       "name": "no page JS errors after interaction + mobile suites",

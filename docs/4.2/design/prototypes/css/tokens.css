@@ -1,232 +1,36 @@
-/* SK Player 4.2 design lab — tokens.
-   Each concept has a light and a dark palette. Semantic names only in components. */
-
+/* SK Player 4.2 — locked B2 design tokens + optional colour themes.
+   B2 Blue is the approved default; additional palettes change accent colours only. */
 :root {
-  /* shared scale (4dp grid, matches documented DESIGN_SYSTEM) */
   --u: 4px;
-  --r-xs: 6px;
-  --r-sm: 10px;
-  --r-md: 14px;
-  --r-lg: 20px;
-  --r-xl: 28px;
   --tap: 48px;
   --font-sans: "DejaVu Sans", "Nimbus Sans", system-ui, sans-serif;
-  --font-serif: "C059", "Bitstream Charter", "DejaVu Serif", Georgia, serif;
   --font-mono: "DejaVu Sans Mono", "Noto Sans Mono", ui-monospace, monospace;
   --dur: 180ms;
 }
 
-/* ─────────────── A · MERIDIAN ───────────────
-   Cinematic midnight / daybreak. Deep navy, cyan signal, warm amber glow. */
-[data-concept="a"][data-theme="dark"] {
-  --bg: #050b14;
-  --bg-2: #081324;
-  --surface: #0a1524;
-  --surface-2: #102136;
-  --surface-3: #162b46;
-  --line: rgba(147, 191, 240, 0.16);
-  --line-strong: rgba(147, 191, 240, 0.30);
-  --text: #f2f7ff;
-  --text-2: #a9bdd6;
-  --muted: #7f97b5;
-  --accent: #43b5ff;
-  --on-accent: #03111f;
-  --accent-soft: rgba(67, 181, 255, 0.16);
-  --accent-2: #ffb86b;
-  --on-accent-2: #1f1204;
-  --accent-2-soft: rgba(255, 184, 107, 0.16);
-  --danger: #ff6b6b;
-  --ok: #57d9a3;
-  --scrim: rgba(2, 7, 14, 0.72);
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-  --art-1: linear-gradient(140deg, #ff9d5c 0%, #b23a48 55%, #241b45 100%);
-  --art-2: linear-gradient(150deg, #5fe0d0 0%, #1d5d8f 55%, #0b1730 100%);
-  --art-3: linear-gradient(135deg, #d8e6ff 0%, #6c8fb8 45%, #1b2638 100%);
-  --art-4: linear-gradient(140deg, #ffd36b 0%, #c2632c 50%, #311c1c 100%);
-  --art-5: linear-gradient(150deg, #8b7bff 0%, #3d2a8f 55%, #0d0a26 100%);
-  --art-6: linear-gradient(135deg, #a6f08d 0%, #2e7d6a 55%, #0a1f22 100%);
-}
-[data-concept="a"][data-theme="light"] {
-  --bg: #eef4fb;
-  --bg-2: #e3eef9;
-  --surface: #ffffff;
-  --surface-2: #e9f2fc;
-  --surface-3: #dbe9f8;
-  --line: rgba(16, 52, 92, 0.13);
-  --line-strong: rgba(16, 52, 92, 0.28);
-  --text: #0a1829;
-  --text-2: #3c5875;
-  --muted: #4f6883;
-  --accent: #0f6bd6;
-  --on-accent: #ffffff;
-  --accent-soft: rgba(15, 107, 214, 0.11);
-  --accent-2: #9a4b0a;
-  --on-accent-2: #ffffff;
-  --accent-2-soft: rgba(154, 75, 10, 0.12);
-  --danger: #b3261e;
-  --ok: #1d7a54;
-  --scrim: rgba(10, 24, 41, 0.45);
-  --shadow: 0 24px 60px rgba(15, 45, 82, 0.18);
-  --art-1: linear-gradient(140deg, #ffb875 0%, #d3524e 55%, #3a2a5e 100%);
-  --art-2: linear-gradient(150deg, #7fe6d8 0%, #2d7fae 55%, #15294c 100%);
-  --art-3: linear-gradient(135deg, #e4efff 0%, #8aa9cf 45%, #31425a 100%);
-  --art-4: linear-gradient(140deg, #ffe08a 0%, #d97a3c 50%, #4a2a24 100%);
-  --art-5: linear-gradient(150deg, #a79bff 0%, #5440b8 55%, #1c1740 100%);
-  --art-6: linear-gradient(135deg, #bdf2a8 0%, #3f9b83 55%, #123336 100%);
-}
-
-/* ─────────────── B · COUNTERPOINT ───────────────
-   Warm paper / graphite. Editorial serif display, teal + copper, ruled layout. */
-[data-concept="b"][data-theme="light"] {
-  --bg: #f2ecdf;
-  --bg-2: #e9e1d1;
-  --surface: #fbf8f1;
-  --surface-2: #f0e8d9;
-  --surface-3: #e3d8c4;
-  --line: rgba(44, 36, 24, 0.16);
-  --line-strong: rgba(44, 36, 24, 0.42);
-  --text: #171a1e;
-  --text-2: #4d4a42;
-  --muted: #665f52;
-  --accent: #0e6b63;
-  --on-accent: #f7fbf8;
-  --accent-soft: rgba(14, 107, 99, 0.12);
-  --accent-2: #a54c1d;
-  --on-accent-2: #fff8f2;
-  --accent-2-soft: rgba(165, 76, 29, 0.13);
-  --danger: #a93222;
-  --ok: #256b4c;
-  --scrim: rgba(23, 26, 30, 0.42);
-  --shadow: 0 20px 50px rgba(53, 40, 20, 0.16);
-  --art-1: linear-gradient(135deg, #e7a15f 0%, #b8583a 55%, #3a1f1c 100%);
-  --art-2: linear-gradient(140deg, #7fb7ad 0%, #2a6b63 55%, #132a2a 100%);
-  --art-3: linear-gradient(130deg, #d9cdb8 0%, #8f8068 55%, #2e2a24 100%);
-  --art-4: linear-gradient(140deg, #efd48c 0%, #b77b3c 55%, #3b2a18 100%);
-  --art-5: linear-gradient(150deg, #b6a6d8 0%, #5d4d86 55%, #221c36 100%);
-  --art-6: linear-gradient(135deg, #b8d39a 0%, #5b8a5f 55%, #1c3222 100%);
-}
-[data-concept="b"][data-theme="dark"] {
-  --bg: #14171a;
-  --bg-2: #0f1214;
-  --surface: #1c2025;
-  --surface-2: #242a30;
-  --surface-3: #2e363e;
-  --line: rgba(236, 226, 206, 0.14);
-  --line-strong: rgba(236, 226, 206, 0.34);
-  --text: #f3eee3;
-  --text-2: #c9c1b2;
-  --muted: #9a9283;
-  --accent: #67cfc3;
-  --on-accent: #06211f;
-  --accent-soft: rgba(103, 207, 195, 0.14);
-  --accent-2: #e89b6b;
-  --on-accent-2: #221005;
-  --accent-2-soft: rgba(232, 155, 107, 0.15);
-  --danger: #f07a6a;
-  --ok: #7fd3a6;
-  --scrim: rgba(8, 10, 12, 0.66);
-  --shadow: 0 22px 55px rgba(0, 0, 0, 0.5);
-  --art-1: linear-gradient(135deg, #d99a66 0%, #9c5038 55%, #2e1c1a 100%);
-  --art-2: linear-gradient(140deg, #75a89f 0%, #285f58 55%, #122423 100%);
-  --art-3: linear-gradient(130deg, #cfc4b1 0%, #7f7360 55%, #27231f 100%);
-  --art-4: linear-gradient(140deg, #dcc183 0%, #a26d38 55%, #302216 100%);
-  --art-5: linear-gradient(150deg, #a99bc8 0%, #54457a 55%, #1c172d 100%);
-  --art-6: linear-gradient(135deg, #aac892 0%, #527d55 55%, #17291c 100%);
-}
-
-/* ─────────────── C · SIGNAL ───────────────
-   Instrument panel. Graphite/porcelain, electric lime, tabular mono data. */
-[data-concept="c"][data-theme="dark"] {
-  --bg: #08090a;
-  --bg-2: #0c0e10;
-  --surface: #111416;
-  --surface-2: #181c1f;
-  --surface-3: #21262a;
-  --line: rgba(214, 235, 226, 0.13);
-  --line-strong: rgba(214, 235, 226, 0.30);
-  --text: #f1f5f2;
-  --text-2: #b3bdb7;
-  --muted: #8b9690;
-  --accent: #c7f000;
-  --on-accent: #0b0f00;
-  --accent-soft: rgba(199, 240, 0, 0.13);
-  --accent-2: #6ea8ff;
-  --on-accent-2: #04152e;
-  --accent-2-soft: rgba(110, 168, 255, 0.15);
-  --danger: #ff6259;
-  --ok: #5fe39b;
-  --scrim: rgba(3, 4, 5, 0.76);
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-  --art-1: linear-gradient(135deg, #f0ff6a 0%, #a8b800 45%, #232b00 100%);
-  --art-2: linear-gradient(150deg, #9fc5ff 0%, #2b5fd1 55%, #0a1430 100%);
-  --art-3: linear-gradient(140deg, #ffffff 0%, #8a959c 45%, #1c2024 100%);
-  --art-4: linear-gradient(135deg, #ffc06a 0%, #c45a1a 55%, #2d1204 100%);
-  --art-5: linear-gradient(150deg, #ff9dcf 0%, #a12c7c 55%, #2b0a21 100%);
-  --art-6: linear-gradient(135deg, #8dffcf 0%, #178a67 55%, #05241b 100%);
-}
-[data-concept="c"][data-theme="light"] {
-  --bg: #f1f2ed;
-  --bg-2: #e6e9e1;
-  --surface: #ffffff;
-  --surface-2: #eaece6;
-  --surface-3: #dde1d8;
-  --line: rgba(12, 20, 14, 0.14);
-  --line-strong: rgba(12, 20, 14, 0.36);
-  --text: #0c100e;
-  --text-2: #3b443e;
-  --muted: #5f6a63;
-  --accent: #44670a;
-  --on-accent: #ffffff;
-  --accent-soft: rgba(68, 103, 10, 0.12);
-  --accent-2: #1d5bd0;
-  --on-accent-2: #ffffff;
-  --accent-2-soft: rgba(29, 91, 208, 0.12);
-  --danger: #b3231a;
-  --ok: #1a744c;
-  --scrim: rgba(10, 14, 11, 0.42);
-  --shadow: 0 20px 55px rgba(12, 22, 16, 0.16);
-  --art-1: linear-gradient(135deg, #e8fb74 0%, #9aad00 45%, #273100 100%);
-  --art-2: linear-gradient(150deg, #a9c9ff 0%, #3e6fd8 55%, #0e1c40 100%);
-  --art-3: linear-gradient(140deg, #ffffff 0%, #9aa5ac 45%, #262b30 100%);
-  --art-4: linear-gradient(135deg, #ffd08a 0%, #cf6b2a 55%, #3a1a0a 100%);
-  --art-5: linear-gradient(150deg, #ffafd9 0%, #b5428c 55%, #331029 100%);
-  --art-6: linear-gradient(135deg, #a5ffd8 0%, #219a75 55%, #082c21 100%);
-}
-
-/* ─────────────── B2 · COUNTERPOINT REFINED ───────────────
-   Media-first native Android video player: white/blue light, charcoal/cyan dark.
-   Structure inherited from Concept B; editorial serif/ledger treatment removed. */
-[data-concept="b2"][data-theme="light"] {
+[data-theme="light"] {
   --bg: #ffffff;
-  --bg-2: #f6f8fb;
   --surface: #ffffff;
   --surface-2: #f2f5f9;
   --surface-3: #d9e2ec;
   --line: rgba(15, 23, 42, 0.12);
-  --line-strong: rgba(15, 23, 42, 0.26);
+  --line-strong: rgba(15, 23, 42, 0.24);
   --text: #101828;
   --text-2: #344054;
   --muted: #5a6878;
+  --danger: #c62828;
+  --ok: #16794e;
+  --scrim: rgba(12, 18, 28, 0.52);
+  --shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+  --track: #dfe6ef;
   --accent: #1768f5;
   --on-accent: #ffffff;
   --accent-soft: rgba(23, 104, 245, 0.10);
   --accent-2: #0b57c2;
   --on-accent-2: #ffffff;
-  --accent-2-soft: rgba(11, 87, 194, 0.10);
-  --danger: #c62828;
-  --ok: #16794e;
-  --scrim: rgba(12, 18, 28, 0.52);
-  --shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
-  --art-1: linear-gradient(135deg, #dfe7f2, #b8c7db);
-  --art-2: linear-gradient(135deg, #d9e6f5, #a9c0da);
-  --art-3: linear-gradient(135deg, #e3e8ee, #b9c4d0);
-  --art-4: linear-gradient(135deg, #ece4d6, #c9b79c);
-  --art-5: linear-gradient(135deg, #e3dff2, #b3acd4);
-  --art-6: linear-gradient(135deg, #dcece4, #a9c9bb);
 }
-[data-concept="b2"][data-theme="dark"] {
+[data-theme="dark"] {
   --bg: #101418;
-  --bg-2: #14191e;
   --surface: #171c21;
   --surface-2: #1f262d;
   --surface-3: #2d3640;
@@ -235,20 +39,52 @@
   --text: #f2f6fa;
   --text-2: #c3ced9;
   --muted: #93a3b4;
+  --danger: #ff6b6b;
+  --ok: #57d9a3;
+  --scrim: rgba(4, 8, 12, 0.68);
+  --shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+  --track: #2d3640;
   --accent: #43b5ff;
   --on-accent: #04131f;
   --accent-soft: rgba(67, 181, 255, 0.14);
   --accent-2: #7fb8ff;
   --on-accent-2: #041428;
-  --accent-2-soft: rgba(127, 184, 255, 0.15);
-  --danger: #ff6b6b;
-  --ok: #57d9a3;
-  --scrim: rgba(4, 8, 12, 0.68);
-  --shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-  --art-1: linear-gradient(135deg, #27313c, #141a21);
-  --art-2: linear-gradient(135deg, #243446, #121a24);
-  --art-3: linear-gradient(135deg, #2a3036, #161b20);
-  --art-4: linear-gradient(135deg, #322e28, #1b1815);
-  --art-5: linear-gradient(135deg, #2b2b3d, #171725);
-  --art-6: linear-gradient(135deg, #22322c, #131d1a);
+}
+
+/* Optional colour themes (Appearance). B2 Blue values above are the default. */
+[data-theme="light"][data-palette="emerald"] {
+  --accent: #0f766e;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(15, 118, 110, 0.12);
+  --accent-2: #0b5f59;
+}
+[data-theme="dark"][data-palette="emerald"] {
+  --accent: #5eead4;
+  --on-accent: #03211f;
+  --accent-soft: rgba(94, 234, 212, 0.14);
+  --accent-2: #2dd4bf;
+}
+[data-theme="light"][data-palette="violet"] {
+  --accent: #4f46e5;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(79, 70, 229, 0.12);
+  --accent-2: #3f38b8;
+}
+[data-theme="dark"][data-palette="violet"] {
+  --accent: #a99bff;
+  --on-accent: #120a33;
+  --accent-soft: rgba(169, 155, 255, 0.16);
+  --accent-2: #8c7bff;
+}
+[data-theme="light"][data-palette="amber"] {
+  --accent: #9a5b00;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(154, 91, 0, 0.12);
+  --accent-2: #7a4700;
+}
+[data-theme="dark"][data-palette="amber"] {
+  --accent: #fbbf24;
+  --on-accent: #2a1a00;
+  --accent-soft: rgba(251, 191, 36, 0.15);
+  --accent-2: #f59e0b;
 }

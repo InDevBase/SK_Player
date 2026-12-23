@@ -1,3 +1,5 @@
+> **Archived concept (2026-12-22):** B2 was locked by the owner and then refined with final corrections (`B2_FINAL_CORRECTIONS.md`). This document is kept for design history; earlier previews are under `previews/archive-pre-final/`.
+
 # Concept C · Signal
 
 *“Instrument panel for your library.”* A compact, high-contrast, data-literate concept for large local collections.

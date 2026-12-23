@@ -38,7 +38,18 @@
     download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
     image: '<rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="8.6" cy="10" r="1.6"/><path d="m4.5 17 5-4.5 3.6 3 2.6-2.2 4.3 3.8"/>',
     eye: '<path d="M3.3 12c1.2-3.5 4.3-6.7 8.7-6.7s7.5 3.2 8.7 6.7c-1.2 3.5-4.3 6.7-8.7 6.7s-7.5-3.2-8.7-6.7Z"/><circle cx="12" cy="12" r="2.6"/>',
-    chev: '<path d="m9 6 6 6-6 6"/>'
+    chev: '<path d="m9 6 6 6-6 6"/>',
+    star: '<path d="m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/>',
+    starFilled: '<path d="m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z" fill="currentColor" stroke="none"/>',
+    list: '<path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4.2" cy="6.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="17.5" r="1.1" fill="currentColor" stroke="none"/>',
+    zap: '<path d="M13 2.8 4.8 13.4h6L10.2 21l8.8-11.2h-6.2Z"/>',
+    database: '<ellipse cx="12" cy="6.2" rx="7" ry="2.8"/><path d="M5 6.2v5.8c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6.2M5 12v5.8c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V12"/>',
+    wifi: '<path d="M4.2 9.5a11.5 11.5 0 0 1 15.6 0M7 12.4a7.4 7.4 0 0 1 10 0M9.8 15.3a3.3 3.3 0 0 1 4.4 0"/><circle cx="12" cy="18.4" r="1.1" fill="currentColor" stroke="none"/>',
+    lock: '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8.2 10V7.8a3.8 3.8 0 0 1 7.6 0V10"/>',
+    shield: '<path d="M12 3.2 19 6v5.2c0 4.2-2.7 7.4-7 9.6-4.3-2.2-7-5.4-7-9.6V6Z"/><path d="m9 12 2.1 2.1L15 10.2"/>',
+    paste: '<rect x="5" y="5" width="14" height="15" rx="2"/><path d="M9 5V4h6v1M9 11h6M9 15h4"/>',
+    palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2.2-.8 2.2-1.8 0-1.2-1-1.6-1-2.7 0-.9.7-1.5 1.8-1.5h1.7a3.8 3.8 0 0 0 3.8-3.8c0-4-3.8-7.2-8.5-7.2Z"/><circle cx="8" cy="10" r="0.9" fill="currentColor" stroke="none"/><circle cx="12" cy="7.4" r="0.9" fill="currentColor" stroke="none"/><circle cx="16" cy="9.6" r="0.9" fill="currentColor" stroke="none"/>',
+    volume: '<path d="M5 10v4h3l4 3.5v-11L8 10Z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 7a7.4 7.4 0 0 1 0 10"/>'
   };
   window.SPIconSprite = '<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">' +
     Object.entries(P).map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${v}</symbol>`).join('') +

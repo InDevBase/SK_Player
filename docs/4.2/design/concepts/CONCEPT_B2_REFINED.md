@@ -1,3 +1,5 @@
+> **Note (2026-12-22):** this document records the original locked B2 concept (checkpoint `c967c83`). The owner subsequently requested final UI/UX corrections (folders-only Home, three tabs Home/Network/Settings, unified folder context menu, category Settings with subpages, flagship Network Stream + SK StreamBoost). Those are implemented in the prototype and documented in `B2_FINAL_CORRECTIONS.md` and `STREAMBOOST_ARCHITECTURE.md`; this file is kept for design history. Earlier previews for this checkpoint are archived under `previews/archive-pre-final/`.
+
 # Concept B2 · Counterpoint refined (media-first SK Player)
 
 *Owner-directed refinement of Concept B: keep its navigation and interaction structure, rebuild the visual language as a premium native Android video player.*

@@ -1,72 +1,119 @@
 PASS load preview — https://sk-preview.140-245-240-222.sslip.io/
 PASS no page JS errors on load
-PASS no external network requests or credential exposure
-PASS default landing is Concept B2
-PASS B2 uses real loaded video thumbnails
-PASS B2 home prioritizes titles, duration, resolution, subtitles, resume and play
-PASS B2 mini-player present with playback + dismiss controls
-PASS switch B2 → A
-PASS switch A → B (original kept)
-PASS switch B → C
-PASS switch C → B2
-PASS switch theme dark → light (B2 white/blue)
-PASS switch theme light → dark (B2 charcoal/cyan)
-PASS switch phone → tablet layout
-PASS switch tablet → phone layout
-PASS nav Home → Library
-PASS open folder Movies
-PASS folder exposes Sort and Search actions
-PASS open Sort menu from folder
-PASS select sort option Duration
-PASS sort label reflected in Library
-PASS video options menu shows resume/details/delete
-PASS close menu returns to Library
-PASS nav → Search
-PASS search empty state shown
-PASS search filters live for "signal" — 2 RESULTS · “signal” 48:30 Signal Lost · S02E04 1080pCC · EN1.1 GBSeries3 days a
-PASS search no-results state
-PASS recent-search chip filters results
-PASS selection opens with 2 selected
-PASS toggle video checkbox → 3 selected
-PASS toggle folder checkbox → 4 selected
-PASS select-all selects 5 items
-PASS clear selection disables toolbar
-PASS single item selection enables toolbar
-PASS Hide action is explicit in selection bar
-PASS Settings shows 4.2.0-preview version
-PASS Settings includes all sections
-PASS Show hidden folders toggle works
-PASS Background audio toggle works
-PASS Settings theme switch works
-PASS Components board renders primitives
-PASS B2 mini-player persists on Library
-PASS B2 mini-player can be dismissed
-PASS B2 thumbnail play action opens player and restores mini-player state
-PASS B2 mini-player restored after playback exit
-PASS playback opens with approved chrome
-PASS playback has 196px-style drawer toggle and playlist
-PASS play/pause toggles aria-label
+PASS no external network requests
+PASS exactly three bottom tabs: Home, Network, Settings
+PASS no Library page or duplicate nav tab
+PASS Home shows device video folders only (4 folders)
+PASS Home removes Continue Watching, Recent Videos and mini-player
+PASS folder thumbnail images are real and loaded
+PASS Home keeps SK logo, title, Search, Sort and View controls
+PASS folder count grammar ("1 video")
+PASS View control switches folders to list layout
+PASS View control returns to grid layout
+PASS colour theme Emerald changes accent only
+PASS default B2 Blue palette restores brand cyan
+PASS theme switches to light (white background)
+PASS theme switches to dark (charcoal background)
+PASS tablet layout uses navigation rail and hides tab bar
+PASS phone layout restores bottom tabs
+PASS Search opens from Home control
+PASS Search empty prompt shown
+PASS Search filters by title live
+PASS Search shows no-results state
+PASS Search chip filters by real folder name
+PASS Search back returns to Home
+PASS Sort opens dedicated global sort sheet
+PASS Sort sheet contains no item actions
+PASS Sort applies to folders immediately
+PASS Sort restores Newest first
+PASS Folder opens with real videos
+PASS video rows prioritise title, duration, resolution, subtitles, resume & actions
+PASS Video context menu uses approved B2 sheet styling
+PASS Video menu actions preserved
+PASS Video menu is separate from sort options
+PASS Video details shows real metadata
+PASS Sheet closes back to Folder
+PASS Folder video opens preserved player
+PASS playback chrome preserved (6-slot transport, 2 clocks, drawer toggle)
+PASS play/pause toggles
 PASS tap video hides chrome
 PASS second tap restores chrome
 PASS overflow opens 6-row player drawer
-PASS next changes title and keeps player state
+PASS next changes queue item
+PASS previous returns to first item
 PASS seek bar click updates fill to 75%
-PASS back exits playback to Home
-PASS mobile 360×640 page reloads
+PASS back exits playback to Folder
+PASS Back to folders returns Home
+PASS Folder three-dot opens folder context menu
+PASS opening menu does not auto-hide the folder
+PASS Long press opens the same folder context menu
+PASS Long press never hides automatically
+PASS Hide folder is explicit from the context menu
+PASS Undo restores the hidden folder
+PASS folder hidden from Home via explicit action
+PASS Settings shows compact categories
+PASS Hidden folders page retains recovery
+PASS Show restores a folder from Hidden folders — Hidden folders are hidden from Home only — files are not encrypted, moved or deleted. Restore any folder individually or all at once. Private2 videos · 96 MB Show Unhide all foldersRestore 1 hidden folder to Home
+PASS Home shows restored folder again (still-hiding Private stays hidden)
+PASS Unhide all folders restores everything
+PASS Unhide all restores every folder to Home (incl. sampled Private) — cards=5
+PASS Settings main page has no Open Video File, metadata toggles or global Show Hidden toggle
+PASS Appearance has 4 colour themes with B2 Blue default selected
+PASS Appearance switches to light theme
+PASS Appearance applies Emerald palette live
+PASS Appearance restores B2 Blue / Dark
+PASS Playback settings background audio toggle works
+PASS Library settings has Refresh and Clear history, no Open video file
+PASS Clear history requires confirmation
+PASS Clear history confirmation completes
+PASS About shows 4.2.0-preview
+PASS About opens Privacy, terms & licences
+PASS Network tab is a dedicated page with URL input, Paste, Play
+PASS Network has Recent streams and Favourites
+PASS Network validates malformed URL
+PASS Paste fills the URL field
+PASS Network Play opens preserved playback interface — screen=true title=Mux HLS Test Stream slots=6 hint=null
+PASS Back from network playback returns to Network
+PASS Played stream appears in Recent streams
+PASS Favourite toggle adds a stream to Favourites — 2 favourites
+PASS Favourite toggle removes it again
+PASS Recent stream remove works
+PASS Clear recents keeps favourites intact
+PASS Favourite stream plays from Favourites
+PASS Played favourite returns to recents list
+PASS StreamBoost is optional and off by default (efficient standard streaming)
+PASS StreamBoost toggle enables adaptive buffering + auto reconnect
+PASS StreamBoost can be switched off again
+PASS Free entitlement keeps Pro locked behind existing Premium entitlement
+PASS StreamBoost Pro sheet explains architecture without pricing or zero-buffer promise — SK StreamBoost Pro Advanced streaming for difficult networksStandard streaming stays efficient and unchanged. StreamBoost Pro adds optional extended buffering and disk caching. Extended buffering — larger forward window for unstable connect
+PASS Pro sheet has no internal class names in user-facing copy
+PASS Premium entitlement unlocks Pro options
+PASS Pro extended buffering and disk cache toggles work
+PASS Free entitlement relocks Pro cleanly
+PASS Components board renders reusable primitives
+PASS Cleared playback history removed resume progress — 42:18 Monsoon LettersNEW 1080p · CC EN · 1.2 GB 18:05 Night Market 1080p · CC EN, HI · 648 MB 1:32:10 Atlas of Dust 4K ·
+PASS returned Home before mobile checks
+PASS mobile 360×640 reloads
 PASS mobile 360×640 no horizontal page overflow — scrollWidth=360 innerWidth=360
-PASS mobile 360×640 phone fills stage below controls — dev=360×517 bar=123 bottom=640/640
-PASS mobile 360×640 hides background notes and keeps bottom tabs
-PASS mobile 360×640 screen controls reachable — 9 controls
+PASS mobile 360×640 device fills space below compact lab bar — dev=360×517 bar=123
+PASS mobile 360×640 keeps 3 reachable tabs and hides background notes
+PASS mobile 360×640 Home folder grid fits
+PASS mobile 360×640 Network URL input and StreamBoost fit — inputRight=322/360
+PASS mobile 360×640 Settings categories fit
+PASS mobile 360×640 Appearance theme cards fit
 PASS mobile 360×640 search interaction works
-PASS mobile 360×640 tablet layout scales to fit — Tablet layout scaled to 31% to fit · open on desktop/tablet for 1:1 right=360.0/360
-PASS mobile 320×568 page reloads
+PASS mobile 360×640 tablet layout scales to fit
+PASS mobile 320×568 reloads
 PASS mobile 320×568 no horizontal page overflow — scrollWidth=320 innerWidth=320
-PASS mobile 320×568 phone fills stage below controls — dev=320×445 bar=123 bottom=568/568
-PASS mobile 320×568 hides background notes and keeps bottom tabs
-PASS mobile 320×568 screen controls reachable — 9 controls
+PASS mobile 320×568 device fills space below compact lab bar — dev=320×437 bar=131
+PASS mobile 320×568 keeps 3 reachable tabs and hides background notes
+PASS mobile 320×568 Home folder grid fits
+PASS mobile 320×568 Network URL input and StreamBoost fit — inputRight=282/320
+PASS mobile 320×568 Settings categories fit
+PASS mobile 320×568 Appearance theme cards fit
 PASS mobile 320×568 search interaction works
-PASS mobile 320×568 tablet layout scales to fit — Tablet layout scaled to 27% to fit · open on desktop/tablet for 1:1 right=320.0/320
+PASS mobile 320×568 tablet layout scales to fit
 PASS no page JS errors after interaction + mobile suites
 PASS no external requests across full suite
 
-SUMMARY 70/70 passed
+SUMMARY 117/117 passed

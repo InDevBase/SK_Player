@@ -72,6 +72,11 @@ Owner feedback: Concept B's navigation/interaction structure is preferred, but i
 - **Media-first signals:** realistic 16:9 video stills, duration overlays, resolution + `CC` subtitle metadata, resume progress + time-left, thumbnail play actions, and a 4.2-aware mini-player strip.
 - **MX/VLC usability lessons applied (identity not copied):** tap-thumbnail-to-play media rows, fixed 16:9 thumbnail ratio, compact folder list with direct navigation, visible sort/search/select actions, minimal sheets, no catalogue-style chrome. SK's own identity: brand blue/cyan accents, compact SK wordmark, preserved approved playback interface and original SK icon set.
 
+
+## 5b. Final owner corrections (2026-12-22)
+
+After locking B2, the owner simplified the product structure: Home shows device video folders only (no Continue Watching, Recent Videos, mini-player or separate Library page); navigation is exactly Home / Network / Settings; folder long-press and three-dot open one explicit-action context menu (Hide never automatic) with sorting kept separate; Settings becomes compact categories with subpages (Appearance with B2 default + extra colour themes, Playback, Library, Hidden folders recovery, About); Network becomes a flagship URL Stream page with recents/favourites; SK StreamBoost adds optional smart buffering/reconnect and entitlement-gated Pro extended buffering + disk cache. See `B2_FINAL_CORRECTIONS.md` and `STREAMBOOST_ARCHITECTURE.md`.
+
 ## 6. Accessibility and performance checklist for the prototypes
 
 - All interactive elements ≥ 44–48 px; phone top icons 48 px; selection bar icons 44+ px within a 48 px bar; primary rows ≥ 56 px.

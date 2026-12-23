@@ -1,7 +1,7 @@
-# SK Player 4.2 design preview — hosting verification
-Date (UTC): 2026-12-22T19:15:01Z
+# SK Player 4.2 B2 final design preview — hosting verification
+Date (UTC): 2026-12-23T10:04:06Z
 URL: https://sk-preview.140-245-240-222.sslip.io/
-Landing default: Concept B2 (refined); original Concept B remains selectable.
+Landing: locked B2 final owner corrections (default palette B2 Blue, dark theme, Home folders-only, tabs Home/Network/Settings).
 
 ## HTTPS status + headers
 HTTP/2 200 
@@ -10,16 +10,16 @@ alt-svc: h3=":443"; ma=2592000
 cache-control: no-cache
 content-security-policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 content-type: text/html; charset=utf-8
-etag: "tqgo382cw"
-last-modified: Tue, 22 Dec 2026 19:13:56 GMT
+etag: "tqht932zt"
+last-modified: Wed, 23 Dec 2026 10:03:03 GMT
 permissions-policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
 referrer-policy: no-referrer
 strict-transport-security: max-age=31536000
 x-content-type-options: nosniff
 x-frame-options: DENY
 x-robots-tag: noindex, nofollow, noarchive
-content-length: 3056
-date: Tue, 22 Dec 2026 19:15:01 GMT
+content-length: 3881
+date: Wed, 23 Dec 2026 10:04:06 GMT
 
 
 ## TLS certificate
@@ -29,23 +29,17 @@ notBefore=Dec 22 17:24:36 2026 GMT
 notAfter=Mar 22 17:24:35 2027 GMT
 
 ## Deployed asset checks
-/                                              HTTP 200 text/html; charset=utf-8 3056B
-/css/tokens.css                                HTTP 200 text/css; charset=utf-8 9451B
-/css/app.css                                   HTTP 200 text/css; charset=utf-8 22654B
-/css/concepts.css                              HTTP 200 text/css; charset=utf-8 50868B
-/js/icons.js                                   HTTP 200 text/javascript; charset=utf-8 5011B
-/js/data.js                                    HTTP 200 text/javascript; charset=utf-8 6119B
-/js/screens.js                                 HTTP 200 text/javascript; charset=utf-8 22454B
-/js/screens2.js                                HTTP 200 text/javascript; charset=utf-8 16561B
-/js/app.js                                     HTTP 200 text/javascript; charset=utf-8 12975B
-/assets/thumbs/monsoon-letters.jpg             HTTP 200 image/jpeg 47755B
-/assets/thumbs/night-market.jpg                HTTP 200 image/jpeg 39365B
-/assets/thumbs/atlas-of-dust.jpg               HTTP 200 image/jpeg 35916B
-/assets/thumbs/signal-lost-s02e04.jpg          HTTP 200 image/jpeg 19975B
-/assets/thumbs/signal-lost-s02e03.jpg          HTTP 200 image/jpeg 38803B
-/assets/thumbs/studio-session.jpg              HTTP 200 image/jpeg 29473B
-/assets/thumbs/coastline.jpg                   HTTP 200 image/jpeg 29810B
-/assets/thumbs/field-notes.jpg                 HTTP 200 image/jpeg 66634B
+/                                            HTTP 200 text/html; charset=utf-8 3881B
+/css/tokens.css                              HTTP 200 text/css; charset=utf-8 2438B
+/css/app.css                                 HTTP 200 text/css; charset=utf-8 16932B
+/css/b2.css                                  HTTP 200 text/css; charset=utf-8 19629B
+/js/icons.js                                 HTTP 200 text/javascript; charset=utf-8 6725B
+/js/data.js                                  HTTP 200 text/javascript; charset=utf-8 4113B
+/js/screens.js                               HTTP 200 text/javascript; charset=utf-8 22814B
+/js/screens-more.js                          HTTP 200 text/javascript; charset=utf-8 19327B
+/js/app.js                                   HTTP 200 text/javascript; charset=utf-8 29902B
+/assets/thumbs/monsoon-letters.jpg           HTTP 200 image/jpeg 47755B
+/assets/thumbs/coastline.jpg                 HTTP 200 image/jpeg 29810B
 
 ## Isolation: non-public paths (must be 404)
 /.env                                          HTTP 404
@@ -57,37 +51,33 @@ notAfter=Mar 22 17:24:35 2027 GMT
 /previews/                                     HTTP 404
 /server-status                                 HTTP 404
 /js/../prototypes/index.html                   HTTP 404
-/index.html/../js/../../docs/README.md         HTTP 404
+/css/concepts.css                              HTTP 404
 
-## HTTP port 80 does not serve the prototype (separate nginx default)
+## HTTP port 80 does not serve the prototype
 <title>Welcome to nginx!</title>
 
 ## Deployed directory (static files only; root-owned)
--rw-r--r-- root:root 12975 /var/www/sk-design-preview/js/app.js
 -rw-r--r-- root:root 16561 /var/www/sk-design-preview/js/screens2.js
+-rw-r--r-- root:root 16932 /var/www/sk-design-preview/css/app.css
+-rw-r--r-- root:root 19327 /var/www/sk-design-preview/js/screens-more.js
+-rw-r--r-- root:root 19629 /var/www/sk-design-preview/css/b2.css
 -rw-r--r-- root:root 19975 /var/www/sk-design-preview/assets/thumbs/signal-lost-s02e04.jpg
--rw-r--r-- root:root 22454 /var/www/sk-design-preview/js/screens.js
--rw-r--r-- root:root 22654 /var/www/sk-design-preview/css/app.css
+-rw-r--r-- root:root 22814 /var/www/sk-design-preview/js/screens.js
+-rw-r--r-- root:root 2438 /var/www/sk-design-preview/css/tokens.css
 -rw-r--r-- root:root 29473 /var/www/sk-design-preview/assets/thumbs/studio-session.jpg
 -rw-r--r-- root:root 29810 /var/www/sk-design-preview/assets/thumbs/coastline.jpg
--rw-r--r-- root:root 3056 /var/www/sk-design-preview/index.html
+-rw-r--r-- root:root 29902 /var/www/sk-design-preview/js/app.js
 -rw-r--r-- root:root 35916 /var/www/sk-design-preview/assets/thumbs/atlas-of-dust.jpg
 -rw-r--r-- root:root 38803 /var/www/sk-design-preview/assets/thumbs/signal-lost-s02e03.jpg
+-rw-r--r-- root:root 3881 /var/www/sk-design-preview/index.html
 -rw-r--r-- root:root 39365 /var/www/sk-design-preview/assets/thumbs/night-market.jpg
+-rw-r--r-- root:root 4113 /var/www/sk-design-preview/js/data.js
 -rw-r--r-- root:root 47755 /var/www/sk-design-preview/assets/thumbs/monsoon-letters.jpg
--rw-r--r-- root:root 5011 /var/www/sk-design-preview/js/icons.js
--rw-r--r-- root:root 50868 /var/www/sk-design-preview/css/concepts.css
--rw-r--r-- root:root 6119 /var/www/sk-design-preview/js/data.js
 -rw-r--r-- root:root 66634 /var/www/sk-design-preview/assets/thumbs/field-notes.jpg
--rw-r--r-- root:root 9451 /var/www/sk-design-preview/css/tokens.css
+-rw-r--r-- root:root 6725 /var/www/sk-design-preview/js/icons.js
 
 ## Secret scan of deployed files and repo prototype
 0 secret-pattern matches
 
 ## Caddy + nginx services
 active active
-
-## Existing Caddy site blocks unchanged (sample)
-remote.140-245-240-222.sslip.io               HTTP 502
-staging-edge.140-245-240-222.sslip.io         HTTP 302
-functional.vizhi.140-245-240-222.sslip.io     HTTP 403
