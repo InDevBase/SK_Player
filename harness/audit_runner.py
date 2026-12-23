@@ -138,7 +138,7 @@ def run_once(files, summary, round_no, report, timeout):
                            round=round_no)
     env = dict(os.environ, GLM_CWD=str(ROOT))
     cmd = [sys.executable, str(ROOT / "harness/glm_pty.py"), "ask", prompt,
-           "--model", "GLM", "--timeout", str(timeout)]
+           "--model", "GLM", "--timeout", str(timeout), "--done-file", str(report)]
     t0 = time.time()
     p = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout + 240)
     dur = time.time() - t0

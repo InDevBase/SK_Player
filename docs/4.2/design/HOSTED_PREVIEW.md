@@ -2,7 +2,7 @@
 
 **Preview URL:** https://sk-preview.140-245-240-222.sslip.io/
 
-Status: live, HTTPS (Let's Encrypt), static files only, verified 2026-12-22. Root lands on **locked B2 final owner corrections** (B2 Blue, dark, Home folders-only, three tabs: Home / Network / Settings).
+Status: live, HTTPS (Let's Encrypt), static files only, re-verified 2026-12-23 after the Resume Playback / Auto Play Next / Rename / Hide folder / Delete prototype updates. Root lands on **locked B2 final owner corrections** (B2 Blue, dark, Home folders-only, three tabs: Home / Network / Settings).
 This hosts the existing three-concept prototype from `prototypes/` for owner review. No Android app code, release branch, or Play configuration was changed.
 
 ## What is hosted
@@ -61,9 +61,9 @@ TLS uses TLS-ALPN-01 because nginx owns port 80; certificate issued by Let's Enc
 
 ## Verification evidence
 
-- **Interaction suite:** `evidence/preview-verification.json` + `.log` — **117/117 passed** against the live HTTPS URL using Chromium via CDP and Node built-ins (`tools/verify_preview.mjs`). Covers 3-tab shell, folders-only Home, removed Continue/Recent/mini-player, View toggle, Search, separate global Sort, folder/video context menus, three-dot + long-press parity, explicit Hide + Undo, Settings subpages, Appearance palettes, background audio, clear history, preserved local + network playback, Network URL/paste/play, recents/favourites, StreamBoost free/premium states, Pro sheet copy rules, components board, mobile 360×640 and 320×568 layout/interaction, tablet scale-to-fit, no JS errors, no external requests.
+- **Interaction suite:** `evidence/preview-verification.json` + `.log` — **128/128 passed** against the live HTTPS URL using Chromium via CDP and Node built-ins (`tools/verify_preview.mjs`). Covers 3-tab shell, folders-only Home, removed Continue/Recent/mini-player, View toggle, Search, separate global Sort, folder/video context menus, three-dot + long-press parity, explicit Hide + Undo, restored Rename / Hide folder / Delete with confirmation, restored Resume Playback + Auto Play Next toggles, Settings subpages, Appearance palettes, background audio, clear history, preserved local + network playback, Network URL/paste/play, recents/favourites, StreamBoost free/premium states, Pro sheet copy rules, components board, mobile 360×640 and 320×568 layout/interaction, tablet scale-to-fit, no JS errors, no external requests.
 - **Layout overflow audit:** `evidence/responsive-audit.log` — **384/384 states pass, 0 issues** (`tools/audit_layout.mjs`): 256 baseline (4 palettes × 2 themes × 2 devices × 16 screens), 8 premium entitlement states, 36 small-screen 320×568 states, 84 host-page states across 7 viewports (320–1440 px) × 6 screens × 2 devices.
-- **Hosting evidence:** `evidence/hosting-verification.txt` — headers, TLS cert, asset checks, 404 isolation probes, deployed file listing, secret scan, service states, Caddy block.
+- **Hosting evidence:** `evidence/hosting-verification.txt` — headers, TLS cert, asset checks, 404 isolation probes, deployed file listing, secret scan, service states, Caddy block. Re-deployed 2026-12-23: `diff -qr prototypes /var/www/sk-design-preview` exit 0, HTTPS 200 with CSP/HSTS/X-Frame-Options intact, regenerate script produced 25 previews (`evidence/preview-generation-2026-12-23.log`).
 
 ## Mobile usage notes
 

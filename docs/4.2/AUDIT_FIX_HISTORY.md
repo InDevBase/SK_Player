@@ -165,3 +165,31 @@ Harness improvements made so the existing suites are deterministic on a shared e
 behaviour was hidden): `p4_land_toolbar.sh` rewinds/reopens the demo clip before the transport
 section (the dialog loop outlasts the 30 s clip, which media3 auto-advances), and
 `p5_media_suite.sh` resets the display size before the portrait library tap.
+
+---
+
+# Round 23 — native B2 checkpoint (2026-12-23)
+
+Independent GLM audit of the native B2 changes (`docs/4.2/audit/round-23-glm.md`). Harness fix
+needed to complete the round: `glm_pty.py` treated "Waiting for model" as idle and killed the
+session early; it now accepts `--done-file` (set by `audit_runner.py` to the report path) and
+recognises the CLI's working markers. Final run: 175 s, 12 findings (1 high, 4 medium, 7 low).
+
+| id | sev | finding | fix | verification |
+|---|---|---|---|---|
+| G23-01 | medium | Preview external VIEW consumed `externalUri` before cold-start restore guard, so durable session could race an external open | `Player4MediaPolicy.shouldRestoreDurableSession(...)` pure helper; `MainActivity` tracks `previewExternalHandled`, includes `pendingExternalUri` in guard and `restoreDurably` user-already-acted | JVM test `durableSessionRestoreIsSuppressedByAnyExplicitOpen`; compile |
+| G23-02 | **high** | B2 Background audio switch committed true before permission grant and ignored denial; disabling did not stop a live process engine/notification | Permission launcher now commits `true` only on granted result, reverts/notifies on denial; disabling hides `Player4NotificationService` and releases `PlaybackEngineHolder` | Emuly Android 16 test `background-audio-permission-gate-and-disable-stops-service` (deny → stays off + snackbar; allow → on; play → service running; switch off → pref false + service gone) |
+| G23-03 | medium | Rename/delete ContentResolver calls ran on the main thread in B2 and Player4State | B2App wraps B2Files calls and consent completion in `Dispatchers.IO`; Player4State rename/delete/apply-pending use `withContext(Dispatchers.IO)` then update state on main | compile + 387 JVM tests; Emuly rename consent and delete tests still pass |
+| G23-04 | medium | Search results composed eagerly in a scrolling Column | `B2SearchContent` is now a single `LazyColumn` (chips, empty/count header, lazy result rows) | compile; Emuly `search-titles-folders-metadata-subtitles` passes |
+| G23-05 | medium | Four icon-only controls were 38–40 dp (<48 dp) | Search clear 48, folder grid more hit area 48 (40 dp visual), Network clear URL 48, sheet close 48 | compile; Emuly UI interactions still pass |
+| G23-06 | low | `EXTRA_ADOPT` ignored in `onCreate` (fresh process resolved library item 0) | Adopt-only launch with no live engine item now finishes back to library instead of starting item 0 | compile; existing player tests unaffected |
+| G23-07 | low | Contradictory G7-04/G8-03 comment in `detach()` | Removed stale G7-04 sentence; kept accurate screen-scoped wording | review |
+| G23-08 | low | Dead `as? Media3Backend` cast before `noteMediaId` | Direct `backend.noteMediaId(it)` | compile |
+| G23-09 | low | Dead snapshot state `inPlayer`, `resumePrompt`, `hasChromeHint` | Removed declarations and dead assignment (grep shows only `PipPolicy` parameter named `inPlayer`) | compile + tests |
+| G23-10 | low | Track selection used positional index into live Media3 groups and cleared overrides per group | `TrackChoice.groupId` (format id) + `Player4MediaPolicy.resolveTrackGroupIndex` identity-first/bounded fallback; `clearOverridesOfType` called once; missing/unsupported track shows message instead of crashing | JVM test `trackGroupResolutionUsesStableIdentityThenBoundedFallback`; compile |
+| G23-11 | low | Orphaned resume-policy KDoc in `Player4Prefs` | Moved onto `resumeAt` | review |
+| G23-12 | low | `persistSessionNow()` encoded the whole queue on the main thread during stop/save | `SessionWriter.scheduleNowAsync` bumps generation synchronously and encodes on the writer executor; `MainActivity.persistSessionNow` uses it | JVM test `asyncNowBumpsGenerationSynchronouslyAndStillWins` |
+
+After fixes: preview APK rebuilt (`26,147,970` bytes, SHA-256
+`d8a9990b988a5212db608cf00bd000cf579da21b879546bfb018e21bdb7f3f7b`), 387 JVM tests pass, Emuly
+Android 16 suite 17/17 PASS, prototype live suite 128/128 + layout 384/384.

@@ -1,8 +1,8 @@
 {
   "url": "https://sk-preview.140-245-240-222.sslip.io/",
-  "timestamp": "2026-12-23T10:03:08.548Z",
-  "total": 117,
-  "passed": 117,
+  "timestamp": "2026-12-23T13:57:51.211Z",
+  "total": 128,
+  "passed": 128,
   "failed": 0,
   "pageErrors": [],
   "externalRequests": [],
@@ -163,7 +163,7 @@
       "detail": ""
     },
     {
-      "name": "Video menu actions preserved",
+      "name": "Video menu actions preserved (incl. Rename, Hide folder, Delete)",
       "ok": true,
       "detail": ""
     },
@@ -179,6 +179,46 @@
     },
     {
       "name": "Sheet closes back to Folder",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Rename opens filename sheet",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Rename updates the video title",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Delete opens destructive confirmation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Cancel keeps the video",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Confirmed delete removes video and updates folder count",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Hide folder from video menu is explicit and returns Home with Undo",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Undo restores folder hidden from video menu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Folder reopens with remaining videos",
       "ok": true,
       "detail": ""
     },
@@ -324,6 +364,21 @@
     },
     {
       "name": "Appearance restores B2 Blue / Dark",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Playback settings restore Resume Playback and Auto Play Next controls",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Resume Playback toggles off",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Auto Play Next toggles off",
       "ok": true,
       "detail": ""
     },
@@ -475,7 +530,7 @@
     {
       "name": "Cleared playback history removed resume progress",
       "ok": true,
-      "detail": "42:18 Monsoon LettersNEW 1080p · CC EN · 1.2 GB 18:05 Night Market 1080p · CC EN, HI · 648 MB 1:32:10 Atlas of Dust 4K ·"
+      "detail": "42:18 Monsoon LettersNEW 1080p · CC EN · 1.2 GB 18:05 Night Market 1080p · CC EN, HI · 648 MB"
     },
     {
       "name": "returned Home before mobile checks",

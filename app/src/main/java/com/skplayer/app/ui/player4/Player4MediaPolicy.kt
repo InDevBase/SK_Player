@@ -82,6 +82,54 @@ object Player4MediaPolicy {
         else -> StartPolicy.AT_POSITION
     }
 
+    /**
+     * Whether the player must pause at the end of each media item.
+     *
+     * With Auto Play Next off and loop mode OFF, playback stops at the end of the current clip.
+     * Explicit Loop One / Loop All choices stay in control of their own repeat behaviour.
+     */
+    fun pauseAtEndOfMediaItems(autoPlayNext: Boolean, loopOff: Boolean): Boolean =
+        !autoPlayNext && loopOff
+
+    /**
+     * Whether a cold start may restore the durable playback session.
+     *
+     * An external VIEW open (consumed or parked for permission) and any explicit in-app target
+     * always win over a stored session, so the two launch intents can never race each other.
+     */
+    fun shouldRestoreDurableSession(
+        savedStateIsNull: Boolean,
+        externalHandled: Boolean,
+        pendingExternal: Boolean,
+        hasStream: Boolean,
+        hasPicked: Boolean,
+    ): Boolean = savedStateIsNull && !externalHandled && !pendingExternal && !hasStream && !hasPicked
+
+    /** Stable identity reference for a Media3 track group (pure for JVM tests). */
+    data class TrackGroupRef(val type: Int, val identity: String?)
+
+    /**
+     * Resolves a track selection by stable group identity first, then by bounded index fallback.
+     * Returns null when the group disappeared or changed type between sheet render and tap.
+     */
+    fun resolveTrackGroupIndex(
+        groups: List<TrackGroupRef>,
+        preferredIdentity: String?,
+        fallbackIndex: Int,
+        expectedType: Int,
+    ): Int? {
+        if (preferredIdentity != null) {
+            // A known identity must match exactly; never silently swap to another group at the
+            // old index after a queue transition.
+            return groups.indexOfFirst {
+                it.type == expectedType && it.identity == preferredIdentity
+            }.takeIf { it >= 0 }
+        }
+        return fallbackIndex.takeIf {
+            it in groups.indices && groups[it].type == expectedType
+        }
+    }
+
     // ---- external opens (round 19 G19-02) -------------------------------------------------
 
     /**

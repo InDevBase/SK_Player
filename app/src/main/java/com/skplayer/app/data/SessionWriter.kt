@@ -52,6 +52,16 @@ class SessionWriter(
         write(gen, session)
     }
 
+    /**
+     * Bumps the generation synchronously (so older queued writes are invalidated) then encodes and
+     * writes on the writer thread. Used by lifecycle stop/save checkpoints so the UI thread never
+     * Base64-encodes a long queue while the system is measuring it; latest-write-wins still holds.
+     */
+    fun scheduleNowAsync(session: PlaybackSession?) {
+        val gen = generation.incrementAndGet()
+        executor.execute { write(gen, session) }
+    }
+
     /** Removes the record and cancels any write that is still queued. */
     fun clear() = scheduleNow(null)
 

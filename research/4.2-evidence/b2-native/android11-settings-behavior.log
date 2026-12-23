@@ -1,0 +1,68 @@
+Local redroid Android 11 (localhost:5555) — B2 native settings behaviour checks
+Date: 2026-12-23
+APK: com.skplayer.app.preview (preview build type), installed with adb install -r
+Fixtures generated from app/src/main/assets/demo42/demo_4x3.mp4:
+  B2OwnerTest/ClipOne.mp4 (20 s) + ClipOne.srt
+  B2AutoTest/B2AutoA.mp4, B2AutoB.mp4 (3 s each, H.264 test colours)
+Player state read with debug bridge:
+  adb -s localhost:5555 shell am broadcast -a com.skplayer.app.preview.DEBUG --es cmd report
+  adb -s localhost:5555 logcat -d -s SKSTATE | tail -1
+Screenshots: research/4.2-evidence/b2-native/screens/smoke-*.png
+
+1) Rename via MediaStore + system consent (B2OwnerTest/ClipTwo.mp4 -> ClipTwoRenamed.mp4)
+- Sheet: Rename video; prefilled file name; empty-name guard verified separately (Name cannot be empty).
+- Android 11 system dialog shown: "Allow SK Player to modify this video?" (DENY / ALLOW).
+- After ALLOW:
+  - B2 folder row updated to ClipTwoRenamed.mp4.
+  - MediaStore query: _display_name=ClipTwoRenamed.mp4, bucket_display_name=B2OwnerTest.
+
+2) Delete with confirmation
+- Delete opened "Delete video?" with "cannot be undone" warning; Cancel kept the row.
+- Confirm deleted the file (B2 folder count became 1 video, ClipOne.mp4 + ClipOne.srt remained;
+  ClipTwoRenamed.mp4 absent from /sdcard/Movies/B2OwnerTest and MediaStore).
+
+3) Hide folder from video menu + Undo, hidden-folder recovery
+- Hide folder returned to Home with 5 folders and snackbar "\"B2OwnerTest\" hidden" + Undo.
+- Undo restored Home to 6 folders including B2OwnerTest.
+- Hide folder from folder context menu; Settings -> Hidden folders showed "1 hidden", B2OwnerTest, Show.
+- Show restored to "No hidden folders" / "None hidden" and Home showed B2OwnerTest again.
+
+4) Auto Play Next OFF vs ON (real playback queue of B2AutoA then B2AutoB; 3 s each)
+- With Auto Play Next OFF, launched B2AutoA from folder; 5 s later:
+  12-23 13:04:47.090 31229 31229 I SKSTATE : playing=false locked=false chrome=true drawer=false
+  pos=3005 dur=3000 ... loop=OFF shuffle=false ... q=0/2 err=-
+  => paused at the end of the first clip; did not advance.
+- Turned Auto Play Next ON; replayed B2AutoA; 5.5 s later:
+  12-23 13:05:53.117 31229 31229 I SKSTATE : playing=false locked=false chrome=true drawer=false
+  pos=3006 dur=3000 ... clip=content://media/external/video/media/452 q=1/2 err=- loop=OFF shuffle=false
+  => automatically advanced to B2AutoB (queue index 1 of 2).
+- After the completed clip, the B2 row changed from Play to Replay and showed "Watched".
+
+5) Resume Playback OFF vs ON (ClipOne.mp4 20 s; saved history position 5513 ms)
+- With Resume Playback OFF, B2 row action showed "Play ClipOne.mp4" (not Resume) while keeping the
+  progress bar; tapping it started from the beginning:
+  12-23 13:08:19.609 32539 32539 I SKSTATE : playing=true ... pos=1836 dur=20000 ...
+  clip=content://media/external/video/media/447 q=0/1 err=-
+  => 1.8 s into playback from zero, not at the saved 5.5 s position.
+- With Resume Playback ON, B2 row action showed "Resume ClipOne.mp4"; tapping it:
+  12-23 13:09:35.398 32539 32539 I SKSTATE : playing=true ... pos=7414 dur=20000 ...
+  clip=content://media/external/video/media/447 q=0/1 err=-
+  => resumed at the saved point (5513 ms + ~1.9 s playback).
+- Preference file confirmed toggles: sk_player_p4.xml resume=false/true, auto_play_next=false/true.
+
+6) Appearance / Settings on Android 11
+- B2 Blue + Dark default; Light + Emerald selected visually (screenshot smoke-appearance-light-fixed.png);
+  status bar background now follows the theme (light bar with dark icons in Light).
+- Settings -> Library -> Clear playback history: confirmation sheet; Cancel kept sk_positions entries;
+  Clear history emptied sk_positions.xml and showed "Playback history cleared".
+- Settings -> About -> Privacy, terms & licences opened the existing legal dialog.
+
+7) Emuly Android 16 (720x1440) separate reproducible suite
+- harness/b2_emuly_test.py: 17/17 PASS, including fresh install permission flow, long-press/three-dot
+  parity, real sidecar CC SRT, rename consent, confirmed delete, local playback + return state,
+  hide/Undo + hidden folders recovery, search, sort/view, appearance themes, playback settings toggles,
+  clear history, About legal, Network URL validation/playback/recents/favourites, and the Background
+  audio permission gate (deny keeps off + snackbar, allow enables, play starts notification service,
+  disable stops service and pref).
+- Evidence: research/4.2-evidence/b2-native/emuly-tests.tsv, emuly-run.log, emuly-walkthrough.mp4,
+  screens/emuly-*.png.

@@ -31,12 +31,6 @@ class Player4Prefs(context: Context) {
 
     fun durationMs(key: String): Long = PlaybackHistory.durationMs(appContext, key)
 
-    /**
-     * Where playback should start.
-     *
-     * A clip is only resumed when the saved point is past [RESUME_MIN_MS] and before the end
-     * guard, so a finished clip starts over instead of replaying its last two seconds.
-     */
     /** Per-item subtitle offset in milliseconds (0 when never set). */
     // G11-12: String.hashCode() collides across a real library, which would apply one file's
     // offset to an unrelated file. The shipped SHA-256 key helper is used instead, so this screen
@@ -63,6 +57,12 @@ class Player4Prefs(context: Context) {
             .apply()
     }
 
+    /**
+     * Where playback should start.
+     *
+     * A clip is only resumed when the saved point is past [RESUME_MIN_MS] and before the end
+     * guard, so a finished clip starts over instead of replaying its last two seconds.
+     */
     fun resumeAt(key: String): Long {
         val pos = positionMs(key)
         val dur = durationMs(key)
@@ -96,6 +96,11 @@ class Player4Prefs(context: Context) {
     var resumeEnabled: Boolean
         get() = prefs.getBoolean("resume", true)
         set(value) = prefs.edit().putBoolean("resume", value).apply()
+
+    /** Continue to the next queue item when the current one ends (B2 Playback settings). */
+    var autoPlayNext: Boolean
+        get() = prefs.getBoolean("auto_play_next", true)
+        set(value) = prefs.edit().putBoolean("auto_play_next", value).apply()
 
     /** Aspect chosen for "apply to all videos"; null means each clip keeps its default. */
     var aspectForAll: String?

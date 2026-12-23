@@ -1,7 +1,7 @@
 # SK Player 4.2 — B2 final design lab (owner review checkpoint)
 
-Date: 2026-12-22 · Branch `develop/4.2` · Base checkpoint `c967c83`
-Status: **FINAL OWNER REVIEW — no Android application code changed in this pass; native implementation awaits owner approval.**
+Date: 2026-12-23 · Branch `develop/4.2` · Base checkpoint `c967c83`
+Status: **Design source of truth + native B2 checkpoint.** Prototype re-verified 128/128 + 384/384; native implementation is recorded in `../NATIVE_B2_CHECKPOINT.md` (advanced StreamBoost / Playback Rescue engines still deferred).
 
 **Hosted preview (HTTPS, mobile-accessible):** **https://sk-preview.140-245-240-222.sslip.io/**
 Defaults: **B2 Blue palette**, **dark theme**, phone layout, **3 tabs (Home / Network / Settings)**, free entitlement preview.
@@ -13,7 +13,7 @@ Full mapping: `B2_FINAL_CORRECTIONS.md`.
 
 - **Home:** video folders only (real folder dataset: name, count, size, 16:9 cover). Continue Watching, Recent Videos and mini-player removed. Keeps SK logo/title, Search, Sort and View (grid/list) controls. No separate Library page.
 - **Navigation:** exactly three bottom tabs — Home, Network, Settings (tablet rail mirrors these three). Duplicate nav actions removed (no Settings icon in top bars, no Network in Settings, no Library/Search tabs).
-- **Menus:** folder long-press and three-dot button open the same Folder options sheet; Hide folder is explicit and never triggered automatically by long press; Undo snackbar; global Sort is a separate sheet from folder/video item actions. Approved B2 video context-menu styling preserved (handle, title, media header, 50 px icon rows).
+- **Menus:** folder long-press and three-dot button open the same Folder options sheet; Hide folder is explicit and never triggered automatically by long press; Undo snackbar; global Sort is a separate sheet from folder/video item actions. Approved B2 video context-menu styling preserved (handle, title, media header, 50 px icon rows) with restored **Rename**, **Hide folder** and **Delete** (confirmation required).
 - **Settings:** compact 5-category list with separate subpages — Appearance (B2 Blue default + Emerald / Violet / Amber colour themes, light/dark), Playback (existing Background audio switch only + note that player controls stay in the player), Library (Refresh library, Clear playback history), Hidden folders (recovery: Show / Unhide all), About. Removed Open Video File, metadata toggles, global Show Hidden Folders toggle and Network row.
 - **Network:** dedicated flagship Network Stream tab — URL input, Paste, Play with validation, Recent streams, Favourites, StreamBoost optional toggle, StreamBoost Pro gated by entitlement preview. Playback opens the preserved approved player interface.
 - **SK StreamBoost:** standard efficient streaming by default; optional StreamBoost (smart adaptive buffering + automatic reconnect); StreamBoost Pro (extended buffering + disk cache) mapped to the existing premium entitlement architecture (`MonetizationBridge` / `Entitlement.ACTIVE`) on untouched `feat/4.1-monetization`; resource protections; stops buffering when playback stops; never degrades free streaming; no pricing/buffer limits finalised; no zero-buffering promise. Architecture: `STREAMBOOST_ARCHITECTURE.md`.

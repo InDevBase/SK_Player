@@ -146,12 +146,36 @@ async function main() {
   await click('#device [data-video-menu="v1"]');
   check('Video context menu uses approved B2 sheet styling', (await text('#device .sheet .sheet-title')) === 'Video options' && (await count('#device .sheet .mi-header')) === 1);
   const vMenuText = await text('#device .sheet');
-  check('Video menu actions preserved', vMenuText.includes('Resume') && vMenuText.includes('Play from beginning') && vMenuText.includes('Video details') && vMenuText.includes('Share'));
+  check('Video menu actions preserved (incl. Rename, Hide folder, Delete)', vMenuText.includes('Resume') && vMenuText.includes('Play from beginning') && vMenuText.includes('Video details') && vMenuText.includes('Share') && vMenuText.includes('Rename') && vMenuText.includes('Hide folder') && vMenuText.includes('Delete'));
   check('Video menu is separate from sort options', (await count('#device .sheet [data-sort-option]')) === 0 && !vMenuText.includes('Sort'));
   await click('#device [data-video-details="v1"]');
   check('Video details shows real metadata', (await text('#device .sheet')).includes('1080p') && (await text('#device .sheet')).includes('CC EN') && (await text('#device .sheet')).includes('42:18'));
   await click('#device [data-close-sheet]');
   check('Sheet closes back to Folder', (await count('#device .sheet')) === 0 && (await screenIs('folder')));
+
+  // Rename / Hide folder / Delete from video context menu with safe confirmation
+  await click('#device [data-video-menu="v3"]');
+  await click('#device [data-rename-video="v3"]');
+  check('Rename opens filename sheet', (await text('#device .sheet .sheet-title')) === 'Rename video' && (await evalJS(`return document.querySelector('#renameInput').value`)) === 'Atlas of Dust');
+  await evalJS(`const i=document.querySelector('#renameInput'); i.value='Atlas of Dust IMAX'; return true;`);
+  await click('#device [data-confirm-rename="v3"]');
+  check('Rename updates the video title', (await count('#device .sheet')) === 0 && (await text('#device .video-list')).includes('Atlas of Dust IMAX'));
+  await click('#device [data-video-menu="v2"]');
+  await click('#device [data-delete-video="v2"]');
+  check('Delete opens destructive confirmation', (await text('#device .sheet .sheet-title')) === 'Delete video?' && (await text('#device .sheet')).includes('cannot be undone'));
+  await click('#device [data-close-sheet]');
+  check('Cancel keeps the video', (await text('#device .video-list')).includes('Night Market'));
+  await click('#device [data-video-menu="v3"]');
+  await click('#device [data-delete-video="v3"]');
+  await click('#device [data-confirm-delete="v3"]');
+  check('Confirmed delete removes video and updates folder count', (await count('#device .vrow')) === 2 && !(await text('#device .video-list')).includes('Atlas of Dust') && (await text('#device .topbar .sub')).includes('2 videos'));
+  await click('#device [data-video-menu="v2"]');
+  await click('#device [data-hide-video-folder="v2"]');
+  check('Hide folder from video menu is explicit and returns Home with Undo', (await screenIs('home')) && (await count('#device .folder-card')) === 3 && (await text('#device .snackbar')).includes('"Movies" hidden'));
+  await click('#device [data-action="undo-hide"]');
+  check('Undo restores folder hidden from video menu', (await count('#device .folder-card')) === 4);
+  await click('#device [data-open-folder="movies"]');
+  check('Folder reopens with remaining videos', (await screenIs('folder')) && (await count('#device .vrow')) === 2);
 
   // ── Local video playback (approved interface preserved) ─────
   await click('#device [data-play-video="v1"]');
@@ -226,6 +250,13 @@ async function main() {
   check('Appearance restores B2 Blue / Dark', await evalJS(`return document.documentElement.dataset.palette==='b2' && document.documentElement.dataset.theme==='dark'`));
   await click('#device [data-action="back-to-settings"]');
   await click('#device [data-nav="playback-settings"]');
+  check('Playback settings restore Resume Playback and Auto Play Next controls', await evalJS(`return document.querySelector('#device [data-toggle-setting="resumePlayback"]').getAttribute('aria-checked')==='true' && document.querySelector('#device [data-toggle-setting="autoPlayNext"]').getAttribute('aria-checked')==='true' && !!document.querySelector('#device [data-toggle-setting="backgroundAudio"]');`));
+  await click('#device [data-toggle-setting="resumePlayback"]');
+  check('Resume Playback toggles off', (await evalJS(`return document.querySelector('#device [data-toggle-setting="resumePlayback"]').getAttribute('aria-checked')`)) === 'false');
+  await click('#device [data-toggle-setting="resumePlayback"]');
+  await click('#device [data-toggle-setting="autoPlayNext"]');
+  check('Auto Play Next toggles off', (await evalJS(`return document.querySelector('#device [data-toggle-setting="autoPlayNext"]').getAttribute('aria-checked')`)) === 'false');
+  await click('#device [data-toggle-setting="autoPlayNext"]');
   await click('#device [data-toggle-setting="backgroundAudio"]');
   check('Playback settings background audio toggle works', (await evalJS(`return document.querySelector('#device [data-toggle-setting="backgroundAudio"]').getAttribute('aria-checked')`)) === 'false');
   await click('#device [data-toggle-setting="backgroundAudio"]');
@@ -302,7 +333,8 @@ async function main() {
   check('Components board renders reusable primitives', (await count('#device .comp-card')) >= 6);
   await click('#device [data-tab="home"]');
   await click('#device [data-open-folder="movies"]');
-  check('Cleared playback history removed resume progress', !(await text('#device .video-list')).includes('left'), (await text('#device .video-list'))?.slice(0,120));
+  const cleanList = await text('#device .video-list');
+  check('Cleared playback history removed resume progress', cleanList !== null && !cleanList.includes('left'), cleanList === null ? `screen=${await screenIs('home')}/${await screenIs('folder')} body=${(await text('#device'))?.slice(0,160)}` : cleanList.slice(0,120));
   await click('#device [data-action="folder-back"]');
   check('returned Home before mobile checks', await screenIs('home'));
 

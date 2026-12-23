@@ -33,6 +33,8 @@ window.SKData = {
   clipboardSample: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
   settings: {
     palette: 'b2',
+    resumePlayback: true,
+    autoPlayNext: true,
     backgroundAudio: true,
     streamBoost: false,
     streamBoostProExtended: false,

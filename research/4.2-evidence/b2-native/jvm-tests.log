@@ -1,0 +1,38 @@
+
+> Configure project :app
+WARNING: The option setting 'android.aapt2FromMavenOverride=/opt/android-aapt2/aapt2' is experimental.
+
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:prePreviewBuild UP-TO-DATE
+> Task :app:generatePreviewBuildConfig UP-TO-DATE
+> Task :app:checkPreviewAarMetadata UP-TO-DATE
+> Task :app:generatePreviewResValues UP-TO-DATE
+> Task :app:mapPreviewSourceSetPaths UP-TO-DATE
+> Task :app:generatePreviewResources UP-TO-DATE
+> Task :app:mergePreviewResources UP-TO-DATE
+> Task :app:packagePreviewResources UP-TO-DATE
+> Task :app:parsePreviewLocalResources UP-TO-DATE
+> Task :app:createPreviewCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksPreview UP-TO-DATE
+> Task :app:processPreviewMainManifest UP-TO-DATE
+> Task :app:processPreviewManifest UP-TO-DATE
+> Task :app:processPreviewManifestForPackage UP-TO-DATE
+> Task :app:processPreviewResources UP-TO-DATE
+> Task :app:javaPreCompilePreview UP-TO-DATE
+> Task :app:prePreviewUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompilePreviewUnitTest UP-TO-DATE
+> Task :app:compilePreviewKotlin
+> Task :app:compilePreviewJavaWithJavac UP-TO-DATE
+> Task :app:bundlePreviewClassesToCompileJar
+> Task :app:bundlePreviewClassesToRuntimeJar
+> Task :app:processPreviewJavaRes UP-TO-DATE
+> Task :app:compilePreviewUnitTestKotlin
+> Task :app:compilePreviewUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processPreviewUnitTestJavaRes UP-TO-DATE
+> Task :app:testPreviewUnitTest
+
+BUILD SUCCESSFUL in 10s
+24 actionable tasks: 5 executed, 19 up-to-date
+
+SUMMARY tests=387 failures=0 errors=0 skipped=0

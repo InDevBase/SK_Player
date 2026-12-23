@@ -28,13 +28,13 @@ Hosted preview: **https://sk-preview.140-245-240-222.sslip.io/** (B2 Blue · dar
 | Folder long press and three-dot open the same context menu | Both call the same `openFolderMenu(id)` state path. Automated test opens via three-dot, closes, then simulates a 550 ms pointer long-press and asserts the same "Folder options" sheet with the same folder header. |
 | Hide folder explicit; never hide automatically on long press | Long-press only opens the menu; folders remain visible until the explicit **Hide folder** row is tapped. Verified by tests (cabinet count unchanged after long press; snackbar + Undo after explicit hide). |
 | Separate item actions from global sorting | Global Sort sheet ("Sort folders & videos", 5 sort keys) is opened only by top-bar Sort controls. Folder/video context menus contain only item actions; verified no sort options in item sheets and no item actions in Sort sheet. |
-| Preserve approved video context menu styling | Video sheet keeps the approved B2 sheet: drag handle, "Video options" title + close, media header (thumbnail/title/meta), 50 px menu rows with icon column, Resume/Play/Replay + Play from beginning + Video details + Share. Folder sheet uses the identical styling with Open folder + Hide folder. |
+| Preserve approved video context menu styling | Video sheet keeps the approved B2 sheet: drag handle, "Video options" title + close, media header (thumbnail/title/meta), 50 px menu rows with icon column, Resume/Play/Replay + Play from beginning + Video details + Share + Rename + Hide folder + Delete (danger row, confirmation required). Folder sheet uses the identical styling with Open folder + Hide folder. |
 
 ### SETTINGS
 | Owner requirement | Implementation |
 |---|---|
 | Compact category-based settings with separate subpages | Settings main is a compact 5-category list; each category opens a separate subpage with Back: Appearance, Playback, Library, Hidden folders, About. |
-| Remove Open Video File and unnecessary metadata toggles | Removed "Open video file" row and Compact-metadata/Resume/Auto-play/Gesture-HUD style toggles from the prototype settings. Playback subpage contains only real existing Background audio setting plus a static note that player controls stay in the player. |
+| Remove Open Video File and unnecessary metadata toggles | Removed "Open video file" row, Compact-metadata/Gesture-HUD style toggles and the global Show Hidden Folders toggle from Settings. Playback subpage keeps the restored Resume Playback and Auto Play Next controls plus the existing Background audio switch, with a note that player controls stay in the player. |
 | Remove global Show Hidden Folders toggle | Removed from Settings and Library; no global toggle remains. |
 | Retain hidden-folder recovery inside settings | Dedicated **Hidden folders** subpage lists hidden folders (sample: Private), with per-folder **Show** and **Unhide all folders**; confirmed by tests including hide → recover → undo. |
 | Keep B2 as default theme | Default palette is B2 Blue in both light (brand blue `#1768F5`) and dark (brand cyan `#43B5FF`); landing URL opens B2 Blue · Dark. |
@@ -75,3 +75,12 @@ Hosted preview: **https://sk-preview.140-245-240-222.sslip.io/** (B2 Blue · dar
 - Tools: `tools/verify_preview.mjs`, `tools/audit_layout.mjs`, `tools/generate_previews.sh`.
 - Evidence: `evidence/preview-verification.{json,log}`, `evidence/responsive-audit.log`, `evidence/hosting-verification.txt`.
 - **No Android application code, Gradle configuration, stable release or Google Play configuration was modified.** Hiding/visibility in this design pass lives only in the prototype; native implementation waits for owner review.
+
+
+## Final owner review follow-up (2026-12-23)
+
+The owner asked for Resume Playback, Auto Play Next, Rename, Hide folder and Delete to be restored
+with safe confirmation for destructive actions. The prototype was updated and re-verified live
+(128/128 interaction checks, 384/384 layout states), and the approved B2 design was implemented
+natively for the verified B2 checkpoint (see `../NATIVE_B2_CHECKPOINT.md`). StreamBoost engine and
+Playback Rescue remain deferred to the next phase per the owner's stop instruction.

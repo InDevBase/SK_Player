@@ -5,7 +5,7 @@
 
   const CATS = [
     { nav: 'appearance', icon: 'palette', title: 'Appearance', sub: s => `${paletteOf(s).name} · ${s.theme === 'light' ? 'Light' : 'Dark'}` },
-    { nav: 'playback-settings', icon: 'play', title: 'Playback', sub: s => `Background audio · ${s.settings.backgroundAudio ? 'On' : 'Off'}` },
+    { nav: 'playback-settings', icon: 'play', title: 'Playback', sub: s => `Resume · Auto-play · Background ${s.settings.backgroundAudio ? 'on' : 'off'}` },
     { nav: 'library-settings', icon: 'folder', title: 'Library', sub: () => 'Refresh library · Playback history' },
     { nav: 'hidden', icon: 'hide', title: 'Hidden folders', sub: s => s.hidden.length ? `${s.hidden.length} hidden folder${s.hidden.length === 1 ? '' : 's'}` : 'None hidden' },
     { nav: 'about', icon: 'info', title: 'About', sub: () => 'Version 4.2.0-preview' },
@@ -72,8 +72,18 @@
   function playbackSettings(s) {
     const top = subTop(s, 'Playback', 'Player behaviour');
     const scroll = `<div class="scroll"><div class="settings-page">
-      <div class="set-group-title">Background</div>
+      <div class="set-group-title">Playback</div>
       <div class="set-card">
+        <div class="set-row">
+          <span class="set-ico">${ic('play')}</span>
+          <span class="set-copy"><span class="set-name">Resume Playback</span><span class="set-desc">Start from the saved position in the player</span></span>
+          <button class="switch" role="switch" aria-checked="${s.settings.resumePlayback}" data-toggle-setting="resumePlayback" aria-label="Resume Playback"></button>
+        </div>
+        <div class="set-row">
+          <span class="set-ico">${ic('next')}</span>
+          <span class="set-copy"><span class="set-name">Auto Play Next</span><span class="set-desc">Continue to the next video in the queue</span></span>
+          <button class="switch" role="switch" aria-checked="${s.settings.autoPlayNext}" data-toggle-setting="autoPlayNext" aria-label="Auto Play Next"></button>
+        </div>
         <div class="set-row">
           <span class="set-ico">${ic('audio')}</span>
           <span class="set-copy"><span class="set-name">Background audio</span><span class="set-desc">Keep playing with the screen off</span></span>

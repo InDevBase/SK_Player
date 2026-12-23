@@ -161,8 +161,10 @@ class MainActivity : ComponentActivity() {
         externalUri = externalUri ?: extractVideoUri(intent)
         // Preview: anything handed to the app opens in the integrated 4.2 player, which reads the
         // real URI. The 4.1 activity keeps its own path untouched in every other build type.
+        var previewExternalHandled = false
         if (isPreviewBuild) {
             externalUri?.let { uri ->
+                previewExternalHandled = true
                 externalUri = null
                 // G19-02: a content:// share carries its own read grant and plays at once; only a
                 // URI that still needs storage access (a bare file:// on a fresh install) waits.
@@ -184,9 +186,17 @@ class MainActivity : ComponentActivity() {
         // null result unconditionally wiped the share that had just been parked above.
         savedInstanceState?.getString(STATE_PENDING_EXTERNAL)?.let { pendingExternalUri = Uri.parse(it) }
         permissionGranted = hasVideoPermission(this)
-        // A durable restore only happens on a genuine cold start; a rotation or
-        // an external VIEW intent must not overwrite what the user is doing.
-        if (savedInstanceState == null && externalUri == null && streamUrl == null && pickedUri == null) {
+        // A durable restore only happens on a genuine cold start; a rotation, an
+        // external VIEW intent (handled or parked) or another explicit target must not
+        // overwrite what the user is doing.
+        if (Player4MediaPolicy.shouldRestoreDurableSession(
+                savedStateIsNull = savedInstanceState == null,
+                externalHandled = previewExternalHandled,
+                pendingExternal = pendingExternalUri != null,
+                hasStream = streamUrl != null,
+                hasPicked = pickedUri != null,
+            )
+        ) {
             restoreDurably()
         }
         setContent {
@@ -335,8 +345,32 @@ class MainActivity : ComponentActivity() {
                     )
 
                     else -> {
-                        // The preview build never uses the legacy 4.1 screen.
-                        val current = if (preview) null else selectedVideo
+                        // Final B2 native UI in the preview build; every other build keeps the
+                        // shipped 4.1 screen and playback path untouched.
+                        if (preview) {
+                            com.skplayer.app.ui.b2.B2App(
+                                onPlayLocal = { item, list, fromStart ->
+                                    val entries = list.map {
+                                        com.skplayer.app.ui.player4.MediaEntry.of(it)
+                                    }
+                                    val index = list.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+                                    launchPlayer4(entries, index, if (fromStart) 0L else -1L)
+                                },
+                                onPlayStream = { url, title ->
+                                    launchPlayer4(
+                                        listOf(
+                                            com.skplayer.app.ui.player4.MediaEntry.ofUri(
+                                                this@MainActivity,
+                                                url.toUri(),
+                                                title,
+                                            )
+                                        ),
+                                        0,
+                                    )
+                                },
+                            )
+                        } else {
+                        val current = selectedVideo
                         if (current == null) {
                             libraryState.SaveableStateProvider("library") {
                                 LibraryScreen(
@@ -482,6 +516,7 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                         }
+                        }
                     }
                 }
             }
@@ -583,9 +618,9 @@ class MainActivity : ComponentActivity() {
         sessionWriter.schedule(currentSession())
     }
 
-    /** Used where the process may die before a queued write runs. */
+    /** Used where the process may die before a queued write runs (latest-write-wins off-main). */
     private fun persistSessionNow() {
-        sessionWriter.scheduleNow(currentSession())
+        sessionWriter.scheduleNowAsync(currentSession())
     }
 
     private fun applySession(session: PlaybackSession) {
@@ -631,7 +666,7 @@ class MainActivity : ComponentActivity() {
             // must never replace what is on screen — nor delete the record that
             // was written for it.
             val userAlreadyActed = selectedVideo != null || externalUri != null ||
-                pickedUri != null || streamUrl != null
+                pickedUri != null || streamUrl != null || pendingExternalUri != null
             if (restored == null) {
                 if (!userAlreadyActed) {
                     val current = withContext(Dispatchers.IO) {

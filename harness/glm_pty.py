@@ -99,6 +99,7 @@ def main():
     model = None
     timeout = 900
     out = None
+    done_file = None
     prompt_parts = []
     i = 1
     while i < len(args):
@@ -109,6 +110,8 @@ def main():
             timeout = int(args[i + 1]); i += 2; continue
         if a == "--out":
             out = args[i + 1]; i += 2; continue
+        if a == "--done-file":
+            done_file = args[i + 1]; i += 2; continue
         prompt_parts.append(a); i += 1
     prompt = " ".join(prompt_parts)
 
@@ -142,13 +145,25 @@ def main():
             idle_since = None
             while time.time() < deadline:
                 buf = drain(fd, buf, quiet=2.0, hard=5.0)
-                tail = clean(buf)[-4000:]
-                working = "Working" in tail or "esc to interrupt" in tail.lower()
+                if done_file:
+                    try:
+                        done_path = os.path.join(cwd, done_file)
+                        if os.path.exists(done_path) and os.path.getsize(done_path) > 200:
+                            with open(done_path, errors="replace") as fh:
+                                if "## Findings" in fh.read():
+                                    break
+                    except OSError:
+                        pass
+                tail = clean(buf)[-12000:]
+                working = any(marker in tail for marker in (
+                    "Working", "Waiting for model", "Writing response", "Running ", "Reading ",
+                    "Read ", "Thought", "esc to interrupt", "Thinking",
+                ))
                 if working:
                     idle_since = None
                 elif idle_since is None:
                     idle_since = time.time()
-                elif time.time() - idle_since > 6.0:
+                elif time.time() - idle_since > (90.0 if done_file else 6.0):
                     break
         text = clean(buf)
         view = screen(text, rows=60)

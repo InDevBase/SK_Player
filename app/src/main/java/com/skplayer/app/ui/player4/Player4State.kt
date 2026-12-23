@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** A row of the overflow drawer. */
@@ -221,6 +222,24 @@ class Player4State(
         if (prefs.orientationLock != 0) orientationWriter?.invoke(prefs.orientationLock)
         // Restore a sleep timer that was armed before a screen/process recreation.
         sleepTimerMinutes = SleepTimer.restore(context)
+        applyAutoPlayNextPolicy()
+    }
+
+    /** Last applied Media3 pause-at-end setting, so polling never repeats the setter. */
+    private var appliedPauseAtEnd: Boolean? = null
+
+    /**
+     * B2 Playback setting: Auto Play Next off pauses at the end of the current clip when loop is
+     * OFF. Media3 handles the pause natively; Loop One / Loop All keep their explicit behaviour.
+     */
+    private fun applyAutoPlayNextPolicy() {
+        val pause = Player4MediaPolicy.pauseAtEndOfMediaItems(
+            autoPlayNext = prefs.autoPlayNext,
+            loopOff = loopMode == LoopMode.OFF,
+        )
+        if (appliedPauseAtEnd == pause) return
+        appliedPauseAtEnd = pause
+        runCatching { exo.setPauseAtEndOfMediaItems(pause) }
     }
 
     /** Real audio post-processing bound to the renderer's session (see AudioEnhance). */
@@ -303,12 +322,13 @@ class Player4State(
             }
             if (ui != loopMode) loopMode = ui
         }
+        applyAutoPlayNextPolicy()
         refreshTracks()
         refreshDecoder()
     }
 
     /** Real share sheet for the current item (the media itself when it is a shareable URI). */
-    /** Renames the current file through MediaStore; false when the provider refused. */
+    /** Validates then renames the current file through MediaStore off the main thread. */
     fun renameCurrent(newTitle: String): Boolean {
         val trimmed = newTitle.trim()
         if (trimmed.isEmpty()) {
@@ -316,58 +336,61 @@ class Player4State(
             return false
         }
         val uri = android.net.Uri.parse(clip.uri)
+        val targetKey = clip.key
+        val targetTitle = clip.title
         if (!Player4MediaPolicy.canModify(clip.uri)) {
             showToast("Bundled demo clip cannot be renamed")
             return false
         }
-        return runCatching {
-            val values = android.content.ContentValues().apply {
-                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, trimmed)
+        scope.launch {
+            val io = withContext(Dispatchers.IO) {
+                val app = context.applicationContext
+                try {
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, trimmed)
+                    }
+                    val rows = app.contentResolver.update(uri, values, null, null)
+                    if (rows > 0) {
+                        Pair(true, null)
+                    } else {
+                        val sender = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            runCatching {
+                                android.provider.MediaStore.createWriteRequest(
+                                    app.contentResolver, listOf(uri),
+                                ).intentSender
+                            }.getOrNull()
+                        } else null
+                        Pair(false, sender)
+                    }
+                } catch (error: Exception) {
+                    val sender = (error as? android.app.RecoverableSecurityException)
+                        ?.userAction?.actionIntent?.intentSender
+                        ?: if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            runCatching {
+                                android.provider.MediaStore.createWriteRequest(
+                                    app.contentResolver, listOf(uri),
+                                ).intentSender
+                            }.getOrNull()
+                        } else null
+                    Pair(false, sender)
+                }
             }
-            val rows = context.contentResolver.update(uri, values, null, null)
-            if (rows > 0) {
+            val (done, sender) = io
+            if (done) {
                 val renamed = clip.copy(title = trimmed)
                 clip = renamed
-                entries = entries.map { if (it.key == renamed.key) renamed else it }
+                entries = entries.map { if (it.key == targetKey) it.copy(title = trimmed) else it }
                 showToast("Renamed to $trimmed")
-                true
-            } else {
-                // MediaStore silently ignores writes from a non-owner; ask the user for the
-                // system write consent instead of pretending the rename happened.
-                val sender = if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    runCatching {
-                        android.provider.MediaStore.createWriteRequest(
-                            context.contentResolver, listOf(uri),
-                        ).intentSender
-                    }.getOrNull()
-                } else {
-                    null
-                }
-                if (sender != null) {
-                    pendingRename = trimmed
-                    pendingTargetUri = clip.uri
-                    pendingTargetTitle = clip.title
-                    pendingSystemAction = sender
-                } else {
-                    showToast("This file could not be renamed")
-                }
-                false
-            }
-        }.getOrElse { error ->
-            // Android 11+ raises RecoverableSecurityException for files the app does not own. Ask
-            // the system for the write consent, then finish the rename when it is granted.
-            val sender = (error as? android.app.RecoverableSecurityException)
-                ?.userAction?.actionIntent?.intentSender
-            if (sender != null) {
+            } else if (sender != null) {
                 pendingRename = trimmed
-                pendingTargetUri = clip.uri
-                pendingTargetTitle = clip.title
+                pendingTargetUri = uri.toString()
+                pendingTargetTitle = targetTitle
                 pendingSystemAction = sender
             } else {
-                showToast("The system did not allow renaming this file")
+                showToast("This file could not be renamed")
             }
-            false
         }
+        return true
     }
 
     /** A pending system delete/write confirmation, launched by the activity. */
@@ -394,28 +417,34 @@ class Player4State(
         pendingTargetTitle = null
     }
 
-    /** Re-applies a rename after the user granted the system write consent. */
+    /** Re-applies a rename after the user granted the system write consent (off-main). */
     fun applyPendingRename() {
         val name = pendingRename ?: return
         val target = pendingTargetUri ?: clip.uri
         pendingRename = null
-        runCatching {
-            val values = android.content.ContentValues().apply {
-                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    }
+                    val rows = context.applicationContext.contentResolver.update(
+                        android.net.Uri.parse(target), values, null, null,
+                    )
+                    if (rows > 0) null else "rename refused (0 rows)"
+                } catch (error: Exception) {
+                    "rename failed: " + error::class.java.simpleName
+                }
             }
-            val rows = context.contentResolver.update(android.net.Uri.parse(target), values, null, null)
-            lastError = if (rows > 0) {
+            if (result == null) {
                 entries = entries.map { if (it.key == target) it.copy(title = name) else it }
                 if (clip.key == target) clip = clip.copy(title = name)
                 showToast("Renamed to $name")
-                null
+                lastError = null
             } else {
+                lastError = result
                 showToast("The system did not allow renaming this file")
-                "rename refused (0 rows)"
             }
-        }.onFailure {
-            lastError = "rename failed: " + it::class.java.simpleName
-            showToast("The system did not allow renaming this file")
         }
     }
 
@@ -428,55 +457,76 @@ class Player4State(
      */
     fun deleteCurrent() {
         val uri = android.net.Uri.parse(clip.uri)
+        val title = clip.title
         if (!Player4MediaPolicy.canModify(clip.uri)) {
             showToast("Bundled demo clip cannot be deleted")
             return
         }
-        runCatching {
-            val rows = context.contentResolver.delete(uri, null, null)
-            if (rows > 0) {
-                showToast("Deleted ${clip.title}")
-                afterDelete()
-            } else {
-                showToast("This file could not be deleted")
-            }
-        }.onFailure { error ->
-            val sender = (error as? android.app.RecoverableSecurityException)
-                ?.userAction?.actionIntent?.intentSender
-                ?: if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    runCatching {
-                        android.provider.MediaStore.createDeleteRequest(
-                            context.contentResolver, listOf(uri),
-                        ).intentSender
-                    }.getOrNull()
-                } else {
-                    null
+        scope.launch {
+            val io = withContext(Dispatchers.IO) {
+                val app = context.applicationContext
+                try {
+                    val rows = app.contentResolver.delete(uri, null, null)
+                    if (rows > 0) Pair(true, null)
+                    else {
+                        val sender = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            runCatching {
+                                android.provider.MediaStore.createDeleteRequest(
+                                    app.contentResolver, listOf(uri),
+                                ).intentSender
+                            }.getOrNull()
+                        } else null
+                        Pair(false, sender)
+                    }
+                } catch (error: Exception) {
+                    val sender = (error as? android.app.RecoverableSecurityException)
+                        ?.userAction?.actionIntent?.intentSender
+                        ?: if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            runCatching {
+                                android.provider.MediaStore.createDeleteRequest(
+                                    app.contentResolver, listOf(uri),
+                                ).intentSender
+                            }.getOrNull()
+                        } else null
+                    Pair(false, sender)
                 }
-            if (sender != null) {
+            }
+            val (done, sender) = io
+            if (done) {
+                showToast("Deleted $title")
+                afterDelete(uri.toString())
+            } else if (sender != null) {
                 pendingTargetUri = uri.toString()
-                pendingTargetTitle = clip.title
+                pendingTargetTitle = title
                 pendingSystemAction = sender
             } else {
-                showToast("The system did not allow deleting this file")
+                showToast("This file could not be deleted")
             }
         }
     }
 
-    /** Re-runs the delete after the user granted the system consent. */
+    /** Re-runs the delete after the user granted the system consent (off-main). */
     fun applyPendingDelete() {
         val target = pendingTargetUri ?: clip.uri
         val title = pendingTargetTitle ?: clip.title
-        runCatching {
-            if (context.contentResolver.delete(android.net.Uri.parse(target), null, null) > 0) {
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    val rows = context.applicationContext.contentResolver.delete(
+                        android.net.Uri.parse(target), null, null,
+                    )
+                    if (rows > 0) null else "delete refused (0 rows)"
+                } catch (error: Exception) {
+                    "delete failed: " + error::class.java.simpleName
+                }
+            }
+            if (result == null) {
                 showToast("Deleted $title")
                 afterDelete(target)
             } else {
-                lastError = "delete refused (0 rows)"
+                lastError = result
                 showToast("This file could not be deleted")
             }
-        }.onFailure {
-            lastError = "delete failed: " + it::class.java.simpleName
-            showToast("The system did not allow deleting this file")
         }
     }
 
@@ -615,7 +665,6 @@ class Player4State(
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
     // ---- navigation (so the debug bridge can open a clip deterministically) ----
-    var inPlayer by mutableStateOf(false)
 
     // ---- media ----
     var clip by mutableStateOf(
@@ -808,8 +857,6 @@ class Player4State(
         zoomMode = mode
         if (mode == ZoomMode.FIT) { zoomScale = 1f; panX = 0f; panY = 0f }
     }
-    var resumePrompt by mutableStateOf<Long?>(null); private set
-    var hasChromeHint by mutableStateOf(true); private set
 
     // ---- tracks ----
     var audioGroups by mutableStateOf<List<TrackChoice>>(emptyList()); private set
@@ -817,7 +864,14 @@ class Player4State(
     var selectedAudio by mutableStateOf<Int?>(null); private set
     var selectedSubtitle by mutableStateOf<Int?>(null); private set
 
-    data class TrackChoice(val groupIndex: Int, val trackIndex: Int, val label: String, val language: String?)
+    data class TrackChoice(
+        val groupIndex: Int,
+        val trackIndex: Int,
+        val label: String,
+        val language: String?,
+        /** Stable format identity so a queue transition cannot redirect the choice by index. */
+        val groupId: String? = null,
+    )
 
     data class DoubleTapFlash(val zone: Zone, val text: String, val id: Long)
 
@@ -886,7 +940,7 @@ class Player4State(
              */
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 mediaItem?.mediaId?.takeIf { it.isNotEmpty() }?.let {
-                    (backend as? com.skplayer.app.playback.Media3Backend)?.noteMediaId(it)
+                    backend.noteMediaId(it)
                 }
                 // G11-13: A-B marks belong to the item they were set on; a queue transition must
                 // not carry them onto the next video.
@@ -1236,6 +1290,7 @@ class Player4State(
         }
         exo.repeatMode = repeat
         runCatching { queue.setRepeat(repeat) }
+        applyAutoPlayNextPolicy()
         showToast(
             when (mode) {
                 LoopMode.ALL -> "Loop all clips"
@@ -1317,7 +1372,6 @@ class Player4State(
     fun showChrome(keep: Boolean = false) {
         if (locked) return
         chromeVisible = true
-        hasChromeHint = false
         // G20-02: the decoder is event-driven; this only fills the gap if it has never been read.
         if (decoderName == null) refreshDecoder()
         if (!keep) scheduleHide()
@@ -1518,14 +1572,20 @@ class Player4State(
                 for (i in 0 until group.length) {
                     val f = group.getTrackFormat(i)
                     if (!group.isTrackSupported(i)) continue
-                    audio += TrackChoice(groupIndex, i, f.label ?: f.language ?: "Track ${i + 1}", f.language)
+                    audio += TrackChoice(
+                        groupIndex, i, f.label ?: f.language ?: "Track ${i + 1}", f.language,
+                        runCatching { group.mediaTrackGroup.getFormat(0).id }.getOrNull(),
+                    )
                     if (group.isTrackSelected(i)) selectedAudioIdx = audio.lastIndex
                 }
             } else if (group.type == C.TRACK_TYPE_TEXT) {
                 for (i in 0 until group.length) {
                     val f = group.getTrackFormat(i)
                     if (!group.isTrackSupported(i)) continue
-                    subs += TrackChoice(groupIndex, i, f.label ?: f.language ?: "Subtitle ${i + 1}", f.language)
+                    subs += TrackChoice(
+                        groupIndex, i, f.label ?: f.language ?: "Subtitle ${i + 1}", f.language,
+                        runCatching { group.mediaTrackGroup.getFormat(0).id }.getOrNull(),
+                    )
                     if (group.isTrackSelected(i)) selectedSubIdx = subs.lastIndex
                 }
             }
@@ -1536,15 +1596,41 @@ class Player4State(
         selectedSubtitle = selectedSubIdx
     }
 
+    /** Resolves the current Media3 group for [choice] by stable identity, not a stale index. */
+    private fun resolveGroup(choice: TrackChoice, type: Int): androidx.media3.common.TrackGroup? {
+        val groups = exo.currentTracks.groups
+        val refs = groups.map { group ->
+            Player4MediaPolicy.TrackGroupRef(
+                type = group.type,
+                identity = runCatching { group.mediaTrackGroup.getFormat(0).id }.getOrNull(),
+            )
+        }
+        val index = Player4MediaPolicy.resolveTrackGroupIndex(
+            groups = refs,
+            preferredIdentity = choice.groupId,
+            fallbackIndex = choice.groupIndex,
+            expectedType = type,
+        ) ?: return null
+        val group = groups.getOrNull(index) ?: return null
+        if (choice.trackIndex !in 0 until group.length) return null
+        if (!group.isTrackSupported(choice.trackIndex)) return null
+        return group.mediaTrackGroup
+    }
+
     fun selectAudio(choice: TrackChoice?) {
         val params = exo.trackSelectionParameters.buildUpon()
-        exo.currentTracks.groups.forEach { params.clearOverridesOfType(C.TRACK_TYPE_AUDIO) }
+        params.clearOverridesOfType(C.TRACK_TYPE_AUDIO)
         if (choice == null) {
             params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
         } else {
+            val group = resolveGroup(choice, C.TRACK_TYPE_AUDIO)
+            if (group == null) {
+                showToast("That audio track is no longer available")
+                dismissDialog()
+                return
+            }
             params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
-            val group = exo.currentTracks.groups[choice.groupIndex]
-            params.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, choice.trackIndex))
+            params.setOverrideForType(TrackSelectionOverride(group, choice.trackIndex))
         }
         exo.trackSelectionParameters = params.build()
         showToast(choice?.let { "Audio: ${it.label}" } ?: "Audio disabled")
@@ -1553,13 +1639,18 @@ class Player4State(
 
     fun selectSubtitle(choice: TrackChoice?) {
         val params = exo.trackSelectionParameters.buildUpon()
-        exo.currentTracks.groups.forEach { params.clearOverridesOfType(C.TRACK_TYPE_TEXT) }
+        params.clearOverridesOfType(C.TRACK_TYPE_TEXT)
         if (choice == null) {
             params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
         } else {
+            val group = resolveGroup(choice, C.TRACK_TYPE_TEXT)
+            if (group == null) {
+                showToast("That subtitle track is no longer available")
+                dismissDialog()
+                return
+            }
             params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-            val group = exo.currentTracks.groups[choice.groupIndex]
-            params.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, choice.trackIndex))
+            params.setOverrideForType(TrackSelectionOverride(group, choice.trackIndex))
         }
         exo.trackSelectionParameters = params.build()
         showToast(choice?.let { "Subtitle: ${it.label}" } ?: "Subtitles off")
@@ -1580,11 +1671,9 @@ class Player4State(
         runCatching { exo.currentPosition }.getOrDefault(positionMs)
 
     fun detach() {
-        // G7-04: the A-B loop is enforced by the ticker, and with a process-owned engine playback
-        // continues after this screen is gone, so the ticker stays when a loop is armed.
         // G8-03: the ticker runs in this screen's composition scope, so it cannot outlive the
-        // screen no matter what this code does. Playback continues in background-audio mode, but
-        // the A-B loop is screen-scoped and stops with it - stated instead of implied.
+        // screen. Playback continues in background-audio mode, but the A-B loop is screen-scoped
+        // and stops with it (G23-07: removed the contradictory G7-04 comment).
         ticker?.cancel()
         sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
         // The sleep timer itself stays armed: with no attached screen it pauses the process engine.

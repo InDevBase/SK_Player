@@ -93,6 +93,21 @@ class SessionWriterTest {
     }
 
     @Test
+    fun asyncNowBumpsGenerationSynchronouslyAndStillWins() {
+        val sink = RecordingSink()
+        val executor = ManualExecutor()
+        val writer = SessionWriter(sink, executor)
+
+        writer.schedule(session(1_000L))       // older queued checkpoint
+        writer.scheduleNowAsync(session(9_000L)) // lifecycle stop/save, off-main encode
+        assertTrue("encode must be off the calling thread", sink.writes.isEmpty())
+
+        executor.runAll()
+        assertEquals(1, sink.writes.size)
+        assertEquals(9_000L, PlaybackSession.decode(sink.writes.single())?.positionMs)
+    }
+
+    @Test
     fun clearRemovesTheRecordAndCancelsAQueuedWrite() {
         val sink = RecordingSink()
         val executor = ManualExecutor()

@@ -119,3 +119,32 @@ docs). No other branch or worktree was modified (`develop/4.1`, `main`, `release
 * Residual emulator jank is dominated by the software H.264 decoder; large-library scroll on this
   container measured 61 % janky frames (300 items, 8 fast flings) — recorded in
   `library-stress.tsv`, not addressed in the shared 4.1 library UI this round.
+
+---
+
+# Native B2 checkpoint round (2026-12-23)
+
+Starting checkpoint `e5a4f0d` (design + StreamBoost architecture). Owner asked for Resume Playback,
+Auto Play Next, Rename, Hide folder and Delete in the approved B2 design implemented natively,
+real-device verification on Emuly with screenshots + recording, an independent FreePi audit, and a
+stop at the verified native B2 checkpoint before advanced StreamBoost / Playback Rescue engines.
+
+| phase | result | evidence |
+|---|---|---|
+| prototype corrections | Resume Playback + Auto Play Next restored in Playback settings; video menu Rename threaded through MediaStore update, Hide folder explicit, Delete with cannot-be-undo confirmation; live preview redeployed | 128/128 live checks, 384/384 layout states, 25 previews regenerated, `design/evidence/` |
+| research | platform MediaStore docs + source-level review of Aptura/Apache-2.0 (consent/delete pattern, folder key) and Asukaplayer/Apache-2.0 (folder routing); no code copied, no new dependency/permission | `design/research/RESEARCH_B2_NATIVE.md` |
+| native B2 UI | new `ui/b2/` package (folders-only Home, 3-tab shell + tablet rail, Search, Sort, folder/video sheets, Settings subpages, Appearance palettes, Network URL/recents/favourites, real MediaStore rename/delete with system consent); preview MainActivity routes to B2App; Player4Activity Back now returns to existing B2 screen | `docs/4.2/NATIVE_B2_CHECKPOINT.md` |
+| restored settings behaviour | Resume Playback + Auto Play Next bound to `Player4Prefs`; Media3 pause-at-end policy when Auto Play Next off + loop OFF; HUD/row action labels adapt to Resume setting | `android11-settings-behavior.log` (`SKSTATE`: auto-off pauses q=0/2; auto-on advances q=1/2; resume-off starts 0; resume-on resumes saved ms) |
+| security | stream history URLs excluded from cloud backup/device transfer; no new permission/manifest or signing changes; consent-based MediaStore edits only | `backup_rules.xml`, `data_extraction_rules.xml`, RESEARCH doc |
+| Emuly Android 16 | fresh install permission flow, folders-only Home, long-press/three-dot parity, real CC SRT, delete cancel/confirm, rename validation + write consent, local playback + Back state/history, hide/Undo + hidden recovery, search, sort/view, themes, playback switch persistence, clear history, legal, Network URL/recents/favourites, background-audio permission gate + disable stops service | **17/17 PASS**, `research/4.2-evidence/b2-native/emuly-tests.tsv`, `emuly-walkthrough.mp4` (15 MB), 25 screenshots |
+| JVM tests | 375 existing + 12 new (B2 policy, durable restore guard, track group resolution, SessionWriter async now) | **387/387 pass**, `jvm-tests.log` |
+| GLM audit round 23 | 12 findings (1 high, 4 medium, 7 low). Harness fixed (`--done-file`, working markers). High: B2 background audio permission/disable lifecycle; fixed with granted-only commit + service/engine teardown and covered by Emuly test. Other fixes: restore guard, IO offload, lazy search, 48 dp targets, adopt-only guard, dead state/casts/comments, stable track identity, KDoc, async session save | `audit/round-23-glm.md`, `AUDIT_FIX_HISTORY.md` |
+| artifact | preview APK rebuilt and installed on Emuly (SHA-256 `d8a9990b...f3f7b`, 26,147,970 B; +565,210 B / +2.21% vs previous checkpoint, no new deps) | Emuly app-install job + `NATIVE_B2_CHECKPOINT.md` |
+
+## Stopped at requested checkpoint
+
+- Advanced StreamBoost engine / Pro entitlement wiring and buffering/caching controls are deferred; no
+  dead StreamBoost switches are shown natively yet.
+- Playback Rescue engine is deferred.
+- Next action: owner review of the native B2 checkpoint, then approve/start the StreamBoost engine
+  phase (benchmark plan + limits in `docs/4.2/design/STREAMBOOST_ARCHITECTURE.md`).

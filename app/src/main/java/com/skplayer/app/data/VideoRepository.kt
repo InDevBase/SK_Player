@@ -19,6 +19,8 @@ data class VideoItem(
     val bucket: String? = null,
     /** MediaStore BUCKET_ID: stable folder identity (P3-003). */
     val bucketId: Long? = null,
+    /** Relative folder path on API 29+ (used for subtitle sidecar matching). */
+    val relativePath: String? = null,
 )
 
 /**
@@ -77,6 +79,7 @@ object VideoRepository {
             MediaStore.Video.Media.HEIGHT,
             MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
             MediaStore.Video.Media.BUCKET_ID,
+            if (Build.VERSION.SDK_INT >= 29) MediaStore.Video.Media.RELATIVE_PATH else MediaStore.Video.Media.DATA,
         )
         val sortOrder = "${MediaStore.Video.Media.DATE_ADDED} DESC"
         // API 29+: a row that is still being written is not playable yet.
@@ -110,6 +113,9 @@ object VideoRepository {
             val heightCol = c.getColumnIndex(MediaStore.Video.Media.HEIGHT)
             val bucketCol = c.getColumnIndex(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
             val bucketIdCol = c.getColumnIndex(MediaStore.Video.Media.BUCKET_ID)
+            val pathCol = c.getColumnIndex(
+                if (Build.VERSION.SDK_INT >= 29) MediaStore.Video.Media.RELATIVE_PATH else MediaStore.Video.Media.DATA
+            )
 
             while (c.moveToNext()) {
                 // A single unreadable row must not cost the user the rest of the library.
@@ -132,6 +138,13 @@ object VideoRepository {
                         bucket = if (bucketCol >= 0) c.getString(bucketCol) else null,
                         bucketId = if (bucketIdCol >= 0 && !c.isNull(bucketIdCol)) {
                             c.getLong(bucketIdCol)
+                        } else {
+                            null
+                        },
+                        relativePath = if (pathCol >= 0 && !c.isNull(pathCol)) {
+                            c.getString(pathCol)?.let { raw ->
+                                if (Build.VERSION.SDK_INT >= 29) raw else raw.substringBeforeLast('/', "").trimEnd('/') + "/"
+                            }
                         } else {
                             null
                         },

@@ -81,3 +81,11 @@ notAfter=Mar 22 17:24:35 2027 GMT
 
 ## Caddy + nginx services
 active active
+
+## Re-verification 2026-12-23 (after B2 prototype Resume/AutoPlay/Rename/Hide/Delete updates)
+- Updated static files copied to /var/www/sk-design-preview; ownership root:root 755/644.
+- diff -qr prototypes /var/www/sk-design-preview -> no differences (exit 0).
+- Live interaction suite: 128/128 passed (evidence/preview-verification.json + .log).
+- Live layout audit: 384/384 states pass, 0 issues (evidence/responsive-audit.log).
+- HTTPS probe https://sk-preview.140-245-240-222.sslip.io/ -> HTTP/2 200; CSP default-src 'none' with connect-src 'none'; HSTS; X-Content-Type-Options nosniff; X-Frame-Options DENY.
+- 25 previews regenerated (evidence/preview-generation-2026-12-23.log).

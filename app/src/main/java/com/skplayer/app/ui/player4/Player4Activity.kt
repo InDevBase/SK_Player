@@ -127,6 +127,19 @@ class Player4Activity : ComponentActivity() {
                 androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
+        // G23-06: an adopt-only launch has no explicit queue. If the process died and no live
+        // process-owned engine holds an item, there is nothing to adopt - return to the library
+        // instead of silently playing library item 0 from a fresh scan.
+        val adoptOnly = intent.getBooleanExtra(EXTRA_ADOPT, false) && !hasExplicitSelection()
+        if (adoptOnly) {
+            val live = com.skplayer.app.playback.PlaybackEngineHolder.peek()
+            val hasItem = live != null && !live.isClosed() &&
+                runCatching { live.backend.exoPlayer.currentMediaItem != null }.getOrDefault(false)
+            if (!hasItem) {
+                finish()
+                return
+            }
+        }
         // What to play, in priority order: the queue the caller passed, a single external URI,
         // any external VIEW that reached the app, or the first video in the library. The preview
         // build opens the real library; the debug bridge and the tests still work on indices.
@@ -358,9 +371,11 @@ class Player4Activity : ComponentActivity() {
     }
 
     private fun exitToLibrary() {
-        // The preview build's launcher is this activity, so finishing would leave the user on the
-        // home screen. Open the real library instead; the release build never reaches this class.
-        if (BuildConfig.BUILD_TYPE == "preview") {
+        // Returning from the queue normally just finishes and resumes the existing library screen
+        // underneath, so B2 keeps the current folder/tab/search state. Only when the player is the
+        // task root (launched directly / from a notification after process death) does it need to
+        // launch the library itself so Back never drops the user onto the home screen.
+        if (BuildConfig.BUILD_TYPE == "preview" && isTaskRoot) {
             startActivity(Intent(this, com.skplayer.app.MainActivity::class.java))
         }
         finish()

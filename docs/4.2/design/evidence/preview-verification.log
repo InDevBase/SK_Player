@@ -29,10 +29,18 @@ PASS Sort restores Newest first
 PASS Folder opens with real videos
 PASS video rows prioritise title, duration, resolution, subtitles, resume & actions
 PASS Video context menu uses approved B2 sheet styling
-PASS Video menu actions preserved
+PASS Video menu actions preserved (incl. Rename, Hide folder, Delete)
 PASS Video menu is separate from sort options
 PASS Video details shows real metadata
 PASS Sheet closes back to Folder
+PASS Rename opens filename sheet
+PASS Rename updates the video title
+PASS Delete opens destructive confirmation
+PASS Cancel keeps the video
+PASS Confirmed delete removes video and updates folder count
+PASS Hide folder from video menu is explicit and returns Home with Undo
+PASS Undo restores folder hidden from video menu
+PASS Folder reopens with remaining videos
 PASS Folder video opens preserved player
 PASS playback chrome preserved (6-slot transport, 2 clocks, drawer toggle)
 PASS play/pause toggles
@@ -62,6 +70,9 @@ PASS Appearance has 4 colour themes with B2 Blue default selected
 PASS Appearance switches to light theme
 PASS Appearance applies Emerald palette live
 PASS Appearance restores B2 Blue / Dark
+PASS Playback settings restore Resume Playback and Auto Play Next controls
+PASS Resume Playback toggles off
+PASS Auto Play Next toggles off
 PASS Playback settings background audio toggle works
 PASS Library settings has Refresh and Clear history, no Open video file
 PASS Clear history requires confirmation
@@ -91,7 +102,7 @@ PASS Premium entitlement unlocks Pro options
 PASS Pro extended buffering and disk cache toggles work
 PASS Free entitlement relocks Pro cleanly
 PASS Components board renders reusable primitives
-PASS Cleared playback history removed resume progress — 42:18 Monsoon LettersNEW 1080p · CC EN · 1.2 GB 18:05 Night Market 1080p · CC EN, HI · 648 MB 1:32:10 Atlas of Dust 4K ·
+PASS Cleared playback history removed resume progress — 42:18 Monsoon LettersNEW 1080p · CC EN · 1.2 GB 18:05 Night Market 1080p · CC EN, HI · 648 MB
 PASS returned Home before mobile checks
 PASS mobile 360×640 reloads
 PASS mobile 360×640 no horizontal page overflow — scrollWidth=360 innerWidth=360
@@ -116,4 +127,4 @@ PASS mobile 320×568 tablet layout scales to fit
 PASS no page JS errors after interaction + mobile suites
 PASS no external requests across full suite
 
-SUMMARY 117/117 passed
+SUMMARY 128/128 passed

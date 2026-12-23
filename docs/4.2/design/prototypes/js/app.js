@@ -246,6 +246,12 @@
     history.replaceState(null, '', '?' + q.toString());
   }
 
+  function formatBytes(bytes) {
+    if (!bytes) return '0 MB';
+    const gb = bytes / (1024 * 1024 * 1024);
+    if (gb >= 1) return gb.toFixed(1).replace(/\.0$/, '') + ' GB';
+    return Math.round(bytes / (1024 * 1024)) + ' MB';
+  }
   function openFolderMenu(id) {
     state.sheet = { kind: 'folder', id };
     state.toast = null;
@@ -426,6 +432,65 @@
       state.sheet = null;
       showToast(`Share sheet · ${v ? v.title : 'Video'} (preview)`);
       render(); return;
+    }
+
+    const renameV = $('[data-rename-video]');
+    if (renameV) { state.sheet = { kind: 'renameVideo', id: renameV.dataset.renameVideo }; render(); return; }
+    const confirmRename = $('[data-confirm-rename]');
+    if (confirmRename) {
+      const v = state.videos.find(x => x.id === confirmRename.dataset.confirmRename);
+      const input = document.getElementById('renameInput');
+      const name = input ? input.value.trim() : '';
+      if (!v) return;
+      if (!name) { showToast('Name cannot be empty'); render(); return; }
+      v.title = name;
+      state.sheet = null;
+      showToast(`Renamed to ${name}`);
+      render(); return;
+    }
+    const hideV = $('[data-hide-video-folder]');
+    if (hideV) {
+      const v = state.videos.find(x => x.id === hideV.dataset.hideVideoFolder);
+      if (!v) return;
+      const idx = state.folders.findIndex(f => f.id === v.folder);
+      if (idx >= 0) {
+        const prev = { folders: clone(state.folders), hidden: clone(state.hidden), toast: state.toast };
+        const [f] = state.folders.splice(idx, 1);
+        state.hidden = [...state.hidden, f];
+        state.undoHide = prev;
+        state.sheet = null;
+        if (state.screen === 'folder' && state.folder === f.id) { state.folder = null; state.screen = 'home'; state.labScreen = 'home'; }
+        showToast(`"${f.name}" hidden`, true);
+        syncURL(); render();
+      }
+      return;
+    }
+    const delV = $('[data-delete-video]');
+    if (delV) { state.sheet = { kind: 'deleteVideo', id: delV.dataset.deleteVideo }; render(); return; }
+    const confirmDel = $('[data-confirm-delete]');
+    if (confirmDel) {
+      const id = confirmDel.dataset.confirmDelete;
+      const v = state.videos.find(x => x.id === id);
+      if (v) {
+        state.videos = state.videos.filter(x => x.id !== id);
+        state.playQueue = state.playQueue.filter(x => x.id !== id);
+        const folder = state.folders.find(f => f.id === v.folder);
+        if (folder) {
+          const remaining = state.videos.filter(x => x.folder === folder.id);
+          folder.count = remaining.length;
+          const totalBytes = remaining.reduce((s, x) => s + (x.bytes || 0), 0);
+          folder.size = formatBytes(totalBytes);
+          if (remaining.length === 0) state.folders = state.folders.filter(f => f.id !== folder.id);
+        }
+        state.recentStreams = state.recentStreams;
+        state.sheet = null;
+        showToast(`Deleted ${v.title}`);
+        if (state.screen === 'folder' && state.folder === v.folder && !state.folders.some(f => f.id === v.folder)) {
+          state.folder = null; state.screen = 'home'; state.labScreen = 'home';
+        }
+        syncURL(); render();
+      }
+      return;
     }
 
     const sortOpt = $('[data-sort-option]');

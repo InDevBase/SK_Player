@@ -223,7 +223,10 @@
         <button class="menu-item" data-play-video="${v.id}" data-start-over="${completed ? 1 : 0}"><span class="mi-icon">${ic('play')}</span><span>${primary}${hasResume ? `<span class="mi-sub">${esc(remainingText(v))}</span>` : ''}</span></button>
         ${hasResume ? `<button class="menu-item" data-play-video="${v.id}" data-start-over="1"><span class="mi-icon">${ic('refresh')}</span><span>Play from beginning<span class="mi-sub">Clear saved position</span></span></button>` : ''}
         <button class="menu-item" data-video-details="${v.id}"><span class="mi-icon">${ic('info')}</span><span>Video details<span class="mi-sub">Resolution, subtitles, duration, size, path</span></span></button>
-        <button class="menu-item" data-share-video="${v.id}"><span class="mi-icon">${ic('share')}</span><span>Share</span></button>`;
+        <button class="menu-item" data-share-video="${v.id}"><span class="mi-icon">${ic('share')}</span><span>Share</span></button>
+        <button class="menu-item" data-rename-video="${v.id}"><span class="mi-icon">${ic('edit')}</span><span>Rename<span class="mi-sub">Change the file name in MediaStore</span></span></button>
+        <button class="menu-item" data-hide-video-folder="${v.id}"><span class="mi-icon">${ic('hide')}</span><span>Hide folder<span class="mi-sub">Hide ${esc(v.folderName)} from Home · restore in Settings</span></span></button>
+        <button class="menu-item danger" data-delete-video="${v.id}"><span class="mi-icon">${ic('trash')}</span><span>Delete<span class="mi-sub">Permanently delete this video · confirmation required</span></span></button>`;
     } else if (sh.kind === 'sort') {
       inner = `${sheetHeader('Sort folders & videos')}
         <div class="sel-label">Global sort</div>
@@ -245,6 +248,27 @@
           <div class="set-row"><span class="set-copy"><span class="set-name">Added</span><span class="set-desc">${esc(v.when)}</span></span></div>
         </div>
         <button class="btn ghost" style="width:100%" data-close-sheet>Close</button>`;
+    } else if (sh.kind === 'renameVideo') {
+      const v = videoById(s, sh.id);
+      if (!v) return '';
+      inner = `${sheetHeader('Rename video')}
+        <div class="mi-header">
+          <div class="mi-art"><img class="art-img" src="${v.thumb}" alt=""></div>
+          <div><strong>${esc(v.title)}</strong><span>${esc(metaText(v, true))}</span></div>
+        </div>
+        <label class="url-label" for="renameInput" style="margin-top:6px">File name</label>
+        <div class="field">${ic('edit', 'ic-sm')}<input id="renameInput" type="text" value="${esc(v.title)}" aria-label="New file name" autocomplete="off"></div>
+        <div style="display:flex;gap:8px;margin-top:12px"><button class="btn ghost" style="flex:1" data-close-sheet>Cancel</button><button class="btn primary" style="flex:1" data-confirm-rename="${v.id}">Rename</button></div>`;
+    } else if (sh.kind === 'deleteVideo') {
+      const v = videoById(s, sh.id);
+      if (!v) return '';
+      inner = `${sheetHeader('Delete video?')}
+        <div class="mi-header">
+          <div class="mi-art"><img class="art-img" src="${v.thumb}" alt=""></div>
+          <div><strong>${esc(v.title)}</strong><span>${esc(metaText(v, true))}</span></div>
+        </div>
+        <p style="font-size:12.5px;color:var(--text-2);line-height:1.5;margin:4px 4px 14px">This permanently deletes this video and its subtitles from this device. This cannot be undone.</p>
+        <div style="display:flex;gap:8px"><button class="btn ghost" style="flex:1" data-close-sheet>Cancel</button><button class="btn danger" style="flex:1;background:var(--danger);color:#fff;border-color:transparent" data-confirm-delete="${v.id}">Delete</button></div>`;
     } else if (sh.kind === 'clearHistory') {
       inner = `${sheetHeader('Clear playback history?')}
         <p style="font-size:12.5px;color:var(--text-2);line-height:1.5;margin:4px 4px 14px">Resume positions and watched marks are removed from this device. Your video files are not touched.</p>
