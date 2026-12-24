@@ -1,0 +1,9 @@
+Authorized QA test entitlement on local Android 16 device (localhost:5556), unmetered network
+APK: 5d5ab5e247ebf144d2d326e3df4e7389d3a7bc63372ade5cb2a6d922f7c36554 (G26-07 async cache)
+Playback: http://127.0.0.1:8765/b2bench.mp4 (45 s H.264/AAC, clean local bench server)
+SKSTATE:
+12-24 11:00:28.732 19585 19585 I SKSTATE : playing=true locked=false chrome=false drawer=false pos=30050 dur=45000 dialog=null aspect=DEFAULT orientation=0 scale=1.0 pan=0.0,0.0 seekbtns=false pad=0.055 decoder=OMX.google.h264.decoder kind=software session=8026985 boostDb=0.0 readBack=0.0 eq=true eqPreset=0 subOffset=0 avOffset=0 livePos=30796 sleepRemainMs=0 tracks=audio=1 text=0 owner=screen clip=http://127.0.0.1:8765/b2bench.mp4 q=0/1 err=- loop=ALL shuffle=false sbMode=PRO sbKind=VOD sbBufTarget=90000 sbBuf=95519 sbBwKbps=36472 sbCache=true sbRebuf=0 sbNet=0 sbRec=0 sbRescue=playing sbFrames=48 sbDrops=0 sbAudBuf=136 sbUnder=0 sbAudOn=1 sbSubCfg=0
+Cache directory after first playback (bounded app-private stream_boost_cache):
+5064	cache/stream_boost_cache
+4
+Result: sbMode=PRO, sbCache=true, 4 cache files (~5 MB), under 64 MiB LRU ceiling.

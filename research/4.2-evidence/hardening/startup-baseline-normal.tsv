@@ -1,0 +1,11 @@
+run	wait_ms	start_cmd_ms	total_to_playing_ms	pss_kb	playing	decoder	kind	sbMode	sbCache
+1	2345	3034.1	6585.7	116895	true	c2.android.avc.decoder	software	STANDARD	false
+2	2354	4677.1	7314.6	116670	true	c2.android.avc.decoder	software	STANDARD	false
+3	2414	3710.4	7526.3	116825	true	c2.android.avc.decoder	software	STANDARD	false
+4	2299	2858.1	11655.0	113461	true	c2.android.avc.decoder	software	STANDARD	false
+5	2332	2837.6	9602.8	117127	true	c2.android.avc.decoder	software	STANDARD	false
+6	2463	3115.3	8239.2	116473	true	c2.android.avc.decoder	software	STANDARD	false
+7	2314	2825.3	6041.1	116749	true	c2.android.avc.decoder	software	STANDARD	false
+8	2464	3075.8	5539.7	116820	true	c2.android.avc.decoder	software	STANDARD	false
+9	2131	2640.5	5868.9	117008	true	c2.android.avc.decoder	software	STANDARD	false
+10	2034	2603.3	6209.3	116050	true	c2.android.avc.decoder	software	STANDARD	false

@@ -303,13 +303,40 @@ private class CacheRoutingDataSource(
     }
 }
 
+/** Holds the asynchronously initialised cache; waits on the loader thread, never the main thread. */
+private class AsyncCacheHolder {
+    @Volatile
+    private var value: SimpleCache? = null
+    private val latch = java.util.concurrent.CountDownLatch(1)
+
+    fun publish(cache: SimpleCache?) {
+        value = cache
+        latch.countDown()
+    }
+
+    fun peek(): SimpleCache? = value
+
+    /**
+     * Called from ExoPlayer's loading thread when a DataSource is created. A short bounded wait
+     * lets the first load use the cache once SQLite initialisation finishes; the UI/main thread
+     * never blocks on cache I/O.
+     */
+    fun await(timeoutMs: Long = 700L): SimpleCache? {
+        if (latch.count > 0L) {
+            runCatching { latch.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        }
+        return value
+    }
+}
+
 private class CacheRoutingDataSourceFactory(
     private val context: Context,
-    private val cache: SimpleCache,
+    private val cacheHolder: AsyncCacheHolder,
     private val gate: AtomicBoolean,
 ) : DataSource.Factory {
     override fun createDataSource(): DataSource {
         val upstream = DefaultDataSource.Factory(context.applicationContext)
+        val cache = cacheHolder.await(700L) ?: return upstream.createDataSource()
         val cacheSource = CacheDataSource.Factory()
             .setCache(cache)
             .setUpstreamDataSourceFactory(upstream)
@@ -336,12 +363,13 @@ class StreamBoostRuntime(context: Context) {
     private val proDiskForEngine: Boolean = prefs.proDiskCache
     val adaptiveLoadControl = AdaptiveLoadControl()
     private val cacheGate = AtomicBoolean(false)
-    private val cache: SimpleCache? = if (enabledForEngine && premiumActive && proDiskForEngine) {
-        StreamBoostCache.get(appContext, StreamBoostPolicy.CACHE_MAX_BYTES)
-    } else null
+    private val cacheRequested = enabledForEngine && premiumActive && proDiskForEngine
+    private val cacheHolder = AsyncCacheHolder()
 
+    // G26-07: never open SimpleCache SQLite on the main thread. The holder is filled by the
+    // existing single background executor; the media loader awaits it briefly off the main thread.
     val dataSourceFactory: DataSource.Factory? =
-        cache?.let { CacheRoutingDataSourceFactory(appContext, it, cacheGate) }
+        if (cacheRequested) CacheRoutingDataSourceFactory(appContext, cacheHolder, cacheGate) else null
 
     @Volatile
     private var lastEnvAtMs: Long = 0L
@@ -351,12 +379,20 @@ class StreamBoostRuntime(context: Context) {
     private val envRefreshInFlight = AtomicBoolean(false)
 
     init {
+        if (cacheRequested) {
+            ioExecutor.execute {
+                val built = runCatching {
+                    StreamBoostCache.get(appContext, StreamBoostPolicy.CACHE_MAX_BYTES)
+                }.getOrNull()
+                cacheHolder.publish(built)
+            }
+        }
         // Initial environment/cache probe runs off the main thread.
         ioExecutor.execute {
             runCatching {
                 cachedEnv = StreamBoostEnvironmentReader.read(appContext)
                 lastEnvAtMs = android.os.SystemClock.elapsedRealtime()
-                cachedCacheBytes = if (cache != null) StreamBoostCache.sizeBytes(appContext) else 0L
+                cachedCacheBytes = if (cacheRequested) StreamBoostCache.sizeBytes(appContext) else 0L
             }
         }
     }
@@ -392,7 +428,7 @@ class StreamBoostRuntime(context: Context) {
                 runCatching {
                     cachedEnv = StreamBoostEnvironmentReader.read(appContext)
                     lastEnvAtMs = android.os.SystemClock.elapsedRealtime()
-                    if (cache != null) {
+                    if (cacheRequested) {
                         cachedCacheBytes = StreamBoostCache.sizeBytes(appContext)
                             }
                 }
@@ -425,7 +461,7 @@ class StreamBoostRuntime(context: Context) {
     private var cachedCacheBytes: Long = 0L
 
     /** G24-06: cache size walks the directory at most once per 5 s, not once per sample tick. */
-    fun cacheBytes(): Long = if (cache != null) cachedCacheBytes else 0L
+    fun cacheBytes(): Long = if (cacheRequested) cachedCacheBytes else 0L
 
     private companion object {
         val ioExecutor = Executors.newSingleThreadExecutor { runnable ->

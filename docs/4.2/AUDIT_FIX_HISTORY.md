@@ -266,7 +266,7 @@ Fixed in this checkpoint:
 | G26-05 | low | Unused `clearCache()` could release the process-wide SimpleCache permanently | Dead API removed |
 | G26-06 | low | Deprecated LoadControl legacy overrides duplicated divergent constants; unused Intent imports | Legacy overrides/imports removed (live `Parameters` overrides remain) |
 | G26-08 | low | QA entitlement comment implied a live toggle though read once per engine | Comment states construction-time snapshot semantics |
-| G26-07 | low | Pro `SimpleCache` SQLite open happens on the main thread during engine construction | **Deferred** for a measured background-cache refactor; documented as a known low performance follow-up |
+| G26-07 | low | Pro `SimpleCache` SQLite open happens on the main thread during engine construction | **Fixed**: `StreamBoostRuntime` now builds the bounded cache on the existing single background executor; an `AsyncCacheHolder` gates loader-thread use (bounded 700 ms wait off the main thread). Local Android 16 Pro test re-verified: `sbMode=PRO`, `sbCache=true`, 4 cache files (~5 MB). Evidence: `research/4.2-evidence/hardening/pro-cache-local-async.txt` |
 
 Post-fix verification: ./gradlew assemblePreview --offline success; preview APK 26,147,970 bytes,
 SHA-256 `15a0419d1244e8b382d0f708ebb7a515ee3555f692f6f163ed559773d98e5271`; 399 JVM tests, 0 failures.

@@ -37,13 +37,25 @@ def req(method, path, data=None, raw=False, timeout=120):
     if data is not None and not isinstance(data, (bytes, bytearray)):
         body = json.dumps(data).encode()
         headers["Content-Type"] = "application/json"
-    request = urllib.request.Request(BASE + path, data=body, headers=headers, method=method)
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        payload = response.read()
-        if raw:
-            return payload
-        text = payload.decode()
-        return json.loads(text) if text[:1] in "{[" else text
+    import urllib.error
+    last = None
+    for attempt in range(6):
+        request = urllib.request.Request(BASE + path, data=body, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                payload = response.read()
+                if raw:
+                    return payload
+                text = payload.decode()
+                return json.loads(text) if text[:1] in "{[" else text
+        except urllib.error.HTTPError as ex:
+            if ex.code not in (409, 429, 500, 502, 503, 504):
+                raise
+            last = ex
+        except Exception as ex:
+            last = ex
+        time.sleep(1.2 * (attempt + 1))
+    raise last
 
 
 def adb(*args, timeout=60):

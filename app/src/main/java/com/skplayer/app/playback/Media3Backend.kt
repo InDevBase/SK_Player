@@ -14,6 +14,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
@@ -73,6 +74,14 @@ class Media3Backend(
 
     @Volatile
     private var peakBandwidthBps = 0L
+
+    @Volatile
+    private var videoCounters: DecoderCounters? = null
+
+    @Volatile
+    private var audioCounters: DecoderCounters? = null
+
+    private val audioUnderruns = AtomicInteger(0)
 
     private var streamKind = StreamKind.VOD
     private var rebufferCount = 0
@@ -262,6 +271,29 @@ class Media3Backend(
             ) {
                 if (eventMediaId(eventTime) != generationMediaId) return
                 audioDecoderName = decoderName
+            }
+
+            override fun onVideoEnabled(
+                eventTime: AnalyticsListener.EventTime,
+                decoderCounters: DecoderCounters,
+            ) {
+                videoCounters = decoderCounters
+            }
+
+            override fun onAudioEnabled(
+                eventTime: AnalyticsListener.EventTime,
+                decoderCounters: DecoderCounters,
+            ) {
+                audioCounters = decoderCounters
+            }
+
+            override fun onAudioUnderrun(
+                eventTime: AnalyticsListener.EventTime,
+                bufferSize: Int,
+                bufferSizeMs: Long,
+                elapsedSinceLastFeedMs: Long,
+            ) {
+                audioUnderruns.incrementAndGet()
             }
         })
         mainHandler.postDelayed(streamSampler, 1_000L)
@@ -594,10 +626,56 @@ class Media3Backend(
     fun diagnosticsSummary(): String {
         val d = diagnosticsState.value ?: snapshotDiagnostics()
         val buffered = runCatching { player.totalBufferedDuration }.getOrDefault(0L)
+        val vc = runCatching { videoCounters?.ensureUpdated(); videoCounters }.getOrNull()
+        val ac = runCatching { audioCounters?.ensureUpdated(); audioCounters }.getOrNull()
+        val audioOn = runCatching {
+            player.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+        }.getOrDefault(false)
+        val subCfg = currentHasSubtitleConfig()
         return "sbMode=${d.mode} sbKind=${d.streamKind} sbBufTarget=${d.bufferTargetMs} " +
             "sbBuf=$buffered sbBwKbps=${d.peakBandwidthKbps} sbCache=${d.cacheActive} " +
             "sbRebuf=${d.rebufferCount} sbNet=${d.reconnectAttempts} sbRec=${d.recoveries} " +
-            "sbRescue=${if (d.outcome.isBlank()) "idle" else d.outcome}"
+            "sbRescue=${if (d.outcome.isBlank()) "idle" else d.outcome} " +
+            "sbFrames=${vc?.renderedOutputBufferCount ?: 0} sbDrops=${vc?.droppedBufferCount ?: 0} " +
+            "sbAudBuf=${ac?.renderedOutputBufferCount ?: 0} sbUnder=${audioUnderruns.get()} " +
+            "sbAudOn=${if (audioOn) 1 else 0} sbSubCfg=${if (subCfg) 1 else 0}"
+    }
+
+    /**
+     * Debug-only fault injection for QA recovery checks. Release builds return immediately.
+     * The normal Playback Rescue path and position preservation are exercised unchanged.
+     */
+    /** Debug-only: attach a real SRT subtitle configuration for QA subtitle-rescue testing. */
+    fun debugAttachSubtitle(uriString: String) {
+        if (!com.skplayer.app.BuildConfig.DEBUG || released) return
+        val item = runCatching { player.currentMediaItem }.getOrNull() ?: return
+        val uri = Uri.parse(uriString)
+        val subtitle = MediaItem.SubtitleConfiguration.Builder(uri)
+            .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_SUBRIP)
+            .setLanguage("und")
+            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+            .build()
+        val replaced = item.buildUpon().setSubtitleConfigurations(listOf(subtitle)).build()
+        val index = runCatching { player.currentMediaItemIndex }.getOrDefault(0)
+        val pos = runCatching { player.currentPosition }.getOrDefault(0L)
+        runCatching {
+            player.replaceMediaItem(index, replaced)
+            player.seekTo(pos)
+            player.prepare()
+            player.play()
+        }
+    }
+
+    fun debugInjectFailure(kind: String) {
+        if (!com.skplayer.app.BuildConfig.DEBUG || released) return
+        val code = when (kind.lowercase()) {
+            "audio" -> PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
+            "decoder" -> PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+            "network" -> PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+            "subtitle", "malformed" -> PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+            else -> return
+        }
+        handlePlaybackError(PlaybackException("Injected QA failure: $kind", null, code))
     }
 
     override fun release() {

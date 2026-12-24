@@ -117,6 +117,8 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "suboffset" -> nudgeSubtitleOffset(arg.toLongOrNull() ?: 0L)
         "avoffset" -> nudgeAudioOffset(arg.toLongOrNull() ?: 0L)
         "pip" -> pip?.invoke()
+        "fault" -> debugInjectFailure(arg)
+        "subcfg" -> debugAttachSubtitle(arg)
         "report" -> android.util.Log.i(
             "SKSTATE",
             "playing=$isPlaying locked=$locked chrome=$chromeVisible drawer=$drawerOpen " +

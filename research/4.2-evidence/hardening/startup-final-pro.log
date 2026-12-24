@@ -1,0 +1,22 @@
+{"run": 1, "wait_ms": 2446, "start_cmd_ms": 2819.7, "total_to_playing_ms": 6583.0, "pss_kb": 118256, "playing": "true", "decoder": "c2.android.avc.decoder", "kind": "software", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 2, "wait_ms": 2495, "start_cmd_ms": 2774.5, "total_to_playing_ms": 7744.6, "pss_kb": 120699, "playing": "true", "decoder": "c2.android.avc.decoder", "kind": "software", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 3, "wait_ms": 2728, "start_cmd_ms": 3066.6, "total_to_playing_ms": 6898.4, "pss_kb": 118165, "playing": "true", "decoder": "c2.android.avc.decoder", "kind": "software", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 4, "wait_ms": 2557, "start_cmd_ms": 2859.1, "total_to_playing_ms": 6757.5, "pss_kb": 117782, "playing": "true", "decoder": "c2.android.avc.decoder", "kind": "software", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 5, "wait_ms": 2149, "start_cmd_ms": 2425.5, "total_to_playing_ms": 7527.2, "pss_kb": 116743, "playing": "true", "decoder": "c2.android.avc.decoder", "kind": "software", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 6, "wait_ms": 2048, "start_cmd_ms": 2331.6, "total_to_playing_ms": 6293.2, "pss_kb": 116646, "playing": "true", "decoder": "c2.android.avc.decoder", "kind": "software", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 7, "wait_ms": 2452, "start_cmd_ms": 2724.0, "total_to_playing_ms": 6440.8, "pss_kb": 117267, "playing": "true", "decoder": "c2.android.avc.decoder", "kind": "software", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 8, "wait_ms": 2433, "start_cmd_ms": 2740.7, "total_to_playing_ms": 7953.7, "pss_kb": 117597, "playing": "true", "decoder": "c2.android.avc.decoder", "kind": "software", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 9, "wait_ms": 2370, "start_cmd_ms": 2751.0, "total_to_playing_ms": 6594.4, "pss_kb": 117505, "playing": "true", "decoder": "c2.android.avc.decoder", "kind": "software", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 10, "wait_ms": 2403, "start_cmd_ms": 2781.6, "total_to_playing_ms": 5204.9, "pss_kb": 116595, "playing": "true", "decoder": "c2.android.avc.decoder", "kind": "software", "sbMode": "STANDARD", "sbCache": "false"}
+{
+  "label": "final",
+  "pro": true,
+  "runs": 10,
+  "url": "file:///sdcard/Movies/B2OwnerTest/ClipOne.mp4",
+  "wait_median_ms": 2439.5,
+  "wait_p95_ms": 2557,
+  "total_median_ms": 6675.9,
+  "total_p95_ms": 7744.6,
+  "pss_median_kb": 117551.0,
+  "all_playing": true
+}

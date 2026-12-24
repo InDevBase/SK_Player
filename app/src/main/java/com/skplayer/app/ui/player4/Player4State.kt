@@ -1143,6 +1143,16 @@ class Player4State(
     /** Compact StreamBoost/Rescue diagnostics for the debug report and tests. */
     fun streamBoostDiagnostics(): String = runCatching { backend.diagnosticsSummary() }.getOrDefault("-")
 
+    /** Debug-only QA fault injection for recovery tests (no-op in release). */
+    fun debugInjectFailure(kind: String) {
+        runCatching { backend.debugInjectFailure(kind) }
+    }
+
+    /** Debug-only QA helper attaches a real SRT configuration for subtitle rescue tests. */
+    fun debugAttachSubtitle(uri: String) {
+        runCatching { backend.debugAttachSubtitle(uri) }
+    }
+
     /** Called when the play state changes, so the activity can keep PiP auto-enter honest. */
     var onPlayStateChanged: ((Boolean) -> Unit)? = null
 
