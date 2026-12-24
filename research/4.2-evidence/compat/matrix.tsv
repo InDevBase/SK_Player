@@ -1,0 +1,11 @@
+key	result	ttfp_s	decoder	kind	vid	vidMime	color	sbFrames	sbDrops	sbAudBuf	sbUnder	sbSyncAvgMs	sbSyncMaxMs	dur	seek_ok	err	sbRescue
+h264_720p	PASS	8.54	c2.goldfish.h264.decoder	hardware	1280x720	video/avc	-1,-1,8	270	3	417	0	-43	59	20000	True	-	playing
+h264_1080p	PASS	7.71	c2.goldfish.h264.decoder	hardware	1920x1080	video/avc	-1,-1,8	286	6	442	0	-27	157	20000	True	-	playing
+h264_4k	FAIL	9.01	c2.goldfish.h264.decoder	hardware	3840x2160	video/avc	-1,-1,8	169	25	374	3	-20	267	12000	False	-	playing
+hevc_1080p	PASS	9.86	c2.goldfish.hevc.decoder	hardware	1920x1080	video/hevc	-1,-1,8	309	7	476	0	-158	176	20000	True	-	playing
+vp9_720p	PASS	8.75	c2.goldfish.vp9.decoder	hardware	1280x720	video/x-vnd.on2.vp9	na	288	3	520	0	-115	137	20008	True	-	playing
+av1_720p	PASS	7.27	c2.android.av1-dav1d.decoder	software	1280x720	video/av01	na	235	27	461	0	-129	247	20008	True	-	playing
+h264_mkv	PASS	9.41	c2.goldfish.h264.decoder	hardware	1280x720	video/avc	na	305	0	464	0	-47	56	20023	True	-	playing
+hdr10_hevc	FAIL	None	c2.goldfish.hevc.decoder	hardware	1280x720	video/hevc	6,6,10	0	0	0	0	0	0	5000	None	This_device_could_not_decode_this_video,_even_with_the_software_decoder.	failed
+multiaudio_subs	PASS	9.35	c2.goldfish.h264.decoder	hardware	1280x720	video/avc	na	297	1	448	0	-32	55	20023	True	-	playing
+highbitrate_1080p	PASS	7.97	c2.goldfish.h264.decoder	hardware	1920x1080	video/avc	-1,-1,8	242	1	374	0	-47	74	25000	True	-	playing

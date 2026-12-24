@@ -1,0 +1,11 @@
+run	wait_ms	start_cmd_ms	total_to_playing_ms	pss_kb	playing	decoder	kind	sbMode	sbCache
+1	2647	2974.2	5875.2	116473	true	c2.goldfish.h264.decoder	hardware	STANDARD	false
+2	2569	2882.0	5294.7	116363	true	c2.goldfish.h264.decoder	hardware	STANDARD	false
+3	2139	3853.5	8061.8	117025	true	c2.goldfish.h264.decoder	hardware	STANDARD	false
+4	2485	2780.5	6762.5	116491	true	c2.goldfish.h264.decoder	hardware	STANDARD	false
+5	2551	2858.4	6165.6	116551	true	c2.goldfish.h264.decoder	hardware	STANDARD	false
+6	2514	2796.9	6490.3	116584	true	c2.goldfish.h264.decoder	hardware	STANDARD	false
+7	2438	2727.8	5112.9	116429	true	c2.goldfish.h264.decoder	hardware	STANDARD	false
+8	2430	2722.1	4985.4	116385	true	c2.goldfish.h264.decoder	hardware	STANDARD	false
+9	2438	2794.1	5978.8	116479	true	c2.goldfish.h264.decoder	hardware	STANDARD	false
+10	2536	2870.2	6771.3	116504	true	c2.goldfish.h264.decoder	hardware	STANDARD	false

@@ -10,6 +10,7 @@ import android.os.StatFs
 import androidx.core.content.edit
 import androidx.media3.common.C
 import androidx.media3.common.Timeline
+import androidx.media3.common.util.Util
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -237,9 +238,12 @@ class AdaptiveLoadControl : LoadControl {
 
     override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
         if (!active) return stock.shouldStartPlayback(parameters)
-        val bufferedMs = parameters.bufferedDurationUs / 1_000L
+        val bufferedPlayoutMs = Util.getPlayoutDurationForMediaDuration(
+            parameters.bufferedDurationUs,
+            parameters.playbackSpeed,
+        ) / 1_000L
         val required = if (parameters.rebuffering) window.afterRebufferMs else window.playbackBufferMs
-        return bufferedMs >= required
+        return bufferedPlayoutMs >= required
     }
 
 }
@@ -274,32 +278,59 @@ private object StreamBoostCache {
  * default upstream path.
  */
 private class CacheRoutingDataSource(
-    private val cacheSource: DataSource,
-    private val fallback: DataSource,
+    context: Context,
+    private val cacheHolder: AsyncCacheHolder,
     private val gate: AtomicBoolean,
 ) : DataSource {
-    private var active: DataSource = fallback
+    private val appContext = context.applicationContext
+    private val upstreamFactory = DefaultDataSource.Factory(appContext)
+    private val upstream = upstreamFactory.createDataSource()
+    private val listeners = ArrayList<TransferListener>(2)
+    private var cacheSource: DataSource? = null
+    private var active: DataSource? = null
 
     override fun addTransferListener(transferListener: TransferListener) {
-        fallback.addTransferListener(transferListener)
-        cacheSource.addTransferListener(transferListener)
+        listeners += transferListener
+        upstream.addTransferListener(transferListener)
+        cacheSource?.addTransferListener(transferListener)
     }
 
     override fun open(dataSpec: DataSpec): Long {
         val scheme = dataSpec.uri.scheme?.lowercase()
-        val useCache = gate.get() && (scheme == "http" || scheme == "https")
-        active = if (useCache) cacheSource else fallback
-        return active.open(dataSpec)
+        val network = scheme == "http" || scheme == "https"
+        // G26-07 follow-up: only network loads that may cache wait for the async cache; local
+        // playback never blocks on cache initialization (fixes the Pro-cache startup regression).
+        if (network && gate.get() && cacheSource == null) {
+            val cache = cacheHolder.await(700L)
+            if (cache != null) {
+                val created = CacheDataSource.Factory()
+                    .setCache(cache)
+                    .setUpstreamDataSourceFactory(upstreamFactory)
+                    .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                    .createDataSource()
+                listeners.forEach { created.addTransferListener(it) }
+                cacheSource = created
+            }
+        }
+        val chosen = if (network && gate.get() && cacheSource != null) {
+            cacheSource!!
+        } else {
+            upstream
+        }
+        active = chosen
+        return chosen.open(dataSpec)
     }
 
-    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-        active.read(buffer, offset, length)
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val source = active ?: throw IllegalStateException("open() must be called before read()")
+        return source.read(buffer, offset, length)
+    }
 
-    override fun getUri(): Uri? = active.uri
+    override fun getUri(): Uri? = active?.uri
 
     override fun close() {
-        runCatching { active.close() }
-        active = fallback
+        runCatching { active?.close() }
+        active = null
     }
 }
 
@@ -334,17 +365,8 @@ private class CacheRoutingDataSourceFactory(
     private val cacheHolder: AsyncCacheHolder,
     private val gate: AtomicBoolean,
 ) : DataSource.Factory {
-    override fun createDataSource(): DataSource {
-        val upstream = DefaultDataSource.Factory(context.applicationContext)
-        val cache = cacheHolder.await(700L) ?: return upstream.createDataSource()
-        val cacheSource = CacheDataSource.Factory()
-            .setCache(cache)
-            .setUpstreamDataSourceFactory(upstream)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-            .createDataSource()
-        val fallback = upstream.createDataSource()
-        return CacheRoutingDataSource(cacheSource, fallback, gate)
-    }
+    override fun createDataSource(): DataSource =
+        CacheRoutingDataSource(context, cacheHolder, gate)
 }
 
 /**
@@ -378,7 +400,27 @@ class StreamBoostRuntime(context: Context) {
     private var cachedEnv: StreamBoostEnvironment = StreamBoostEnvironment(true, false, false, false)
     private val envRefreshInFlight = AtomicBoolean(false)
 
+    @Volatile
+    var currentPlan: StreamBoostPlan = StreamBoostPolicy.decide(
+        StreamBoostInputs(
+            enabled = enabledAtStart,
+            premiumActive = premiumActive,
+            proExtendedEnabled = proExtendedForEngine,
+            proDiskCacheEnabled = proDiskForEngine,
+            kind = StreamKind.VOD,
+            health = StreamHealth.HEALTHY,
+            metered = false,
+            batterySaver = false,
+            ramLow = false,
+            storageLow = false,
+        )
+    )
+        private set
+
     init {
+        // Seed the gate from the construction-time policy so the first network open does not
+        // race the 1 Hz sampler and bypass Pro caching.
+        cacheGate.set(cacheRequested && currentPlan.cacheAllowed)
         if (cacheRequested) {
             ioExecutor.execute {
                 val built = runCatching {
@@ -396,23 +438,6 @@ class StreamBoostRuntime(context: Context) {
             }
         }
     }
-
-    @Volatile
-    var currentPlan: StreamBoostPlan = StreamBoostPolicy.decide(
-        StreamBoostInputs(
-            enabled = enabledAtStart,
-            premiumActive = premiumActive,
-            proExtendedEnabled = proExtendedForEngine,
-            proDiskCacheEnabled = proDiskForEngine,
-            kind = StreamKind.VOD,
-            health = StreamHealth.HEALTHY,
-            metered = false,
-            batterySaver = false,
-            ramLow = false,
-            storageLow = false,
-        )
-    )
-        private set
 
     fun update(
         kind: StreamKind,

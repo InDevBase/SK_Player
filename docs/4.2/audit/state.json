@@ -408,6 +408,20 @@
       "finished": "2026-12-24T05:11:07Z",
       "duration_s": 573.0,
       "report": "docs/4.2/audit/round-26-glm.md"
+    },
+    "round-27": {
+      "status": "done",
+      "scope": "7256e6706e112390",
+      "files": [
+        "app/src/main/java/com/skplayer/app/playback/AudioSync.kt",
+        "app/src/main/java/com/skplayer/app/playback/Media3Backend.kt",
+        "app/src/main/java/com/skplayer/app/playback/StreamBoostRuntime.kt"
+      ],
+      "started": "2026-12-24T15:36:42Z",
+      "attempts": 2,
+      "finished": "2026-12-24T15:49:37Z",
+      "duration_s": 775.0,
+      "report": "docs/4.2/audit/round-27-glm.md"
     }
   },
   "created": "2026-12-13T19:03:20Z"

@@ -97,16 +97,44 @@ class AudioSyncTest {
     }
 
     @Test
-    fun aNonPcmFormatIsRejectedSoTheChainFallsBackCleanly() {
+    fun floatPcmIsSupportedWithCorrectFrameSize() {
+        val processor = processor(10L)
+        val floats = AudioProcessor.AudioFormat(
+            48_000, 2, androidx.media3.common.C.ENCODING_PCM_FLOAT,
+        )
+        processor.configure(floats)
+        processor.flush()
+        val input = ByteBuffer.allocateDirect(2 * 8).order(ByteOrder.nativeOrder())
+        input.putFloat(1f); input.putFloat(2f); input.putFloat(3f); input.putFloat(4f)
+        input.flip()
+        processor.queueInput(input)
+        val output = processor.output
+        // 10 ms at 48 kHz = 480 frames * 8 bytes (stereo float) + 2 input frames.
+        assertEquals(480 * 8 + 16, output.remaining())
+        repeat(8) { assertEquals(0, output.get().toInt()) }
+    }
+
+    @Test
+    fun aNonPcmFormatIsRejected() {
         val processor = processor(50L)
-        val floats = AudioProcessor.AudioFormat(48_000, 2, androidx.media3.common.C.ENCODING_PCM_FLOAT)
+        val aac = AudioProcessor.AudioFormat(48_000, 2, androidx.media3.common.C.ENCODING_AAC_LC)
         val threw = try {
-            processor.configure(floats)
+            processor.configure(aac)
             false
         } catch (expected: AudioProcessor.UnhandledAudioFormatException) {
             true
         }
-        assertTrue("a float stream must not be silence-padded", threw)
+        assertTrue("a non-PCM format must not be silence-padded", threw)
+    }
+
+    @Test
+    fun resetAppliedDelayClearsStalePassthroughCompensation() {
+        val processor = processor(100L)
+        processor.configure(format)
+        processor.flush()
+        assertEquals(100L, processor.appliedDelayMs)
+        processor.resetAppliedDelay()
+        assertEquals(0L, processor.appliedDelayMs)
     }
 
     // ---- audit fix: the audio clock, not just the silence ------------------

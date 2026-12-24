@@ -1,0 +1,79 @@
+{
+  "multiaudio_start": {
+    "playing": "true",
+    "tracks": "audio=2",
+    "decoder": "c2.goldfish.h264.decoder",
+    "sbVid": "1280x720",
+    "sbFrames": "72"
+  },
+  "audio_dialog": [
+    "Select audio track",
+    "",
+    "English AAC",
+    "",
+    "Spanish AAC",
+    "Disable",
+    "Software decoding: Settings \u2192 Decoder \u2192 Prefer software decoder (rebuilds the engine)."
+  ],
+  "audio_switch": {
+    "selected": true,
+    "playing": "true",
+    "pos": "10026",
+    "audio_decoder": "101"
+  },
+  "subtitle_dialog": [
+    "Select subtitle track",
+    "",
+    "English SRT",
+    "",
+    "Spanish SRT",
+    "und",
+    "Disable"
+  ],
+  "subtitle_select": {
+    "selected": true,
+    "playing": "true",
+    "tracks": "audio=2",
+    "pos": "1936"
+  },
+  "pip": {
+    "entered": true,
+    "playing": "true",
+    "window": [
+      "topResumedActivity=ActivityRecord{98394196 u0 com.skplayer.app.preview/com.skplayer.app.MainActivity t186}"
+    ]
+  },
+  "background": {
+    "before_owner": "process",
+    "before_playing": "true",
+    "service_present": true,
+    "service_foreground": true,
+    "after_playing_via_bridge": "true",
+    "after_pos": "18618",
+    "after_owner": "process",
+    "service_lines": [
+      "* ServiceRecord{756cf6e u0 com.skplayer.app.preview/com.skplayer.app.ui.player4.Player4NotificationService c:com.skplayer.app.preview}",
+      "intent={cmp=com.skplayer.app.preview/com.skplayer.app.ui.player4.Player4NotificationService}",
+      "infoAllowStartForeground=[callingPackage: com.skplayer.app.preview; callingUid: 10217; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { xflg=0x4 cmp=com.skplayer.app.preview/com.skplayer.app.ui.player4.Player4NotificationService }; code:PROC_STATE_TOP; tempAllowListReason:<null>; allowWiu:12; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false]",
+      "isForeground=true foregroundId=4201 types=0x00000002 foregroundNoti=Notification(channel=sk_player_playback shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE color=0x00000000 category=transport actions=4 vis=PUBLIC)"
+    ]
+  },
+  "decoder_fallback": {
+    "before": {
+      "decoder": "c2.goldfish.h264.decoder",
+      "kind": "hardware"
+    },
+    "after": {
+      "playing": "true",
+      "decoder": "c2.android.avc.decoder",
+      "kind": "software",
+      "sbRescue": "recovered",
+      "sbRec": "1",
+      "sbFrames": "144",
+      "sbSyncN": "268"
+    },
+    "frames_before": 84,
+    "frames_after": 144,
+    "ok": true
+  }
+}

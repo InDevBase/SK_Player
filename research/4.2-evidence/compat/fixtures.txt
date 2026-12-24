@@ -1,0 +1,15 @@
+Test fixtures generated locally with ffmpeg 6.1.1 (lavfi testsrc2 + sine; not committed):
+h264_720p.mp4: 1280x720 30fps 20s H.264 ultrafast + AAC 96k
+h264_1080p.mp4: 1920x1080 30fps 20s H.264 ultrafast + AAC 96k
+h264_4k.mp4: 3840x2160 24fps 12s H.264 ultrafast crf36 + AAC 64k (27 MB)
+h264_4k_low.mp4: 3840x2160 24fps 10s H.264 crf43 + AAC (~7.5 Mbps)
+h264_4k_low25.mp4: 3840x2160 24fps 25s H.264 crf43 + AAC (~7.5 Mbps)
+hevc_1080p.mp4: 1920x1080 30fps 20s HEVC Main (libx265) + AAC
+vp9_720p.webm: 1280x720 30fps 20s VP9 (libvpx-vp9) + Opus
+av1_720p.webm: 1280x720 30fps 20s AV1 (libsvtav1) + Opus
+h264_mkv.mkv: 1280x720 30fps 20s H.264 + AAC in MKV
+multiaudio_subs.mkv: 1280x720 30fps 20s H.264; 2 AAC audio tracks (eng/spa); 2 SRT + 1 WebVTT embedded
+hdr10_hevc_720p.mp4: 1280x720 30fps 5s HEVC Main10 HDR10 (smpte2084/bt2020) + AAC
+highbitrate_1080p_12M.mp4: 1920x1080 30fps 45s H.264 ~12.2 Mbps + AAC 128k (~66 MB)
+Hosted transiently on https://sk-preview.140-245-240-222.sslip.io/media-test/ during testing and
+removed afterwards; local copies fetched to /sdcard/Movies/B2OwnerTest/ for local benchmarks.

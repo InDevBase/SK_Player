@@ -1,0 +1,3 @@
+Final APK smoke after round-27 fixes
+before_seek={'playing': 'true', 'livePos': '2205', 'sbSyncN': '56', 'sbSyncAvgMs': '-27', 'sbSyncMaxMs': '70', 'sbFrames': '57'}
+after_seek={'playing': 'true', 'livePos': '8552', 'sbSyncN': '91', 'sbSyncAvgMs': '-63', 'sbSyncMaxMs': '81', 'sbFrames': '185', 'err': '-'}

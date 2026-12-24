@@ -270,3 +270,29 @@ Fixed in this checkpoint:
 
 Post-fix verification: ./gradlew assemblePreview --offline success; preview APK 26,147,970 bytes,
 SHA-256 `15a0419d1244e8b382d0f708ebb7a515ee3555f692f6f163ed559773d98e5271`; 399 JVM tests, 0 failures.
+
+---
+
+# Round 27 — advanced compatibility/performance audit (2026-12-24)
+
+Independent audit `docs/4.2/audit/round-27-glm.md` (model `glm-5.3-flash`) of the A/V sync
+telemetry, AudioSync sink changes, debug decoder fault injection and async cache routing.
+Findings: 8 (1 high, 2 medium, 5 low), no critical. All fixed:
+
+| id | sev | finding | fix |
+|---|---|---|---|
+| G27-01 | **high** | Stale PCM delay compensation could apply to a later passthrough stream | Added `DelayAwareAudioSink` wrapper that resets `appliedDelayMs` on non-raw/passthrough `configure`; verified via JVM test |
+| G27-02 | medium | `DelayAudioProcessor` rejected float/24-bit PCM and hard-coded 2-byte frames | `onConfigure` now accepts linear PCM via `Util.isEncodingLinearPcm`; frame size uses `Util.getPcmFrameSize`; float test added |
+| G27-03 | medium | A/V sync baseline not reset after seek/discontinuity | `AnalyticsListener.onPositionDiscontinuity` resets sync telemetry; Emuly seek smoke confirmed drift returns to small values |
+| G27-04 | low | `setMedia` did not start a fresh sync telemetry window | `resetSyncTelemetry()` called in `setMedia` |
+| G27-05 | low | Cache routing rebuilt sources on every open, gate raced first open, `read` before `open` returned fake EOS | `CacheRoutingDataSource` reuses one upstream/cache source; gate seeded from initial plan; pre-open `read` throws `IllegalStateException` |
+| G27-06 | low | Adaptive load control ignored playback speed in `shouldStartPlayback` | Uses `Util.getPlayoutDurationForMediaDuration` to mirror stock Media3 |
+| G27-07 | low | Cancelled rescue could later count a user resume as recovery | Cancel paths clear failure position/notice; recovery requires `lastOutcome=="recovering"` |
+| G27-08 | low | AudioSync KDoc overstated `getDurationAfterProcessorApplied` on Media3 1.4.1 | KDoc updated to state 1.4.1 uses chain `getMediaDuration` only and override is forward-compatible |
+
+Post-fix verification: `./gradlew assemblePreview testPreviewUnitTest` success; **401 tests, 0 failures**
+(`research/4.2-evidence/stream-boost/jvm-tests.log`); final preview APK SHA-256
+`5802596a147b6399b3c0a0265f2dc2ad058c8131390bf3c24f0500c4a900f8c7`; Emuly post-audit smoke:
+playback/seek works after seek, sync telemetry re-baselines to ≤81 ms max drift
+(`research/4.2-evidence/compat/post_audit_smoke.txt`); Pro cache re-verified on local Android 16
+(`sbMode=PRO`, `sbCache=true`, 4 cache files ~5 MB).

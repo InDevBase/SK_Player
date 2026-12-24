@@ -79,3 +79,8 @@
 2026-12-24T04:47:07Z round-26 start files=3 scope=dc1d9a30843f4dda
 2026-12-24T05:01:34Z round-26 start files=3 scope=dc1d9a30843f4dda
 2026-12-24T05:11:07Z attempt round=26 rc=0 dur=573s
+2026-12-24T15:25:10Z round-27 start files=3 scope=7256e6706e112390
+2026-12-24T15:35:58Z attempt round=27 rc=0 dur=648s
+2026-12-24T15:35:58Z round-27 attempt 1 failed, sleeping 10s
+2026-12-24T15:36:42Z round-27 start files=3 scope=7256e6706e112390
+2026-12-24T15:49:37Z attempt round=27 rc=0 dur=775s

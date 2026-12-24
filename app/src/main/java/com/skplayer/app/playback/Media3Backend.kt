@@ -19,6 +19,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import java.util.concurrent.atomic.AtomicInteger
@@ -81,7 +82,17 @@ class Media3Backend(
     @Volatile
     private var audioCounters: DecoderCounters? = null
 
+    @Volatile
+    private var audioSink: AudioSink? = null
+
     private val audioUnderruns = AtomicInteger(0)
+    private val syncSamples = AtomicInteger(0)
+    private val syncSumMs = java.util.concurrent.atomic.AtomicLong(0L)
+    private val syncMaxAbsMs = java.util.concurrent.atomic.AtomicLong(0L)
+    private val metaFrames = AtomicInteger(0)
+    private val syncBaseDiffUs = java.util.concurrent.atomic.AtomicLong(Long.MIN_VALUE)
+    @Volatile
+    private var lastSyncDiffMs: Long? = null
 
     private var streamKind = StreamKind.VOD
     private var rebufferCount = 0
@@ -120,6 +131,7 @@ class Media3Backend(
             audioOffsetMs = audioOffsetMs,
             preferSoftwareDecoder = preferSoftwareDecoder,
             softwareFirstProvider = { forceSoftwarePreferred || preferSoftwareDecoder },
+            onAudioSink = { audioSink = it },
         )
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF),
@@ -144,6 +156,35 @@ class Media3Backend(
         // pause when headphones are unplugged, and keep the CPU awake while playing.
         setHandleAudioBecomingNoisy(true)
         setWakeMode(C.WAKE_MODE_LOCAL)
+        if (com.skplayer.app.BuildConfig.DEBUG) {
+            // QA telemetry: sample the real audio clock against each rendered video frame PTS.
+            setVideoFrameMetadataListener(object : androidx.media3.exoplayer.video.VideoFrameMetadataListener {
+                override fun onVideoFrameAboutToBeRendered(
+                    presentationTimeUs: Long,
+                    releaseTimeNs: Long,
+                    format: Format,
+                    mediaFormat: android.media.MediaFormat?,
+                ) {
+                    metaFrames.incrementAndGet()
+                    val sink = audioSink ?: return
+                    if (released || presentationTimeUs <= 0L) return
+                    val audioUs = runCatching { sink.getCurrentPositionUs(false) }.getOrNull() ?: return
+                    if (audioUs <= 0L) return
+                    val diffUs = audioUs - presentationTimeUs
+                    // The emulator's AudioSink reports a fixed clock origin offset; sync is the
+                    // drift of (audio clock - video PTS) from its first measured sample.
+                    syncBaseDiffUs.compareAndSet(Long.MIN_VALUE, diffUs)
+                    val base = syncBaseDiffUs.get()
+                    val driftMs = (diffUs - base) / 1_000L
+                    lastSyncDiffMs = driftMs
+                    if (kotlin.math.abs(driftMs) > 60_000L) return
+                    syncSamples.incrementAndGet()
+                    syncSumMs.addAndGet(driftMs)
+                    val prev = syncMaxAbsMs.get()
+                    if (kotlin.math.abs(driftMs) > prev) syncMaxAbsMs.compareAndSet(prev, kotlin.math.abs(driftMs))
+                }
+            })
+        }
         addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 handlePlaybackError(error)
@@ -295,6 +336,13 @@ class Media3Backend(
             ) {
                 audioUnderruns.incrementAndGet()
             }
+
+            override fun onPositionDiscontinuity(
+                eventTime: AnalyticsListener.EventTime,
+                reason: Int,
+            ) {
+                resetSyncTelemetry()
+            }
         })
         mainHandler.postDelayed(streamSampler, 1_000L)
     }
@@ -335,13 +383,24 @@ class Media3Backend(
         if (id == generationMediaId) return
         decoderStatus.value = DecoderStatusClassifier.unknown()
         audioDecoderName = null
+        resetSyncTelemetry()
         generation.incrementAndGet()
         generationMediaId = id
+    }
+
+    private fun resetSyncTelemetry() {
+        syncSamples.set(0)
+        syncSumMs.set(0L)
+        syncMaxAbsMs.set(0L)
+        metaFrames.set(0)
+        syncBaseDiffUs.set(Long.MIN_VALUE)
+        lastSyncDiffMs = null
     }
 
     override fun setMedia(request: MediaRequest) {
         decoderStatus.value = DecoderStatusClassifier.unknown()
         audioDecoderName = null
+        resetSyncTelemetry()
         generation.incrementAndGet()
         generationMediaId = request.uri
         player.setMediaItem(MediaItems.of(request), request.startPositionMs.coerceAtLeast(0L))
@@ -450,8 +509,8 @@ class Media3Backend(
         )
         // A rescue is only considered recovered after playback actually advances again.
         val currentKey = runCatching { player.currentMediaItem?.mediaId }.getOrNull()
-        if (lastFailurePositionMs >= 0L && pendingRescue == null && !buffering &&
-            (rescueMediaKey == null || currentKey == rescueMediaKey)
+        if (lastOutcome == "recovering" && lastFailurePositionMs >= 0L && pendingRescue == null &&
+            !buffering && (rescueMediaKey == null || currentKey == rescueMediaKey)
         ) {
             val pos = runCatching { player.currentPosition }.getOrDefault(0L)
             if (pos > lastFailurePositionMs + PlaybackRescuePolicy.PROGRESS_RESET_MS) {
@@ -575,11 +634,15 @@ class Media3Backend(
         if (rescueMediaKey != null && activeKey != rescueMediaKey) {
             lastOutcome = "cancelled"
             pendingRescue = null
+            lastFailurePositionMs = -1L
+            noticeOnRecovery = false
             return
         }
         val wasPlaying = lastPlayWhenReady || runCatching { player.playWhenReady }.getOrDefault(false)
         if (!wasPlaying) {
             lastOutcome = "cancelled"
+            lastFailurePositionMs = -1L
+            noticeOnRecovery = false
             saveDiagnostics()
             return
         }
@@ -632,13 +695,27 @@ class Media3Backend(
             player.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
         }.getOrDefault(false)
         val subCfg = currentHasSubtitleConfig()
+        val videoFormat = runCatching {
+            player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }
+                ?.getTrackFormat(0)
+        }.getOrNull()
+        val color = videoFormat?.colorInfo
+        val colorTag = if (color != null) {
+            "${color.colorSpace},${color.colorTransfer},${color.lumaBitdepth}"
+        } else "na"
+        val syncN = syncSamples.get()
         return "sbMode=${d.mode} sbKind=${d.streamKind} sbBufTarget=${d.bufferTargetMs} " +
             "sbBuf=$buffered sbBwKbps=${d.peakBandwidthKbps} sbCache=${d.cacheActive} " +
             "sbRebuf=${d.rebufferCount} sbNet=${d.reconnectAttempts} sbRec=${d.recoveries} " +
             "sbRescue=${if (d.outcome.isBlank()) "idle" else d.outcome} " +
             "sbFrames=${vc?.renderedOutputBufferCount ?: 0} sbDrops=${vc?.droppedBufferCount ?: 0} " +
             "sbAudBuf=${ac?.renderedOutputBufferCount ?: 0} sbUnder=${audioUnderruns.get()} " +
-            "sbAudOn=${if (audioOn) 1 else 0} sbSubCfg=${if (subCfg) 1 else 0}"
+            "sbAudOn=${if (audioOn) 1 else 0} sbSubCfg=${if (subCfg) 1 else 0} " +
+            "sbSyncN=$syncN sbSyncAvgMs=${if (syncN > 0) syncSumMs.get() / syncN else 0} " +
+            "sbSyncMaxMs=${syncMaxAbsMs.get()} sbSink=${if (audioSink != null) 1 else 0} " +
+            "sbMeta=${metaFrames.get()} sbSyncLast=${lastSyncDiffMs ?: "na"} " +
+            "sbVid=${videoFormat?.width ?: 0}x${videoFormat?.height ?: 0} " +
+            "sbVidMime=${videoFormat?.sampleMimeType ?: "na"} sbColor=$colorTag"
     }
 
     /**
@@ -675,6 +752,9 @@ class Media3Backend(
             "subtitle", "malformed" -> PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
             else -> return
         }
+        // A real decoder failure leaves the player stopped; mirror that so the retry path
+        // really re-creates renderers instead of calling prepare() on a still-ready player.
+        if (kind.equals("decoder", true)) runCatching { player.stop() }
         handlePlaybackError(PlaybackException("Injected QA failure: $kind", null, code))
     }
 

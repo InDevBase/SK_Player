@@ -1,0 +1,22 @@
+{"run": 1, "wait_ms": 2608, "start_cmd_ms": 2975.4, "total_to_playing_ms": 6677.3, "pss_kb": 116971, "playing": "true", "decoder": "c2.goldfish.h264.decoder", "kind": "hardware", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 2, "wait_ms": 2578, "start_cmd_ms": 2845.6, "total_to_playing_ms": 6015.8, "pss_kb": 116969, "playing": "true", "decoder": "c2.goldfish.h264.decoder", "kind": "hardware", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 3, "wait_ms": 2607, "start_cmd_ms": 2945.6, "total_to_playing_ms": 6253.8, "pss_kb": 117245, "playing": "true", "decoder": "c2.goldfish.h264.decoder", "kind": "hardware", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 4, "wait_ms": 2430, "start_cmd_ms": 2860.0, "total_to_playing_ms": 6554.1, "pss_kb": 117124, "playing": "true", "decoder": "c2.goldfish.h264.decoder", "kind": "hardware", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 5, "wait_ms": 2232, "start_cmd_ms": 2528.2, "total_to_playing_ms": 6345.4, "pss_kb": 116451, "playing": "true", "decoder": "c2.goldfish.h264.decoder", "kind": "hardware", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 6, "wait_ms": 2583, "start_cmd_ms": 2885.3, "total_to_playing_ms": 6623.9, "pss_kb": 117320, "playing": "true", "decoder": "c2.goldfish.h264.decoder", "kind": "hardware", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 7, "wait_ms": 2162, "start_cmd_ms": 2424.0, "total_to_playing_ms": 6325.0, "pss_kb": 116424, "playing": "true", "decoder": "c2.goldfish.h264.decoder", "kind": "hardware", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 8, "wait_ms": 2567, "start_cmd_ms": 2884.3, "total_to_playing_ms": 6602.8, "pss_kb": 117191, "playing": "true", "decoder": "c2.goldfish.h264.decoder", "kind": "hardware", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 9, "wait_ms": 2590, "start_cmd_ms": 2838.1, "total_to_playing_ms": 6529.6, "pss_kb": 117030, "playing": "true", "decoder": "c2.goldfish.h264.decoder", "kind": "hardware", "sbMode": "STANDARD", "sbCache": "false"}
+{"run": 10, "wait_ms": 2760, "start_cmd_ms": 3017.8, "total_to_playing_ms": 6159.9, "pss_kb": 117063, "playing": "true", "decoder": "c2.goldfish.h264.decoder", "kind": "hardware", "sbMode": "STANDARD", "sbCache": "false"}
+{
+  "label": "proopt",
+  "pro": true,
+  "runs": 10,
+  "url": "file:///sdcard/Movies/B2OwnerTest/ClipOne.mp4",
+  "wait_median_ms": 2580.5,
+  "wait_p95_ms": 2608,
+  "total_median_ms": 6437.5,
+  "total_p95_ms": 6623.9,
+  "pss_median_kb": 117046.5,
+  "all_playing": true
+}

@@ -1,0 +1,7 @@
+Authorized QA test entitlement on local Android 16 device (localhost:5556), unmetered network
+APK with deferred cache-open optimization: 86adad992c4c82d09904fce0cfb6911f9efe203e5ff367306cda39ba49bfb1d1
+Playback: http://127.0.0.1:8765/b2bench.mp4 (45 s H.264/AAC, clean local bench server)
+SKSTATE:
+12-24 15:37:47.066 64383 64383 I SKSTATE : playing=true locked=false chrome=false drawer=false pos=1759 dur=45000 dialog=null aspect=DEFAULT orientation=0 scale=1.0 pan=0.0,0.0 seekbtns=false pad=0.055 decoder=OMX.google.h264.decoder kind=software session=8165609 boostDb=0.0 readBack=0.0 eq=true eqPreset=0 subOffset=0 avOffset=0 livePos=4564 sleepRemainMs=0 tracks=audio=1 text=0 owner=screen clip=http://127.0.0.1:8765/b2bench.mp4 q=0/1 err=- loop=ALL shuffle=false sbMode=PRO sbKind=VOD sbBufTarget=90000 sbBuf=93608 sbBwKbps=44453 sbCache=true sbRebuf=0 sbNet=0 sbRec=0 sbRescue=playing sbFrames=71 sbDrops=1 sbAudBuf=210 sbUnder=0 sbAudOn=1 sbSubCfg=0 sbSyncN=70 sbSyncAvgMs=-45 sbSyncMaxMs=75 sbSink=1 sbMeta=71 sbSyncLast=-49 sbVid=640x360 sbVidMime=video/avc sbColor=-1,-1,8
+Cache: 5052	cache/stream_boost_cache 2 
+Result: sbMode=PRO, sbCache=true, cache files written; local file opens skip cache wait.

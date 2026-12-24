@@ -1,0 +1,5 @@
+label	ttfp_s	measured_fps	frame_gain	drop_gain	under_total	rebuf_total	playing_fraction	pss_avg_kb	pss_max_kb	cpu_avg_pct	cpu_max_pct	buf_min_ms	buf_avg_ms	sync_avg_ms	sync_max_ms	decoder	vid
+local_run1	7.67	29.5	386	0	0	0	1.0	180023	180107	17.7	40.0	26012	32280	-45	135	c2.goldfish.h264.decoder	1920x1080
+local_run2	10.21	30.1	350	0	0	0	1.0	181132	181263	17.4	36.2	25496	31352	-45	114	c2.goldfish.h264.decoder	1920x1080
+network_run1	9.64	29.2	372	0	0	0	1.0	177252	177352	17.3	36.2	25060	31471	-39	346	c2.goldfish.h264.decoder	1920x1080
+network_run2	7.32	29.4	356	0	0	0	1.0	177330	177528	17.6	37.5	26039	31985	-46	175	c2.goldfish.h264.decoder	1920x1080
