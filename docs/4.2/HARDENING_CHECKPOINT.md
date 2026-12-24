@@ -96,8 +96,13 @@ Without modifying playback UI or adding dependencies:
   - MX Player has no official direct APK distribution (Play Store only); no Play Store credentials
     were used, so MX benchmarks are blocked.
   - Existing SK baseline vs StreamBoost deterministic bench remains the verified comparison.
-- 60-minute stability soak: see `research/4.2-evidence/stability/emuly-soak-60min.json` and `.log`
-  (results recorded after completion).
+- 60-minute stability soak completed on the Emuly Android 16 cloud phone:
+  `research/4.2-evidence/stability/emuly-soak-60min.json` + `.log`.
+  Result: 53 one-minute samples over 60 minutes, process alive at end, 52 position changes,
+  0 crashes/ANRs, PSS stable at 118–121 MB (max 120,779 KB), decoder `c2.android.avc.decoder`
+  software, playback/`sbRescue=playing` throughout. ClipOne is a 20 s local clip restarted on
+  EOS; the earlier 23-minute local soak aborted when the host device process disappeared and is
+  retained as `soak-local-partial-23min.*` (not counted as passing stability evidence).
 
 ## 6. Audit
 
