@@ -1,0 +1,7 @@
+PASS	software-decoder-preference	default=c2.goldfish.h264.decoder/hardware toggled=True after=c2.android.avc.decoder/software
+PASS	streamboost-enabled-for-streams	StreamBoost pref true before stream tests
+PASS	real-stream-hls-vod	ttf=8.73s playing=true dur=634584 pos=4723->3580 seek=True sb=BOOST/VOD decoder=c2.android.avc.decoder/software rescue=playing history=True err=-
+PASS	real-stream-dash-vod	ttf=10.84s playing=true dur=634566 pos=6693->4700 seek=True sb=BOOST/VOD decoder=c2.android.avc.decoder/software rescue=playing history=True err=-
+PASS	real-stream-mp4-direct	ttf=9.44s playing=true dur=10000 pos=5431->8447 seek=True sb=BOOST/VOD decoder=c2.android.avc.decoder/software rescue=playing history=True err=-
+PASS	real-stream-hls-live	ttf=8.88s playing=true dur=600960 pos=593199->593199 seek=False sb=BOOST/LIVE decoder=c2.android.avc.decoder/software rescue=playing history=True err=-
+FAIL	emuly-airplane-interruption-reconnect	started=True during=true/- after=true/- net=0 rec=0 rescue=playing

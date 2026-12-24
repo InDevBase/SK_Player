@@ -1,0 +1,40 @@
+{
+  "serial": "localhost:5556",
+  "planned_minutes": 60,
+  "elapsed_minutes": 22.83,
+  "samples": 23,
+  "process_alive_at_end": false,
+  "position_changes_observed": 22,
+  "crashes": [],
+  "max_pss_kb": 236479,
+  "first": {
+    "t_s": 0.0,
+    "pid": "40815",
+    "pss_kb": "232128",
+    "playing": "true",
+    "pos": "4837",
+    "err": "-",
+    "sbMode": "BOOST",
+    "sbKind": "VOD",
+    "sbBufTarget": "50000",
+    "sbRebuf": "0",
+    "sbNet": "0",
+    "sbRec": "0",
+    "sbRescue": "playing"
+  },
+  "last": {
+    "t_s": 1344.7,
+    "pid": "",
+    "pss_kb": "",
+    "playing": null,
+    "pos": null,
+    "err": null,
+    "sbMode": null,
+    "sbKind": null,
+    "sbBufTarget": null,
+    "sbRebuf": null,
+    "sbNet": null,
+    "sbRec": null,
+    "sbRescue": null
+  }
+}

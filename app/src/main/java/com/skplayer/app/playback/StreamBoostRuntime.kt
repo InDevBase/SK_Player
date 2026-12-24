@@ -2,8 +2,6 @@ package com.skplayer.app.playback
 
 import android.app.ActivityManager
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -67,8 +65,22 @@ object PremiumEntitlement {
     @Volatile
     private var source: PremiumEntitlementSource = PremiumEntitlementSource { false }
 
-    fun isActive(context: Context): Boolean =
-        runCatching { source.isActive(context.applicationContext) }.getOrDefault(false)
+    fun isActive(context: Context): Boolean {
+        val app = context.applicationContext
+        if (runCatching { source.isActive(app) }.getOrDefault(false)) return true
+        // Authorized QA test entitlement: debug/preview builds only, toggled from an adb test
+        // harness via app-private prefs before the player/engine is built. The value is read
+        // once per engine (construction-time snapshot, like every StreamBoost preference).
+        // Release builds have BuildConfig.DEBUG=false and this branch is compiled out by R8;
+        // there is no user-facing bypass.
+        if (com.skplayer.app.BuildConfig.DEBUG) {
+            return runCatching {
+                app.getSharedPreferences("sk_test_entitlement", Context.MODE_PRIVATE)
+                    .getBoolean("active", false)
+            }.getOrDefault(false)
+        }
+        return false
+    }
 
     /** Single integration point for the existing entitlement architecture. */
     fun installSource(source: PremiumEntitlementSource) {
@@ -230,28 +242,6 @@ class AdaptiveLoadControl : LoadControl {
         return bufferedMs >= required
     }
 
-    override fun shouldContinueLoading(
-        playbackPositionUs: Long,
-        bufferedDurationUs: Long,
-        playbackSpeed: Float,
-    ): Boolean {
-        if (!active) return bufferedDurationUs / 1_000L < 50_000L
-        return bufferedDurationUs / 1_000L < window.maxBufferMs
-    }
-
-    override fun shouldStartPlayback(
-        bufferedDurationUs: Long,
-        playbackSpeed: Float,
-        rebuffering: Boolean,
-        targetLiveOffsetUs: Long,
-    ): Boolean {
-        if (!active) {
-            val required = if (rebuffering) 5_000L else 2_500L
-            return bufferedDurationUs / 1_000L >= required
-        }
-        val required = if (rebuffering) window.afterRebufferMs else window.playbackBufferMs
-        return bufferedDurationUs / 1_000L >= required
-    }
 }
 
 private object StreamBoostCache {
@@ -367,7 +357,6 @@ class StreamBoostRuntime(context: Context) {
                 cachedEnv = StreamBoostEnvironmentReader.read(appContext)
                 lastEnvAtMs = android.os.SystemClock.elapsedRealtime()
                 cachedCacheBytes = if (cache != null) StreamBoostCache.sizeBytes(appContext) else 0L
-                cachedCacheBytesAt = lastEnvAtMs
             }
         }
     }
@@ -405,8 +394,7 @@ class StreamBoostRuntime(context: Context) {
                     lastEnvAtMs = android.os.SystemClock.elapsedRealtime()
                     if (cache != null) {
                         cachedCacheBytes = StreamBoostCache.sizeBytes(appContext)
-                        cachedCacheBytesAt = lastEnvAtMs
-                    }
+                            }
                 }
                 envRefreshInFlight.set(false)
             }
@@ -433,18 +421,11 @@ class StreamBoostRuntime(context: Context) {
         return plan
     }
 
+    @Volatile
     private var cachedCacheBytes: Long = 0L
-    private var cachedCacheBytesAt: Long = 0L
 
     /** G24-06: cache size walks the directory at most once per 5 s, not once per sample tick. */
     fun cacheBytes(): Long = if (cache != null) cachedCacheBytes else 0L
-
-    fun clearCache() {
-        runCatching { cache?.release() }
-        runCatching { File(appContext.cacheDir, "stream_boost_cache").deleteRecursively() }
-        cachedCacheBytes = 0L
-        cachedCacheBytesAt = 0L
-    }
 
     private companion object {
         val ioExecutor = Executors.newSingleThreadExecutor { runnable ->

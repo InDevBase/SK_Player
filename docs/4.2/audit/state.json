@@ -394,6 +394,20 @@
       "finished": "2026-12-23T19:25:21Z",
       "duration_s": 502.0,
       "report": "docs/4.2/audit/round-25-glm.md"
+    },
+    "round-26": {
+      "status": "done",
+      "scope": "dc1d9a30843f4dda",
+      "files": [
+        "app/src/main/java/com/skplayer/app/playback/DecoderSelectorFactory.kt",
+        "app/src/main/java/com/skplayer/app/playback/Media3Backend.kt",
+        "app/src/main/java/com/skplayer/app/playback/StreamBoostRuntime.kt"
+      ],
+      "started": "2026-12-24T05:01:34Z",
+      "attempts": 2,
+      "finished": "2026-12-24T05:11:07Z",
+      "duration_s": 573.0,
+      "report": "docs/4.2/audit/round-26-glm.md"
     }
   },
   "created": "2026-12-13T19:03:20Z"

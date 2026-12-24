@@ -30,8 +30,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *
  * - `setEnableDecoderFallback(true)` — Media3 tries its next priority decoder
  *   (normally the platform software decoder) when the primary decoder fails to
- *   initialise. This is a **real** engine behaviour; the app does not select the
- *   codec itself on the retry path (see [PlaybackRetry]).
+ *   initialise. On the retry path the app additionally reorders candidates
+ *   software-first through the installed dynamic `MediaCodecSelector`
+ *   (`forceSoftwarePreferred`); Media3's own fallback remains the second line.
  * - `setExtensionRendererMode(OFF)` — no Media3 extension decoder is packaged, so
  *   the mode is explicit rather than defaulted.
  *
@@ -109,7 +110,7 @@ class Media3Backend(
             subtitleOffsetUs = { subtitleOffsetMs() * 1_000L },
             audioOffsetMs = audioOffsetMs,
             preferSoftwareDecoder = preferSoftwareDecoder,
-            softwareFirstProvider = { forceSoftwarePreferred },
+            softwareFirstProvider = { forceSoftwarePreferred || preferSoftwareDecoder },
         )
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF),
@@ -169,6 +170,9 @@ class Media3Backend(
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val key = mediaItem?.mediaId
                 if (key != null && key != rescueMediaKey) {
+                    // G26-01: engine-owned transitions (queue advance, background service) must
+                    // advance the decoder generation even when the screen listener is detached.
+                    noteMediaId(key)
                     // G25-02/03: a rescue belongs to the media item that failed. Moving to another
                     // item cancels any queued recovery and clears recovery bookkeeping.
                     pendingRescue?.let { mainHandler.removeCallbacks(it) }
@@ -488,7 +492,7 @@ class Media3Backend(
             failure = failure,
             wasPlaying = lastPlayWhenReady || runCatching { player.playWhenReady }.getOrDefault(false),
             isNetworkStream = network,
-            streamBoostEnabled = streamPrefs.enabled,
+            streamBoostEnabled = streamRuntime.enabledAtStart,
             premiumActive = streamRuntime.premiumActive,
             totalAttempts = rescueTotalAttempts,
             networkAttempts = networkAttempts,

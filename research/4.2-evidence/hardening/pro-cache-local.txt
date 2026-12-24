@@ -1,0 +1,13 @@
+Authorized QA test entitlement on local Android 16 device (localhost:5556) with unmetered network
+APK: preview build with debug-only sk_test_entitlement active=true via adb run-as (release branch false)
+Prefs: StreamBoost enabled=true, pro_extended=true, pro_disk_cache=true
+Playback: http://127.0.0.1:8765/b2bench.mp4 (45s H.264/AAC, clean local bench server)
+SKSTATE:
+12-24 04:40:29.310 37755 37755 I SKSTATE : playing=true locked=false chrome=false drawer=false pos=3756 dur=45000 dialog=null aspect=DEFAULT orientation=0 scale=1.0 pan=0.0,0.0 seekbtns=false pad=0.055 decoder=OMX.google.h264.decoder kind=software session=7892745 boostDb=0.0 readBack=0.0 eq=true eqPreset=0 subOffset=0 avOffset=0 livePos=21711 sleepRemainMs=0 tracks=audio=1 text=0 owner=screen clip=http://127.0.0.1:8765/b2bench.mp4 q=0/1 err=- loop=OFF shuffle=false sbMode=PRO sbKind=VOD sbBufTarget=90000 sbBuf=23288 sbBwKbps=5518 sbCache=true sbRebuf=0 sbNet=0 sbRec=0 sbRescue=playing
+Cache directory (bounded app-private stream_boost_cache):
+5052	cache/stream_boost_cache
+2
+Cache ceiling: 64 MiB (StreamBoostPolicy.CACHE_MAX_BYTES); observed cache < ceiling.
+Note: Emuly phone is on cellular NR without NOT_METERED, so its resource guard correctly reported
+mode PRO but cache=false and target capped at 35 s (see emuly-pro-cache.log). The same Pro path
+wrote real cache files on the unmetered local Android 16 device above.

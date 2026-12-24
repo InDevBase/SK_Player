@@ -1,0 +1,3 @@
+PASS	pro-test-entitlement-unlocks-ui	text=True ext=True disk=True
+FAIL	pro-extended-buffer-and-disk-cache	playing=True mode=PRO bufTargetMs=35000 cacheFiles=0 cacheBytes=0 diagCache=False err=-
+FAIL	pro-diagnostics-visible	diagnostics=False pro=True

@@ -181,12 +181,10 @@ object DecoderPolicy {
      * The decoder names in the order a `MediaCodecSelector` would try them:
      * hardware first, then platform software, deduplicated.
      *
-     * This is the *mechanism* a real software-preferred retry would need
-     * (`DefaultRenderersFactory.setMediaCodecSelector` with a list in this order,
-     * e.g. `MediaCodecSelector.PREFER_SOFTWARE`). The shipped retry does **not**
-     * claim to apply it — it re-prepares and lets Media3 re-run decoder selection
-     * (see `PlaybackRetry`). Keeping the order here makes the wiring a small,
-     * verifiable change rather than a guess, and keeps the two states apart.
+     * This order is applied by the installed dynamic `MediaCodecSelector`
+     * (`DecoderSelectorFactory.createDynamic`) on re-prepare after a
+     * software-preferred rescue; Media3's own decoder fallback remains the second
+     * line of defence.
      */
     fun selectionOrder(
         request: DecoderRequest,

@@ -44,7 +44,16 @@ object DecoderSelectorFactory {
                 softwareFirst = preferSoftware(),
             )
             if (order.isEmpty()) {
-                candidates
+                // CodecProbe may not have run yet (Player4 constructs the backend before any
+                // prefetch). Fall back to the platform software-name heuristic so the user's
+                // software-decoder preference still changes the candidate order immediately.
+                if (preferSoftware()) {
+                    candidates.sortedBy { info ->
+                        if (DecoderStatusClassifier.looksLikePlatformSoftware(info.name)) 0 else 1
+                    }
+                } else {
+                    candidates
+                }
             } else {
                 candidates.sortedBy { info -> rank(info, order) }
             }

@@ -248,3 +248,25 @@ Findings: 14 (1 high, 3 medium, 10 low). Fixes applied:
 
 Final verification after round-25 fixes: 399 JVM tests pass; Emuly Android 16 suite 18/18 PASS;
 preview APK 26,147,970 bytes, SHA-256 `934c0b18419e2fa2b29e9fc1443d67b77c1ac9405ea9e64758bbe6ad1dcec395`.
+
+---
+
+# Round 26 — hardening follow-up audit (2026-12-24)
+
+Independent GLM-4.6 audit (`docs/4.2/audit/round-26-glm.md`) of the software-decoder fix,
+StreamBoost/Rescue backend and QA entitlement branch. Findings: 8 (1 medium, 7 low), no critical/high.
+Fixed in this checkpoint:
+
+| id | sev | finding | fix |
+|---|---|---|---|
+| G26-01 | medium | Engine-owned queue transitions did not advance decoder generation, so background auto-advance could leave stale Active decoder reporting | `onMediaItemTransition` now calls `noteMediaId(key)` directly; screen listener is no longer required |
+| G26-02 | low | `Media3Backend`/`DecoderPolicy` KDocs claimed the retry path never selects codecs | Docs updated to describe the installed dynamic selector + Media3 fallback |
+| G26-03 | low | Rescue read live StreamBoost pref instead of the engine snapshot | `handlePlaybackError` uses `streamRuntime.enabledAtStart` |
+| G26-04 | low | `cachedCacheBytes` had racy publication and dead timestamp field | Fields `@Volatile`; dead `cachedCacheBytesAt` removed |
+| G26-05 | low | Unused `clearCache()` could release the process-wide SimpleCache permanently | Dead API removed |
+| G26-06 | low | Deprecated LoadControl legacy overrides duplicated divergent constants; unused Intent imports | Legacy overrides/imports removed (live `Parameters` overrides remain) |
+| G26-08 | low | QA entitlement comment implied a live toggle though read once per engine | Comment states construction-time snapshot semantics |
+| G26-07 | low | Pro `SimpleCache` SQLite open happens on the main thread during engine construction | **Deferred** for a measured background-cache refactor; documented as a known low performance follow-up |
+
+Post-fix verification: ./gradlew assemblePreview --offline success; preview APK 26,147,970 bytes,
+SHA-256 `15a0419d1244e8b382d0f708ebb7a515ee3555f692f6f163ed559773d98e5271`; 399 JVM tests, 0 failures.
