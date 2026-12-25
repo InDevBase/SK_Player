@@ -69,7 +69,7 @@ class Player4Activity : ComponentActivity() {
         const val EXTRA_ADOPT = "adopt"
 
 
-        const val ACTION_PIP_TOGGLE = "com.skplayer.app.preview.PIP_TOGGLE"
+        const val ACTION_PIP_TOGGLE = "com.skplayer.app.PIP_TOGGLE"
         const val EXTRA_CLIP = "clip"
         const val EXTRA_URI = "uri"
         const val EXTRA_TITLE = "title"
@@ -380,7 +380,7 @@ class Player4Activity : ComponentActivity() {
         // underneath, so B2 keeps the current folder/tab/search state. Only when the player is the
         // task root (launched directly / from a notification after process death) does it need to
         // launch the library itself so Back never drops the user onto the home screen.
-        if (BuildConfig.BUILD_TYPE == "preview" && isTaskRoot) {
+        if ((BuildConfig.BUILD_TYPE == "preview" || BuildConfig.BUILD_TYPE == "release") && isTaskRoot) {
             startActivity(Intent(this, com.skplayer.app.MainActivity::class.java))
         }
         finish()

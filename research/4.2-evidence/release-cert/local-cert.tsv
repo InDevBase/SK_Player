@@ -1,0 +1,21 @@
+PASS	home_visible	
+PASS	home.title	
+PASS	home.tabs	
+PASS	home.folders_only	
+PASS	home.search	
+PASS	home.folders	
+PASS	settings.Appearance	
+PASS	settings.Playback	
+PASS	settings.Library	
+PASS	settings.Hidden folders	
+PASS	settings.About	
+PASS	settings.playback_controls	
+PASS	network.header	
+PASS	network.url_ui	
+PASS	network.streamboost	
+PASS	network.pro_locked	
+PASS	debug_bypass_absent	
+PASS	run_as_rejected	
+PASS	release_external_view_opens_player4	44713
+PASS	playback_no_decode_error	
+PASS	no_fatal_exception	

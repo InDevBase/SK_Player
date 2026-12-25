@@ -192,10 +192,10 @@ class Player4NotificationService : Service() {
     companion object {
         private const val CHANNEL_ID = "sk_player_playback"
         private const val NOTIFICATION_ID = 4201
-        private const val ACTION_PLAY_PAUSE = "com.skplayer.app.preview.NOTIF_PLAY_PAUSE"
-        private const val ACTION_NEXT = "com.skplayer.app.preview.NOTIF_NEXT"
-        private const val ACTION_PREVIOUS = "com.skplayer.app.preview.NOTIF_PREVIOUS"
-        private const val ACTION_STOP = "com.skplayer.app.preview.NOTIF_STOP"
+        private const val ACTION_PLAY_PAUSE = "com.skplayer.app.NOTIF_PLAY_PAUSE"
+        private const val ACTION_NEXT = "com.skplayer.app.NOTIF_NEXT"
+        private const val ACTION_PREVIOUS = "com.skplayer.app.NOTIF_PREVIOUS"
+        private const val ACTION_STOP = "com.skplayer.app.NOTIF_STOP"
 
         /** Starts (or refreshes) the foreground notification. Safe to call repeatedly. */
         fun show(context: Context) {

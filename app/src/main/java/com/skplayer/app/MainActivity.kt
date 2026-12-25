@@ -793,7 +793,7 @@ class MainActivity : ComponentActivity() {
 
     /** True in the preview build, where the integrated 4.2 player is the one that plays. */
     private val isPreviewBuild: Boolean
-        get() = BuildConfig.BUILD_TYPE == "preview"
+        get() = BuildConfig.BUILD_TYPE == "preview" || BuildConfig.BUILD_TYPE == "release"
 
     private fun launchPlayer4(
         entries: List<com.skplayer.app.ui.player4.MediaEntry>,

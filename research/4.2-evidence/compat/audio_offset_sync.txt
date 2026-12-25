@@ -1,0 +1,2 @@
+preview audio offset +300ms after seek: {'playing': 'true', 'livePos': '2477', 'avOffset': '300', 'sbSyncN': '63', 'sbSyncAvgMs': '-19', 'sbSyncMaxMs': '34', 'sbFrames': '138', 'err': '-'}
+negative offset clamp: {'playing': 'true', 'livePos': '5210', 'avOffset': '0', 'sbSyncN': '131', 'sbSyncAvgMs': '-19', 'sbSyncMaxMs': '34', 'err': '-'}

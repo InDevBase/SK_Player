@@ -1,0 +1,39 @@
+{
+  "serial": "localhost:5556",
+  "package": "com.skplayer.app",
+  "home_visible": true,
+  "home_checks": {
+    "title": true,
+    "tabs": true,
+    "folders_only": true,
+    "search": true,
+    "folders": true
+  },
+  "settings": {
+    "Appearance": true,
+    "Playback": true,
+    "Library": true,
+    "Hidden folders": true,
+    "About": true,
+    "playback_controls": true
+  },
+  "network": {
+    "header": true,
+    "url_ui": true,
+    "streamboost": true,
+    "pro_locked": true
+  },
+  "debug_bypass_absent": true,
+  "run_as_rejected": true,
+  "pro_locked_in_release": true,
+  "playback": {
+    "player_activity": true,
+    "pid": "44713",
+    "uri": "content://media/external/video/media/59",
+    "pss_kb": 132896
+  },
+  "playback_healthy": true,
+  "fatal_in_log": false,
+  "decode_error_in_log": false,
+  "run_as_output": ""
+}

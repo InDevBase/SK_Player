@@ -1,0 +1,59 @@
+SK Player 4.2 release-build certification — 2026-12-25T09:55:34Z
+
+== Gradle ==
+./gradlew :app:assembleRelease :app:assemblePreview :app:testPreviewUnitTest :app:testReleaseUnitTest  -> BUILD SUCCESSFUL
+
+== APK artefacts (after release build-type patch) ==
+-rw-r--r-- 1 root root 25976091 Dec 25 09:26 app/build/outputs/apk/preview/app-preview.apk
+-rw-r--r-- 1 root root  7956744 Dec 25 09:26 app/build/outputs/apk/release/app-release-unsigned.apk
+3670f05b5b49e4c1406689c49460a11793c9966cccdadebe8419d5dc64b81b4c  app/build/outputs/apk/release/app-release-unsigned.apk
+3c2f4f341e6be402d0061a68e65623441258268646f4f579898b167003a37657  app/build/outputs/apk/preview/app-preview.apk
+
+== Unit tests ==
+testPreviewUnitTest: 401 tests, 0 failures, 0 errors, 0 skipped
+testReleaseUnitTest: 401 tests, 0 failures, 0 errors, 0 skipped
+
+== Release APK badging ==
+package: name='com.skplayer.app' versionCode='29' versionName='4.2.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'26'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.INTERNET'
+
+== Release APK signing ==
+DOES NOT VERIFY
+ERROR: Missing META-INF/MANIFEST.MF
+(unsigned artifact has no release keystore; the local emulator cert run used a debug-key-signed copy only)
+
+== R8 mapping/seed artefacts (build output, not committed) ==
+-rw-r--r-- 1 root root 55546558 Dec 25 09:26 app/build/outputs/mapping/release/mapping.txt
+-rw-r--r-- 1 root root   241250 Dec 25 09:16 app/build/outputs/mapping/release/seeds.txt
+-rw-r--r-- 1 root root  5046770 Dec 25 09:23 app/build/outputs/mapping/release/usage.txt
+
+== Release APK dex debug-bypass check ==
+sk_test_entitlement in release dex: False
+SKSTATE literal in release dex: True (debug-only helper retained in shrunk bytecode; receiver is not registered when BuildConfig.DEBUG=false, verified by broadcast test)
+
+== Local release certification (redroid Android 16, localhost:5556) ==
+PASS	home_visible	
+PASS	home.title	
+PASS	home.tabs	
+PASS	home.folders_only	
+PASS	home.search	
+PASS	home.folders	
+PASS	settings.Appearance	
+PASS	settings.Playback	
+PASS	settings.Library	
+PASS	settings.Hidden folders	
+PASS	settings.About	
+PASS	settings.playback_controls	
+PASS	network.header	
+PASS	network.url_ui	
+PASS	network.streamboost	
+PASS	network.pro_locked	
+PASS	debug_bypass_absent	
+PASS	run_as_rejected	
+PASS	release_external_view_opens_player4	44713
+PASS	playback_no_decode_error	
+PASS	no_fatal_exception	
+
+Device fixture note: opening a bare file:///sdcard URI is blocked on API 36 (EACCES); the VIEW test used MediaStore content://media/external/video/media/59, which is the production external-open path.
