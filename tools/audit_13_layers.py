@@ -17,6 +17,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -25,6 +26,16 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APK = os.path.join(ROOT, "app/build/outputs/apk/debug/app-debug.apk")
 GRADLE = ["./gradlew", "-Pandroid.aapt2FromMavenOverride=/opt/android-aapt2/aapt2"]
+
+
+def android_build_lock() -> str:
+    candidate = os.environ.get("ANDROID_BUILD_LOCK_BIN") or shutil.which("android-build-lock")
+    if not candidate:
+        candidate = os.path.join(os.path.expanduser("~"), ".local", "bin", "android-build-lock")
+    if not (os.path.isfile(candidate) and os.access(candidate, os.X_OK)):
+        raise SystemExit("android-build-lock not found; set ANDROID_BUILD_LOCK_BIN or add it to PATH")
+    return candidate
+
 
 results: list[tuple[str, str, str, str]] = []  # (id, name, verdict, evidence)
 
@@ -92,7 +103,7 @@ def layer_build(skip: bool) -> None:
         add("L3", "Build (debug/release/androidTest)", "PASS" if ok else "FAIL",
             "reused existing artefacts (--skip-build)" if ok else "no APK")
         return
-    code, out = run(GRADLE + ["assembleDebug", "assembleRelease", "assembleDebugAndroidTest"])
+    code, out = run([android_build_lock()] + GRADLE + ["assembleDebug", "assembleRelease", "assembleDebugAndroidTest"])
     tail = out.strip().splitlines()[-1] if out.strip() else ""
     add("L3", "Build (debug/release/androidTest)", "PASS" if code == 0 else "FAIL",
         f"gradle exit {code}: {tail}")

@@ -1,0 +1,45 @@
+{
+  "serial": "localhost:5556",
+  "checks": [
+    {
+      "check": "http_progressive_streaming",
+      "status": "PASS",
+      "detail": "bytes=8795537->8795537 frame_diff=3.1"
+    },
+    {
+      "check": "hls_vod_playback",
+      "status": "PASS",
+      "detail": "frame_diff=2.2"
+    },
+    {
+      "check": "dash_vod_playback",
+      "status": "PASS",
+      "detail": "frame_diff=2.1"
+    },
+    {
+      "check": "live_hls_playback",
+      "status": "PASS",
+      "detail": "requests=4->5 frame_diff=2.4"
+    },
+    {
+      "check": "streamboost_toggle_persists",
+      "status": "PASS",
+      "detail": "sk_stream_boost enabled=true"
+    },
+    {
+      "check": "streamboost_session_diagnostics",
+      "status": "FAIL",
+      "detail": "mode="
+    },
+    {
+      "check": "network_interruption_reconnect",
+      "status": "PASS",
+      "detail": "events=['connection_dropped', 'rejected_during_outage'] bytes=19560933 pid=19122"
+    },
+    {
+      "check": "broken_url_no_crash",
+      "status": "PASS",
+      "detail": "pid=19589 fatal=False"
+    }
+  ]
+}

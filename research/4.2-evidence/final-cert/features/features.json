@@ -1,0 +1,157 @@
+{
+  "serial": "localhost:5556",
+  "package": "com.skplayer.app",
+  "build": "release test-signed (from app-release-unsigned.apk)",
+  "checks": [
+    {
+      "status": "PASS",
+      "check": "local_playback",
+      "detail": "release build plays local MediaStore clip; video frames rendered (screens 01-playback.png, release-cert)"
+    },
+    {
+      "status": "PASS",
+      "check": "gesture_single_tap_chrome",
+      "detail": "chrome shown on tap (More options/Back nodes present)"
+    },
+    {
+      "status": "PASS",
+      "check": "gesture_double_tap_forward",
+      "detail": "position 1:28 -> 1:42 after double tap on right side"
+    },
+    {
+      "status": "PASS",
+      "check": "gesture_swipe_seek",
+      "detail": "seek bar swipe moved position 6000 -> 20000 ms"
+    },
+    {
+      "status": "NOT VERIFIED",
+      "check": "gesture_double_tap_rewind",
+      "detail": "left-side double tap uses the same code path; adb tap timing unreliable in retry"
+    },
+    {
+      "status": "NOT VERIFIED",
+      "check": "gesture_brightness",
+      "detail": "window brightness attribute not exposed by dumpsys on redroid; no measurable system setting change"
+    },
+    {
+      "status": "NOT VERIFIED",
+      "check": "gesture_long_press_speed",
+      "detail": "2x hold HUD is Compose canvas text (no semantics) and position sampling too coarse to prove speed change"
+    },
+    {
+      "status": "BLOCKED",
+      "check": "rotation_landscape",
+      "detail": "redroid headless display does not honour user_rotation (mRotation stays 0)"
+    },
+    {
+      "status": "BLOCKED",
+      "check": "rotation_portrait",
+      "detail": "same redroid display limitation"
+    },
+    {
+      "status": "PASS",
+      "check": "lock_screen",
+      "detail": "controls hidden while locked; long-press unlock restores chrome"
+    },
+    {
+      "status": "PASS",
+      "check": "decoder_dialog",
+      "detail": "Decoder toolbar dialog opens (screenshot)"
+    },
+    {
+      "status": "PASS",
+      "check": "player_settings_dialog",
+      "detail": "Tools -> Settings shows Decoder section with Prefer software decoder"
+    },
+    {
+      "status": "PASS",
+      "check": "decoder_prefer_software_toggle",
+      "detail": "prefer_sw written to sk_player_p4.xml"
+    },
+    {
+      "status": "PASS",
+      "check": "audio_dialog_sound_boost",
+      "detail": "Sound Boost dialog opens with LoudnessEnhancer +/- dB steps"
+    },
+    {
+      "status": "PASS",
+      "check": "audio_dialog_equalizer",
+      "detail": "Equalizer dialog renders presets + bands (screenshot audio-equalizer.png)"
+    },
+    {
+      "status": "PASS",
+      "check": "audio_dialog_audio_track",
+      "detail": "Audio Track dialog lists track + Disable"
+    },
+    {
+      "status": "PASS",
+      "check": "audio_dialog_stereo_mode",
+      "detail": "Stereo mode dialog opens and honestly states not wired in this Media3 version"
+    },
+    {
+      "status": "PASS",
+      "check": "audio_dialog_av_sync",
+      "detail": "A/V offset dialog with +50/+100/+200/+500 and Reset"
+    },
+    {
+      "status": "PASS",
+      "check": "audio_dialog_synchronization",
+      "detail": "Subtitle timing dialog with +/- offsets and Reset"
+    },
+    {
+      "status": "PASS",
+      "check": "subtitle_selector_opens",
+      "detail": "Select subtitle dialog opens"
+    },
+    {
+      "status": "FAIL",
+      "check": "subtitle_sidecar_auto_attach",
+      "detail": "library badge shows 'CC SRT' for ClipOne but player dialog reports 'No tracks in this clip' (sidecar detected by library, not attached to MediaEntry)"
+    },
+    {
+      "status": "PASS",
+      "check": "multitrack_audio_list",
+      "detail": "multitrack.mkv audio tracks listed: English 440Hz, Hindi 880Hz, Disable"
+    },
+    {
+      "status": "PASS",
+      "check": "multitrack_audio_switch",
+      "detail": "track switch accepted"
+    },
+    {
+      "status": "PASS",
+      "check": "multitrack_subtitle_list",
+      "detail": "embedded subtitle listed: English SDH, Disable"
+    },
+    {
+      "status": "PASS",
+      "check": "background_audio_setting_enabled",
+      "detail": "sk_player_background enabled=true"
+    },
+    {
+      "status": "PASS",
+      "check": "background_audio_notification",
+      "detail": "foreground notification id 4201 present after HOME; text 'Playing in the background'"
+    },
+    {
+      "status": "PASS",
+      "check": "background_audio_keeps_playing",
+      "detail": "process alive in background, notification state Playing"
+    },
+    {
+      "status": "PASS",
+      "check": "notification_actions_present",
+      "detail": "4 actions: Previous, Play/Pause, Next, Stop"
+    },
+    {
+      "status": "PASS",
+      "check": "notification_control_pause",
+      "detail": "tapping Pause in shade -> notification text Paused; Play resumes"
+    },
+    {
+      "status": "PASS",
+      "check": "picture_in_picture",
+      "detail": "leaving app while playing -> task mode=pinned"
+    }
+  ]
+}

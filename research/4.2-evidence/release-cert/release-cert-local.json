@@ -28,9 +28,9 @@
   "pro_locked_in_release": true,
   "playback": {
     "player_activity": true,
-    "pid": "44713",
+    "pid": "3675",
     "uri": "content://media/external/video/media/59",
-    "pss_kb": 132896
+    "pss_kb": 120269
   },
   "playback_healthy": true,
   "fatal_in_log": false,

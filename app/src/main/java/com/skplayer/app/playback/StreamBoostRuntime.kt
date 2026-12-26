@@ -180,18 +180,51 @@ class AdaptiveLoadControl : LoadControl {
     // the exact stock buffer behavior when StreamBoost is merely enabled for streams.
     private val stock = DefaultLoadControl()
 
+    // G28-05: own the allocator so the active StreamBoost window also drives the allocation
+    // target, not only the continue/start booleans. Stock DefaultLoadControl keeps its own
+    // allocator untouched.
+    private val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
+
     @Volatile
     private var window: BufferWindow = StreamBoostPolicy.STANDARD_WINDOW
 
     @Volatile
     private var active: Boolean = false
 
+    @Volatile
+    private var bytesPerSecond: Int = 0
+
     fun update(window: BufferWindow, active: Boolean) {
         this.window = window
         this.active = active
+        applyTargetBufferSize()
     }
 
-    override fun getAllocator(): Allocator = stock.allocator
+    private fun recordTracks(trackSelections: Array<ExoTrackSelection>) {
+        var bps = 0
+        // Media3 may pass null elements in the selection array (renderers with no track
+        // selection); ignoring them mirrors stock DefaultLoadControl.
+        trackSelections.forEach { selection ->
+            if (selection == null) return@forEach
+            val format = selection.selectedFormat ?: return@forEach
+            val bitrate = format.bitrate
+            bps += (if (bitrate > 0) bitrate else DEFAULT_TRACK_BITRATE) / 8
+        }
+        if (bps > 0) bytesPerSecond = bps
+        applyTargetBufferSize()
+    }
+
+    private fun applyTargetBufferSize() {
+        val bps = bytesPerSecond
+        if (bps <= 0) return
+        val maxMs = if (active) window.maxBufferMs else StreamBoostPolicy.STANDARD_WINDOW.maxBufferMs
+        val target = (bps.toLong() * maxMs / 1_000L)
+            .coerceIn(128L * 1024L, 512L * 1024L * 1024L)
+            .toInt()
+        allocator.setTargetBufferSize(target)
+    }
+
+    override fun getAllocator(): Allocator = allocator
 
     override fun onPrepared(playerId: PlayerId) = stock.onPrepared(playerId)
     override fun onPrepared() = stock.onPrepared()
@@ -206,7 +239,10 @@ class AdaptiveLoadControl : LoadControl {
         renderers: Array<Renderer>,
         trackGroups: TrackGroupArray,
         trackSelections: Array<ExoTrackSelection>,
-    ) = stock.onTracksSelected(playerId, timeline, mediaPeriodId, renderers, trackGroups, trackSelections)
+    ) {
+        stock.onTracksSelected(playerId, timeline, mediaPeriodId, renderers, trackGroups, trackSelections)
+        recordTracks(trackSelections)
+    }
 
     override fun onTracksSelected(
         timeline: Timeline,
@@ -214,13 +250,19 @@ class AdaptiveLoadControl : LoadControl {
         renderers: Array<Renderer>,
         trackGroups: TrackGroupArray,
         trackSelections: Array<ExoTrackSelection>,
-    ) = stock.onTracksSelected(timeline, mediaPeriodId, renderers, trackGroups, trackSelections)
+    ) {
+        stock.onTracksSelected(timeline, mediaPeriodId, renderers, trackGroups, trackSelections)
+        recordTracks(trackSelections)
+    }
 
     override fun onTracksSelected(
         renderers: Array<Renderer>,
         trackGroups: TrackGroupArray,
         trackSelections: Array<ExoTrackSelection>,
-    ) = stock.onTracksSelected(renderers, trackGroups, trackSelections)
+    ) {
+        stock.onTracksSelected(renderers, trackGroups, trackSelections)
+        recordTracks(trackSelections)
+    }
 
     override fun getBackBufferDurationUs(playerId: PlayerId): Long =
         stock.getBackBufferDurationUs(playerId)
@@ -246,6 +288,9 @@ class AdaptiveLoadControl : LoadControl {
         return bufferedPlayoutMs >= required
     }
 
+    private companion object {
+        const val DEFAULT_TRACK_BITRATE = 128_000
+    }
 }
 
 private object StreamBoostCache {

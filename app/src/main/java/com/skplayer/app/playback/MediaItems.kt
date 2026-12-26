@@ -30,7 +30,7 @@ object MediaItems {
             builder.setSubtitleConfigurations(
                 listOf(
                     MediaItem.SubtitleConfiguration.Builder(subtitle.toUri())
-                        .setMimeType(SubtitleMime.of(subtitle))
+                        .setMimeType(request.subtitleMime ?: SubtitleMime.of(subtitle))
                         .setLanguage("und")
                         .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                         .build(),
@@ -40,8 +40,19 @@ object MediaItems {
         return builder.build()
     }
 
-    fun of(uri: String, subtitleUri: String? = null, title: String? = null): MediaItem =
-        of(MediaRequest(uri = uri, subtitleUri = subtitleUri, title = title))
+    fun of(
+        uri: String,
+        subtitleUri: String? = null,
+        title: String? = null,
+        subtitleMime: String? = null,
+    ): MediaItem = of(
+        MediaRequest(
+            uri = uri,
+            subtitleUri = subtitleUri,
+            subtitleMime = subtitleMime,
+            title = title,
+        ),
+    )
 
     /**
      * A safe name for an item: the caller's title when it has one, otherwise a

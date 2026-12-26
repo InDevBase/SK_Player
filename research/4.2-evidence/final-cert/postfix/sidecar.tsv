@@ -1,0 +1,7 @@
+PASS	folder_visible	
+PASS	library_sidecar_badge	CC SRT shown on the ClipOne card
+PASS	player_opened	
+PASS	subtitle_menu_reachable	
+PASS	subtitle_sidecar_auto_attach	player subtitle dialog: Select subtitle track  und  Disable
+PASS	subtitle_sidecar_selected	sidecar track is selected
+PASS	no_subtitle_decode_error	no subtitle error in the recent log

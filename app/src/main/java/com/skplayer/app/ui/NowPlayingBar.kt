@@ -39,10 +39,12 @@ import com.skplayer.app.playback.NowPlayingController
 /**
  * "Now playing" strip for the library while background audio is running (P3).
  *
- * This is the real `MediaController` consumer: it binds to the playback service's
- * session and shows — and controls — the same single engine the player uses. When
- * background audio is off, or the session is not running, nothing is shown and no
- * connection is attempted.
+ * This is the legacy 4.1 `MediaController` consumer: it binds to the playback service's
+ * session and shows — and controls — the same single engine the player uses. It is kept for
+ * the 4.1 builds only: the 4.2 `preview` and `release` build types return immediately (their
+ * integrated player owns background audio through Player4NotificationService), and when
+ * background audio is off or the session is not running nothing is shown and no connection
+ * is attempted.
  */
 @Composable
 fun NowPlayingBar(onOpenPlayer: (() -> Unit)? = null) {

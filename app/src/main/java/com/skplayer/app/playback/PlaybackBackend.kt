@@ -51,6 +51,8 @@ data class MediaRequest(
     val uri: String,
     val startPositionMs: Long = 0L,
     val subtitleUri: String? = null,
+    /** Explicit subtitle MIME when known (sidecar content URIs carry no file extension). */
+    val subtitleMime: String? = null,
     /** Display name for the notification / now-playing bar; never a raw URI. */
     val title: String? = null,
     val mimeTypeHint: String? = null,

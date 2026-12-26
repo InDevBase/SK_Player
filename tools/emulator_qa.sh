@@ -96,8 +96,15 @@ echo "== running the instrumentation suite (also installs the APKs)"
 "$ADB" shell pm grant com.skplayer.app.debug android.permission.READ_MEDIA_VIDEO 2>/dev/null || true
 "$ADB" shell pm install-existing com.skplayer.app.debug >/dev/null 2>&1 || true
 
+ANDROID_LOCK_BIN="${ANDROID_BUILD_LOCK_BIN:-$(command -v android-build-lock 2>/dev/null || true)}"
+[ -n "$ANDROID_LOCK_BIN" ] || ANDROID_LOCK_BIN="$HOME/.local/bin/android-build-lock"
+if [ ! -x "$ANDROID_LOCK_BIN" ]; then
+  echo "android-build-lock not found; set ANDROID_BUILD_LOCK_BIN or add it to PATH" >&2
+  exit 127
+fi
+
 set +e
-./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+"$ANDROID_LOCK_BIN" ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
 TEST_EXIT=$?
 set -e
 

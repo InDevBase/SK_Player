@@ -2,6 +2,7 @@ package com.skplayer.app.ui.b2
 
 import com.skplayer.app.data.StreamEntry
 import com.skplayer.app.data.StreamLibrary
+import com.skplayer.app.data.SidecarEntry
 import com.skplayer.app.data.SubtitleIndex
 import com.skplayer.app.ui.LibrarySort
 import com.skplayer.app.ui.player4.Player4MediaPolicy
@@ -77,6 +78,29 @@ class B2NativePolicyTest {
         assertEquals("VTT", SubtitleIndex.labelOfFileName("Movie.vtt"))
         assertEquals("ASS", SubtitleIndex.labelOfFileName("Movie.ssa"))
         assertNull(SubtitleIndex.labelOfFileName("Movie.mp4"))
+    }
+
+    @Test
+    fun sidecarIndexCarriesOpenableUriAndMime() {
+        val index = SubtitleIndex.fromEntries(
+            listOf(
+                SidecarEntry("Monsoon Letters.vtt", "Movies/", "content://media/external/file/11"),
+                SidecarEntry("Monsoon Letters.srt", "Movies/", "content://media/external/file/12"),
+                SidecarEntry("Night Market.ass", "Movies/", "content://media/external/file/13"),
+            ),
+        )
+        // SRT still wins the label preference and carries its own URI + MIME.
+        val srt = index.sidecarFor("Movies/", "Monsoon Letters.mp4")
+        assertNotNull(srt)
+        assertEquals("SRT", srt?.label)
+        assertEquals("content://media/external/file/12", srt?.uri)
+        assertEquals("application/x-subrip", srt?.mime)
+        val ass = index.sidecarFor("movies", "Night Market.mkv")
+        assertEquals("text/x-ssa", ass?.mime)
+        // A label-only index (fromFiles) must not pretend it has an openable URI.
+        val labelsOnly = SubtitleIndex.fromFiles(listOf("Monsoon Letters.srt" to "Movies/"))
+        assertEquals("SRT", labelsOnly.labelFor("Movies/", "Monsoon Letters.mp4"))
+        assertNull(labelsOnly.sidecarFor("Movies/", "Monsoon Letters.mp4"))
     }
 
     @Test

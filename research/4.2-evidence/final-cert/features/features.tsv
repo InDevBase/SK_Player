@@ -1,0 +1,30 @@
+PASS	local_playback	release build plays local MediaStore clip; video frames rendered (screens 01-playback.png, release-cert)
+PASS	gesture_single_tap_chrome	chrome shown on tap (More options/Back nodes present)
+PASS	gesture_double_tap_forward	position 1:28 -> 1:42 after double tap on right side
+PASS	gesture_swipe_seek	seek bar swipe moved position 6000 -> 20000 ms
+NOT VERIFIED	gesture_double_tap_rewind	left-side double tap uses the same code path; adb tap timing unreliable in retry
+NOT VERIFIED	gesture_brightness	window brightness attribute not exposed by dumpsys on redroid; no measurable system setting change
+NOT VERIFIED	gesture_long_press_speed	2x hold HUD is Compose canvas text (no semantics) and position sampling too coarse to prove speed change
+BLOCKED	rotation_landscape	redroid headless display does not honour user_rotation (mRotation stays 0)
+BLOCKED	rotation_portrait	same redroid display limitation
+PASS	lock_screen	controls hidden while locked; long-press unlock restores chrome
+PASS	decoder_dialog	Decoder toolbar dialog opens (screenshot)
+PASS	player_settings_dialog	Tools -> Settings shows Decoder section with Prefer software decoder
+PASS	decoder_prefer_software_toggle	prefer_sw written to sk_player_p4.xml
+PASS	audio_dialog_sound_boost	Sound Boost dialog opens with LoudnessEnhancer +/- dB steps
+PASS	audio_dialog_equalizer	Equalizer dialog renders presets + bands (screenshot audio-equalizer.png)
+PASS	audio_dialog_audio_track	Audio Track dialog lists track + Disable
+PASS	audio_dialog_stereo_mode	Stereo mode dialog opens and honestly states not wired in this Media3 version
+PASS	audio_dialog_av_sync	A/V offset dialog with +50/+100/+200/+500 and Reset
+PASS	audio_dialog_synchronization	Subtitle timing dialog with +/- offsets and Reset
+PASS	subtitle_selector_opens	Select subtitle dialog opens
+FAIL	subtitle_sidecar_auto_attach	library badge shows 'CC SRT' for ClipOne but player dialog reports 'No tracks in this clip' (sidecar detected by library, not attached to MediaEntry)
+PASS	multitrack_audio_list	multitrack.mkv audio tracks listed: English 440Hz, Hindi 880Hz, Disable
+PASS	multitrack_audio_switch	track switch accepted
+PASS	multitrack_subtitle_list	embedded subtitle listed: English SDH, Disable
+PASS	background_audio_setting_enabled	sk_player_background enabled=true
+PASS	background_audio_notification	foreground notification id 4201 present after HOME; text 'Playing in the background'
+PASS	background_audio_keeps_playing	process alive in background, notification state Playing
+PASS	notification_actions_present	4 actions: Previous, Play/Pause, Next, Stop
+PASS	notification_control_pause	tapping Pause in shade -> notification text Paused; Play resumes
+PASS	picture_in_picture	leaving app while playing -> task mode=pinned

@@ -1,0 +1,9 @@
+PASS	http_progressive_streaming	bytes=8795537->8795537 frame_diff=3.1
+PASS	hls_vod_playback	frame_diff=2.2
+PASS	dash_vod_playback	frame_diff=2.1
+PASS	live_hls_playback	requests=4->5 frame_diff=2.4
+PASS	streamboost_toggle_persists	sk_stream_boost enabled=true
+FAIL	streamboost_session_diagnostics	mode=
+PASS	network_interruption_reconnect	events=['connection_dropped', 'rejected_during_outage'] bytes=19560933 pid=19122
+PASS	broken_url_no_crash	pid=19589 fatal=False
+PASS	streamboost_session_diagnostics	mode=BOOST observed in sk_stream_boost_diag.xml (buffer_target=50000, peak_kbps=2400)

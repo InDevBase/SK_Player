@@ -349,9 +349,9 @@ class MainActivity : ComponentActivity() {
                         // shipped 4.1 screen and playback path untouched.
                         if (preview) {
                             com.skplayer.app.ui.b2.B2App(
-                                onPlayLocal = { item, list, fromStart ->
+                                onPlayLocal = { item, list, fromStart, sidecars ->
                                     val entries = list.map {
-                                        com.skplayer.app.ui.player4.MediaEntry.of(it)
+                                        com.skplayer.app.ui.player4.MediaEntry.of(it, sidecars[it.id])
                                     }
                                     val index = list.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
                                     launchPlayer4(entries, index, if (fromStart) 0L else -1L)
@@ -379,8 +379,13 @@ class MainActivity : ComponentActivity() {
                                         // player with the whole folder as its queue, resuming from
                                         // the same position the shipped player would.
                                         if (isPreviewBuild) {
+                                            val sidecars =
+                                                com.skplayer.app.data.SubtitleSidecars.load(this@MainActivity)
                                             val entries = list.map {
-                                                com.skplayer.app.ui.player4.MediaEntry.of(it)
+                                                com.skplayer.app.ui.player4.MediaEntry.of(
+                                                    it,
+                                                    sidecars.sidecarFor(it),
+                                                )
                                             }
                                             val index = list.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
                                             launchPlayer4(entries, index, if (fromStart) 0L else -1L)
@@ -683,8 +688,11 @@ class MainActivity : ComponentActivity() {
                 // index and position instead of the legacy 4.1 screen.
                 val items = restored.items.mapNotNull { runCatching { it.toVideoItem() }.getOrNull() }
                 if (items.isNotEmpty()) {
+                    val sidecars = com.skplayer.app.data.SubtitleSidecars.load(this@MainActivity)
                     launchPlayer4(
-                        items.map { com.skplayer.app.ui.player4.MediaEntry.of(it) },
+                        items.map {
+                            com.skplayer.app.ui.player4.MediaEntry.of(it, sidecars.sidecarFor(it))
+                        },
                         restored.index.coerceIn(0, items.lastIndex),
                         restored.positionMs,
                     )

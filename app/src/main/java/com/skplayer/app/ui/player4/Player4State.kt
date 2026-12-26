@@ -616,7 +616,12 @@ class Player4State(
         entries = newEntries
         val safeIndex = index.coerceIn(0, (newEntries.size - 1).coerceAtLeast(0))
         val items = newEntries.map {
-            com.skplayer.app.playback.QueueItem(uri = it.uri, title = it.title, subtitleUri = it.subtitleUri)
+            com.skplayer.app.playback.QueueItem(
+                uri = it.uri,
+                title = it.title,
+                subtitleUri = it.subtitleUri,
+                subtitleMime = it.subtitleMime,
+            )
         }
         // G11-05: a new queue must not override a pause the user set elsewhere (e.g. from the
         // notification). Only start playing when the engine was already playing or when this is
@@ -1018,10 +1023,13 @@ class Player4State(
         // launched with a single file). Adopt from the engine's own item instead of refusing.
         val entry = known ?: run {
             val uri = item.localConfiguration?.uri?.toString() ?: return false
+            val subtitle = item.localConfiguration?.subtitleConfigurations?.firstOrNull()
             val fresh = MediaEntry(
                 key = id.ifBlank { uri },
                 title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() } ?: "Video",
                 uri = id.ifBlank { uri },
+                subtitleUri = subtitle?.uri?.toString(),
+                subtitleMime = subtitle?.mimeType,
             )
             // G20-01: the shadowed `it` made this guard compare a key with itself, so the item was
             // never added and the next adopt found nothing.

@@ -296,3 +296,45 @@ Post-fix verification: `./gradlew assemblePreview testPreviewUnitTest` success; 
 playback/seek works after seek, sync telemetry re-baselines to ≤81 ms max drift
 (`research/4.2-evidence/compat/post_audit_smoke.txt`); Pro cache re-verified on local Android 16
 (`sbMode=PRO`, `sbCache=true`, 4 cache files ~5 MB).
+
+---
+
+# Round 28 — final quality certification audit (2026-12-25)
+
+Independent audit `docs/4.2/audit/round-28-glm.md` (model `deepseek-v4.1-flash`, FreePi free
+model; GLM 5.3 Flash was capacity-blocked, attempts recorded in `runner.log`) of AudioSync,
+Media3Backend, StreamBoostRuntime, MainActivity, NowPlayingBar, Player4Activity and
+Player4NotificationService at base `c4b68c2`. Findings: 9 (3 medium, 6 low), no critical/high.
+All 9 confirmed and fixed:
+
+| id | sev | finding | fix |
+|---|---|---|---|
+| G28-01 | medium | `externalRecoveryNotice` not cleared in `Player4Activity.onDestroy` (activity leak on process engine) | Both external callbacks cleared in `onDestroy` |
+| G28-02 | medium | Ownerless engine kept alive after notification Stop or when notifications are denied | `Player4NotificationService.running` flag; `onDestroy` releases unless the service is really running |
+| G28-03 | medium | Muted-audio rescue left `TRACK_TYPE_AUDIO` disabled on GIVE_UP / same-id `setMedia` | Restore `preRescueTrackParams` on GIVE_UP and in `setMedia`, then clear it |
+| G28-04 | low | 4.2 PiP hard-coded 16:9 | `pipAspectRatio()` from the media dimensions via `pipRatio`, 16:9 fallback |
+| G28-05 | low | StreamBoost window did not drive the allocator target | `AdaptiveLoadControl` owns a `DefaultAllocator`; target from selected bitrate × active window |
+| G28-06 | low | `StreamBoostPlan.maxReconnectAttempts` unused by rescue | `RescueInputs.maxReconnectAttempts` wired from `currentPlan`, used in `PlaybackRescuePolicy.decide` |
+| G28-07 | low | `NowPlayingBar` KDoc claimed it exists in shipping builds | KDoc documents the 4.2 preview/release exclusion |
+| G28-08 | low | Notification `onStartCommand` could create then abandon the engine | Uses `PlaybackEngineHolder.peek()`, stops without creating an engine |
+| G28-09 | low | 1 Hz diagnostics StateFlow emission from changing timestamp | Snapshot compared without timestamp; emits on real content change only |
+
+Post-fix verification: `./gradlew :app:assemblePreview :app:assembleRelease
+:app:testPreviewUnitTest :app:testReleaseUnitTest` — BUILD SUCCESSFUL, **403 tests** per variant
+(401 baseline + 2 sidecar tests), 0 failures/errors; release-build smoke re-run recorded in
+docs/4.2/FINAL_QUALITY_CERTIFICATION.md §7.
+
+---
+
+# Final quality certification — sidecar subtitle defect (2026-12-26)
+
+Found by the release certification (section 2): the library showed `CC SRT` but the player said
+"No tracks in this clip" because `MediaEntry.of(video)` never carried the sidecar URI.
+
+Fix: `SubtitleSidecars` now returns `SubtitleSidecar(label, uri, mime)` (MediaStore.Files `_ID`
+content URI + MIME from the label); the sidecar is threaded through `B2App` → `MediaEntry` →
+player intent extras (`subtitles`, `subtitleMimes`) → `QueueItem` / persisted queue → Media3
+`SubtitleConfiguration` (explicit MIME, since content URIs have no file extension).
+Evidence: `research/4.2-evidence/final-cert/postfix/sidecar.tsv` (7/7 PASS) and
+`postfix/screens/sidecar-attached.png`; JVM tests added in `B2NativePolicyTest` and
+`Round22PolicyTest`; both unit-test variants 403/403.

@@ -46,24 +46,27 @@ class Player4NotificationService : Service() {
     }
 
     override fun onDestroy() {
-        runCatching { holder.backend.exoPlayer.removeListener(engineListener) }
+        running = false
+        runCatching { com.skplayer.app.playback.PlaybackEngineHolder.peek()?.backend?.exoPlayer?.removeListener(engineListener) }
         super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Take the foreground on the very first call, before any player work, so the platform
-        // deadline can never be missed.
-        val playing = runCatching { holder.isPlaying() }.getOrDefault(false)
-        startForeground(NOTIFICATION_ID, buildNotification(title(), playing))
-
-        // G13-06: a sticky restart with no intent has no media behind it; stop instead of showing
-        // a foreground notification that controls nothing.
-        if (intent == null &&
-            runCatching { holder.backend.exoPlayer.mediaItemCount == 0 }.getOrDefault(true)
+        // G28-08: never create the process engine just to decide whether this service has work.
+        // A sticky restart with no intent and no live holder must stop without leaving an
+        // ownerless ExoPlayer behind.
+        val peek = com.skplayer.app.playback.PlaybackEngineHolder.peek()
+        if (peek == null || (intent == null &&
+                runCatching { peek.backend.exoPlayer.mediaItemCount == 0 }.getOrDefault(true))
         ) {
             stopSelf()
             return START_NOT_STICKY
         }
+        running = true
+        // Take the foreground on the very first call, before any player work, so the platform
+        // deadline can never be missed.
+        val playing = runCatching { peek.isPlaying() }.getOrDefault(false)
+        startForeground(NOTIFICATION_ID, buildNotification(title(), playing))
 
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
@@ -102,7 +105,8 @@ class Player4NotificationService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun title(): String {
-        val id = runCatching { holder.backend.exoPlayer.currentMediaItem?.mediaMetadata?.title }.getOrNull()
+        val peek = com.skplayer.app.playback.PlaybackEngineHolder.peek() ?: return "SK Player"
+        val id = runCatching { peek.backend.exoPlayer.currentMediaItem?.mediaMetadata?.title }.getOrNull()
         return id?.toString()?.takeIf { it.isNotBlank() } ?: "SK Player"
     }
 
@@ -190,6 +194,11 @@ class Player4NotificationService : Service() {
     }
 
     companion object {
+        /** G28-02: true while a foreground background-audio service is actually running. */
+        @Volatile
+        var running: Boolean = false
+            private set
+
         private const val CHANNEL_ID = "sk_player_playback"
         private const val NOTIFICATION_ID = 4201
         private const val ACTION_PLAY_PAUSE = "com.skplayer.app.NOTIF_PLAY_PAUSE"

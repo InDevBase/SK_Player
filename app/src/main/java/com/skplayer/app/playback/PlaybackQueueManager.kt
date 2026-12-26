@@ -60,7 +60,7 @@ class PlaybackQueueManager(
     fun restoreIntoPlayer() {
         if (state.items.isEmpty() || player.mediaItemCount > 0) return
         player.setMediaItems(
-            state.items.map { MediaItems.of(it.uri, it.subtitleUri, it.title) },
+            state.items.map { MediaItems.of(it.uri, it.subtitleUri, it.title, it.subtitleMime) },
             state.index.coerceIn(0, state.items.lastIndex),
             0L,
         )
@@ -76,7 +76,7 @@ class PlaybackQueueManager(
             player.clearMediaItems()
         } else {
             player.setMediaItems(
-                state.items.map { MediaItems.of(it.uri, it.subtitleUri, it.title) },
+                state.items.map { MediaItems.of(it.uri, it.subtitleUri, it.title, it.subtitleMime) },
                 state.index,
                 startPositionMs.coerceAtLeast(0L),
             )
@@ -100,7 +100,7 @@ class PlaybackQueueManager(
             player.seekTo(index, startPositionMs.coerceAtLeast(0L))
         } else {
             player.setMediaItems(
-                state.items.map { MediaItems.of(it.uri, it.subtitleUri, it.title) },
+                state.items.map { MediaItems.of(it.uri, it.subtitleUri, it.title, it.subtitleMime) },
                 index,
                 startPositionMs.coerceAtLeast(0L),
             )
@@ -119,7 +119,7 @@ class PlaybackQueueManager(
         state = PlaylistQueuePolicy.add(state, item, playNext)
         if (state === before || state.items.size == before.items.size) return
         val at = if (playNext) (player.currentMediaItemIndex + 1).coerceAtMost(player.mediaItemCount) else player.mediaItemCount
-        runCatching { player.addMediaItem(at, MediaItems.of(item.uri, item.subtitleUri, item.title)) }
+        runCatching { player.addMediaItem(at, MediaItems.of(item.uri, item.subtitleUri, item.title, item.subtitleMime)) }
         persist()
     }
 

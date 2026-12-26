@@ -1,0 +1,18 @@
+{
+  "from": "3.5.2 (versionCode 27, release, com.skplayer.app)",
+  "to": "4.2.0 (versionCode 29, release build type, test-signed copy)",
+  "device": "redroid Android 11 (emulator-5554)",
+  "installed_upgrade_attempt": {
+    "command": "adb install -r app-release-test-signed.apk over installed 3.5.2",
+    "result": "INSTALL_FAILED_UPDATE_INCOMPATIBLE (signature mismatch: 3.5.2 is signed with the SK Player Upload key; the 4.2 artifact is unsigned and the test copy uses the environment debug key)",
+    "classification": "BLOCKED for in-place signature upgrade (production signing key not available; documented BUG18)"
+  },
+  "data_compatibility_via_restore": {
+    "method": "seeded 3.5.2 app (played ClipOne to 9.9s; hid folder B2AutoTest; set sort Name A-Z), tarred /data/user/0/com.skplayer.app, uninstalled 3.5.2, installed 4.2 release, restored the 3.5.2 data files under the 4.2 uid",
+    "history_resume": "PASS - 4.2 durable session restore reopened ClipOne from the saved session and the history entry h_1fa34ae4... was read and advanced to end (hd_=20000, h_=20000)",
+    "settings_sort": "PASS - 4.2 home shows 'sorted by Name A-Z' (3.5.2 library_sort=NAME preserved)",
+    "hidden_folders": "PASS - B2AutoTest stays hidden in 4.2 home; skplayer_library.xml hidden_folder_keys id:237490051 preserved",
+    "premium_entitlement": "PASS (no prior entitlement existed in 3.5.2; 4.2 Pro stays locked with no bypass; nothing corrupted)",
+    "data_preservation": "PASS - all 3.5.2 shared_prefs files (sk_positions, skplayer_library, sk_session) preserved and readable by 4.2"
+  }
+}

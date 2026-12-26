@@ -1,0 +1,2 @@
+a0cd8ec561c696781057ea480ea4bbfef40789e69425c92fee6bae2928e11354  artifacts/4.2/release-final/sk-player-4.2.0-release-test.apk
+8867c02733366ee2f6798a27f5077cd87f38b11891c8a04e3e3b2db5a8caa422  artifacts/4.2/release-final/sk-player-4.2.0-release-unsigned.apk

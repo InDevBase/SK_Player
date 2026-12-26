@@ -75,6 +75,8 @@ class Player4Activity : ComponentActivity() {
         const val EXTRA_TITLE = "title"
         const val EXTRA_URIS = "uris"
         const val EXTRA_TITLES = "titles"
+        const val EXTRA_SUBTITLES = "subtitles"
+        const val EXTRA_SUBTITLE_MIMES = "subtitleMimes"
         const val EXTRA_DESCRIPTIONS = "descriptions"
         const val EXTRA_DURATIONS = "durations"
         const val EXTRA_WIDTHS = "widths"
@@ -105,6 +107,8 @@ class Player4Activity : ComponentActivity() {
             val queue = Player4MediaPolicy.encodeQueue(entries)
             putExtra(EXTRA_URIS, queue.uris)
             putExtra(EXTRA_TITLES, queue.titles)
+            putExtra(EXTRA_SUBTITLES, queue.subtitleUris)
+            putExtra(EXTRA_SUBTITLE_MIMES, queue.subtitleMimes)
             putExtra(EXTRA_DESCRIPTIONS, queue.descriptions)
             putExtra(EXTRA_DURATIONS, queue.durations)
             putExtra(EXTRA_WIDTHS, queue.widths)
@@ -420,6 +424,8 @@ class Player4Activity : ComponentActivity() {
                 widths = intent.getIntArrayExtra(EXTRA_WIDTHS),
                 heights = intent.getIntArrayExtra(EXTRA_HEIGHTS),
                 buckets = intent.getStringArrayExtra(EXTRA_BUCKETS),
+                subtitleUris = intent.getStringArrayExtra(EXTRA_SUBTITLES),
+                subtitleMimes = intent.getStringArrayExtra(EXTRA_SUBTITLE_MIMES),
             )
             return list to intent.getIntExtra(EXTRA_INDEX, 0)
         }
@@ -431,7 +437,8 @@ class Player4Activity : ComponentActivity() {
         }
         val library = runCatching { com.skplayer.app.data.VideoRepository.loadVideos(this) }.getOrNull()
         if (!library.isNullOrEmpty()) {
-            val list = library.map { MediaEntry.of(it) }
+            val sidecars = com.skplayer.app.data.SubtitleSidecars.load(this)
+            val list = library.map { MediaEntry.of(it, sidecars.sidecarFor(it)) }
             return list to intent.getIntExtra(EXTRA_CLIP, 0).coerceIn(0, list.lastIndex)
         }
         return MediaEntry.demoEntries() to intent.getIntExtra(EXTRA_CLIP, 0)
@@ -446,13 +453,21 @@ class Player4Activity : ComponentActivity() {
         // Detach always; release only when this screen owns the engine. With background audio on,
         // releasing would stop the playback the service is keeping alive.
         if (holder != null) runCatching { state?.detach() } else runCatching { state?.release() }
-        runCatching { backend?.externalFailure = null }
+        runCatching {
+            backend?.externalFailure = null
+            backend?.externalRecoveryNotice = null
+        }
         if (holder != null) {
             holder.detach(ownerKey)
             // Background audio keeps the engine and the notification alive after this screen goes
             // away; the notification's Stop action is what releases them. Without background
             // audio there is nothing to keep, so the engine is released here.
-            if (!com.skplayer.app.playback.BackgroundPlayback.isEnabled(applicationContext)) {
+            // Background audio keeps the engine alive only while its notification service is
+            // actually running. When the user stops background playback (or the service never
+            // started because notifications were denied) this screen must release the engine.
+            val backgroundAlive = com.skplayer.app.playback.BackgroundPlayback.isEnabled(applicationContext) &&
+                Player4NotificationService.running
+            if (!backgroundAlive) {
                 runCatching { holder.release() }
             }
         } else {
@@ -469,7 +484,7 @@ class Player4Activity : ComponentActivity() {
 
     private fun pipParams(autoEnter: Boolean? = null): PictureInPictureParams =
         PictureInPictureParams.Builder()
-        .setAspectRatio(Rational(16, 9))
+        .setAspectRatio(pipAspectRatio())
         // Android 12+ can enter PiP by itself when the user leaves; the flag follows the same rule
         // the older onUserLeaveHint path uses, so a paused player never opens an empty window.
         .apply { if (autoEnter != null && Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(autoEnter) }
@@ -500,6 +515,16 @@ class Player4Activity : ComponentActivity() {
             }
         }
         .build()
+
+    /**
+     * G28-04: use the real media dimensions (clamped by the shared platform policy) instead of a
+     * hard-coded 16:9, with 16:9 as the fallback when the dimensions are unknown.
+     */
+    private fun pipAspectRatio(): Rational {
+        val entry = state?.clip
+        val ratio = com.skplayer.app.ui.pipRatio(entry?.width ?: 0, entry?.height ?: 0)
+        return if (ratio != null) Rational(ratio.first, ratio.second) else Rational(16, 9)
+    }
 
     private fun enterPipNow() {
         if (Build.VERSION.SDK_INT < 26) return

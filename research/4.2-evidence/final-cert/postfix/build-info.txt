@@ -1,0 +1,50 @@
+SK Player 4.2 release-build certification — post-fix (sidecar subtitles + G28 audit fixes) — 2026-12-26
+
+== Build ==
+./gradlew :app:assembleRelease :app:assemblePreview :app:testPreviewUnitTest :app:testReleaseUnitTest
+BUILD SUCCESSFUL
+
+== APK artefacts ==
+-rw-rw-r-- 7956744 Dec 26 09:58 app/build/outputs/apk/release/app-release-unsigned.apk
+-rw-rw-r-- 25992475 app/build/outputs/apk/preview/app-preview.apk
+8867c02733366ee2f6798a27f5077cd87f38b11891c8a04e3e3b2db5a8caa422  app/build/outputs/apk/release/app-release-unsigned.apk
+0a7ae56e25ca86ae73bc715c6575159e434532275323bcbbdc3ef96512f9ee25  app/build/outputs/apk/preview/app-preview.apk
+
+Signed test-identity copy installed on the local Android 16 emulator
+(debug key, test only; no production signing key exists):
+a0cd8ec561c696781057ea480ea4bbfef40789e69425c92fee6bae2928e11354  sk-player-4.2.0-release-test.apk
+
+== Unit tests ==
+testPreviewUnitTest: 403 tests, 0 failures, 0 errors, 0 skipped
+testReleaseUnitTest: 403 tests, 0 failures, 0 errors, 0 skipped
+(+2 tests vs the 401 baseline: sidecar URI/MIME mapping and queue-intent subtitle round-trip)
+
+== Release APK badging ==
+package: name='com.skplayer.app' versionCode='29' versionName='4.2.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'26'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.INTERNET'
+
+== Release bypass checks ==
+sk_test_entitlement in release dex: False (0 matches)
+Signed test copy verifies with the Android Debug certificate only (test identity)
+
+== Local release certification (redroid Android 16, localhost:5556) ==
+21 / 21 checks PASS — research/4.2-evidence/final-cert/postfix/local-cert.tsv
+and release-cert-local.json; screenshots in postfix/screens/.
+
+== Sidecar subtitle fix verification (library open path) ==
+harness/final_sidecar_test.py — 7 / 7 checks PASS:
+research/4.2-evidence/final-cert/postfix/sidecar.tsv
+PASS folder_visible
+PASS library_sidecar_badge (CC SRT shown on the ClipOne card)
+PASS player_opened
+PASS subtitle_menu_reachable
+PASS subtitle_sidecar_auto_attach (Select subtitle track lists the sidecar track)
+PASS subtitle_sidecar_selected (sidecar track marked Selected)
+PASS no_subtitle_decode_error (no SubtitleDecoderException / "No tracks in this clip" in logcat)
+Screenshot: postfix/screens/sidecar-attached.png
+
+== Post-fix note ==
+The G28-01..09 audit fixes and the sidecar subtitle attachment fix are in this build;
+the earlier 401-test / 3670f05b… baseline evidence is superseded by this post-fix run.

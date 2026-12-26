@@ -60,6 +60,7 @@ import com.skplayer.app.data.ResumePoint
 import com.skplayer.app.data.StreamEntry
 import com.skplayer.app.data.StreamLibrary
 import com.skplayer.app.data.StreamStore
+import com.skplayer.app.data.SubtitleSidecar
 import com.skplayer.app.data.SubtitleSidecars
 import com.skplayer.app.data.VideoItem
 import com.skplayer.app.data.VideoRepository
@@ -103,6 +104,7 @@ private data class B2LibraryData(
     val videos: List<VideoItem>,
     val hidden: Set<String>,
     val subtitleLabels: Map<Long, String>,
+    val subtitleSidecars: Map<Long, SubtitleSidecar>,
     val resumes: Map<Long, ResumePoint>,
 )
 
@@ -115,7 +117,7 @@ private data class B2LibraryData(
  */
 @Composable
 fun B2App(
-    onPlayLocal: (VideoItem, List<VideoItem>, Boolean) -> Unit,
+    onPlayLocal: (VideoItem, List<VideoItem>, Boolean, Map<Long, SubtitleSidecar>) -> Unit,
     onPlayStream: (String, String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -138,6 +140,7 @@ fun B2App(
     var videos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var hiddenKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var subtitleLabels by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    var subtitleSidecars by remember { mutableStateOf<Map<Long, SubtitleSidecar>>(emptyMap()) }
     var resumes by remember { mutableStateOf<Map<Long, ResumePoint>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -195,16 +198,20 @@ fun B2App(
                 val labels = loaded.mapNotNull { item ->
                     subtitles.labelFor(item)?.let { item.id to it }
                 }.toMap()
+                val sidecars = loaded.mapNotNull { item ->
+                    subtitles.sidecarFor(item)?.let { item.id to it }
+                }.toMap()
                 val points = loaded.mapNotNull { item ->
                     lookup.pointFor(item.uri)?.let { item.id to it }
                 }.toMap()
-                B2LibraryData(loaded, hidden, labels, points)
+                B2LibraryData(loaded, hidden, labels, sidecars, points)
             }
         }
         outcome.onSuccess { data ->
             videos = data.videos
             hiddenKeys = data.hidden
             subtitleLabels = data.subtitleLabels
+            subtitleSidecars = data.subtitleSidecars
             resumes = data.resumes
             loading = false
             loadError = null
@@ -395,7 +402,7 @@ fun B2App(
         sheet = null
         refreshOnResume = true
         val queue = B2LibraryPolicy.videosInFolder(videos, B2LibraryPolicy.folderKey(video), sort)
-        onPlayLocal(video, queue, fromStart)
+        onPlayLocal(video, queue, fromStart, subtitleSidecars)
     }
 
     fun shareVideo(video: VideoItem) {

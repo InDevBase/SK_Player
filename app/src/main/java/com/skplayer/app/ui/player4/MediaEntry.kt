@@ -17,6 +17,8 @@ data class MediaEntry(
     /** The stream the engine opens: `content://`, `file://`, `http(s)://` or `asset:///`. */
     val uri: String,
     val subtitleUri: String? = null,
+    /** MIME type of [subtitleUri] when the source knows it (a sidecar content URI has no extension). */
+    val subtitleMime: String? = null,
     /** One-line description for the share sheet and the properties sheet. */
     val description: String = "",
     /** Playable length when the source already knows it (MediaStore), else 0. */
@@ -78,14 +80,20 @@ data class MediaEntry(
             bucket = bucket,
         )
 
-        /** A real library row from MediaStore. */
-        fun of(video: com.skplayer.app.data.VideoItem): MediaEntry = of(
+        /** A real library row from MediaStore, with its detected sidecar subtitle (if any). */
+        fun of(
+            video: com.skplayer.app.data.VideoItem,
+            subtitle: com.skplayer.app.data.SubtitleSidecar? = null,
+        ): MediaEntry = of(
             uri = video.uri.toString(),
             name = video.name,
             durationMs = video.durationMs,
             width = video.width,
             height = video.height,
             bucket = video.bucket,
+        ).copy(
+            subtitleUri = subtitle?.uri,
+            subtitleMime = subtitle?.mime,
         )
 
         /** An external open (`ACTION_VIEW` / shared file). */

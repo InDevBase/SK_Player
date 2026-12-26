@@ -109,6 +109,7 @@ class Media3Backend(
     private var pendingRescue: Runnable? = null
     private var preRescueTrackParams: androidx.media3.common.TrackSelectionParameters? = null
     private var lastOutcome = ""
+    private var lastDiagnosticsCore: StreamBoostDiagnostics? = null
     private var sampleTick = 0
     private var rescueMediaKey: String? = null
     private var noticeOnRecovery = false
@@ -401,6 +402,12 @@ class Media3Backend(
         decoderStatus.value = DecoderStatusClassifier.unknown()
         audioDecoderName = null
         resetSyncTelemetry()
+        // G28-03: a new media request always starts from the user's real track selection, even
+        // when the same media id is loaded again after a muted rescue.
+        preRescueTrackParams?.let { saved ->
+            runCatching { player.trackSelectionParameters = saved }
+        }
+        preRescueTrackParams = null
         generation.incrementAndGet()
         generationMediaId = request.uri
         player.setMediaItem(MediaItems.of(request), request.startPositionMs.coerceAtLeast(0L))
@@ -528,7 +535,14 @@ class Media3Backend(
             }
         }
         val snapshot = snapshotDiagnostics()
-        diagnosticsState.value = snapshot
+        // G28-09: the wall-clock timestamp made every 1 Hz tick a new StateFlow value. Emit only
+        // when the actual diagnostic content changed (the timestamp still updates in the store
+        // on the slower save cadence).
+        val core = snapshot.copy(timestampMs = 0L)
+        if (core != lastDiagnosticsCore) {
+            lastDiagnosticsCore = core
+            diagnosticsState.value = snapshot
+        }
         sampleTick += 1
         // G24-06: persist slowly (10 s cadence); state transitions, errors and release also save,
         // so short streams still leave an accurate last-session snapshot without 1 Hz disk writes.
@@ -562,6 +576,7 @@ class Media3Backend(
 
     private fun saveDiagnostics() {
         val snapshot = snapshotDiagnostics()
+        lastDiagnosticsCore = snapshot.copy(timestampMs = 0L)
         diagnosticsState.value = snapshot
         diagnosticsStore.save(snapshot)
     }
@@ -582,6 +597,7 @@ class Media3Backend(
         val inputs = RescueInputs(
             failure = failure,
             wasPlaying = lastPlayWhenReady || runCatching { player.playWhenReady }.getOrDefault(false),
+            maxReconnectAttempts = streamRuntime.currentPlan.maxReconnectAttempts,
             isNetworkStream = network,
             streamBoostEnabled = streamRuntime.enabledAtStart,
             premiumActive = streamRuntime.premiumActive,
@@ -597,6 +613,12 @@ class Media3Backend(
         if (decision.action == RescueAction.GIVE_UP) {
             lastOutcome = "failed"
             lastFailureMessage = decision.finalMessage ?: failure.message(network)
+            // G28-03: a mute rescue must not outlive the rescue itself. If we give up, restore
+            // the original track selection so the next play attempt is not silently muted.
+            preRescueTrackParams?.let { saved ->
+                runCatching { player.trackSelectionParameters = saved }
+            }
+            preRescueTrackParams = null
             saveDiagnostics()
             onFailure(failure)
             externalFailure?.invoke(failure)

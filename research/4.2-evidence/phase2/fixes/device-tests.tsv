@@ -1,0 +1,4 @@
+PASS	version-package	versionCode=29 versionName=4.2.0-preview
+FAIL	legacy-migration-safe	ui_continue=False flag=True raw_left=False h53=18089 h54=2355 h22=3486 dur53=60000
+FAIL	player-resumes-migrated-position	livePos=19061 clip=content://media/external/video/media/53 decoder=OMX.google.h264.decoder
+PASS	player-writes-unified-history-and-library-updates	saved_h53=25967 raw_left=False home_ui=True

@@ -8,6 +8,7 @@ data class QueueItem(
     val uri: String,
     val title: String,
     val subtitleUri: String? = null,
+    val subtitleMime: String? = null,
 )
 
 /**
@@ -147,6 +148,7 @@ object PlaylistQueuePolicy {
                 item.uri,
                 item.title,
                 item.subtitleUri ?: "",
+                item.subtitleMime ?: "",
             ).joinToString(FIELD) { URLEncoder.encode(it, "UTF-8") }
         }
         return listOf(VERSION, state.index.toString(), state.shuffle.toString(), state.repeat.toString(), items)
@@ -174,6 +176,9 @@ object PlaylistQueuePolicy {
                         uri = uri,
                         title = URLDecoder.decode(parts[1], "UTF-8"),
                         subtitleUri = URLDecoder.decode(parts[2], "UTF-8").takeIf { it.isNotBlank() },
+                        subtitleMime = parts.getOrNull(3)
+                            ?.let { URLDecoder.decode(it, "UTF-8") }
+                            ?.takeIf { it.isNotBlank() },
                     )
                 }
             }

@@ -223,6 +223,8 @@ object Player4MediaPolicy {
     data class EncodedQueue(
         val uris: Array<String>,
         val titles: Array<String>,
+        val subtitleUris: Array<String>,
+        val subtitleMimes: Array<String>,
         val descriptions: Array<String>,
         val durations: LongArray,
         val widths: IntArray,
@@ -234,6 +236,8 @@ object Player4MediaPolicy {
     fun encodeQueue(entries: List<MediaEntry>): EncodedQueue = EncodedQueue(
         uris = entries.map { it.uri }.toTypedArray(),
         titles = entries.map { it.title }.toTypedArray(),
+        subtitleUris = entries.map { it.subtitleUri ?: "" }.toTypedArray(),
+        subtitleMimes = entries.map { it.subtitleMime ?: "" }.toTypedArray(),
         descriptions = entries.map { it.description }.toTypedArray(),
         durations = entries.map { it.knownDurationMs }.toLongArray(),
         widths = entries.map { it.width }.toIntArray(),
@@ -250,6 +254,8 @@ object Player4MediaPolicy {
         widths: IntArray?,
         heights: IntArray?,
         buckets: Array<String>?,
+        subtitleUris: Array<String>? = null,
+        subtitleMimes: Array<String>? = null,
     ): List<MediaEntry> {
         if (uris.isNullOrEmpty()) return emptyList()
         return uris.mapIndexed { i, uri ->
@@ -257,6 +263,8 @@ object Player4MediaPolicy {
                 key = uri,
                 title = titles?.getOrNull(i) ?: uri.substringAfterLast('/'),
                 uri = uri,
+                subtitleUri = subtitleUris?.getOrNull(i)?.takeIf { it.isNotBlank() },
+                subtitleMime = subtitleMimes?.getOrNull(i)?.takeIf { it.isNotBlank() },
                 description = descriptions?.getOrNull(i).orEmpty(),
                 knownDurationMs = durations?.getOrNull(i) ?: 0L,
                 width = widths?.getOrNull(i) ?: 0,

@@ -168,6 +168,31 @@ class Round22PolicyTest {
     }
 
     @Test
+    fun sidecarSubtitleSurvivesTheQueueIntent() {
+        val entry = MediaEntry(
+            key = "content://media/external/video/media/60",
+            title = "ClipOne",
+            uri = "content://media/external/video/media/60",
+            subtitleUri = "content://media/external/file/71",
+            subtitleMime = "text/vtt",
+        )
+        val encoded = Player4MediaPolicy.encodeQueue(listOf(entry))
+        val decoded = Player4MediaPolicy.decodeQueue(
+            encoded.uris, encoded.titles, encoded.descriptions, encoded.durations,
+            encoded.widths, encoded.heights, encoded.buckets,
+            encoded.subtitleUris, encoded.subtitleMimes,
+        )
+        assertEquals("content://media/external/file/71", decoded[0].subtitleUri)
+        assertEquals("text/vtt", decoded[0].subtitleMime)
+        // Older callers that do not pass subtitle arrays still decode with no subtitle.
+        val legacy = Player4MediaPolicy.decodeQueue(
+            encoded.uris, encoded.titles, encoded.descriptions, encoded.durations,
+            encoded.widths, encoded.heights, encoded.buckets,
+        )
+        assertNull(legacy[0].subtitleUri)
+    }
+
+    @Test
     fun remainingMinutesRoundUpAndSelectionMatchesPending() {
         assertEquals(0, SleepTimerPolicy.remainingMinutesCeil(0L))
         assertEquals(1, SleepTimerPolicy.remainingMinutesCeil(1L))

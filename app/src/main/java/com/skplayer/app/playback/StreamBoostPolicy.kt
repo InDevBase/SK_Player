@@ -194,6 +194,8 @@ data class RescueInputs(
     val subtitleAttempts: Int,
     val alreadyForcedSoftware: Boolean,
     val hasSubtitleConfig: Boolean,
+    /** G28-06: the reconnect budget of the active StreamBoost plan (0 = derive from mode). */
+    val maxReconnectAttempts: Int = 0,
 )
 
 data class RescueDecision(
@@ -214,10 +216,14 @@ object PlaybackRescuePolicy {
         return when {
             f.retryable && (f.kind == FailureKind.NETWORK || f.kind == FailureKind.OTHER) &&
                 input.isNetworkStream -> {
-                val maxNet = when {
-                    !input.streamBoostEnabled -> StreamBoostPolicy.STANDARD_MAX_RECONNECT
-                    input.premiumActive -> StreamBoostPolicy.PRO_MAX_RECONNECT
-                    else -> StreamBoostPolicy.BOOST_MAX_RECONNECT
+                val maxNet = if (input.maxReconnectAttempts > 0) {
+                    input.maxReconnectAttempts
+                } else {
+                    when {
+                        !input.streamBoostEnabled -> StreamBoostPolicy.STANDARD_MAX_RECONNECT
+                        input.premiumActive -> StreamBoostPolicy.PRO_MAX_RECONNECT
+                        else -> StreamBoostPolicy.BOOST_MAX_RECONNECT
+                    }
                 }
                 if (input.networkAttempts < maxNet) {
                     RescueDecision(
