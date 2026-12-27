@@ -75,6 +75,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             "videoinfo" -> showDialog(PlayerDialog.VideoInfo)
             "soundboost" -> showDialog(PlayerDialog.SoundBoost)
             "equalizer" -> showDialog(PlayerDialog.Equalizer)
+            "stereo" -> showDialog(PlayerDialog.Stereo)
             "substyle" -> showDialog(PlayerDialog.SubtitleStyle)
             "subsync" -> showDialog(PlayerDialog.SubtitleSync)
             "avsync" -> showDialog(PlayerDialog.AvSync)
@@ -94,6 +95,9 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "zoom" -> chooseZoomMode(ZoomMode.entries.firstOrNull { it.name.equals(arg, true) } ?: ZoomMode.FIT)
         "seekbtns" -> landscapeSeekButtons = arg.equals("on", true)
         "boost" -> setBoostDb(arg.toFloatOrNull() ?: 0f)
+        "stereomode" -> chooseStereoMode(
+            com.skplayer.app.playback.StereoMode.fromId(arg.ifEmpty { "off" }),
+        )
         "eqpreset" -> chooseEqPreset(arg.toIntOrNull() ?: 0)
         "subcolor" -> chooseSubtitleColor(arg.toIntOrNull() ?: 0)
         "subbg" -> chooseSubtitleBackground(arg.toIntOrNull() ?: 0)
@@ -126,7 +130,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
                 "orientation=${orientationLock} scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons " +
                 "pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
                 "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +
-                "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
+                "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} stereo=${stereoMode.id} " +
                 "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
                 "livePos=${livePosition()} sleepRemainMs=${sleepRemainingMs()} " +
                 "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.key} q=${queueIndex}/${entries.size} err=${(lastError ?: "-").replace(' ', '_')} loop=${loopMode.name} shuffle=$shuffle " +

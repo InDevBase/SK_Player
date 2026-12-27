@@ -49,8 +49,18 @@ object StreamBoostPolicy {
         afterRebufferMs = 5_000,
     )
 
-    /** Pro cache ceiling (benchmark-tunable in one place). */
+    /** Pro cache default size (benchmark-tunable in one place). */
     const val CACHE_MAX_BYTES: Long = 64L * 1024L * 1024L
+
+    /** Lowest selectable Pro cache limit (matches PremiumFeaturePrefs.CACHE_LIMIT_MB). */
+    const val CACHE_MIN_BYTES: Long = 32L * 1024L * 1024L
+
+    /**
+     * Hard ceiling for the Pro disk cache. The user-selectable limits are 32 / 64 / 128 / 256
+     * MB, and a smaller limit is enforced by evicting the oldest files (LRU evictor + immediate
+     * trim) so changing the limit always takes effect.
+     */
+    const val CACHE_HARD_MAX_BYTES: Long = 256L * 1024L * 1024L
 
     /** Free-space reserve required before disk cache is allowed. */
     const val CACHE_FREE_RESERVE_BYTES: Long = 512L * 1024L * 1024L
@@ -90,6 +100,33 @@ object StreamBoostPolicy {
             reconnect = true,
             maxReconnectAttempts = attempts,
         )
+    }
+
+    /**
+     * SimpleCache metadata files that must not be deleted by manual eviction while leaving
+     * cached span files (`.exo` inside bucket subdirectories `0/`..`9/`) eligible for eviction.
+     */
+    fun isCacheMetadataFile(fileName: String): Boolean =
+        fileName == "uid" || fileName.endsWith(".exi") || fileName.endsWith(".db") ||
+            fileName.endsWith(".db-journal") || fileName.endsWith(".db-wal") || fileName.endsWith(".db-shm")
+
+    /**
+     * Pure eviction order for the bounded Pro disk cache: oldest files first until the directory
+     * fits the limit again. Used by the runtime and unit-tested on the JVM.
+     */
+    fun evictionOrder(files: List<java.io.File>, totalBytes: Long, limitBytes: Long): List<java.io.File> {
+        if (totalBytes <= limitBytes) return emptyList()
+        var remaining = totalBytes
+        val oldestFirst = files
+            .filterNot { isCacheMetadataFile(it.name) }
+            .sortedWith(compareBy({ it.lastModified() }, { it.absolutePath }))
+        val out = ArrayList<java.io.File>()
+        for (file in oldestFirst) {
+            if (remaining <= limitBytes) break
+            out += file
+            remaining -= file.length()
+        }
+        return out
     }
 
     private fun adaptiveWindow(

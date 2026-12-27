@@ -110,6 +110,22 @@ class AudioEnhance {
         }
     }
 
+    /** Applies a saved custom curve (millibels) to the live equalizer, clamped to its range. */
+    fun applyBandLevels(levels: List<Int>) {
+        val e = eq ?: return
+        runCatching {
+            val lo = eqBandMin.toInt()
+            val hi = eqBandMax.toInt()
+            levels.forEachIndexed { index, level ->
+                if (index < e.numberOfBands) {
+                    e.setBandLevel(index.toShort(), level.coerceIn(lo, hi).toShort())
+                }
+            }
+            eqBandLevels = (0 until e.numberOfBands).map { e.getBandLevel(it.toShort()) }
+            eqPreset = e.currentPreset.toInt()
+        }.onFailure { eqError = it.message ?: "equalizer preset failed" }
+    }
+
     /** Move one band; the UI shows real levels from the effect, not values it invented. */
     fun setBandLevel(band: Int, level: Short) {
         val e = eq ?: return

@@ -112,6 +112,11 @@ class Player4Prefs(context: Context) {
         get() = prefs.getBoolean("prefer_sw", false)
         set(value) = prefs.edit().putBoolean("prefer_sw", value).apply()
 
+    /** Stereo channel mode id (see `playback.StereoMode`); "off" when never chosen. */
+    var stereoMode: String
+        get() = prefs.getString("stereo_mode", "off") ?: "off"
+        set(value) = prefs.edit().putString("stereo_mode", value).apply()
+
     var autoHideMs: Long
         get() = prefs.getLong("auto_hide_ms", MX.AUTO_HIDE_MS)
         set(value) = prefs.edit().putLong("auto_hide_ms", value).apply()

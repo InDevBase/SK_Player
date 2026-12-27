@@ -89,6 +89,10 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
+    // Unified Premium: one-time Google Play Billing purchase; the localized price shown in
+    // the app always comes from Play (ProductDetails.oneTimePurchaseOfferDetails).
+    implementation("com.android.billingclient:billing:7.1.1")
+
     testImplementation("junit:junit:4.13.2")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

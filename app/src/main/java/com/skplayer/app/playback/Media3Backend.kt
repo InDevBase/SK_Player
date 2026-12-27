@@ -51,6 +51,8 @@ class Media3Backend(
     private val audioOffsetMs: () -> Long = { 0L },
     /** Order decoders software-first. Read at construction by Media3 (B-12). */
     private val preferSoftwareDecoder: Boolean = false,
+    /** Stereo channel mode, read live by the PCM mixing processor. */
+    private val stereoMode: () -> StereoMode = { StereoMode.OFF },
 ) : PlaybackBackend {
 
     private val appContext = context.applicationContext
@@ -133,6 +135,7 @@ class Media3Backend(
             preferSoftwareDecoder = preferSoftwareDecoder,
             softwareFirstProvider = { forceSoftwarePreferred || preferSoftwareDecoder },
             onAudioSink = { audioSink = it },
+            stereoMode = stereoMode,
         )
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF),

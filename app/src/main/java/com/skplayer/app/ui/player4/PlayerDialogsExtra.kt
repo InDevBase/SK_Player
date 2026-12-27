@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +20,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -91,6 +100,92 @@ fun SoundBoostDialog(state: Player4State) {
 }
 
 @Composable
+fun PlaybackProfileDialog(state: Player4State) {
+    DialogShell("Playback profile", onClose = { state.dismissDialog() }) {
+        Column {
+            Text(
+                "Remember this video's settings",
+                color = BrandText, fontSize = Tokens.DialogRowLabelSp.sp,
+                modifier = Modifier.padding(start = 18.dp, top = 6.dp, bottom = 2.dp),
+            )
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .clickable { state.setProfileRemember(true) }
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "On · save speed, aspect, zoom, boost, stereo and subtitle style for this video",
+                    color = if (state.profileRemember) BrandCyan else BrandText, fontSize = 13.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                if (state.profileRemember) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = BrandCyan, modifier = Modifier.size(18.dp))
+            }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .clickable { state.setProfileRemember(false) }
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Off · use the global settings",
+                    color = if (!state.profileRemember) BrandCyan else BrandText, fontSize = 13.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!state.profileRemember) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = BrandCyan, modifier = Modifier.size(18.dp))
+            }
+            Text(
+                if (!state.premiumActive) "Per-video profiles are part of Premium. Settings → Premium unlocks them."
+                else "Captured now: ${(state.speed * 100).toInt()}% speed · ${state.aspect.label} · ${state.zoomMode.label} · " +
+                    "+${state.boostDb.toInt()} dB · stereo ${state.stereoMode.label}",
+                color = TextSecondary, fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+fun StereoModeDialog(state: Player4State) {
+    val modes = com.skplayer.app.playback.StereoMode.entries
+    DialogShell("Stereo mode", onClose = { state.dismissDialog() }) {
+        Column {
+            modes.forEach { mode ->
+                val selected = state.stereoMode == mode
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .background(if (selected) BrandPanel2 else Color.Transparent, RoundedCornerShape(8.dp))
+                        .clickable { state.chooseStereoMode(mode) }
+                        .padding(horizontal = 18.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(mode.label, color = BrandText, fontSize = Tokens.DialogRowLabelSp.sp)
+                        Text(mode.detail, color = TextSecondary, fontSize = 12.sp)
+                    }
+                    if (selected) {
+                        Icon(
+                            Icons.Filled.Check, contentDescription = "Selected", tint = BrandCyan,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+            Text(
+                "Mixed from the decoded PCM samples by the player's audio processor and applied " +
+                    "live. Mono and stereo tracks are supported; multichannel tracks keep the " +
+                    "device's own downmix.",
+                color = TextSecondary, fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+            )
+        }
+    }
+}
+
+@Composable
 fun EqualizerDialog(state: Player4State) {
     DialogShell("Equalizer", onClose = { state.dismissDialog() }) {
         Column {
@@ -140,8 +235,68 @@ fun EqualizerDialog(state: Player4State) {
                     modifier = Modifier.padding(18.dp),
                 )
             }
+            B2DividerLine()
+            Text(
+                "Custom presets", color = TextSecondary, fontSize = 12.sp,
+                modifier = Modifier.padding(start = 18.dp, top = 8.dp),
+            )
+            if (!state.premiumActive) {
+                Text(
+                    "Save your own EQ curves with Premium (Settings → Premium).",
+                    color = TextSecondary, fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                )
+            } else {
+                var presetName by remember { mutableStateOf("") }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = presetName,
+                        onValueChange = { presetName = it.take(24) },
+                        singleLine = true,
+                        label = { Text("Preset name", color = TextSecondary) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        Modifier
+                            .background(if (presetName.isNotBlank()) BrandCyan else BrandPanel2, RoundedCornerShape(8.dp))
+                            .clickable {
+                                if (state.saveCustomEqPreset(presetName)) presetName = ""
+                            }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Text("Save", color = if (presetName.isNotBlank()) BrandNavy else TextSecondary, fontSize = 13.sp)
+                    }
+                }
+                state.customEqPresets.forEach { preset ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            preset.name, color = BrandText, fontSize = 13.sp,
+                            modifier = Modifier.weight(1f).clickable { state.applyCustomEqPreset(preset.name) }.padding(8.dp),
+                        )
+                        Text(
+                            "Apply", color = BrandCyan, fontSize = 12.sp,
+                            modifier = Modifier.clickable { state.applyCustomEqPreset(preset.name) }.padding(8.dp),
+                        )
+                        IconButton(onClick = { state.deleteCustomEqPreset(preset.name) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete ${preset.name}", tint = TextSecondary)
+                        }
+                    }
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun B2DividerLine() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp).height(1.dp).background(BrandPanel2))
 }
 
 @Composable

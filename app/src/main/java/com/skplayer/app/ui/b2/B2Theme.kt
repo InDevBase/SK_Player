@@ -16,7 +16,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** A selectable B2 accent theme; only accent colours change, layout and contrast stay fixed. */
+/**
+ * A selectable B2 theme; layout and contrast rules stay fixed.
+ *
+ * Themes marked [premium] belong to the unified Premium entitlement (one lifetime purchase
+ * covers every premium theme, including future ones added here with `premium = true`).
+ * Optional dark background overrides let AMOLED / obsidian themes use their own surfaces.
+ */
 data class B2Palette(
     val id: String,
     val name: String,
@@ -27,17 +33,33 @@ data class B2Palette(
     val darkAccent: Long,
     val darkOnAccent: Long,
     val darkAccentDeep: Long,
+    val premium: Boolean = false,
+    val darkBg: Long? = null,
+    val darkSurface: Long? = null,
+    val darkSurface2: Long? = null,
 )
 
 val B2Palettes: List<B2Palette> = listOf(
     B2Palette("b2", "B2 Blue", "Approved default", 0xFF1768F5, 0xFFFFFFFF, 0xFF0B57C2, 0xFF43B5FF, 0xFF04131F, 0xFF7FB8FF),
+    // Emerald was free in the published 4.2 preview line: it must stay free so no existing user
+    // loses a theme they already use. The Premium "Emerald Signature" is a distinct palette.
     B2Palette("emerald", "Emerald", "Calm green accent", 0xFF0F766E, 0xFFFFFFFF, 0xFF0B5F59, 0xFF5EEAD4, 0xFF03211F, 0xFF2DD4BF),
     B2Palette("violet", "Violet", "Indigo accent", 0xFF4F46E5, 0xFFFFFFFF, 0xFF3F38B8, 0xFFA99BFF, 0xFF120A33, 0xFF8C7BFF),
     B2Palette("amber", "Amber", "Warm accent", 0xFF9A5B00, 0xFFFFFFFF, 0xFF7A4700, 0xFFFBBF24, 0xFF2A1A00, 0xFFF59E0B),
+    B2Palette("signature", "Emerald Signature", "Premium tuned deep green", 0xFF047857, 0xFFFFFFFF, 0xFF035E44, 0xFF34D399, 0xFF032A20, 0xFF1FB683, premium = true, darkBg = 0xFF04140F, darkSurface = 0xFF0A1C16, darkSurface2 = 0xFF12271F),
+    B2Palette("midnight", "Midnight AMOLED", "True black for OLED screens", 0xFF1D4ED8, 0xFFFFFFFF, 0xFF173EA8, 0xFF6EE7FF, 0xFF001018, 0xFF103B5C, premium = true, darkBg = 0xFF000000, darkSurface = 0xFF08090A, darkSurface2 = 0xFF141619),
+    B2Palette("royal", "Royal Sapphire", "Deep sapphire accent", 0xFF1E40AF, 0xFFFFFFFF, 0xFF17308A, 0xFF5B8DEF, 0xFF06132E, 0xFF1D3A8A, premium = true),
+    B2Palette("obsidian", "Obsidian Gold", "Black glass, warm gold", 0xFF8A5A00, 0xFFFFFFFF, 0xFF6B4500, 0xFFE7B65A, 0xFF241800, 0xFF7A5A1E, premium = true, darkBg = 0xFF050505, darkSurface = 0xFF0D0C0A, darkSurface2 = 0xFF17140F),
 )
 
 fun b2Palette(id: String?): B2Palette =
     B2Palettes.firstOrNull { it.id == id } ?: B2Palettes.first()
+
+/** The palette that is actually applied: a premium theme falls back to B2 Blue without Premium. */
+fun b2EffectivePalette(id: String?, premiumActive: Boolean): B2Palette {
+    val palette = b2Palette(id)
+    return if (!palette.premium || premiumActive) palette else B2Palettes.first()
+}
 
 @Immutable
 data class B2Colors(
@@ -87,9 +109,9 @@ fun b2Colors(light: Boolean, paletteId: String?): B2Colors {
     } else {
         B2Colors(
             light = false,
-            bg = Color(0xFF101418),
-            surface = Color(0xFF171C21),
-            surface2 = Color(0xFF1F262D),
+            bg = Color(pal.darkBg ?: 0xFF101418),
+            surface = Color(pal.darkSurface ?: 0xFF171C21),
+            surface2 = Color(pal.darkSurface2 ?: 0xFF1F262D),
             surface3 = Color(0xFF2D3640),
             line = Color(0x17FFFFFF),
             lineStrong = Color(0x33FFFFFF),

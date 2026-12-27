@@ -2,6 +2,7 @@ package com.skplayer.app.ui.b2
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -68,6 +70,8 @@ fun B2NetworkContent(
     proExtended: Boolean,
     proDiskCache: Boolean,
     premiumActive: Boolean,
+    cacheLimitMb: Int = 64,
+    cacheBytes: Long = 0L,
     diagnostics: StreamBoostDiagnostics?,
     nowMs: Long,
     onUrlChange: (String) -> Unit,
@@ -81,6 +85,8 @@ fun B2NetworkContent(
     onStreamBoostChange: (Boolean) -> Unit,
     onProExtendedChange: (Boolean) -> Unit,
     onProDiskCacheChange: (Boolean) -> Unit,
+    onCacheLimitChange: (Int) -> Unit = {},
+    onClearCache: () -> Unit = {},
     onOpenPro: () -> Unit,
 ) {
     val c = LocalB2Colors.current
@@ -156,9 +162,13 @@ fun B2NetworkContent(
             proExtended = proExtended,
             proDiskCache = proDiskCache,
             premiumActive = premiumActive,
+            cacheLimitMb = cacheLimitMb,
+            cacheBytes = cacheBytes,
             onEnabledChange = onStreamBoostChange,
             onProExtendedChange = onProExtendedChange,
             onProDiskCacheChange = onProDiskCacheChange,
+            onCacheLimitChange = onCacheLimitChange,
+            onClearCache = onClearCache,
             onOpenPro = onOpenPro,
         )
         Spacer(Modifier.height(8.dp))
@@ -223,9 +233,13 @@ private fun StreamBoostPanel(
     proExtended: Boolean,
     proDiskCache: Boolean,
     premiumActive: Boolean,
+    cacheLimitMb: Int,
+    cacheBytes: Long,
     onEnabledChange: (Boolean) -> Unit,
     onProExtendedChange: (Boolean) -> Unit,
     onProDiskCacheChange: (Boolean) -> Unit,
+    onCacheLimitChange: (Int) -> Unit,
+    onClearCache: () -> Unit,
     onOpenPro: () -> Unit,
 ) {
     val c = LocalB2Colors.current
@@ -322,9 +336,61 @@ private fun StreamBoostPanel(
                     }
                     B2Switch(proDiskCache, onProDiskCacheChange, "Disk cache")
                 }
+                Spacer(Modifier.height(10.dp))
+                Text("Cache limit", color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Evicts oldest files now when lowered · using ${formatCacheBytes(cacheBytes)}",
+                    color = c.muted, fontSize = 10.5.sp,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    com.skplayer.app.monetization.PremiumFeaturePrefs.CACHE_LIMIT_MB.forEach { mb ->
+                        val selected = mb == cacheLimitMb
+                        Box(
+                            Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (selected) c.accent else c.surface2)
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onCacheLimitChange(mb) },
+                                )
+                                .semantics {
+                                    contentDescription = "$mb megabytes cache limit"
+                                    stateDescription = if (selected) "Selected" else "Not selected"
+                                }
+                                .padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "$mb MB",
+                                color = if (selected) c.onAccent else c.text2,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                B2Button(
+                    text = if (cacheBytes > 0L) "Clear cache (${formatCacheBytes(cacheBytes)})" else "Clear cache (empty)",
+                    onClick = onClearCache,
+                    kind = B2ButtonKind.Ghost,
+                    small = true,
+                    enabled = cacheBytes > 0L,
+                )
             }
         }
     }
+}
+
+private fun formatCacheBytes(bytes: Long): String = when {
+    bytes >= 1024L * 1024L -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+    bytes >= 1024L -> "%d KB".format(bytes / 1024L)
+    else -> "$bytes B"
 }
 
 @Composable

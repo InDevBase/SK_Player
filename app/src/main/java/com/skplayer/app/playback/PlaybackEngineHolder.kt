@@ -86,6 +86,11 @@ class PlaybackEngineHolder private constructor(context: Context) {
 
     val equalizer = PlatformEqualizer(appContext)
 
+    /** Stereo channel mode shared by the process engine and the player UI. */
+    val stereoMix = StereoMixSignal(
+        StereoMode.fromId(com.skplayer.app.ui.player4.Player4Prefs(appContext).stereoMode),
+    )
+
     val backend: Media3Backend = Media3Backend(
         appContext,
         subtitleOffsetMs = { subtitleOffsetMs },
@@ -93,6 +98,7 @@ class PlaybackEngineHolder private constructor(context: Context) {
         // Read once at construction: Media3 fixes its renderers here. The player's Settings row
         // rebuilds this holder when the preference changes, so the choice is real.
         preferSoftwareDecoder = com.skplayer.app.ui.player4.Player4Prefs(appContext).preferSoftwareDecoder,
+        stereoMode = { stereoMix.mode },
     )
 
     /** Queue shared by the player, the library and the service (P3 queue milestone). */
@@ -121,6 +127,11 @@ class PlaybackEngineHolder private constructor(context: Context) {
 
     /** The offsets the renderer is currently using: subtitle, then audio. */
     fun currentOffsets(): Pair<Long, Long> = subtitleOffsetMs to audioOffsetMs
+
+    /** Applies a stereo mode to the live process engine immediately. */
+    fun setStereoMode(mode: StereoMode) {
+        stereoMix.mode = mode
+    }
 
     /** Re-reads the persisted sync offsets for [id]; called on the app thread only. */
     fun refreshOffsets(id: String? = mediaId) {

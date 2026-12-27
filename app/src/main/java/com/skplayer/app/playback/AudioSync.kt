@@ -255,6 +255,8 @@ class SyncAwareRenderersFactory(
     preferSoftwareDecoder: Boolean = false,
     softwareFirstProvider: (() -> Boolean)? = null,
     private val onAudioSink: (AudioSink) -> Unit = {},
+    /** Stereo channel mode read live by the PCM mixing processor. */
+    stereoMode: () -> StereoMode = { StereoMode.OFF },
 ) : SkRenderersFactory(
     context,
     subtitleOffsetUs,
@@ -264,13 +266,14 @@ class SyncAwareRenderersFactory(
 ) {
 
     private val delayProcessor = DelayAudioProcessor(audioOffsetMs)
+    private val stereoProcessor = StereoMixAudioProcessor(stereoMode)
 
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,
         enableAudioTrackPlaybackParams: Boolean,
     ): AudioSink {
-        val chain = DefaultAudioSink.DefaultAudioProcessorChain(delayProcessor)
+        val chain = DefaultAudioSink.DefaultAudioProcessorChain(delayProcessor, stereoProcessor)
         val sink = DefaultAudioSink.Builder(context)
             .setAudioProcessorChain(DelayAudioProcessorChain({ delayProcessor.appliedDelayMs }, chain))
             .setEnableFloatOutput(enableFloatOutput)

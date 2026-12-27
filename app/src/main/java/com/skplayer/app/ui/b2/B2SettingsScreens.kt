@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -59,11 +60,14 @@ enum class B2SettingsPage(val title: String, val subtitle: String) {
     PLAYBACK("Playback", "Player behaviour"),
     LIBRARY("Library", "Maintenance"),
     HIDDEN("Hidden folders", "Restore folders"),
+    GESTURES("Gestures", "Player controls"),
+    ICON("App icon", "Launcher icon"),
+    DIAGNOSTICS("Playback diagnostics", "Technical telemetry"),
     ABOUT("About", "SK Player 4.2"),
 }
 
 @Composable
-private fun SettingsScroll(content: @Composable () -> Unit) {
+internal fun SettingsScroll(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -95,11 +99,23 @@ fun B2SettingsRootContent(
     autoPlayNext: Boolean,
     backgroundAudio: Boolean,
     hiddenCount: Int,
+    premiumActive: Boolean,
+    premiumStatus: String,
     onOpen: (B2SettingsPage) -> Unit,
+    onOpenPremium: () -> Unit,
 ) {
     val c = LocalB2Colors.current
     SettingsScroll {
-        B2GroupTitle("Preferences", Modifier.padding(top = 2.dp))
+        B2GroupTitle("Premium", Modifier.padding(top = 2.dp))
+        B2Card {
+            B2ActionRow(
+                title = if (premiumActive) "SK Player Premium · Active" else "SK Player Premium",
+                description = premiumStatus,
+                leading = Icons.Rounded.Info,
+                onClick = onOpenPremium,
+            )
+        }
+        B2GroupTitle("Preferences")
         B2Card {
             B2ActionRow(
                 title = "Appearance",
@@ -130,6 +146,27 @@ fun B2SettingsRootContent(
             )
             B2RowDivider()
             B2ActionRow(
+                title = "Gestures",
+                description = "Double-tap seek and hold-to-speed",
+                leading = Icons.Rounded.PlayArrow,
+                onClick = { onOpen(B2SettingsPage.GESTURES) },
+            )
+            B2RowDivider()
+            B2ActionRow(
+                title = "App icon",
+                description = "Choose the launcher icon",
+                leading = Icons.Rounded.Palette,
+                onClick = { onOpen(B2SettingsPage.ICON) },
+            )
+            B2RowDivider()
+            B2ActionRow(
+                title = "Playback diagnostics",
+                description = "Last session telemetry",
+                leading = Icons.Rounded.Info,
+                onClick = { onOpen(B2SettingsPage.DIAGNOSTICS) },
+            )
+            B2RowDivider()
+            B2ActionRow(
                 title = "About",
                 description = "Version ${BuildConfig.VERSION_NAME}",
                 leading = Icons.Rounded.Info,
@@ -144,11 +181,39 @@ fun B2SettingsRootContent(
 fun B2AppearanceContent(
     light: Boolean,
     paletteId: String,
+    premiumActive: Boolean,
+    previewId: String? = null,
+    previewPalette: B2Palette? = null,
     onThemeChange: (Boolean) -> Unit,
     onPaletteChange: (String) -> Unit,
+    onPreviewPalette: (String?) -> Unit = {},
+    onEndPreview: () -> Unit = {},
+    onLockedPalette: () -> Unit,
 ) {
     val c = LocalB2Colors.current
+    val active = previewPalette ?: b2EffectivePalette(paletteId, premiumActive)
     SettingsScroll {
+        if (previewPalette != null) {
+            // Full theme preview: the whole app already renders with this palette while the
+            // banner is visible, and nothing is persisted until Premium is active.
+            B2Card {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        B2Pill("Preview", accent = true)
+                        Text(previewPalette.name, color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "This is a full preview of the theme across the app. Unlock Premium to keep it.",
+                        color = c.text2, fontSize = 12.sp, lineHeight = 17.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        B2Button("Unlock Premium", onLockedPalette, modifier = Modifier.weight(1f))
+                        B2Button("Exit preview", onEndPreview, modifier = Modifier.weight(1f), kind = B2ButtonKind.Ghost)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         B2GroupTitle("Theme mode", Modifier.padding(top = 2.dp))
         B2Card {
             B2SettingRow(
@@ -171,9 +236,14 @@ fun B2AppearanceContent(
                         row.forEach { palette ->
                             PaletteCard(
                                 palette = palette,
-                                selected = palette.id == b2Palette(paletteId).id,
+                                selected = palette.id == active.id,
                                 light = light,
-                                onClick = { onPaletteChange(palette.id) },
+                                locked = palette.premium && !premiumActive,
+                                previewing = previewId == palette.id,
+                                onClick = {
+                                    if (palette.premium && !premiumActive) onPreviewPalette(palette.id)
+                                    else onPaletteChange(palette.id)
+                                },
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -183,7 +253,7 @@ fun B2AppearanceContent(
             }
         }
         Text(
-            "B2 Blue is the approved default. Additional colour themes change only the accent colours — layout, playback chrome and contrast rules stay the same. Current: ${b2Palette(paletteId).name} · ${if (light) "Light" else "Dark"}.",
+            "B2 Blue is the approved default. Colour themes change only accents and (for AMOLED / obsidian) dark surfaces — layout, playback chrome and contrast rules stay the same. Premium themes are covered by one lifetime purchase. Current: ${active.name} · ${if (light) "Light" else "Dark"}.",
             color = c.muted,
             fontSize = 11.5.sp,
             lineHeight = 17.sp,
@@ -191,7 +261,8 @@ fun B2AppearanceContent(
         )
         Spacer(Modifier.height(14.dp))
         B2Card {
-            val preview = b2Palette(paletteId)
+            val preview = active
+            val previewColors = b2Colors(light, preview.id)
             B2SettingRow(
                 title = "Accent preview",
                 description = "Primary and secondary action colours",
@@ -199,12 +270,12 @@ fun B2AppearanceContent(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
                             Modifier.size(22.dp).clip(RoundedCornerShape(11.dp))
-                                .background(if (light) Color(preview.lightAccent) else Color(preview.darkAccent))
+                                .background(previewColors.accent)
                                 .border(1.dp, c.line, RoundedCornerShape(11.dp)),
                         )
                         Box(
                             Modifier.size(22.dp).clip(RoundedCornerShape(11.dp))
-                                .background(if (light) Color(preview.lightAccentDeep) else Color(preview.darkAccentDeep))
+                                .background(previewColors.accentDeep)
                                 .border(1.dp, c.line, RoundedCornerShape(11.dp)),
                         )
                         Box(
@@ -215,6 +286,32 @@ fun B2AppearanceContent(
                     }
                 },
             )
+            B2RowDivider()
+            // A miniature of the 4.2 player chrome and dialogs, in the theme's real dark player
+            // tokens, so the preview matches the actual player even when the shell is in Light mode.
+            val playerPreviewColors = b2Colors(false, preview.id)
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Player controls preview", color = c.muted, fontSize = 10.5.sp)
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(playerPreviewColors.bg)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(Modifier.size(30.dp).clip(RoundedCornerShape(15.dp)).background(playerPreviewColors.accent))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Player controls", color = playerPreviewColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Box(
+                            Modifier.fillMaxWidth().height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(playerPreviewColors.accent),
+                        )
+                    }
+                    Text("Dialog", color = playerPreviewColors.accent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
@@ -224,7 +321,7 @@ private fun ThemeModeButton(label: String, active: Boolean, onClick: () -> Unit)
     val c = LocalB2Colors.current
     Box(
         Modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(if (active) c.accent else c.surface2)
             .border(1.dp, if (active) c.accent else c.line, RoundedCornerShape(8.dp))
@@ -247,6 +344,8 @@ private fun PaletteCard(
     palette: B2Palette,
     selected: Boolean,
     light: Boolean,
+    locked: Boolean,
+    previewing: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -260,8 +359,14 @@ private fun PaletteCard(
             .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.line, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics {
-                contentDescription = "${palette.name} colour theme"
-                stateDescription = if (selected) "Selected" else "Not selected"
+                contentDescription = if (locked) "${palette.name} colour theme, premium, preview"
+                else "${palette.name} colour theme"
+                stateDescription = when {
+                    previewing -> "Previewing"
+                    selected -> "Selected"
+                    locked -> "Locked"
+                    else -> "Not selected"
+                }
             }
             .padding(horizontal = if (selected) 11.dp else 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -278,10 +383,20 @@ private fun PaletteCard(
             )
         }
         Column(Modifier.weight(1f)) {
-            Text(palette.name, color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(palette.name, color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                if (palette.premium) B2Pill("Premium", accent = true)
+            }
             Text(palette.description, color = c.muted, fontSize = 10.5.sp, maxLines = 1)
         }
-        if (selected) {
+        if (locked) {
+            Icon(
+                Icons.Rounded.Lock,
+                contentDescription = if (previewing) "Previewing" else "Premium theme, tap to preview",
+                tint = if (previewing) c.accent else c.muted,
+                modifier = Modifier.size(16.dp),
+            )
+        } else if (selected) {
             Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = c.accent, modifier = Modifier.size(18.dp))
         }
     }

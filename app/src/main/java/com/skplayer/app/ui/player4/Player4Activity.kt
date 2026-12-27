@@ -33,7 +33,6 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
 import com.skplayer.app.BuildConfig
 import com.skplayer.app.playback.Media3Backend
-import com.skplayer.app.ui.theme.SKPlayerTheme
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -165,6 +164,11 @@ class Player4Activity : ComponentActivity() {
         val useBackground = com.skplayer.app.playback.BackgroundPlayback.isEnabled(applicationContext)
         val holder = if (useBackground) com.skplayer.app.playback.PlaybackEngineHolder.get(applicationContext) else null
         engineHolder = holder
+        // The stereo mode lives in the process engine when background audio owns it, otherwise
+        // the screen's own engine reads this signal. Seeded from the persisted choice either way.
+        val screenStereoMix = holder?.stereoMix ?: com.skplayer.app.playback.StereoMixSignal(
+            com.skplayer.app.playback.StereoMode.fromId(prefs.stereoMode),
+        )
         // G4-08: a broken clip used to fail into a no-op. The screen now says what went wrong.
         // Event-driven instead of a 500 ms polling loop: the engine callbacks run on the main
         // looper, so a Compose state is the right channel and costs nothing while idle.
@@ -175,6 +179,7 @@ class Player4Activity : ComponentActivity() {
             audioOffsetMs = { offsets.audioMs },
             // Read at construction: Media3 picks its renderers once. The Settings row says so.
             preferSoftwareDecoder = prefs.preferSoftwareDecoder,
+            stereoMode = { screenStereoMix.mode },
             onFailure = { f -> failureState.value = f.message(isNetwork = false) },
         )
         backend = engine
@@ -187,8 +192,10 @@ class Player4Activity : ComponentActivity() {
         }
         if (holder != null) holder.attach(ownerKey)
 
+        // Keep player chrome and dialogs on the same effective palette as the B2 shell.
+        Player4Palette.apply(applicationContext)
         setContent {
-            SKPlayerTheme {
+            SkDemoTheme {
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
                 // G13-02: composition stays side-effect free. The state object is just built here;
                 // the engine bring-up (prefs, service, queue, PiP flag) runs once in a
@@ -201,6 +208,7 @@ class Player4Activity : ComponentActivity() {
                         backend = engine,
                         processOwned = holder != null,
                         offsets = offsets,
+                        stereoMix = screenStereoMix,
                         entries = entries,
                         startIndex = startIndex,
                         startPositionMs = startMs,

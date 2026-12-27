@@ -42,7 +42,7 @@ enum class DrawerSection(val title: String, val rows: List<String>) {
     DISPLAY("Display", listOf("Video zoom", "Aspect Ratio", "Video information", "Settings")),
     AUDIO("Audio", listOf("Sound Boost", "Equalizer", "Audio Track", "Stereo mode", "AV sync", "Synchronization")),
     SUBTITLE("Subtitle", listOf("Open", "Online subtitles", "Style", "Synchronization", "Panel", "Settings")),
-    TOOLS("Tools", listOf("Share", "Delete", "Rename", "Sleep Timer", "Properties", "Settings")),
+    TOOLS("Tools", listOf("Share", "Delete", "Rename", "Sleep Timer", "Playback profile", "Properties", "Settings")),
 }
 
 /** Dialogs and sheets the player can show. Exactly one at a time, like the reference. */
@@ -54,6 +54,7 @@ sealed interface PlayerDialog {
     data object Decoder : PlayerDialog
     data object SoundBoost : PlayerDialog
     data object Equalizer : PlayerDialog
+    data object Stereo : PlayerDialog
     data object SubtitleStyle : PlayerDialog
     data object SubtitleSync : PlayerDialog
     data object AvSync : PlayerDialog
@@ -67,6 +68,7 @@ sealed interface PlayerDialog {
     data object Queue : PlayerDialog
     data object AbRepeat : PlayerDialog
     data object Rename : PlayerDialog
+    data object PlaybackProfile : PlayerDialog
 }
 
 enum class AspectOption(val label: String) {
@@ -104,6 +106,8 @@ class Player4State(
     val processOwned: Boolean = false,
     /** Live sync offsets shared with the renderer (see playback.SyncOffsets). */
     private val offsets: com.skplayer.app.playback.SyncOffsets = com.skplayer.app.playback.SyncOffsets(),
+    /** Stereo channel mode shared with the renderer (see playback.StereoMixSignal). */
+    private val stereoMix: com.skplayer.app.playback.StereoMixSignal = com.skplayer.app.playback.StereoMixSignal(),
     /** What this screen can play: the real library queue, an external file, or the demo set. */
     entries: List<MediaEntry> = MediaEntry.demoEntries(),
     startIndex: Int = 0,
@@ -222,6 +226,21 @@ class Player4State(
         if (prefs.orientationLock != 0) orientationWriter?.invoke(prefs.orientationLock)
         // Restore a sleep timer that was armed before a screen/process recreation.
         sleepTimerMinutes = SleepTimer.restore(context)
+        // Stereo channel mode is a global preference applied by the PCM mixer live.
+        val savedStereo = com.skplayer.app.playback.StereoMode.fromId(prefs.stereoMode)
+        stereoMode = savedStereo
+        stereoMix.mode = savedStereo
+        // Advanced Premium tool settings (gestures) restored from device prefs only while the
+        // entitlement is active. A refund or account switch therefore restores the free
+        // defaults instead of leaving a paid customisation in force.
+        val premium = premiumActive
+        val gate = com.skplayer.app.monetization.PremiumFeatureGate
+        gestureSeekStepS = gate.gestureSeekStep(featurePrefs.gestureSeekStepS, premium)
+        gestureHoldSpeed = gate.gestureHoldSpeed(featurePrefs.gestureHoldSpeed, premium)
+        gestureDoubleTapSeek = gate.doubleTapSeek(featurePrefs.gestureDoubleTapSeek, premium)
+        gestureSwipeLevels = gate.swipeLevels(featurePrefs.gestureSwipeBrightnessVolume, premium)
+        customEqPresets = if (premium) featurePrefs.customPresets() else emptyList()
+        profileRemember = false
         applyAutoPlayNextPolicy()
     }
 
@@ -254,9 +273,125 @@ class Player4State(
         private set
 
     fun audioFxError(): String? = audioFx.boostError ?: audioFx.eqError
-    fun setBoostDb(db: Float) = audioFx.applyBoostDb(db)
+    fun setBoostDb(db: Float) {
+        audioFx.applyBoostDb(db)
+        saveProfileNow()
+    }
     fun chooseEqPreset(index: Int) = audioFx.choosePreset(index)
     fun setEqBand(band: Int, level: Short) = audioFx.setBandLevel(band, level)
+
+    // ---- premium tools (Phase 2/3): gestures, custom EQ presets, per-video profiles -------
+
+    private val featurePrefs = com.skplayer.app.monetization.PremiumFeaturePrefs(context)
+    private val diagnosticsStore = com.skplayer.app.monetization.PlaybackDiagnosticsStore(context)
+
+    /** True when the unified Premium entitlement is active (Play purchase, cache or QA seam). */
+    val premiumActive: Boolean
+        get() = com.skplayer.app.playback.PremiumEntitlement.isActive(context)
+
+    var gestureSeekStepS by mutableIntStateOf(10); private set
+    var gestureHoldSpeed by mutableFloatStateOf(2f); private set
+    var gestureDoubleTapSeek by mutableStateOf(true); private set
+    var gestureSwipeLevels by mutableStateOf(true); private set
+
+    fun setGestureSeekStep(seconds: Int) {
+        if (!premiumActive) { showToast("Custom gestures are a Premium feature"); return }
+        gestureSeekStepS = seconds.coerceIn(5, 30)
+        featurePrefs.gestureSeekStepS = gestureSeekStepS
+    }
+
+    fun chooseGestureHoldSpeed(speed: Float) {
+        if (!premiumActive) { showToast("Custom gestures are a Premium feature"); return }
+        gestureHoldSpeed = speed
+        featurePrefs.gestureHoldSpeed = gestureHoldSpeed
+    }
+
+    fun chooseGestureDoubleTapSeek(enabled: Boolean) {
+        if (!premiumActive) { showToast("Custom gestures are a Premium feature"); return }
+        gestureDoubleTapSeek = enabled
+        featurePrefs.gestureDoubleTapSeek = enabled
+    }
+
+    fun chooseGestureSwipeLevels(enabled: Boolean) {
+        if (!premiumActive) { showToast("Custom gestures are a Premium feature"); return }
+        gestureSwipeLevels = enabled
+        featurePrefs.gestureSwipeBrightnessVolume = enabled
+    }
+
+    /** Custom equalizer presets saved under this device's Premium entitlement. */
+    var customEqPresets by mutableStateOf<List<com.skplayer.app.monetization.CustomEqPreset>>(emptyList()); private set
+
+    fun saveCustomEqPreset(name: String): Boolean {
+        if (!premiumActive) { showToast("Custom equalizer presets are a Premium feature"); return false }
+        val trimmed = name.trim().take(24)
+        if (trimmed.isEmpty()) { showToast("Enter a preset name"); return false }
+        if (audioFx.eqBandLevels.isEmpty()) { showToast("Start playback to adjust the equalizer"); return false }
+        featurePrefs.saveCustomPreset(
+            com.skplayer.app.monetization.CustomEqPreset(trimmed, audioFx.eqBandLevels.map { it.toInt() }),
+        )
+        customEqPresets = featurePrefs.customPresets()
+        showToast("Saved preset $trimmed")
+        return true
+    }
+
+    fun applyCustomEqPreset(name: String) {
+        if (!premiumActive) { showToast("Custom equalizer presets are a Premium feature"); return }
+        val preset = customEqPresets.firstOrNull { it.name == name } ?: return
+        audioFx.applyBandLevels(preset.bands)
+        showToast("Applied $name")
+    }
+
+    fun deleteCustomEqPreset(name: String) {
+        featurePrefs.deleteCustomPreset(name)
+        customEqPresets = featurePrefs.customPresets()
+        showToast("Deleted $name")
+    }
+
+    /** Per-video playback profile state. */
+    var profileRemember by mutableStateOf(false); private set
+
+    private fun loadProfile(key: String) {
+        val profile = featurePrefs.profile(key)
+        profileRemember = profile != null && premiumActive
+        if (profile == null || !premiumActive) return
+        speed = profile.speed.coerceIn(Behaviour.SPEED_MIN, Behaviour.SPEED_MAX)
+        runCatching { exo.setPlaybackSpeed(speed) }
+        AspectOption.entries.firstOrNull { it.name == profile.aspect }?.let { aspect = it }
+        ZoomMode.entries.firstOrNull { it.name == profile.zoomMode }?.let { zoomMode = it }
+        if (zoomMode == ZoomMode.FIT) { zoomScale = 1f; panX = 0f; panY = 0f }
+        audioFx.applyBoostDb(profile.boostDb)
+        val stereo = com.skplayer.app.playback.StereoMode.fromId(profile.stereoMode)
+        stereoMode = stereo
+        stereoMix.mode = stereo
+        subtitleSize = profile.subtitleSize.coerceIn(0.6f, 2f)
+        subtitleColorIndex = profile.subtitleColor.coerceIn(0, 2)
+        subtitleBackgroundIndex = profile.subtitleBackground.coerceIn(0, 1)
+    }
+
+    private fun saveProfileNow() {
+        if (!profileRemember || !premiumActive) return
+        featurePrefs.saveProfile(
+            clip.key,
+            com.skplayer.app.monetization.VideoProfile(
+                speed = speed,
+                aspect = aspect.name,
+                zoomMode = zoomMode.name,
+                boostDb = audioFx.boostDb,
+                stereoMode = stereoMode.id,
+                subtitleSize = subtitleSize,
+                subtitleColor = subtitleColorIndex,
+                subtitleBackground = subtitleBackgroundIndex,
+            ),
+        )
+    }
+
+    fun setProfileRemember(enabled: Boolean): Boolean {
+        if (enabled && !premiumActive) { showToast("Per-video profiles are a Premium feature"); return false }
+        profileRemember = enabled
+        if (enabled) saveProfileNow() else featurePrefs.clearProfile(clip.key)
+        showToast(if (enabled) "Playback profile saved for this video" else "Playback profile removed")
+        return true
+    }
 
     // subtitle appearance chosen in the style dialog, applied by PlayerScreen
     var subtitleColorIndex by mutableIntStateOf(0)
@@ -265,8 +400,8 @@ class Player4State(
         private set
     var subtitleRaised by mutableStateOf(false)
 
-    fun chooseSubtitleColor(index: Int) { subtitleColorIndex = index.coerceIn(0, 2) }
-    fun chooseSubtitleBackground(index: Int) { subtitleBackgroundIndex = index.coerceIn(0, 1) }
+    fun chooseSubtitleColor(index: Int) { subtitleColorIndex = index.coerceIn(0, 2); saveProfileNow() }
+    fun chooseSubtitleBackground(index: Int) { subtitleBackgroundIndex = index.coerceIn(0, 1); saveProfileNow() }
 
     /** Playlist the queue dialog and next/previous act on. */
     // G14-01: seeded from the intent, otherwise every library tap played the first item while the
@@ -301,6 +436,7 @@ class Player4State(
             if (entry.key != clip.key) {
                 clip = entry
                 loadOffsets(entry.key)
+                loadProfile(entry.key)
             }
             queueIndex = entryIndex
         }
@@ -597,6 +733,7 @@ class Player4State(
         clip = entries[index]
         prefs.markWatched(entries[index].key)
         loadOffsets(entries[index].key)
+        loadProfile(entries[index].key)
     }
 
     /**
@@ -725,6 +862,21 @@ class Player4State(
     /** Audio timing offset; positive delays audio. */
     var audioOffsetMs by mutableLongStateOf(0L); private set
 
+    /** Stereo channel mode applied by the PCM mixer (see playback.StereoMix). */
+    var stereoMode by mutableStateOf(com.skplayer.app.playback.StereoMode.OFF); private set
+
+    /**
+     * Chooses how the mixer maps left/right. The renderer reads the shared signal on every
+     * buffer, so the change is audible immediately without restarting playback.
+     */
+    fun chooseStereoMode(mode: com.skplayer.app.playback.StereoMode) {
+        stereoMode = mode
+        stereoMix.mode = mode
+        prefs.stereoMode = mode.id
+        saveProfileNow()
+        showToast("Stereo: " + mode.label)
+    }
+
     /**
      * Where offset changes go when the engine is not this screen's (GLM G4-04).
      *
@@ -754,6 +906,36 @@ class Player4State(
             if (requested < 0L) "Audio delay can't be negative — using 0 ms"
             else "Audio +${audioOffsetMs}ms"
         )
+    }
+
+    private var lastDiagSaveAtMs = 0L
+
+    /**
+     * Persists a small technical snapshot for the Premium diagnostics page (device-local).
+     * Throttled and written from a worker thread so a low-end device never takes a disk write
+     * on the UI thread every two seconds during playback.
+     */
+    private fun saveDiagnosticsSnapshot(position: Long) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastDiagSaveAtMs < 5_000L) return
+        lastDiagSaveAtMs = now
+        runCatching {
+            diagnosticsStore.saveAsync(
+                linkedMapOf(
+                    "clip" to clip.title,
+                    "decoder" to (decoderName ?: "none"),
+                    "decoder_kind" to decoderKind.label,
+                    "position_ms" to position.toString(),
+                    "duration_ms" to durationMs.toString(),
+                    "audio_tracks" to audioGroups.size.toString(),
+                    "subtitle_tracks" to subtitleGroups.size.toString(),
+                    "boost_db" to audioFx.boostDb.toInt().toString(),
+                    "stereo" to stereoMode.label,
+                    "session" to audioSessionId.toString(),
+                    "stream" to runCatching { backend.diagnosticsSummary() }.getOrDefault("-").take(400),
+                ),
+            )
+        }
     }
 
     /** Restores this item's saved offsets when it is opened. */
@@ -860,11 +1042,12 @@ class Player4State(
         }
     private var landscapeSeekButtonsState by mutableStateOf(false)
 
-    fun chooseAspect(option: AspectOption) { aspect = option }
-    fun chooseSubtitleSize(size: Float) { subtitleSize = size.coerceIn(0.6f, 2f) }
+    fun chooseAspect(option: AspectOption) { aspect = option; saveProfileNow() }
+    fun chooseSubtitleSize(size: Float) { subtitleSize = size.coerceIn(0.6f, 2f); saveProfileNow() }
     fun chooseZoomMode(mode: ZoomMode) {
         zoomMode = mode
         if (mode == ZoomMode.FIT) { zoomScale = 1f; panX = 0f; panY = 0f }
+        saveProfileNow()
     }
 
     // ---- tracks ----
@@ -989,6 +1172,7 @@ class Player4State(
                 if (p - lastSavedMs > 2_000L || lastSavedMs - p > 2_000L) {
                     lastSavedMs = p
                     prefs.savePosition(clip.key, p, durationMs)
+                    saveDiagnosticsSnapshot(p)
                 }
                 val visible = chromeVisible || seekPreviewMs >= 0 || holdSpeed || doubleTapFlash != null
                 if (!visible) continue
@@ -1292,12 +1476,13 @@ class Player4State(
 
     fun applySpeed(value: Float) {
         speed = value.coerceIn(Behaviour.SPEED_MIN, Behaviour.SPEED_MAX)
-        exo.setPlaybackSpeed(if (holdSpeed) Behaviour.SPEED_HOLD else speed)
+        exo.setPlaybackSpeed(if (holdSpeed) gestureHoldSpeed else speed)
+        saveProfileNow()
     }
 
     fun startHold() {
         holdSpeed = true
-        exo.setPlaybackSpeed(Behaviour.SPEED_HOLD)
+        exo.setPlaybackSpeed(gestureHoldSpeed)
     }
 
     fun endHold() {
@@ -1517,6 +1702,7 @@ class Player4State(
     }
 
     fun onBrightness(delta: Float) {
+        if (!gestureSwipeLevels) return
         brightnessTouched = true
         brightness = (baseBrightness + delta).coerceIn(0.02f, 1f)
         hudBrightness = brightness
@@ -1525,6 +1711,7 @@ class Player4State(
     }
 
     fun onVolume(delta: Float) {
+        if (!gestureSwipeLevels) return
         volume = (baseVolume + delta).coerceIn(0f, 1f)
         hudVolume = volume
         hudBrightness = null
@@ -1556,8 +1743,8 @@ class Player4State(
 
     fun onDoubleTap(zone: Zone) {
         when (zone) {
-            Zone.LEFT -> seekBy(-seekStepS)
-            Zone.RIGHT -> seekBy(seekStepS)
+            Zone.LEFT -> if (gestureDoubleTapSeek) seekBy(-gestureSeekStepS) else showToast("Double-tap seek is off")
+            Zone.RIGHT -> if (gestureDoubleTapSeek) seekBy(gestureSeekStepS) else showToast("Double-tap seek is off")
             Zone.CENTRE -> togglePlay()
         }
     }

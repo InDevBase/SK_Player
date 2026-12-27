@@ -17,4 +17,9 @@
     <exclude domain="sharedpref" path="sk_player_ab_repeat.xml" />
     <!-- B2 Network history stores pasted stream URLs, which may carry signed query tokens. -->
     <exclude domain="sharedpref" path="sk_b2_streams.xml" />
+    <!-- Premium diagnostics stores the last clip title; Premium feature prefs are device-local
+         and the entitlement seal is bound to this device's Keystore (it cannot verify elsewhere). -->
+    <exclude domain="sharedpref" path="sk_playback_diag.xml" />
+    <exclude domain="sharedpref" path="sk_premium_features.xml" />
+    <exclude domain="sharedpref" path="sk_player_entitlement.xml" />
 </full-backup-content>

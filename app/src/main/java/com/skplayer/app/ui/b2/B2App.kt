@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -64,11 +65,16 @@ import com.skplayer.app.data.SubtitleSidecar
 import com.skplayer.app.data.SubtitleSidecars
 import com.skplayer.app.data.VideoItem
 import com.skplayer.app.data.VideoRepository
+import com.skplayer.app.monetization.AppIconManager
+import com.skplayer.app.monetization.PlaybackDiagnosticsStore
+import com.skplayer.app.monetization.PremiumFeaturePrefs
+import com.skplayer.app.monetization.PremiumManager
 import com.skplayer.app.playback.BackgroundPlayback
 import com.skplayer.app.playback.PremiumEntitlement
 import com.skplayer.app.playback.StreamBoostDiagnostics
 import com.skplayer.app.playback.StreamBoostDiagnosticsStore
 import com.skplayer.app.playback.StreamBoostPrefs
+import com.skplayer.app.playback.StreamBoostRuntime
 import com.skplayer.app.readClipboardLink
 import com.skplayer.app.ui.AboutLegalDialog
 import com.skplayer.app.ui.LibrarySort
@@ -162,7 +168,34 @@ fun B2App(
     var streamBoostEnabled by remember { mutableStateOf(streamBoostPrefs.enabled) }
     var proExtended by remember { mutableStateOf(streamBoostPrefs.proExtended) }
     var proDiskCache by remember { mutableStateOf(streamBoostPrefs.proDiskCache) }
-    val premiumActive = remember { PremiumEntitlement.isActive(context) }
+    val premiumManager = remember { PremiumManager.get(context) }
+    val premiumState by premiumManager.state.collectAsState()
+    val premiumActive = premiumState.premium
+    var premiumSheet by remember { mutableStateOf(false) }
+    val featurePrefs = remember { PremiumFeaturePrefs(context) }
+    var gestureSeekStep by remember { mutableIntStateOf(featurePrefs.gestureSeekStepS) }
+    var gestureHoldSpeed by remember { mutableStateOf(featurePrefs.gestureHoldSpeed) }
+    var gestureDoubleTapSeek by remember { mutableStateOf(featurePrefs.gestureDoubleTapSeek) }
+    var gestureSwipeLevels by remember { mutableStateOf(featurePrefs.gestureSwipeBrightnessVolume) }
+    var cacheLimitMb by remember { mutableIntStateOf(featurePrefs.cacheLimitMb) }
+    var cacheBytes by remember { mutableLongStateOf(0L) }
+    var appIcon by remember { mutableStateOf(featurePrefs.iconVariant) }
+    var diagnosticsSnapshot by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // Transient full-theme preview for a locked premium palette: it changes the whole app
+    // appearance without saving the preference or granting the entitlement.
+    var previewPaletteId by remember { mutableStateOf<String?>(null) }
+    val previewPalette = previewPaletteId?.let { id ->
+        b2Palette(id).takeIf { it.premium && !premiumActive }
+    }
+    val effectivePalette = previewPalette ?: b2EffectivePalette(paletteId, premiumActive)
+
+    // A refund / account switch takes Premium away: leave the paid icon and preview behind.
+    LaunchedEffect(premiumActive) {
+        if (!premiumActive) {
+            previewPaletteId = null
+            appIcon = featurePrefs.iconVariant
+        }
+    }
     var diagnostics by remember { mutableStateOf<StreamBoostDiagnostics?>(null) }
     var proSheet by remember { mutableStateOf(false) }
 
@@ -243,6 +276,9 @@ fun B2App(
                         refreshOnResume = false
                         refreshTick += 1
                     }
+                    // Reconcile Premium with Play when returning to the app so purchases,
+                    // refunds and account switches take effect promptly (throttled in PremiumManager).
+                    premiumManager.refresh()
                 }
                 else -> Unit
             }
@@ -252,8 +288,28 @@ fun B2App(
     }
 
     LaunchedEffect(Unit) {
+        premiumManager.refresh()
         streamEntries = withContext(Dispatchers.IO) { streamStore.load() }
         nowMs = System.currentTimeMillis()
+    }
+
+    // A theme preview only lives on the Appearance page: leaving it must not leave the whole
+    // app in an unsaved preview state.
+    LaunchedEffect(tab, settingsPage) {
+        if (tab != B2Tab.SETTINGS || settingsPage != B2SettingsPage.APPEARANCE) {
+            previewPaletteId = null
+        }
+    }
+
+    LaunchedEffect(settingsPage) {
+        if (settingsPage == B2SettingsPage.DIAGNOSTICS) {
+            diagnosticsSnapshot = withContext(Dispatchers.IO) {
+                PlaybackDiagnosticsStore(context).load()
+            }
+        }
+        if (settingsPage == B2SettingsPage.ICON) {
+            appIcon = featurePrefs.iconVariant
+        }
     }
 
     LaunchedEffect(tab, refreshTick, lifecycleResumed) {
@@ -267,6 +323,7 @@ fun B2App(
                         ?.backend?.diagnosticsState?.value
                     live ?: StreamBoostDiagnosticsStore(context).load()
                 }
+                cacheBytes = withContext(Dispatchers.IO) { StreamBoostRuntime.cacheSizeBytes(context) }
                 nowMs = System.currentTimeMillis()
                 delay(2_000L)
             }
@@ -559,8 +616,9 @@ fun B2App(
         (tab == B2Tab.HOME && currentFolder != null) ||
         tab != B2Tab.HOME ||
         (tab == B2Tab.SETTINGS && settingsPage != B2SettingsPage.ROOT)
-    BackHandler(enabled = sheet == null && !showLegal && !proSheet && canNavigateBack) {
+    BackHandler(enabled = sheet == null && !showLegal && !proSheet && !premiumSheet && canNavigateBack) {
         when {
+            previewPaletteId != null -> previewPaletteId = null
             tab == B2Tab.SETTINGS && settingsPage != B2SettingsPage.ROOT -> settingsPage = B2SettingsPage.ROOT
             tab != B2Tab.HOME -> tab = B2Tab.HOME
             searchOpen -> {
@@ -571,7 +629,7 @@ fun B2App(
         }
     }
 
-    B2Theme(light = light, paletteId = paletteId) {
+    B2Theme(light = light, paletteId = effectivePalette.id) {
         B2SystemBars(light = light)
         B2Shell(
             active = tab,
@@ -641,7 +699,7 @@ fun B2App(
                     else -> {
                         val subtitle = when (settingsPage) {
                             B2SettingsPage.HIDDEN -> if (hiddenFolders.isEmpty()) "None hidden" else "${hiddenFolders.size} hidden"
-                            B2SettingsPage.APPEARANCE -> "${b2Palette(paletteId).name} · ${if (light) "Light" else "Dark"}"
+                            B2SettingsPage.APPEARANCE -> "${effectivePalette.name} · ${if (light) "Light" else "Dark"}"
                             else -> settingsPage.subtitle
                         }
                         B2TopBar(
@@ -715,6 +773,8 @@ fun B2App(
                         proExtended = proExtended,
                         proDiskCache = proDiskCache,
                         premiumActive = premiumActive,
+                        cacheLimitMb = cacheLimitMb,
+                        cacheBytes = cacheBytes,
                         diagnostics = diagnostics,
                         nowMs = nowMs,
                         onUrlChange = {
@@ -743,29 +803,130 @@ fun B2App(
                             proDiskCache = it
                             streamBoostPrefs.proDiskCache = it
                         },
+                        onCacheLimitChange = { mb ->
+                            cacheLimitMb = mb
+                            featurePrefs.cacheLimitMb = mb
+                            scope.launch {
+                                val freed = withContext(Dispatchers.IO) {
+                                    StreamBoostRuntime.applyCacheLimit(context, mb)
+                                }
+                                cacheBytes = withContext(Dispatchers.IO) {
+                                    StreamBoostRuntime.cacheSizeBytes(context)
+                                }
+                                showSnack(
+                                    if (freed > 0L) "Cache limit set to $mb MB · evicted ${freed / (1024 * 1024)} MB"
+                                    else "Cache limit set to $mb MB"
+                                )
+                            }
+                        },
+                        onClearCache = {
+                            scope.launch {
+                                val freed = withContext(Dispatchers.IO) {
+                                    StreamBoostRuntime.clearCacheBytes(context)
+                                }
+                                cacheBytes = withContext(Dispatchers.IO) {
+                                    StreamBoostRuntime.cacheSizeBytes(context)
+                                }
+                                showSnack(if (freed > 0L) "Cache cleared" else "Cache is already empty")
+                            }
+                        },
                         onOpenPro = { proSheet = true },
                     )
                     else -> when (settingsPage) {
                         B2SettingsPage.ROOT -> B2SettingsRootContent(
-                            paletteName = b2Palette(paletteId).name,
+                            paletteName = effectivePalette.name,
                             light = light,
                             resumeEnabled = resumeEnabled,
                             autoPlayNext = autoPlayNext,
                             backgroundAudio = backgroundAudio,
                             hiddenCount = hiddenFolders.size,
+                            premiumActive = premiumActive,
+                            premiumStatus = premiumState.statusLine,
                             onOpen = { settingsPage = it },
+                            onOpenPremium = { premiumSheet = true },
                         )
                         B2SettingsPage.APPEARANCE -> B2AppearanceContent(
                             light = light,
-                            paletteId = paletteId,
+                            paletteId = effectivePalette.id,
+                            previewId = previewPaletteId,
+                            previewPalette = previewPalette,
+                            premiumActive = premiumActive,
                             onThemeChange = {
                                 light = it
                                 prefs.themeLight = it
                             },
                             onPaletteChange = {
+                                previewPaletteId = null
                                 paletteId = it
                                 prefs.paletteId = it
                             },
+                            onPreviewPalette = { id -> previewPaletteId = id },
+                            onEndPreview = { previewPaletteId = null },
+                            onLockedPalette = { premiumSheet = true },
+                        )
+                        B2SettingsPage.GESTURES -> B2GesturesContent(
+                            premiumActive = premiumActive,
+                            seekStep = if (premiumActive) gestureSeekStep else 10,
+                            holdSpeed = if (premiumActive) gestureHoldSpeed else 2f,
+                            doubleTapSeek = if (premiumActive) gestureDoubleTapSeek else true,
+                            swipeLevels = if (premiumActive) gestureSwipeLevels else true,
+                            onSeekStep = { step ->
+                                gestureSeekStep = step
+                                featurePrefs.gestureSeekStepS = step
+                            },
+                            onHoldSpeed = { speed ->
+                                gestureHoldSpeed = speed
+                                featurePrefs.gestureHoldSpeed = speed
+                            },
+                            onDoubleTapSeek = { enabled ->
+                                gestureDoubleTapSeek = enabled
+                                featurePrefs.gestureDoubleTapSeek = enabled
+                            },
+                            onSwipeLevels = { enabled ->
+                                gestureSwipeLevels = enabled
+                                featurePrefs.gestureSwipeBrightnessVolume = enabled
+                            },
+                            onOpenPremium = { premiumSheet = true },
+                        )
+                        B2SettingsPage.ICON -> B2AppIconContent(
+                            premiumActive = premiumActive,
+                            selected = appIcon,
+                            onSelect = { variant ->
+                                if (premiumActive) {
+                                    appIcon = variant
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) {
+                                            AppIconManager.apply(context, variant)
+                                        }
+                                        showSnack(if (ok) "App icon updated" else "Could not change the app icon")
+                                    }
+                                } else {
+                                    premiumSheet = true
+                                }
+                            },
+                            onOpenPremium = { premiumSheet = true },
+                        )
+                        B2SettingsPage.DIAGNOSTICS -> B2DiagnosticsContent(
+                            premiumActive = premiumActive,
+                            snapshot = diagnosticsSnapshot,
+                            onRefresh = {
+                                scope.launch {
+                                    diagnosticsSnapshot = withContext(Dispatchers.IO) {
+                                        PlaybackDiagnosticsStore(context).load()
+                                    }
+                                    showSnack("Diagnostics refreshed")
+                                }
+                            },
+                            onClear = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        PlaybackDiagnosticsStore(context).clear()
+                                    }
+                                    diagnosticsSnapshot = emptyMap()
+                                    showSnack("Diagnostics cleared")
+                                }
+                            },
+                            onOpenPremium = { premiumSheet = true },
                         )
                         B2SettingsPage.PLAYBACK -> B2PlaybackSettingsContent(
                             resumeEnabled = resumeEnabled,
@@ -932,6 +1093,21 @@ fun B2App(
                     ProInfoSheet(
                         premiumActive = premiumActive,
                         onDismiss = { proSheet = false },
+                        onOpenPremium = {
+                            proSheet = false
+                            premiumSheet = true
+                        },
+                    )
+                }
+                if (premiumSheet) {
+                    PremiumSheet(
+                        state = premiumState,
+                        onPurchase = {
+                            val activity = findActivity(context)
+                            if (activity != null) premiumManager.purchase(activity)
+                        },
+                        onRestore = { premiumManager.restore() },
+                        onDismiss = { premiumSheet = false },
                     )
                 }
                 if (showLegal) {
@@ -953,7 +1129,7 @@ fun B2App(
 }
 
 @Composable
-private fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
+private fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit, onOpenPremium: () -> Unit) {
     val c = LocalB2Colors.current
     B2Sheet(onDismiss = onDismiss, title = "SK StreamBoost Pro") {
         Text(
@@ -991,6 +1167,14 @@ private fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
         )
         Spacer(Modifier.height(8.dp))
+        if (!premiumActive) {
+            B2Button(
+                text = "Unlock Premium",
+                onClick = onOpenPremium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         B2Button(
             text = "Close",
             onClick = onDismiss,
