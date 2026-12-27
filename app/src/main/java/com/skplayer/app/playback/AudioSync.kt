@@ -42,6 +42,7 @@ import java.nio.ByteBuffer
  */
 @UnstableApi
 class DelayAudioProcessor(
+    private val stereoMode: () -> StereoMode = { StereoMode.ORIGINAL },
     /** Delay in milliseconds, read at flush time and for duration accounting. */
     private val delayMsProvider: () -> Long,
 ) : BaseAudioProcessor() {
@@ -97,12 +98,14 @@ class DelayAudioProcessor(
         val bytesPerFrame = Util.getPcmFrameSize(inputAudioFormat.encoding, channelCount)
             .coerceAtLeast(1)
         val inputBytes = inputBuffer.remaining()
+        val mode = if (channelCount == 2 && inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) stereoMode() else StereoMode.ORIGINAL
         if (pendingFrames > 0) {
             // One output buffer: silence prefix followed by the real samples, so the
             // ordered stream stays contiguous.
             val silenceBytes = pendingFrames * bytesPerFrame
             val out = replaceOutputBuffer(silenceBytes + inputBytes)
             AudioBufferCopy.withSilencePrefix(out, inputBuffer, silenceBytes, inputBytes)
+            mode.mix(out, silenceBytes)
             pendingFrames = 0
             out.flip()
             return
@@ -110,6 +113,7 @@ class DelayAudioProcessor(
         if (hasPendingOutput()) return
         val out = replaceOutputBuffer(inputBytes)
         AudioBufferCopy.passThrough(out, inputBuffer)
+        mode.mix(out, 0)
         out.flip()
     }
 }
@@ -252,6 +256,7 @@ class SyncAwareRenderersFactory(
     context: Context,
     subtitleOffsetUs: () -> Long,
     private val audioOffsetMs: () -> Long,
+    stereoMode: () -> StereoMode,
     preferSoftwareDecoder: Boolean = false,
     softwareFirstProvider: (() -> Boolean)? = null,
     private val onAudioSink: (AudioSink) -> Unit = {},
@@ -263,7 +268,7 @@ class SyncAwareRenderersFactory(
     ),
 ) {
 
-    private val delayProcessor = DelayAudioProcessor(audioOffsetMs)
+    private val delayProcessor = DelayAudioProcessor(stereoMode, audioOffsetMs)
 
     override fun buildAudioSink(
         context: Context,

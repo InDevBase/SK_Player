@@ -5,6 +5,7 @@ import androidx.media3.common.util.UnstableApi
 import com.skplayer.app.playback.AudioBufferCopy
 import com.skplayer.app.playback.AudioDelayClock
 import com.skplayer.app.playback.DelayAudioProcessor
+import com.skplayer.app.playback.StereoMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import java.nio.ByteBuffer
@@ -22,6 +23,26 @@ class AudioSyncTest {
     private val format = AudioProcessor.AudioFormat(48_000, 2, 2) // 16-bit stereo
 
     private fun processor(delayMs: Long) = DelayAudioProcessor { delayMs }
+
+    @Test
+    fun stereoMixChangesOnNextBufferWithoutReinsertingDelay() {
+        var mode = StereoMode.SWAP
+        val processor = DelayAudioProcessor({ mode }) { 1L }
+        processor.configure(format)
+        processor.flush()
+        processor.queueInput(pcm(1))
+        val first = processor.output
+        assertEquals(196, first.remaining())
+        repeat(48) { assertEquals(0, first.int) }
+        assertEquals(2, first.short.toInt())
+        assertEquals(1, first.short.toInt())
+        mode = StereoMode.LEFT
+        processor.queueInput(pcm(1))
+        val next = processor.output
+        assertEquals(4, next.remaining())
+        assertEquals(1, next.short.toInt())
+        assertEquals(1, next.short.toInt())
+    }
 
     private fun pcm(frames: Int): ByteBuffer {
         val buffer = ByteBuffer.allocateDirect(frames * 4).order(ByteOrder.nativeOrder())

@@ -1,5 +1,6 @@
 package com.skplayer.app.ui.player4
 
+import com.skplayer.app.playback.StereoMode
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -150,9 +151,11 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
         "Equalizer" -> state.showDialog(PlayerDialog.Equalizer)
         "Style" -> state.showDialog(PlayerDialog.SubtitleStyle)
         "Open" -> state.showDialog(PlayerDialog.SpecOnly("Open", "Picks a subtitle or audio file from storage. The prototype ships its subtitle tracks inside the media, so the picker is specified but not wired."))
-        "Stereo mode" -> state.showDialog(PlayerDialog.SpecOnly("Stereo mode", "Media3 does not expose channel mixing on the audio sink in this version, so the control is listed but not available. Audio track selection above does work."))
+        "Stereo mode" -> state.showDialog(PlayerDialog.Stereo)
         "AV sync" -> state.showDialog(PlayerDialog.AvSync)
-        "Synchronization" -> state.showDialog(PlayerDialog.SubtitleSync)
+        "Synchronization" -> state.showDialog(
+            if (section == DrawerSection.AUDIO) PlayerDialog.AvSync else PlayerDialog.SubtitleSync
+        )
         "Panel" -> state.showDialog(PlayerDialog.SubtitlePanel)
         "Online subtitles" -> state.showDialog(PlayerDialog.SpecOnly("Online subtitles", "Downloads a subtitle by file hash. Out of scope for the prototype: it needs a network service."))
         "Sleep Timer" -> state.showDialog(PlayerDialog.SleepTimer)
@@ -196,6 +199,14 @@ fun PlayerDialogs(state: Player4State) {
         PlayerDialog.Decoder -> DecoderDialog(state)
         PlayerDialog.SoundBoost -> SoundBoostDialog(state)
         PlayerDialog.Equalizer -> EqualizerDialog(state)
+        PlayerDialog.Stereo -> DialogShell("Stereo mode · PCM 16-bit", { state.dismissDialog() }) {
+            StereoMode.entries.forEach { mode ->
+                OptionRow(mode.label, state.stereoMode == mode) {
+                    state.stereoMode = mode
+                    state.dismissDialog()
+                }
+            }
+        }
         PlayerDialog.SubtitleStyle -> SubtitleStyleDialog(state)
         PlayerDialog.SubtitleSync -> SyncDialog(state, subtitle = true)
         PlayerDialog.AvSync -> SyncDialog(state, subtitle = false)

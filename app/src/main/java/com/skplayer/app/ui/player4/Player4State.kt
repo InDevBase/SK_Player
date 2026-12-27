@@ -51,6 +51,7 @@ sealed interface PlayerDialog {
     data object AspectRatio : PlayerDialog
     data object VideoZoom : PlayerDialog
     data object AudioTrack : PlayerDialog
+    data object Stereo : PlayerDialog
     data object Decoder : PlayerDialog
     data object SoundBoost : PlayerDialog
     data object Equalizer : PlayerDialog
@@ -175,6 +176,7 @@ class Player4State(
      * decoder fallback, same subtitle/sync path). No second decoder stack is created here.
      */
     val exo: ExoPlayer = backend.exoPlayer
+    var stereoMode by backend::stereoMode
 
     /**
      * The one listener this screen registers (G6-02). detach() removes it, so an engine that

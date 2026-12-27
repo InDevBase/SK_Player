@@ -1817,3 +1817,12 @@ The stability gate is **not** satisfied (device verification and signing are
 blocked). Per the authorisation rules: no experimental code is added to 3.5 and
 the professional implementation does not start. The 3.5 stability snapshot is
 kept isolated in `SK_PLAYER_3.5_STABILITY.zip`.
+
+## 4.2 overnight · playback
+Resumed 8c967fa on develop/4.2. Replaced stereo placeholder with PCM16 stereo mixing in the existing delay processor. Default original. Regression pending.
+
+### Playback audit
+Fixed Audio → Synchronization routing to subtitle timing. Scoped stereo selection to the engine. Both isolated JUnit mixer tests passed, including direct native buffers and an incomplete trailing frame. Qwen2.5-Coder 0.5B Instruct reviewed the mixer locally. Its byte order and start-offset concerns were checked against the Media3 native output and the zero or exact silence-prefix offset. Swap intentionally exchanges the channels. No additional defect confirmed. Device listening remains BLOCKED.
+
+### Phase 1 regression
+Release and preview each passed 406 tests with zero skips after restoring the delay processor trailing-lambda API. Includes live mode change after silence insertion.

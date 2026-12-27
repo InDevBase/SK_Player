@@ -83,6 +83,9 @@ class Media3Backend(
     private var audioCounters: DecoderCounters? = null
 
     @Volatile
+    var stereoMode = StereoMode.ORIGINAL
+
+    @Volatile
     private var audioSink: AudioSink? = null
 
     private val audioUnderruns = AtomicInteger(0)
@@ -130,6 +133,7 @@ class Media3Backend(
             appContext,
             subtitleOffsetUs = { subtitleOffsetMs() * 1_000L },
             audioOffsetMs = audioOffsetMs,
+            stereoMode = { stereoMode },
             preferSoftwareDecoder = preferSoftwareDecoder,
             softwareFirstProvider = { forceSoftwarePreferred || preferSoftwareDecoder },
             onAudioSink = { audioSink = it },
