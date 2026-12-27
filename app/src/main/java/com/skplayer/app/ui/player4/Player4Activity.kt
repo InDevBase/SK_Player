@@ -33,7 +33,6 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
 import com.skplayer.app.BuildConfig
 import com.skplayer.app.playback.Media3Backend
-import com.skplayer.app.ui.theme.SKPlayerTheme
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -187,8 +186,10 @@ class Player4Activity : ComponentActivity() {
         }
         if (holder != null) holder.attach(ownerKey)
 
+        // Keep player chrome and dialogs on the same effective palette as the B2 shell.
+        Player4Palette.apply(applicationContext)
         setContent {
-            SKPlayerTheme {
+            SkDemoTheme {
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
                 // G13-02: composition stays side-effect free. The state object is just built here;
                 // the engine bring-up (prefs, service, queue, PiP flag) runs once in a

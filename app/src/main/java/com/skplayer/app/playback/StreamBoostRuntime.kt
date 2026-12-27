@@ -177,14 +177,17 @@ object StreamBoostEnvironmentReader {
  * Standard streaming keeps stock DefaultLoadControl untouched.
  */
 class AdaptiveLoadControl : LoadControl {
+    // Single allocator shared between AdaptiveLoadControl and stock DefaultLoadControl:
+    // - stock.shouldContinueLoading() sees real allocated bytes in standard/local mode,
+    // - stock.onPrepared()/onStopped()/onReleased() manage and reset this one allocator,
+    // - no second unused allocator exists and no fixed-size blocks remain pinned on stop/release.
+    private val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
+
     // Standard mode delegates every call to Media3's stock control so free/local playback keeps
     // the exact stock buffer behavior when StreamBoost is merely enabled for streams.
-    private val stock = DefaultLoadControl()
-
-    // G28-05: own the allocator so the active StreamBoost window also drives the allocation
-    // target, not only the continue/start booleans. Stock DefaultLoadControl keeps its own
-    // allocator untouched.
-    private val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
+    private val stock = DefaultLoadControl.Builder()
+        .setAllocator(allocator)
+        .build()
 
     @Volatile
     private var window: BufferWindow = StreamBoostPolicy.STANDARD_WINDOW
@@ -216,10 +219,10 @@ class AdaptiveLoadControl : LoadControl {
     }
 
     private fun applyTargetBufferSize() {
+        if (!active) return
         val bps = bytesPerSecond
         if (bps <= 0) return
-        val maxMs = if (active) window.maxBufferMs else StreamBoostPolicy.STANDARD_WINDOW.maxBufferMs
-        val target = (bps.toLong() * maxMs / 1_000L)
+        val target = (bps.toLong() * window.maxBufferMs / 1_000L)
             .coerceIn(128L * 1024L, 512L * 1024L * 1024L)
             .toInt()
         allocator.setTargetBufferSize(target)
@@ -305,24 +308,79 @@ internal suspend fun clearStreamCache(context: Context): Boolean =
         }.getOrDefault(false)
     }
 
+/**
+ * Applies a new Pro disk-cache limit immediately: releases any open SimpleCache (so the next
+ * session constructs a matching LRU evictor) and evicts the oldest cached span files down to
+ * the new limit while preserving SimpleCache metadata.
+ *
+ * @return bytes freed by eviction, or 0 if already within the new limit.
+ */
+internal suspend fun applyStreamCacheLimit(context: Context, limitMiB: Int): Long =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (!PremiumEntitlement.isActive(context)) return@withContext 0L
+        val limitBytes = limitMiB.coerceIn(16, 64) * 1048576L
+        StreamBoostCache.applyLimit(context, limitBytes)
+    }
+
 private object StreamBoostCache {
     @Volatile
     private var cache: SimpleCache? = null
 
+    /** Limit the currently open cache was configured with (-1 until one is created). */
+    private var activeLimitBytes: Long = -1L
+
+    private fun dir(context: Context) = File(context.applicationContext.cacheDir, "stream_boost_cache")
+
     fun get(context: Context, maxBytes: Long): SimpleCache? = synchronized(this) {
-        cache ?: runCatching {
-            val dir = File(context.applicationContext.cacheDir, "stream_boost_cache")
+        val limit = effectiveLimit(maxBytes)
+        if (cache != null && activeLimitBytes != limit) {
+            runCatching { cache?.release() }
+            cache = null
+        }
+        if (cache != null) return cache
+        activeLimitBytes = limit
+        evictTo(context, limit)
+        return runCatching {
             SimpleCache(
-                dir,
-                LeastRecentlyUsedCacheEvictor(maxBytes),
+                dir(context),
+                LeastRecentlyUsedCacheEvictor(limit),
                 StandaloneDatabaseProvider(context.applicationContext),
             )
         }.getOrNull().also { cache = it }
     }
 
+    fun applyLimit(context: Context, maxBytes: Long): Long = synchronized(this) {
+        val limit = effectiveLimit(maxBytes)
+        runCatching { cache?.release() }
+        cache = null
+        activeLimitBytes = limit
+        evictTo(context, limit)
+    }
+
+    fun evictTo(context: Context, limitBytes: Long): Long {
+        val root = dir(context)
+        val total = sizeBytes(context)
+        if (total <= limitBytes) return 0L
+        val files = runCatching {
+            root.walkTopDown()
+                .filter { it.isFile && !StreamBoostPolicy.isCacheMetadataFile(it.name) }
+                .toList()
+        }.getOrNull().orEmpty()
+        val doomed = StreamBoostPolicy.evictionOrder(files, total, limitBytes)
+        var freed = 0L
+        for (file in doomed) {
+            val length = file.length()
+            if (runCatching { file.delete() }.getOrDefault(false)) freed += length
+        }
+        return freed
+    }
+
+    fun effectiveLimit(maxBytes: Long): Long =
+        maxBytes.coerceIn(StreamBoostPolicy.CACHE_MIN_BYTES, StreamBoostPolicy.CACHE_MAX_BYTES)
+
     fun sizeBytes(context: Context): Long = runCatching {
         var total = 0L
-        File(context.applicationContext.cacheDir, "stream_boost_cache").walkTopDown()
+        dir(context).walkTopDown()
             .filter { it.isFile }
             .forEach { total += it.length() }
         total
