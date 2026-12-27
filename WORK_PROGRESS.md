@@ -1846,3 +1846,8 @@ Release and preview each passed 456 JVM tests, no skips, including signature, pr
 
 ### Release lint and full regression
 Lint passed with 0 errors and 31 warnings. Debug, preview and release each passed 456 tests with zero skips. Started optimized release packaging without signing.
+
+### Manifest audit
+Found a misplaced MediaSessionService filter in the first launcher alias edit. Superseded packaging canceled. Restored service discovery, moved MAIN/LAUNCHER to both aliases and added a check that rejects the prior merged output. Rebuild required.
+
+Corrected source and all three generated manifests pass the launcher and Media3 service regression check. Release also passes billing permission, no advertising ID permission, and non-debuggable checks. JVM task inputs are unchanged.

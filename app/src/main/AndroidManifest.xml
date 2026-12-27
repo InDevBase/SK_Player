@@ -38,7 +38,9 @@
             android:exported="true"
             tools:ignore="ExportedService"
             android:foregroundServiceType="mediaPlayback">
-
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
         </service>
 
         <!-- 4.2 background-audio notification: takes the foreground immediately, unlike the
@@ -58,11 +60,6 @@
             tools:ignore="LockedOrientationActivity,DiscouragedApi"
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.SKPlayer">
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
 
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -100,7 +97,8 @@
             android:icon="@mipmap/ic_launcher"
             android:targetActivity=".MainActivity">
             <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 
@@ -111,7 +109,8 @@
             android:icon="@mipmap/ic_emerald"
             android:targetActivity=".MainActivity">
             <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 
