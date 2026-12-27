@@ -1851,3 +1851,9 @@ Lint passed with 0 errors and 31 warnings. Debug, preview and release each passe
 Found a misplaced MediaSessionService filter in the first launcher alias edit. Superseded packaging canceled. Restored service discovery, moved MAIN/LAUNCHER to both aliases and added a check that rejects the prior merged output. Rebuild required.
 
 Corrected source and all three generated manifests pass the launcher and Media3 service regression check. Release also passes billing permission, no advertising ID permission, and non-debuggable checks. JVM task inputs are unchanged.
+
+### Optimized release and screenshots
+APK and AAB built unsigned. Bundletool validation, packaged AAB manifest, APK zip alignment, native allowlist and 16 KiB checks passed. Refreshed 18 native host screenshots after disclosure edits.
+
+### Morning handover
+Two native rendering tests and one additional offline application startup/restore test passed. See docs/4.2/MORNING_HANDOVER.md for artifact hashes, independent review limits, billing setup and remaining device checks. All deliverables saved in /workspace/overnight. No signing or publication.
