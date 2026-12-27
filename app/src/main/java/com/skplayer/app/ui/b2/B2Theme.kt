@@ -29,11 +29,22 @@ data class B2Palette(
     val darkAccentDeep: Long,
 )
 
+private val freePalettes = setOf("b2", "emerald", "violet", "amber")
+
+fun B2Palette.requiresPremium() = id !in freePalettes
+
+fun accessiblePalette(id: String?, premium: Boolean): B2Palette =
+    b2Palette(id).takeIf { premium || !it.requiresPremium() } ?: B2Palettes.first()
+
 val B2Palettes: List<B2Palette> = listOf(
     B2Palette("b2", "B2 Blue", "Approved default", 0xFF1768F5, 0xFFFFFFFF, 0xFF0B57C2, 0xFF43B5FF, 0xFF04131F, 0xFF7FB8FF),
     B2Palette("emerald", "Emerald", "Calm green accent", 0xFF0F766E, 0xFFFFFFFF, 0xFF0B5F59, 0xFF5EEAD4, 0xFF03211F, 0xFF2DD4BF),
     B2Palette("violet", "Violet", "Indigo accent", 0xFF4F46E5, 0xFFFFFFFF, 0xFF3F38B8, 0xFFA99BFF, 0xFF120A33, 0xFF8C7BFF),
     B2Palette("amber", "Amber", "Warm accent", 0xFF9A5B00, 0xFFFFFFFF, 0xFF7A4700, 0xFFFBBF24, 0xFF2A1A00, 0xFFF59E0B),
+    B2Palette("signature", "Emerald Signature", "Premium · Jade", 0xFF006348, 0xFFFFFFFF, 0xFF004C36, 0xFF38EDAC, 0xFF002A1D, 0xFF89F8CD),
+    B2Palette("amoled", "Midnight AMOLED", "Premium · True black", 0xFF334188, 0xFFFFFFFF, 0xFF212C68, 0xFFD1CEFF, 0xFF17143D, 0xFFA9ACFF),
+    B2Palette("sapphire", "Royal Sapphire", "Premium · Cobalt", 0xFF2144B0, 0xFFFFFFFF, 0xFF122F91, 0xFF92ACFF, 0xFF061641, 0xFFB6CAFF),
+    B2Palette("gold", "Obsidian Gold", "Premium · Champagne", 0xFF735100, 0xFFFFFFFF, 0xFF594000, 0xFFFFD578, 0xFF2D2000, 0xFFFFE4A5),
 )
 
 fun b2Palette(id: String?): B2Palette =
@@ -87,7 +98,13 @@ fun b2Colors(light: Boolean, paletteId: String?): B2Colors {
     } else {
         B2Colors(
             light = false,
-            bg = Color(0xFF101418),
+            bg = when (pal.id) {
+                "amoled" -> Color.Black
+                "gold" -> Color(0xFF12100E)
+                "sapphire" -> Color(0xFF080F23)
+                "signature" -> Color(0xFF061911)
+                else -> Color(0xFF101418)
+            },
             surface = Color(0xFF171C21),
             surface2 = Color(0xFF1F262D),
             surface3 = Color(0xFF2D3640),

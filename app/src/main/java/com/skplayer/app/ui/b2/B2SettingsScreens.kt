@@ -89,6 +89,8 @@ private fun SettingsFooter() {
 
 @Composable
 fun B2SettingsRootContent(
+    onPremium: () -> Unit,
+    premiumActive: Boolean,
     paletteName: String,
     light: Boolean,
     resumeEnabled: Boolean,
@@ -101,6 +103,13 @@ fun B2SettingsRootContent(
     SettingsScroll {
         B2GroupTitle("Preferences", Modifier.padding(top = 2.dp))
         B2Card {
+            B2ActionRow(
+                title = "SK Player Premium",
+                description = if (premiumActive) "Lifetime · Manage features" else "One-time purchase · Restore purchases",
+                leading = Icons.Rounded.Palette,
+                onClick = onPremium,
+            )
+            B2RowDivider()
             B2ActionRow(
                 title = "Appearance",
                 description = "$paletteName · ${if (light) "Light" else "Dark"}",
@@ -183,7 +192,7 @@ fun B2AppearanceContent(
             }
         }
         Text(
-            "B2 Blue is the approved default. Additional colour themes change only the accent colours — layout, playback chrome and contrast rules stay the same. Current: ${b2Palette(paletteId).name} · ${if (light) "Light" else "Dark"}.",
+            "Premium includes all current and future Premium themes. Selected · ${b2Palette(paletteId).name} · ${if (light) "Light" else "Dark"}.",
             color = c.muted,
             fontSize = 11.5.sp,
             lineHeight = 17.sp,
@@ -278,7 +287,7 @@ private fun PaletteCard(
             )
         }
         Column(Modifier.weight(1f)) {
-            Text(palette.name, color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(palette.name, color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
             Text(palette.description, color = c.muted, fontSize = 10.5.sp, maxLines = 1)
         }
         if (selected) {

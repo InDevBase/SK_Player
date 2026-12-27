@@ -66,6 +66,7 @@ import com.skplayer.app.data.VideoItem
 import com.skplayer.app.data.VideoRepository
 import com.skplayer.app.playback.BackgroundPlayback
 import com.skplayer.app.playback.PremiumEntitlement
+import com.skplayer.app.monetization.Premium
 import com.skplayer.app.playback.StreamBoostDiagnostics
 import com.skplayer.app.playback.StreamBoostDiagnosticsStore
 import com.skplayer.app.playback.StreamBoostPrefs
@@ -127,7 +128,9 @@ fun B2App(
     val playerPrefs = remember { Player4Prefs(context) }
 
     var light by remember { mutableStateOf(prefs.themeLight) }
-    var paletteId by remember { mutableStateOf(prefs.paletteId) }
+    var selectedPalette by remember { mutableStateOf(prefs.paletteId) }
+    val premiumActive = PremiumEntitlement.isActive(context)
+    val paletteId = accessiblePalette(selectedPalette, premiumActive).id
     var viewMode by remember { mutableStateOf(prefs.viewMode) }
     var sort by remember { mutableStateOf(loadSortMode(context)) }
     var tab by rememberSaveable { mutableStateOf(B2Tab.HOME) }
@@ -162,7 +165,6 @@ fun B2App(
     var streamBoostEnabled by remember { mutableStateOf(streamBoostPrefs.enabled) }
     var proExtended by remember { mutableStateOf(streamBoostPrefs.proExtended) }
     var proDiskCache by remember { mutableStateOf(streamBoostPrefs.proDiskCache) }
-    val premiumActive = remember { PremiumEntitlement.isActive(context) }
     var diagnostics by remember { mutableStateOf<StreamBoostDiagnostics?>(null) }
     var proSheet by remember { mutableStateOf(false) }
 
@@ -747,6 +749,8 @@ fun B2App(
                     )
                     else -> when (settingsPage) {
                         B2SettingsPage.ROOT -> B2SettingsRootContent(
+                            onPremium = { proSheet = true },
+                            premiumActive = premiumActive,
                             paletteName = b2Palette(paletteId).name,
                             light = light,
                             resumeEnabled = resumeEnabled,
@@ -763,8 +767,16 @@ fun B2App(
                                 prefs.themeLight = it
                             },
                             onPaletteChange = {
-                                paletteId = it
-                                prefs.paletteId = it
+                                if (b2Palette(it).requiresPremium() && !premiumActive) {
+                                    proSheet = true
+                                } else {
+                                    selectedPalette = it
+                                    prefs.paletteId = it
+                                    if (it == "amoled") {
+                                        light = false
+                                        prefs.themeLight = false
+                                    }
+                                }
                             },
                         )
                         B2SettingsPage.PLAYBACK -> B2PlaybackSettingsContent(
@@ -955,48 +967,27 @@ fun B2App(
 @Composable
 private fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
     val c = LocalB2Colors.current
-    B2Sheet(onDismiss = onDismiss, title = "SK StreamBoost Pro") {
-        Text(
-            "Advanced streaming for difficult networks",
-            color = c.text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 6.dp),
-        )
-        Text(
-            "Standard streaming stays efficient and unchanged. StreamBoost Pro adds optional extended buffering and bounded disk caching under the existing premium entitlement.",
-            color = c.text2,
-            fontSize = 12.5.sp,
-            lineHeight = 18.sp,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-        )
-        Text(
-            "• Extended buffering — larger adaptive forward window for unstable connections\n" +
-                "• Disk caching — bounded cache for reconnects and short seek-backs\n" +
-                "• Stops all buffering and cache work when playback stops\n" +
-                "• Respects battery saver, mobile data, RAM and storage\n" +
-                "• Limits and any pricing are not finalised; they follow benchmarks\n" +
-                "• StreamBoost improves resilience — it cannot guarantee zero buffering",
-            color = c.text2,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 8.dp),
-        )
-        Text(
-            if (premiumActive) "Premium entitlement active — extended buffering and disk cache are unlocked."
-            else "Requires the existing Premium entitlement. StreamBoost (without Pro) remains available to everyone.",
-            color = c.muted,
-            fontSize = 11.5.sp,
-            lineHeight = 16.sp,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-        )
+    val activity = findActivity(LocalContext.current)
+    B2Sheet(onDismiss = onDismiss, title = "SK Player Premium") {
+        Text("One purchase for life", color = c.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        B2Button(
-            text = "Close",
-            onClick = onDismiss,
-            modifier = Modifier.fillMaxWidth(),
-            kind = B2ButtonKind.Ghost,
+        Text(
+            "Ad-free playback, StreamBoost Pro, all current and future Premium themes, and advanced playback tools. No subscription.",
+            color = c.text2, fontSize = 14.sp, lineHeight = 20.sp,
         )
+        Spacer(Modifier.height(12.dp))
+        Text(if (premiumActive) "Premium active" else Premium.message, color = c.text, fontSize = 14.sp)
+        Spacer(Modifier.height(10.dp))
+        if (!premiumActive) {
+            B2Button(
+                text = Premium.price?.let { "Unlock Premium · $it" } ?: "Price unavailable",
+                enabled = activity != null && Premium.available,
+                onClick = { activity?.let { Premium.buy(it) } },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        B2Button("Restore purchases", Premium::refresh, Modifier.fillMaxWidth(), B2ButtonKind.Ghost)
     }
 }
 

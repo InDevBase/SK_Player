@@ -738,6 +738,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.skplayer.app.monetization.Premium.refresh()
         permissionGranted = hasVideoPermission(this)
         if (hasResumedOnce) resumeTick++
         hasResumedOnce = true

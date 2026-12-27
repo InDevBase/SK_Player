@@ -15,6 +15,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 29
         versionName = "4.2.0"
+        val playKey = providers.gradleProperty("SK_PLAY_PUBLIC_KEY").orNull.orEmpty().trim()
+        require(playKey.matches(Regex("[A-Za-z0-9+/=]*")))
+        buildConfigField("String", "PLAY_PUBLIC_KEY", "\"" + playKey + "\"")
     }
 
     buildTypes {
@@ -70,6 +73,7 @@ android {
 }
 
 dependencies {
+    implementation("com.android.billingclient:billing:8.3.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.2")
 

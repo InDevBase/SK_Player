@@ -283,7 +283,7 @@ private fun StreamBoostPanel(
                     )
                     Text(
                         if (premiumActive) "Premium entitlement active — advanced options unlocked."
-                        else "Requires the existing Premium entitlement.",
+                        else "Unlock with lifetime Premium.",
                         color = c.text2,
                         fontSize = 11.sp,
                         lineHeight = 15.sp,

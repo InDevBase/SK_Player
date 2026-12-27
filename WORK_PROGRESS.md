@@ -1826,3 +1826,8 @@ Fixed Audio → Synchronization routing to subtitle timing. Scoped stereo select
 
 ### Phase 1 regression
 Release and preview each passed 406 tests with zero skips after restoring the delay processor trailing-lambda API. Includes live mode change after silence insertion.
+
+### Unified Premium
+Reused 4.1 SKU skplayer_ad_free_lifetime, policy and Keystore cache from 65ad6aa. Added Play Billing inventory, price, restore and acknowledgement, settings and four themes. No ad SDK added. BLOCKED on Play public key, catalog price and account tests.
+
+Phase 2 release regression passed 451 tests, zero skips. Local Qwen review returned commentary without a verified security finding. Live Play tests remain BLOCKED.
