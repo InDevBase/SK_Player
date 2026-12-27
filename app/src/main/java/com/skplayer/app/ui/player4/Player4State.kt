@@ -395,9 +395,10 @@ class Player4State(
                         Pair(false, sender)
                     }
                 } catch (error: Exception) {
-                    val sender = (error as? android.app.RecoverableSecurityException)
-                        ?.userAction?.actionIntent?.intentSender
-                        ?: if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    val recoverable = if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        (error as? android.app.RecoverableSecurityException)?.userAction?.actionIntent?.intentSender
+                    } else null
+                    val sender = recoverable ?: if (android.os.Build.VERSION.SDK_INT >= 30) {
                             runCatching {
                                 android.provider.MediaStore.createWriteRequest(
                                     app.contentResolver, listOf(uri),
@@ -511,9 +512,10 @@ class Player4State(
                         Pair(false, sender)
                     }
                 } catch (error: Exception) {
-                    val sender = (error as? android.app.RecoverableSecurityException)
-                        ?.userAction?.actionIntent?.intentSender
-                        ?: if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    val recoverable = if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        (error as? android.app.RecoverableSecurityException)?.userAction?.actionIntent?.intentSender
+                    } else null
+                    val sender = recoverable ?: if (android.os.Build.VERSION.SDK_INT >= 30) {
                             runCatching {
                                 android.provider.MediaStore.createDeleteRequest(
                                     app.contentResolver, listOf(uri),

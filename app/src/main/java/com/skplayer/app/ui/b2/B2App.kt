@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.skplayer.app.ui.b2
 
 import android.Manifest
@@ -794,7 +796,7 @@ fun B2App(
                             },
                             onBackgroundChange = { enabled ->
                                 if (enabled) {
-                                    if (!com.skplayer.app.ui.player4.Player4NotificationService.canPost(context)) {
+                                    if (android.os.Build.VERSION.SDK_INT >= 33 && !com.skplayer.app.ui.player4.Player4NotificationService.canPost(context)) {
                                         pendingBackgroundEnable = true
                                         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     } else {
@@ -978,6 +980,9 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
         )
         Spacer(Modifier.height(12.dp))
         Text(if (premiumActive) "Premium active" else Premium.message, color = c.text, fontSize = 14.sp)
+        if (premiumActive && Premium.ownerNotice.isNotBlank()) {
+            Text(Premium.ownerNotice, color = c.text2, fontSize = 13.sp)
+        }
         Spacer(Modifier.height(10.dp))
         if (!premiumActive) {
             B2Button(
@@ -992,7 +997,7 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
             val app = LocalContext.current.applicationContext
             val prefs = remember { StreamBoostPrefs(app) }
             val scope = androidx.compose.runtime.rememberCoroutineScope()
-            var cap by remember { mutableStateOf(prefs.cacheMiB) }
+            var cap by remember { mutableIntStateOf(prefs.cacheMiB) }
             var emerald by remember { mutableStateOf(LauncherIcon.emerald(app)) }
             var feedback by remember { mutableStateOf("") }
             var clearing by remember { mutableStateOf(false) }

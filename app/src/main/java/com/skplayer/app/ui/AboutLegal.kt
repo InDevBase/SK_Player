@@ -42,37 +42,21 @@ object Legal {
 
     val privacy: List<Pair<String, String>> = listOf(
         "Summary" to
-            "SK Player plays video files that are already on your device and stream links " +
-            "you paste in yourself. Version $VERSION has no account, no analytics, no crash " +
-            "reporting, no advertising and no server of its own. Nothing you watch, search " +
-            "for or type is sent to the developer or to any third party.",
-        "What the app accesses" to
-            "• Video files on your device, only to list and play them. On Android 14+ you can " +
-            "grant access to selected videos instead of your whole library.\n" +
-            "• Network access, only when you open a stream link you supplied. The app connects " +
-            "straight to that address.\n" +
-            "• The app's own private storage, for playback position, history, folder " +
-            "preferences and display settings. This data is excluded from Android cloud backup " +
-            "and device-to-device transfer.",
-        "What the app never does" to
-            "No account or sign-in, no advertising identifier, no analytics or telemetry SDK, " +
-            "no access to contacts, calendar, location, microphone, camera, SMS or your list " +
-            "of installed apps, and no sale or sharing of data — because no data leaves your " +
-            "device.",
-        "Advertising and purchases — planned update" to
-            "Version $VERSION contains no advertising and no in-app purchases. A later " +
-            "version is planned to add advertising (Google AdMob) together with a single " +
-            "one-time purchase that removes it permanently. When that release ships, this " +
-            "screen, the published privacy policy and the Google Play data-safety declaration " +
-            "will describe it before or with the release. Advertising would involve device " +
-            "and advertising-identifier data processed by Google as an independent controller; " +
-            "your videos, file names, history and settings would still never be sent anywhere. " +
-            "The purchase itself is processed by Google Play Billing, so the developer only " +
-            "ever learns whether the purchase is active, never your payment details.",
+            "SK Player uses your local files and the stream links you open. You do not need an SK Player account. " +
+            "This version has no advertising or analytics SDK.",
+        "Video files and streams" to
+            "The app reads the videos you allow it to access. On Android 14 and later you can select individual videos. " +
+            "When you play a stream, your device sends requests to the streaming provider. The provider can see your IP address and the requested URL.",
+        "Local storage" to
+            "The app keeps playback history, preferences, video profiles and equalizer presets locally. " +
+            "StreamBoost Pro can cache video segments on this device. You can clear them in Premium settings.",
+        "Google Play Billing" to
+            "The app contacts Google Play to check prices and purchase status, restore purchases and acknowledge payments. " +
+            "Google Play processes payments. SK Player verifies signed purchase data locally and caches a sealed record " +
+            "with the product ID, a token hash and the verification time. It does not receive your card details or send your library to Play.",
         "Retention and deletion" to
-            "The developer holds no data about you, so there is nothing to delete on a " +
-            "server. All app data lives in the app's private storage and disappears when you " +
-            "clear the app's data or uninstall it.",
+            "Clearing app data or uninstalling removes local app data. Google Play keeps purchase records separately. " +
+            "Use Restore purchases with the same Play account to recover Premium.",
         "Stream credentials" to
             "If you paste a link containing a token or password, it is stored locally in the " +
             "app's private storage and is redacted in any diagnostic output (only scheme, " +
@@ -84,7 +68,10 @@ object Legal {
     val terms: List<Pair<String, String>> = listOf(
         "Licence of use" to
             "SK Player is free to download and use for personal, non-commercial purposes. " +
-            "No purchase, subscription or account is required.",
+            "Basic playback requires no purchase or SK Player account.",
+        "Premium" to
+            "Premium is an optional one-time purchase through Google Play. The checkout shows your local price. " +
+            "The same purchase covers all Premium themes. Google Play handles payments and refunds.",
         "Your content" to
             "You are responsible for the videos and stream links you open. Use the app only " +
             "with content you own or are allowed to access. The app has no ability to bypass " +
@@ -108,11 +95,12 @@ object Legal {
 
     val licences: List<Pair<String, String>> = listOf(
         "SK Player" to
-            "Source code published at https://github.com/officialfoneerp-tech/SK_Player.",
+            "Source code published at https://github.com/InDevBase/SK_Player.",
         "AndroidX / Jetpack Compose / Media3" to
             "Copyright The Android Open Source Project and the JetBrains Kotlin project. " +
             "Licensed under the Apache License, Version 2.0 " +
             "(https://www.apache.org/licenses/LICENSE-2.0).",
+        "Google Play Billing Library" to "Google LLC. Subject to the Google Play Billing Library terms.",
         "Kotlin standard library" to
             "Copyright JetBrains s.r.o. Licensed under the Apache License, Version 2.0.",
         "Fonts and icons" to

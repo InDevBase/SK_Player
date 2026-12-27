@@ -46,11 +46,31 @@ class PremiumRenderTest {
             }
             assertTrue("Empty screenshot: $name", colors.size > 20)
             val file = File("build/qa-screens/$name.png")
-            file.parentFile.mkdirs()
+            checkNotNull(file.parentFile).mkdirs()
             file.outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             image.recycle()
         } finally {
             controller.pause().stop().destroy()
+        }
+    }
+
+    @Test fun libraryAndSettingsScreens() {
+        render("home-empty", "b2", false) { B2HomeContent(emptyList(), B2ViewMode.GRID, {}, {}) }
+        render("folder-empty", "b2", false) {
+            B2FolderContent(emptyList(), emptyMap(), emptyMap(), emptyMap(), true, 0L, "Name", { _, _ -> }, {}, {})
+        }
+        render("search-empty", "b2", false) {
+            B2SearchContent("demo", emptyList(), emptyList(), emptyMap(), emptyMap(), emptyMap(), true, 0L, {}, { _, _ -> }, {})
+        }
+        render("playback", "b2", false) { B2PlaybackSettingsContent(true, false, false, {}, {}, {}) }
+        render("library", "b2", false) { B2LibrarySettingsContent(null, {}, {}) }
+        render("hidden", "b2", false) { B2HiddenFoldersContent(emptyList(), {}, {}) }
+        render("about", "b2", false) { B2AboutContent {} }
+        for (active in listOf(false, true)) {
+            render("network-" + if (active) "premium" else "free", if (active) "gold" else "b2", false) {
+                B2NetworkContent("", null, emptyList(), emptyList(), true, true, true, active, null, 0L,
+                    {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+            }
         }
     }
 

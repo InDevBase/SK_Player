@@ -41,6 +41,8 @@ object Premium {
     private var canBuy by mutableStateOf(false)
     var message by mutableStateOf("Checking Google Play…")
         private set
+    var ownerNotice by mutableStateOf("")
+        private set
     val price get() = product?.oneTimePurchaseOfferDetails?.formattedPrice
     val available get() = canBuy && price != null && !owned
     private val key by lazy {
@@ -72,6 +74,7 @@ object Premium {
         if (!initialized || connecting) return
         canBuy = false
         message = "Checking Google Play…"
+        ownerNotice = ""
         if (client.isReady) return query()
         connecting = true
         client.startConnection(object : BillingClientStateListener {
@@ -91,6 +94,7 @@ object Premium {
         canBuy = false
         product = null
         message = "Google Play unavailable. Try restoring again when connected."
+        ownerNotice = message
     }
 
     private fun query() {
@@ -159,7 +163,7 @@ object Premium {
                 delay(2000L shl attempt)
                 if (request != generation) return@launch
                 if (attempt < 2) acknowledge(token, request, attempt + 1)
-                else message = "Confirmation pending. Restore purchases to retry."
+                else ownerNotice = "Confirmation pending. Restore purchases to retry."
             }
         }
     }

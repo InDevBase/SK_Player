@@ -1837,3 +1837,12 @@ Added swipe and hold controls, three user EQ slots, per-video speed/aspect/stere
 
 ### Integrated regression
 Release and preview each passed 456 JVM tests, no skips, including signature, profile, EQ, mixer, cache, restoration policy and theme fallback checks. R8, lint and renders pending.
+
+### First release lint pass
+481 errors (475 Media3 opt-in usages and six API guards), 33 warnings. Replaced the superseded build after JVM tests passed. Added explicit Media3 opt-ins, Android 10 and 11 file-consent checks and Android 13 permission checks. Revalidation pending.
+
+### UI review
+18 Android 14 Robolectric native screenshots produced. Aligned theme cards and separated Premium/Appearance icons. Updated outdated purchase and privacy copy after review. Hosted policy and Play disclosures remain owner-controlled.
+
+### Release lint and full regression
+Lint passed with 0 errors and 31 warnings. Debug, preview and release each passed 456 tests with zero skips. Started optimized release packaging without signing.

@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,7 +109,7 @@ fun B2SettingsRootContent(
             B2ActionRow(
                 title = "SK Player Premium",
                 description = if (premiumActive) "Lifetime · Manage features" else "One-time purchase · Restore purchases",
-                leading = Icons.Rounded.Palette,
+                leading = Icons.Rounded.Star,
                 onClick = onPremium,
             )
             B2RowDivider()
@@ -176,14 +179,14 @@ fun B2AppearanceContent(
         Box(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 B2Palettes.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { palette ->
                             PaletteCard(
                                 palette = palette,
                                 selected = palette.id == b2Palette(paletteId).id,
                                 light = light,
                                 onClick = { onPaletteChange(palette.id) },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -288,7 +291,7 @@ private fun PaletteCard(
         }
         Column(Modifier.weight(1f)) {
             Text(palette.name, color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-            Text(palette.description, color = c.muted, fontSize = 10.5.sp, maxLines = 1)
+            Text(palette.description, color = c.muted, fontSize = 10.5.sp, maxLines = 2)
         }
         if (selected) {
             Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = c.accent, modifier = Modifier.size(18.dp))
@@ -340,7 +343,7 @@ fun B2PlaybackSettingsContent(
         B2Card {
             B2SettingRow(
                 title = "Player controls",
-                description = "Speed, aspect ratio, subtitles, audio tracks, sync, equalizer, sleep timer and gestures stay in the player menu — the approved playback interface is unchanged.",
+                description = "Adjust speed, aspect ratio, subtitles, audio, sync and sleep timer in the player menu. Find profiles and custom gestures under Tools → Premium tools.",
                 leading = Icons.Rounded.PlayArrow,
             )
         }
@@ -478,7 +481,7 @@ fun B2AboutContent(onOpenLegal: () -> Unit) {
             B2RowDivider()
             B2ActionRow(
                 title = "Privacy, terms & licences",
-                description = "Offline by design — no account, no tracking",
+                description = "Local playback and Google Play purchases",
                 leading = Icons.Rounded.Info,
                 onClick = onOpenLegal,
             )
@@ -486,8 +489,8 @@ fun B2AboutContent(onOpenLegal: () -> Unit) {
         B2GroupTitle("Local first")
         B2Card {
             B2SettingRow(
-                title = "No account, no analytics, no ads in playback",
-                description = "Library, resume history, hidden folders and appearance settings stay on this device.",
+                title = "No SK Player account or playback ads",
+                description = "Play local videos offline. Google Play checks Premium ownership and handles purchases.",
             )
         }
         SettingsFooter()

@@ -139,6 +139,7 @@ object B2Files {
     }
 
     private fun writeConsent(context: Context, uri: Uri, failure: String): B2FileResult {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return B2FileResult.Failed(failure)
         val sender = runCatching {
             MediaStore.createWriteRequest(context.contentResolver, listOf(uri)).intentSender
         }.getOrNull()
@@ -146,6 +147,7 @@ object B2Files {
     }
 
     private fun deleteConsent(context: Context, uri: Uri, failure: String): B2FileResult {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return B2FileResult.Failed(failure)
         val sender = runCatching {
             MediaStore.createDeleteRequest(context.contentResolver, listOf(uri)).intentSender
         }.getOrNull()

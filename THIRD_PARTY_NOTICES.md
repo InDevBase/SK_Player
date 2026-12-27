@@ -47,3 +47,7 @@ The application's own licence has **not** been chosen by the project owner, and
 this file does not choose one on their behalf: `docs/LICENSE_COMPATIBILITY.md`
 records relicensing as an explicit product decision. No `LICENSE` file is added
 until that decision is made, so nothing here can be mistaken for a grant.
+
+### Google Play Billing Library 8.3.0
+
+The 4.2 app uses `com.android.billingclient:billing:8.3.0` from Google LLC for lifetime Premium. See the [Google Play Billing Library terms](https://developer.android.com/google/play/billing/terms). Robolectric is used only in optional host tests.

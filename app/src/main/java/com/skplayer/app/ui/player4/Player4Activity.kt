@@ -218,7 +218,9 @@ class Player4Activity : ComponentActivity() {
                 androidx.compose.runtime.SideEffect {
                     playerState.onRequestNotificationPermission = { onResult ->
                         playerState.onNotificationPermissionResult = onResult
-                        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        } else onResult(true)
                     }
                 }
 
