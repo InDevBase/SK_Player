@@ -1857,3 +1857,6 @@ APK and AAB built unsigned. Bundletool validation, packaged AAB manifest, APK zi
 
 ### Morning handover
 Two native rendering tests and one additional offline application startup/restore test passed. See docs/4.2/MORNING_HANDOVER.md for artifact hashes, independent review limits, billing setup and remaining device checks. All deliverables saved in /workspace/overnight. No signing or publication.
+
+### Overnight release-readiness reconciliation (`reconcile/4.2-ta-fixes`, PR #12)
+Ported missing verified traceability fixes (TA-01/04/05/06/12/13/14/15) onto `01dbab4`, fixed `Player4NotificationService.onCreate()` ownerless-engine creation, added `Player4Activity.onStart()` palette refresh, and removed 3 `ObsoleteSdkInt` warnings. Verified: Preview & Release unit tests 460/460 PASS each, `lintRelease` 0 errors / 28 warnings, `assemblePreview` / `assembleRelease` / `bundleRelease` PASS, `check_42_manifest.py` 3/3 PASS. Physical-device, Play Billing sandbox (`SK_PLAY_PUBLIC_KEY`), and signed 3.5.2 → 4.2 upgrade remain BLOCKED on hardware/owner credentials. See `docs/4.2/TRACEABILITY_AUDIT.md`.

@@ -492,30 +492,28 @@ class Player4Activity : ComponentActivity() {
         // the older onUserLeaveHint path uses, so a paused player never opens an empty window.
         .apply { if (autoEnter != null && Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(autoEnter) }
         .apply {
-            if (Build.VERSION.SDK_INT >= 26) {
-                val playing = state?.isPlaying == true
-                val toggle = PendingIntent.getBroadcast(
-                    this@Player4Activity,
-                    0,
-                    Intent(ACTION_PIP_TOGGLE).setPackage(packageName),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-                setActions(
-                    listOf(
-                        RemoteAction(
-                            // G4-15: the glyph must match the action, not always show play.
-                            Icon.createWithResource(
-                                this@Player4Activity,
-                                if (playing) android.R.drawable.ic_media_pause
-                                else android.R.drawable.ic_media_play,
-                            ),
-                            if (playing) "Pause" else "Play",
-                            if (playing) "Pause playback" else "Resume playback",
-                            toggle,
+            val playing = state?.isPlaying == true
+            val toggle = PendingIntent.getBroadcast(
+                this@Player4Activity,
+                0,
+                Intent(ACTION_PIP_TOGGLE).setPackage(packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            setActions(
+                listOf(
+                    RemoteAction(
+                        // G4-15: the glyph must match the action, not always show play.
+                        Icon.createWithResource(
+                            this@Player4Activity,
+                            if (playing) android.R.drawable.ic_media_pause
+                            else android.R.drawable.ic_media_play,
                         ),
+                        if (playing) "Pause" else "Play",
+                        if (playing) "Pause playback" else "Resume playback",
+                        toggle,
                     ),
-                )
-            }
+                ),
+            )
         }
         .build()
 
@@ -530,7 +528,6 @@ class Player4Activity : ComponentActivity() {
     }
 
     private fun enterPipNow() {
-        if (Build.VERSION.SDK_INT < 26) return
         runCatching { enterPictureInPictureMode(pipParams()) }
     }
 
@@ -572,6 +569,9 @@ class Player4Activity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Re-apply the effective palette in case the theme or Premium entitlement changed while
+        // the player was in the background or PiP.
+        Player4Palette.apply(applicationContext)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 if (intent.action != ACTION_PIP_TOGGLE) return

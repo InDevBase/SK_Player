@@ -101,3 +101,10 @@ Remaining release-blocking items (unchanged, owner decisions):
 - Notification action buttons were not tapped through the system shade in this pass; the only
   related change is the action-name namespace (constants are private and self-consistent).
 - Emuly cloud phone unavailable (billing) as described above.
+
+## 8. 2026-12-27 Overnight Release-Readiness Addendum (`reconcile/4.2-ta-fixes`, PR #12)
+
+- Reconciled `origin/develop/4.2` (`01dbab4`) with `audit/4.2-traceability-checkpoint` (`5822e2d`), porting all missing verified fixes (TA-01/04/05/06/12/13/14/15) plus Phase 2 audit fixes (`Player4NotificationService` `onCreate()` ownerless-engine leak, `Player4Activity.onStart()` live palette refresh, and 3 `ObsoleteSdkInt` warning removals).
+- Verification: `testPreviewUnitTest` **460/460 PASS**, `testReleaseUnitTest` **460/460 PASS**, `lintRelease` **0 errors, 28 warnings**, `assemblePreview` **PASS**, `assembleRelease` **PASS** (`8,266,991 B`), `bundleRelease` **PASS** (`12,272,840 B`), `tools/check_42_manifest.py` **3/3 PASS**.
+- Detailed matrix, hashes, and owner checklists: `docs/4.2/TRACEABILITY_AUDIT.md`.
+- Assessment: **CONDITIONALLY READY** (automated gates PASS; physical-device, Play Billing sandbox with `SK_PLAY_PUBLIC_KEY`, and signed 3.5.2 → 4.2 upgrade remain owner-BLOCKED).
