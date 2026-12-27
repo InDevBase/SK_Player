@@ -42,7 +42,7 @@ enum class DrawerSection(val title: String, val rows: List<String>) {
     DISPLAY("Display", listOf("Video zoom", "Aspect Ratio", "Video information", "Settings")),
     AUDIO("Audio", listOf("Sound Boost", "Equalizer", "Audio Track", "Stereo mode", "AV sync", "Synchronization")),
     SUBTITLE("Subtitle", listOf("Open", "Online subtitles", "Style", "Synchronization", "Panel", "Settings")),
-    TOOLS("Tools", listOf("Share", "Delete", "Rename", "Sleep Timer", "Properties", "Settings")),
+    TOOLS("Tools", listOf("Share", "Delete", "Rename", "Sleep Timer", "Properties", "Settings", "Premium tools")),
 }
 
 /** Dialogs and sheets the player can show. Exactly one at a time, like the reference. */
@@ -51,6 +51,7 @@ sealed interface PlayerDialog {
     data object AspectRatio : PlayerDialog
     data object VideoZoom : PlayerDialog
     data object AudioTrack : PlayerDialog
+    data object PremiumTools : PlayerDialog
     data object Stereo : PlayerDialog
     data object Decoder : PlayerDialog
     data object SoundBoost : PlayerDialog
@@ -187,6 +188,34 @@ class Player4State(
 
     /** Persistent resume positions, history and player preferences. */
     val prefs = Player4Prefs(context)
+    internal val premiumTools = PremiumTools(context)
+    private var priorSettings: VideoProfile? = null
+    private var profiledItem: String? = null
+
+    private fun snapshotProfile() = VideoProfile(speed, aspect, stereoMode)
+
+    internal fun saveProfile(save: Boolean) {
+        if (!premiumTools.active) return
+        premiumTools.save(clip.key, if (save) snapshotProfile() else null)
+        if (save && priorSettings == null) {
+            priorSettings = VideoProfile(1f, AspectOption.entries.firstOrNull { it.name == prefs.aspectForAll }
+                ?: AspectOption.DEFAULT, com.skplayer.app.playback.StereoMode.ORIGINAL)
+        }
+        profiledItem = clip.key
+        showToast(if (save) "Video profile saved" else "Video profile removed")
+    }
+
+    private fun applyVideoProfile() {
+        if (profiledItem == clip.key) return
+        profiledItem = clip.key
+        val profile = premiumTools.profile(clip.key)
+        val target = profile ?: priorSettings ?: return
+        if (profile == null) priorSettings = null
+        else if (priorSettings == null) priorSettings = snapshotProfile()
+        applySpeed(target.speed)
+        chooseAspect(target.aspect)
+        stereoMode = target.stereo
+    }
 
     /** Last position written to disk, so the ticker throttles its writes. */
     private var lastSavedMs = 0L
@@ -315,6 +344,7 @@ class Player4State(
         if (!holdSpeed) {
             runCatching { exo.playbackParameters.speed }.getOrNull()?.let { if (it != speed) speed = it }
         }
+        if (entry != null) applyVideoProfile()
         runCatching { exo.shuffleModeEnabled }.getOrNull()?.let { if (it != shuffle) shuffle = it }
         runCatching { exo.repeatMode }.getOrNull()?.let { mode ->
             val ui = when (mode) {
@@ -1090,6 +1120,7 @@ class Player4State(
             }
         }
         this.clip = playing
+        applyVideoProfile()
         entries.indexOfFirst { it.key == playing.key }
             .takeIf { it >= 0 }?.let { queueIndex = it }
         durationMs = exo.duration.coerceAtLeast(0L)
@@ -1294,12 +1325,12 @@ class Player4State(
 
     fun applySpeed(value: Float) {
         speed = value.coerceIn(Behaviour.SPEED_MIN, Behaviour.SPEED_MAX)
-        exo.setPlaybackSpeed(if (holdSpeed) Behaviour.SPEED_HOLD else speed)
+        exo.setPlaybackSpeed(if (holdSpeed) premiumTools.hold else speed)
     }
 
     fun startHold() {
         holdSpeed = true
-        exo.setPlaybackSpeed(Behaviour.SPEED_HOLD)
+        exo.setPlaybackSpeed(premiumTools.hold)
     }
 
     fun endHold() {

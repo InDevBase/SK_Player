@@ -1831,3 +1831,9 @@ Release and preview each passed 406 tests with zero skips after restoring the de
 Reused 4.1 SKU skplayer_ad_free_lifetime, policy and Keystore cache from 65ad6aa. Added Play Billing inventory, price, restore and acknowledgement, settings and four themes. No ad SDK added. BLOCKED on Play public key, catalog price and account tests.
 
 Phase 2 release regression passed 451 tests, zero skips. Local Qwen review returned commentary without a verified security finding. Live Play tests remain BLOCKED.
+
+### Advanced tools
+Added swipe and hold controls, three user EQ slots, per-video speed/aspect/stereo profiles keyed by URI hash, player diagnostics, bounded cache size and clearing, and an emerald launcher alias. Added signature tamper tests and opt-in host renders. Free playback review used Qwen locally. Release, preview and render validation pending.
+
+### Integrated regression
+Release and preview each passed 456 JVM tests, no skips, including signature, profile, EQ, mixer, cache, restoration policy and theme fallback checks. R8, lint and renders pending.

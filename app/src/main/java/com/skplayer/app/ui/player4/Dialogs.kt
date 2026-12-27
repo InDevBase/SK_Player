@@ -73,6 +73,7 @@ fun DrawerOverlay(state: Player4State) {
                     .padding(top = 24.dp, end = 4.dp, bottom = 8.dp)
                     .width(MX.DrawerWidth)
                     .heightIn(max = 640.dp)
+                    .verticalScroll(rememberScrollState())
                     .background(BrandPanel.copy(alpha = Tokens.DrawerPanel), RoundedCornerShape(MX.DrawerRadius))
             ) {
                 val section = state.drawerSection
@@ -152,6 +153,7 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
         "Style" -> state.showDialog(PlayerDialog.SubtitleStyle)
         "Open" -> state.showDialog(PlayerDialog.SpecOnly("Open", "Picks a subtitle or audio file from storage. The prototype ships its subtitle tracks inside the media, so the picker is specified but not wired."))
         "Stereo mode" -> state.showDialog(PlayerDialog.Stereo)
+        "Premium tools" -> state.showDialog(PlayerDialog.PremiumTools)
         "AV sync" -> state.showDialog(PlayerDialog.AvSync)
         "Synchronization" -> state.showDialog(
             if (section == DrawerSection.AUDIO) PlayerDialog.AvSync else PlayerDialog.SubtitleSync
@@ -199,6 +201,7 @@ fun PlayerDialogs(state: Player4State) {
         PlayerDialog.Decoder -> DecoderDialog(state)
         PlayerDialog.SoundBoost -> SoundBoostDialog(state)
         PlayerDialog.Equalizer -> EqualizerDialog(state)
+        PlayerDialog.PremiumTools -> PremiumPlayerDialog(state)
         PlayerDialog.Stereo -> DialogShell("Stereo mode · PCM 16-bit", { state.dismissDialog() }) {
             StereoMode.entries.forEach { mode ->
                 OptionRow(mode.label, state.stereoMode == mode) {
@@ -764,5 +767,50 @@ private fun SyncDialog(state: Player4State, subtitle: Boolean) {
             color = TextSecondary, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
         )
+    }
+}
+
+@Composable
+private fun PremiumPlayerDialog(state: Player4State) {
+    val tools = state.premiumTools
+    DialogShell("Premium tools", { state.dismissDialog() }) {
+        if (!tools.active) {
+            Text("Open Settings → SK Player Premium to unlock gestures, video profiles, saved EQ presets and diagnostics.",
+                color = BrandText, modifier = Modifier.padding(18.dp))
+            return@DialogShell
+        }
+        val hold = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(tools.hold) }
+        val drag = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(tools.drag) }
+        OptionRow("Long press speed", false, "${hold.floatValue}×") {
+            hold.floatValue = when (hold.floatValue) { 1.25f -> 1.5f; 1.5f -> 2f; else -> 1.25f }
+            tools.hold = hold.floatValue
+        }
+        OptionRow("Full-width swipe", false, "${drag.intValue} s") {
+            drag.intValue = when (drag.intValue) { 30 -> 60; 60 -> 120; else -> 30 }
+            tools.drag = drag.intValue
+        }
+        OptionRow("Save profile for this video", false) {
+            state.saveProfile(true)
+            state.dismissDialog()
+        }
+        OptionRow("Remove video profile", false) {
+            state.saveProfile(false)
+            state.dismissDialog()
+        }
+        Text("Profiles remember speed, aspect ratio and stereo mode. Save custom presets in Audio → Equalizer.",
+            color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp))
+        val report = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(state.streamBoostDiagnostics()) }
+        OptionRow("Playback diagnostics", false, "Refresh") { report.value = state.streamBoostDiagnostics() }
+        val fields = report.value.split(' ').associate { it.substringBefore('=') to it.substringAfter('=') }
+        val labels = listOf(
+            "sbVid" to "Video dimensions", "sbVidMime" to "Video format", "sbFrames" to "Frames rendered",
+            "sbDrops" to "Frames dropped", "sbUnder" to "Audio underruns", "sbSyncN" to "Sync samples",
+            "sbSyncAvgMs" to "Mean A/V offset (ms)", "sbBuf" to "Buffered (ms)",
+            "sbBwKbps" to "Peak bandwidth (kbps)", "sbNet" to "Reconnect attempts", "sbCache" to "Cache active",
+        )
+        labels.forEach { (key, title) ->
+            val value = if (key == "sbSyncAvgMs" && fields["sbSyncN"] == "0") null else fields[key]
+            OptionRow(title, false, value ?: "—", info = true)
+        }
     }
 }

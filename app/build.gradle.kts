@@ -102,3 +102,16 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+// Optional host-side renders. Normal builds and JVM tests do not download Robolectric.
+if (providers.gradleProperty("renderQa").isPresent) {
+    android.sourceSets.getByName("test").java.srcDir(rootProject.file("tools/render"))
+    android.testOptions.unitTests.isIncludeAndroidResources = true
+    dependencies { testImplementation("org.robolectric:robolectric:4.14.1") }
+    tasks.withType<Test>().configureEach {
+        maxHeapSize = "1536m"
+        listOf("https.proxyHost", "https.proxyPort", "javax.net.ssl.trustStore", "robolectric.dependency.repo.url").forEach { name ->
+            System.getProperty(name)?.let { systemProperty(name, it) }
+        }
+    }
+}

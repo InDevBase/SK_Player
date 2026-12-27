@@ -118,6 +118,26 @@ fun EqualizerDialog(state: Player4State) {
                         }
                     }
                 }
+                if (state.premiumTools.active) {
+                    for (slot in 1..3) {
+                        Row(Modifier.fillMaxWidth()) {
+                            Box(Modifier.weight(1f)) {
+                                OptionRow("Save EQ $slot", false) {
+                                    state.premiumTools.saveBands(slot, state.audioFx.eqBandLevels)
+                                    state.showToast("Saved EQ $slot")
+                                }
+                            }
+                            Box(Modifier.weight(1f)) {
+                                OptionRow("Load EQ $slot", false) {
+                                    val fx = state.audioFx
+                                    val levels = state.premiumTools.bands(slot, fx.eqBandLevels.size, fx.eqBandMin, fx.eqBandMax)
+                                    if (levels == null) state.showToast("Empty or incompatible preset")
+                                    else levels.forEachIndexed { index, level -> state.setEqBand(index, level) }
+                                }
+                            }
+                        }
+                    }
+                }
                 Text("Bands", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 8.dp))
                 state.audioFx.eqBandLevels.forEachIndexed { band, level ->
                     Row(

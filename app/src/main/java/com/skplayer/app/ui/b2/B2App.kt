@@ -66,6 +66,7 @@ import com.skplayer.app.data.VideoItem
 import com.skplayer.app.data.VideoRepository
 import com.skplayer.app.playback.BackgroundPlayback
 import com.skplayer.app.playback.PremiumEntitlement
+import com.skplayer.app.monetization.LauncherIcon
 import com.skplayer.app.monetization.Premium
 import com.skplayer.app.playback.StreamBoostDiagnostics
 import com.skplayer.app.playback.StreamBoostDiagnosticsStore
@@ -965,7 +966,7 @@ fun B2App(
 }
 
 @Composable
-private fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
+internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
     val c = LocalB2Colors.current
     val activity = findActivity(LocalContext.current)
     B2Sheet(onDismiss = onDismiss, title = "SK Player Premium") {
@@ -985,6 +986,46 @@ private fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
                 onClick = { activity?.let { Premium.buy(it) } },
                 modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(8.dp))
+        }
+        if (premiumActive) {
+            val app = LocalContext.current.applicationContext
+            val prefs = remember { StreamBoostPrefs(app) }
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            var cap by remember { mutableStateOf(prefs.cacheMiB) }
+            var emerald by remember { mutableStateOf(LauncherIcon.emerald(app)) }
+            var feedback by remember { mutableStateOf("") }
+            var clearing by remember { mutableStateOf(false) }
+            Text("Player → Tools → Premium tools opens gestures, video profiles and diagnostics. Save presets in Audio → Equalizer.",
+                color = c.text2, fontSize = 13.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(12.dp))
+            B2Button(if (emerald) "Use classic icon" else "Use emerald icon", {
+                if (LauncherIcon.select(app, !emerald)) {
+                    emerald = !emerald
+                    feedback = "Your launcher may take a moment to update."
+                } else feedback = "Unable to switch icon."
+            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost)
+            Spacer(Modifier.height(12.dp))
+            Text("StreamBoost Pro", color = c.text, fontWeight = FontWeight.Bold)
+            Text("Enable disk caching in Network. Tap to cycle limits. Restart the app to apply a new limit.",
+                color = c.text2, fontSize = 13.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(8.dp))
+            B2Button("Cache limit · $cap MiB", {
+                if (PremiumEntitlement.isActive(app)) {
+                    cap = when (cap) { 16 -> 32; 32 -> 64; else -> 16 }
+                    prefs.cacheMiB = cap
+                }
+            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost)
+            Spacer(Modifier.height(8.dp))
+            B2Button("Clear stream cache", {
+                clearing = true
+                scope.launch {
+                    feedback = if (com.skplayer.app.playback.clearStreamCache(app)) "Stream cache cleared."
+                        else "Unable to empty cache. Stop streaming and try again."
+                    clearing = false
+                }
+            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost, enabled = !clearing)
+            Text(feedback, color = c.text2, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
         }
         B2Button("Restore purchases", Premium::refresh, Modifier.fillMaxWidth(), B2ButtonKind.Ghost)

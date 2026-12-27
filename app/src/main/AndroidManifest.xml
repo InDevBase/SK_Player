@@ -38,9 +38,7 @@
             android:exported="true"
             tools:ignore="ExportedService"
             android:foregroundServiceType="mediaPlayback">
-            <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
-            </intent-filter>
+
         </service>
 
         <!-- 4.2 background-audio notification: takes the foreground immediately, unlike the
@@ -94,6 +92,28 @@
                 <data android:scheme="rtsp" />
             </intent-filter>
         </activity>
+
+        <activity-alias
+            android:name=".ClassicLauncher"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".EmeraldLauncher"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_emerald"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- 4.2 integrated landscape player (production Media3 stack). Not exported: it is
              reached from inside the app, and only the preview build exposes a launcher. -->

@@ -10,7 +10,6 @@ import com.android.billingclient.api.*
 import com.skplayer.app.BuildConfig
 import com.skplayer.app.playback.PremiumEntitlement
 import java.security.KeyFactory
-import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import kotlinx.coroutines.*
 
@@ -37,6 +36,7 @@ object Premium {
     private var initialized = false
     private var generation = 0
     private var product by mutableStateOf<ProductDetails?>(null)
+    private var verified: CachedEntitlement? = null
     private var owned by mutableStateOf(false)
     private var canBuy by mutableStateOf(false)
     var message by mutableStateOf("Checking Google Play…")
@@ -56,7 +56,8 @@ object Premium {
         store = EntitlementStore(app)
         PremiumEntitlement.installSource { owned }
         scope.launch {
-            owned = withContext(Dispatchers.IO) { store.load(SKU)?.entitlement == Entitlement.ACTIVE }
+            verified = withContext(Dispatchers.IO) { store.load(SKU) }
+            owned = verified?.entitlement == Entitlement.ACTIVE
             client = BillingClient.newBuilder(app)
                 .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
                 .enableAutoServiceReconnection()
@@ -113,7 +114,7 @@ object Premium {
                     purchases.filter { SKU in it.products }.map { it.record() }
                 }
                 if (request != generation) return@launch
-                val outcome = EntitlementPolicy.evaluate(SKU, records, null, true, false)
+                val outcome = EntitlementPolicy.evaluate(SKU, records, verified, true, verified != null)
                 owned = outcome.isAdFree
                 canBuy = key != null && records.isEmpty()
                 message = when {
@@ -124,12 +125,15 @@ object Premium {
                     else -> "No active purchase found."
                 }
                 if (!owned) {
+                    verified = null
                     store.clear()
+                    if (LauncherIcon.emerald(app)) LauncherIcon.select(app, false)
                     return@launch
                 }
-                val record = records.first { it.signatureValid && it.state == PurchaseState.PURCHASED }
+                val record = records.firstOrNull { it.signatureValid && it.state == PurchaseState.PURCHASED } ?: return@launch
                 outcome.tokenToAcknowledge?.let { acknowledge(it, request, 0) }
                 val entry = CachedEntitlement(Entitlement.ACTIVE, SKU, EntitlementCodec.tokenHash(record.token), System.currentTimeMillis())
+                verified = entry
                 val payload = EntitlementCodec.encode(entry)
                 val sealed = withContext(Dispatchers.IO) { store.sealEntry(payload) }
                 if (request == generation && sealed != null) store.saveSealed(sealed)
@@ -138,13 +142,8 @@ object Premium {
     }
 
     private fun Purchase.record(): PurchaseRecord {
-        val valid = packageName == app.packageName && purchaseToken.isNotBlank() && runCatching {
-            Signature.getInstance("SHA1withRSA").run {
-                initVerify(key ?: return@runCatching false)
-                update(originalJson.toByteArray())
-                verify(Base64.decode(signature, Base64.DEFAULT))
-            }
-        }.getOrDefault(false)
+        val valid = packageName == app.packageName && purchaseToken.isNotBlank() &&
+            validPlaySignature(key, originalJson, signature)
         val state = when (purchaseState) {
             Purchase.PurchaseState.PURCHASED -> PurchaseState.PURCHASED
             Purchase.PurchaseState.PENDING -> PurchaseState.PENDING

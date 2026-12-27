@@ -45,19 +45,18 @@ class StreamBoostPrefs(context: Context) {
         get() = prefs.getBoolean("pro_extended", true)
         set(value) = prefs.edit { putBoolean("pro_extended", value) }
 
+    var cacheMiB: Int
+        get() = prefs.getInt("cache_mib", 64).takeIf { it in setOf(16, 32, 64) } ?: 64
+        set(value) {
+            if (value in setOf(16, 32, 64)) prefs.edit { putInt("cache_mib", value) }
+        }
+
     var proDiskCache: Boolean
         get() = prefs.getBoolean("pro_disk_cache", true)
         set(value) = prefs.edit { putBoolean("pro_disk_cache", value) }
 }
 
-/**
- * Entitlement seam for StreamBoost Pro.
- *
- * `develop/4.2` intentionally does not carry the billing module (it lives on the untouched
- * `feat/4.1-monetization` branch). The default source is closed, so Pro can never be unlocked
- * without a real entitlement source. Integrating monetization later installs a source that maps
- * `MonetizationBridge.state.entitlement == Entitlement.ACTIVE` here.
- */
+/** Shared ownership supplied by Play inventory or the sealed lifetime purchase cache. */
 fun interface PremiumEntitlementSource {
     fun isActive(context: Context): Boolean
 }
@@ -293,6 +292,17 @@ class AdaptiveLoadControl : LoadControl {
     }
 }
 
+internal suspend fun clearStreamCache(context: Context): Boolean =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (!PremiumEntitlement.isActive(context)) return@withContext false
+        runCatching {
+            val cache = StreamBoostCache.get(context, StreamBoostPrefs(context).cacheMiB * 1048576L)
+                ?: return@withContext false
+            cache.keys.toList().forEach { cache.removeResource(it) }
+            cache.cacheSpace == 0L
+        }.getOrDefault(false)
+    }
+
 private object StreamBoostCache {
     @Volatile
     private var cache: SimpleCache? = null
@@ -421,7 +431,8 @@ private class CacheRoutingDataSourceFactory(
 class StreamBoostRuntime(context: Context) {
     private val appContext = context.applicationContext
     val prefs = StreamBoostPrefs(appContext)
-    val premiumActive: Boolean = PremiumEntitlement.isActive(appContext)
+    private val ownedAtStart = PremiumEntitlement.isActive(appContext)
+    val premiumActive: Boolean get() = ownedAtStart && PremiumEntitlement.isActive(appContext)
     val enabledAtStart: Boolean = prefs.enabled
     // G24-05: engine construction snapshot; toggles in the Network page apply to the next
     // playback session, and diagnostics reflect the engine that is actually running.
@@ -469,7 +480,7 @@ class StreamBoostRuntime(context: Context) {
         if (cacheRequested) {
             ioExecutor.execute {
                 val built = runCatching {
-                    StreamBoostCache.get(appContext, StreamBoostPolicy.CACHE_MAX_BYTES)
+                    StreamBoostCache.get(appContext, prefs.cacheMiB * 1048576L)
                 }.getOrNull()
                 cacheHolder.publish(built)
             }

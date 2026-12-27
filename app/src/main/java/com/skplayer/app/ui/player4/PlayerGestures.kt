@@ -81,6 +81,7 @@ fun Modifier.playerGestures(
             val down = awaitFirstDown(requireUnconsumed = false)
             state.onGestureBegin()
             var mode = Mode.NONE
+            val seekWindow = state.premiumTools.drag
             var startX = down.position.x
             var startY = down.position.y
             var last = down.position
@@ -148,7 +149,7 @@ fun Modifier.playerGestures(
                         }
                         Mode.SEEK -> {
                             val fraction = dx / size.width.toFloat()
-                            val delta = fraction * MX.SEEK_WINDOW_S
+                            val delta = fraction * seekWindow
                             val target = (state.positionMs + (delta * 1000f).toLong())
                                 .coerceIn(0L, state.durationMs.coerceAtLeast(0L))
                             state.onSeekMove(delta, target)
