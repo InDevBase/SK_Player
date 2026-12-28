@@ -106,14 +106,19 @@ SRT
 "$ADB" push "$TMP/SK42_Clip1.mp4" /sdcard/Movies/SK42QA/SK42_Clip1.mp4 >/dev/null
 "$ADB" push "$TMP/SK42_Clip1.srt" /sdcard/Movies/SK42QA/SK42_Clip1.srt >/dev/null
 "$ADB" push "$TMP/SK42_Clip2.mp4" /sdcard/Movies/SK42QA/SK42_Clip2.mp4 >/dev/null
-for f in /sdcard/Movies/SK42QA/SK42_Clip1.mp4 /sdcard/Movies/SK42QA/SK42_Clip2.mp4; do
+"$ADB" shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1 || true
+for f in /storage/emulated/0/Movies/SK42QA/SK42_Clip1.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip2.mp4; do
   "$ADB" shell content call --uri content://media --method scan_file --arg "$f" >/dev/null 2>&1 || true
+  "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$f" >/dev/null 2>&1 || true
 done
-sleep 3
 
-MEDIA_ID=$("$ADB" shell content query --uri content://media/external/video/media \
-  --projection _id:_display_name --where "_display_name='SK42_Clip1.mp4'" 2>/dev/null \
-  | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1)
+MEDIA_ID=""
+for _ in $(seq 1 15); do
+  MEDIA_ID=$("$ADB" shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null \
+    | grep "SK42_Clip1.mp4" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
+  [ -n "$MEDIA_ID" ] && break
+  sleep 2
+done
 log "Indexed SK42_Clip1.mp4 media_id=${MEDIA_ID:-NONE}"
 [ -n "${MEDIA_ID:-}" ] || fail "SK42_Clip1.mp4 was not indexed by MediaStore"
 
