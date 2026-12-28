@@ -19,6 +19,93 @@ package com.skplayer.app.ui.player4
  *
  * Returns true when the tap was inside the chrome and has been handled.
  */
+/**
+ * Pure geometry for the 6-slot bottom transport row (`lock | prev | play | next | -step | +step`).
+ *
+ * Shared by both [TransportRow] (rendering) and [chromeTap] (touch hit-testing) so drawn controls
+ * and touch targets can never disagree — including on narrow portrait widths (~360 dp) where the
+ * outer lock and seek buttons compact slightly to stay inside [width] without clipping or overlap.
+ */
+data class TransportRowGeometry(
+    val lockBtnW: Float,
+    val seekBtnW: Float,
+    val leftGap: Float,
+    val rightGap: Float,
+    val lockEnd: Float,
+    val prevStart: Float,
+    val prevEnd: Float,
+    val playStart: Float,
+    val playEnd: Float,
+    val nextStart: Float,
+    val nextEnd: Float,
+    val rewStart: Float,
+    val rewEnd: Float,
+    val fwdStart: Float,
+    val fwdEnd: Float,
+)
+
+object TransportLayout {
+    fun compute(
+        width: Float,
+        slot: Float,
+        lockW: Float,
+        edge: Float,
+        showSeekPair: Boolean,
+        minCompactBtnW: Float = lockW * (40f / 54f),
+    ): TransportRowGeometry {
+        val trio = slot * 3f
+        val pair = lockW * 2f
+        val rawRightGap = (width - edge - pair) - (width / 2f + trio / 2f)
+        val compact = showSeekPair && rawRightGap < 0f
+        val seekBtnW = if (compact) {
+            ((width - edge * 2f - lockW - trio) / 2f).coerceIn(minCompactBtnW, lockW)
+        } else lockW
+        val lockBtnW = if (compact) seekBtnW else lockW
+        val used = edge * 2f + lockBtnW + trio + if (showSeekPair) seekBtnW * 2f else 0f
+        val remaining = (width - used).coerceAtLeast(0f)
+        val leftGap = if (compact) {
+            remaining / 2f
+        } else {
+            ((width / 2f - trio / 2f) - edge - lockBtnW).coerceAtLeast(0f)
+        }
+        val rightGap = if (compact) {
+            remaining - leftGap
+        } else {
+            rawRightGap.coerceAtLeast(0f)
+        }
+
+        val lockEnd = edge + lockBtnW
+        val prevStart = lockEnd + leftGap
+        val prevEnd = prevStart + slot
+        val playStart = prevEnd
+        val playEnd = playStart + slot
+        val nextStart = playEnd
+        val nextEnd = nextStart + slot
+        val rewStart = nextEnd + rightGap
+        val rewEnd = rewStart + seekBtnW
+        val fwdStart = rewEnd
+        val fwdEnd = fwdStart + seekBtnW
+
+        return TransportRowGeometry(
+            lockBtnW = lockBtnW,
+            seekBtnW = seekBtnW,
+            leftGap = leftGap,
+            rightGap = rightGap,
+            lockEnd = lockEnd,
+            prevStart = prevStart,
+            prevEnd = prevEnd,
+            playStart = playStart,
+            playEnd = playEnd,
+            nextStart = nextStart,
+            nextEnd = nextEnd,
+            rewStart = rewStart,
+            rewEnd = rewEnd,
+            fwdStart = fwdStart,
+            fwdEnd = fwdEnd,
+        )
+    }
+}
+
 fun chromeTap(
     state: Player4State,
     x: Float,
@@ -50,15 +137,20 @@ fun chromeTap(
 
     // ---- transport row ----
     if (y >= bandTop + seek) {
-        val trioLeft = w / 2 - slot * 1.5f
-        val pairLeft = w - edge - lockW * 2
+        val g = TransportLayout.compute(
+            width = w,
+            slot = slot,
+            lockW = lockW,
+            edge = edge,
+            showSeekPair = seekButtonsVisible,
+        )
         when {
-            x < edge + lockW -> state.toggleLock()
-            x in trioLeft..(trioLeft + slot) -> state.previousClip()
-            x in (trioLeft + slot)..(trioLeft + slot * 2) -> state.togglePlay()
-            x in (trioLeft + slot * 2)..(trioLeft + slot * 3) -> state.nextClip()
-            seekButtonsVisible && x in pairLeft..(pairLeft + lockW) -> state.seekBy(-state.seekStepS)
-            seekButtonsVisible && x > pairLeft + lockW -> state.seekBy(state.seekStepS)
+            x < g.lockEnd -> state.toggleLock()
+            x in g.prevStart..g.prevEnd -> state.previousClip()
+            x in g.playStart..g.playEnd -> state.togglePlay()
+            x in g.nextStart..g.nextEnd -> state.nextClip()
+            seekButtonsVisible && x in g.rewStart..g.rewEnd -> state.seekBy(-state.seekStepS)
+            seekButtonsVisible && x >= g.fwdStart -> state.seekBy(state.seekStepS)
             else -> Unit   // empty part of the row: swallow it, do not toggle the chrome
         }
         return true

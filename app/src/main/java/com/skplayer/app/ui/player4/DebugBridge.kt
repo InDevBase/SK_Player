@@ -77,6 +77,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             "videoinfo" -> showDialog(PlayerDialog.VideoInfo)
             "soundboost" -> showDialog(PlayerDialog.SoundBoost)
             "equalizer" -> showDialog(PlayerDialog.Equalizer)
+            "stereo" -> showDialog(PlayerDialog.Stereo)
             "substyle" -> showDialog(PlayerDialog.SubtitleStyle)
             "subsync" -> showDialog(PlayerDialog.SubtitleSync)
             "avsync" -> showDialog(PlayerDialog.AvSync)

@@ -1098,6 +1098,7 @@ class Player4State(
 
     /** Re-attaches this screen to what the engine is already playing, without touching it. */
     private fun adopt(playing: MediaEntry) {
+        isBuffering = runCatching { exo.playbackState == Player.STATE_BUFFERING }.getOrDefault(false)
         // The process engine restores its persisted timeline at construction, so the item is
         // already there but still IDLE: nothing was prepared, which left the adopted screen with
         // duration 0 and a paused player. Start the engine the same way a fresh queue does.

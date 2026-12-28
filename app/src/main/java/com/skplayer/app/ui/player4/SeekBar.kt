@@ -25,6 +25,18 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.unit.dp
 
+/** Pure accessibility progress resolution for [SeekBar], unit tested on the JVM. */
+object SeekBarAccessibility {
+    /**
+     * Resolves a TalkBack `setProgress` value (in milliseconds within `0f..durationMs.toFloat()`)
+     * to a clamped seek target, or `null` when [durationMs] is unknown/non-positive.
+     */
+    fun resolveTargetMs(targetValue: Float, durationMs: Long): Long? {
+        if (durationMs <= 0L || targetValue.isNaN()) return null
+        return targetValue.toLong().coerceIn(0L, durationMs)
+    }
+}
+
 /**
  * The seek bar: 50 dp tall touch strip, 3 dp drawn track, 14 dp thumb.
  *
@@ -52,7 +64,7 @@ fun SeekBar(
             .fillMaxHeight()
             .semantics {
                 contentDescription = "Seek bar"
-                stateDescription = "${Player4State.format(shown)} of ${Player4State.format(total)}"
+                stateDescription = "${Player4State.format(shown)} of ${Player4State.format(durationMs.coerceAtLeast(0L))}"
                 // G4-17: TalkBack could read the bar but not move it. A range plus a set action
                 // gives it the same control the touch resolver has.
                 progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(
@@ -62,7 +74,10 @@ fun SeekBar(
                 setProgress { targetMs ->
                     // ProgressBarRangeInfo is in [0f..total.toFloat()] ms, so TalkBack passes
                     // targetMs directly in milliseconds (not a 0..1 fraction).
-                    onScrub(targetMs.toLong().coerceIn(0L, total))
+                    val resolved = SeekBarAccessibility.resolveTargetMs(targetMs, durationMs)
+                        ?: return@setProgress false
+                    onScrubStart()
+                    onScrub(resolved)
                     onScrubEnd(true)
                     true
                 }

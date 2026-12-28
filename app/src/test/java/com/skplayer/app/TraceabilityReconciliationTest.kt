@@ -113,4 +113,39 @@ class TraceabilityReconciliationTest {
         assertEquals("1.5× speed", com.skplayer.app.ui.player4.formatHoldSpeedLabel(1.5f))
         assertEquals("1.25× speed", com.skplayer.app.ui.player4.formatHoldSpeedLabel(1.25f))
     }
+
+    @Test
+    fun transportLayoutFitsAllSixControlsWithoutClippingOrOverlap() {
+        val widths = listOf(320f, 360f, 390f, 411f, 640f, 800f)
+        for (w in widths) {
+            val g = com.skplayer.app.ui.player4.TransportLayout.compute(
+                width = w,
+                slot = 56f,
+                lockW = 54f,
+                edge = 9.1f,
+                showSeekPair = true,
+            )
+            assertTrue("w=$w: lockEnd <= prevStart", g.lockEnd <= g.prevStart + 0.01f)
+            assertTrue("w=$w: prevEnd <= playStart", g.prevEnd <= g.playStart + 0.01f)
+            assertTrue("w=$w: playEnd <= nextStart", g.playEnd <= g.nextStart + 0.01f)
+            assertTrue("w=$w: nextEnd <= rewStart", g.nextEnd <= g.rewStart + 0.01f)
+            assertTrue("w=$w: rewEnd <= fwdStart", g.rewEnd <= g.fwdStart + 0.01f)
+            assertTrue(
+                "w=$w: fwdEnd (${g.fwdEnd}) must fit inside width (${w - 9.1f})",
+                g.fwdEnd <= w - 9.1f + 0.05f,
+            )
+            assertTrue("w=$w: seekBtnW >= 40", g.seekBtnW >= 40f)
+            assertTrue("w=$w: lockBtnW >= 40", g.lockBtnW >= 40f)
+        }
+    }
+
+    @Test
+    fun seekBarAccessibilityResolvesMillisecondsAndRejectsUnknownDuration() {
+        assertEquals(null, com.skplayer.app.ui.player4.SeekBarAccessibility.resolveTargetMs(5000f, 0L))
+        assertEquals(null, com.skplayer.app.ui.player4.SeekBarAccessibility.resolveTargetMs(5000f, -1L))
+        assertEquals(null, com.skplayer.app.ui.player4.SeekBarAccessibility.resolveTargetMs(Float.NaN, 60_000L))
+        assertEquals(0L, com.skplayer.app.ui.player4.SeekBarAccessibility.resolveTargetMs(-500f, 60_000L))
+        assertEquals(30_000L, com.skplayer.app.ui.player4.SeekBarAccessibility.resolveTargetMs(30_000f, 60_000L))
+        assertEquals(60_000L, com.skplayer.app.ui.player4.SeekBarAccessibility.resolveTargetMs(99_000f, 60_000L))
+    }
 }

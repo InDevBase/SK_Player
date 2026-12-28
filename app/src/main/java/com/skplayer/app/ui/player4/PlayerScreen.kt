@@ -606,21 +606,19 @@ private fun TransportRow(state: Player4State, landscape: Boolean, onExit: () -> 
     // and the seek pair 9.1 dp from the right. Different Rows inside a Box left the
     // centred group without a hit-testable box on this platform, even though it drew.
     BoxWithConstraints(Modifier.fillMaxWidth().height(MX.Transport)) {
-        val w = maxWidth
-        val trio = slot * 3
-        val pair = MX.LockWidth * 2
-        val rawRightGap = (w - MX.Edge - pair) - (w / 2 + trio / 2)
-        // On narrow portrait screens (e.g. 360 dp), keep all 6 controls inside maxWidth
-        // instead of clipping the rightmost +10 button off-screen.
-        val compact = showSeekPair && rawRightGap < 0.dp
-        val seekBtnW = if (compact) {
-            ((w - MX.Edge * 2 - MX.LockWidth - trio) / 2f).coerceIn(40.dp, MX.LockWidth)
-        } else MX.LockWidth
-        val lockBtnW = if (compact) seekBtnW else MX.LockWidth
-        val remaining = (w - MX.Edge * 2 - lockBtnW - trio - if (showSeekPair) seekBtnW * 2 else 0.dp)
-            .coerceAtLeast(0.dp)
-        val leftGap = if (compact) remaining / 2f else ((w / 2 - trio / 2) - MX.Edge - MX.LockWidth).coerceAtLeast(0.dp)
-        val rightGap = if (compact) remaining - leftGap else rawRightGap.coerceAtLeast(0.dp)
+        // Use the exact same geometry solver as chromeTap() so drawn controls and touch hit-boxes
+        // always match on every width (320 dp narrow portrait through wide landscape).
+        val g = TransportLayout.compute(
+            width = maxWidth.value,
+            slot = slot.value,
+            lockW = MX.LockWidth.value,
+            edge = MX.Edge.value,
+            showSeekPair = showSeekPair,
+        )
+        val lockBtnW = g.lockBtnW.dp
+        val seekBtnW = g.seekBtnW.dp
+        val leftGap = g.leftGap.dp
+        val rightGap = g.rightGap.dp
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(MX.Edge))
             LabeledIcon(
