@@ -315,6 +315,30 @@ class Player4Activity : ComponentActivity() {
                 androidx.compose.runtime.LaunchedEffect(playerState.recreateForPrefs) {
                     if (playerState.recreateForPrefs) {
                         playerState.clearRecreateFlag()
+                        // Preserve the active queue and index across engine-rebuild recreations
+                        // (background audio / decoder toggle) without EXTRA_ADOPT, so an activity
+                        // opened from a notification never hits the adopt-only exit guard after
+                        // releasing the process engine.
+                        if (playerState.entries.isNotEmpty()) {
+                            val rebuild = intentFor(
+                                context = this@Player4Activity,
+                                entries = playerState.entries,
+                                index = Player4MediaPolicy.clampIndex(
+                                    playerState.entries.size,
+                                    playerState.queueIndex,
+                                ),
+                                startMs = -1L,
+                            )
+                            intent?.let { cur ->
+                                if (cur.data != null &&
+                                    (cur.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
+                                ) {
+                                    rebuild.data = cur.data
+                                    rebuild.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                            }
+                            setIntent(rebuild)
+                        }
                         recreate()
                     }
                 }
@@ -363,14 +387,18 @@ class Player4Activity : ComponentActivity() {
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        val st = state ?: return
+        val st = state
+        val adoptRequested = intent.getBooleanExtra(EXTRA_ADOPT, false)
         // G17-02: the notification body reopens the player; that means "show me what is playing",
-        // not "reload the library from item 0".
-        if (intent.getBooleanExtra(EXTRA_ADOPT, false) && st.adoptIfPlaying()) {
-            refreshAutoEnterPip(st)
+        // not "reload the library from item 0". Keep the existing intent when adopting live
+        // playback so a subsequent recreate() still knows the active media queue.
+        val adopted = st != null && adoptRequested && st.adoptIfPlaying()
+        if (!Player4MediaPolicy.shouldReplaceIntentOnNewIntent(adoptRequested, adopted)) {
+            refreshAutoEnterPip(st!!)
             return
         }
+        setIntent(intent)
+        if (st == null) return
         val (newEntries, newIndex) = requestedEntries()
         if (newEntries.isEmpty()) return
         val startExtra = if (intent.hasExtra(EXTRA_START_MS)) {

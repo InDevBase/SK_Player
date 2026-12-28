@@ -245,6 +245,19 @@ object Player4MediaPolicy {
         buckets = entries.map { it.bucket ?: "" }.toTypedArray(),
     )
 
+    /**
+     * Whether [Player4Activity.onNewIntent] should replace the activity's stored launch intent.
+     *
+     * An adopt-only reopen (notification body / PiP restore) must keep the original queue/URI
+     * intent intact when the screen already adopted live playback; overwriting it caused a later
+     * engine-rebuild `recreate()` (background audio or decoder toggle) to hit the adopt-only exit
+     * guard and finish the player.
+     */
+    fun shouldReplaceIntentOnNewIntent(
+        adoptRequested: Boolean,
+        adoptedLivePlayback: Boolean,
+    ): Boolean = !(adoptRequested && adoptedLivePlayback)
+
     /** Rebuilds a queue from intent arrays; missing parallel arrays fall back safely. */
     fun decodeQueue(
         uris: Array<String>?,

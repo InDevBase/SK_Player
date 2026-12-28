@@ -243,10 +243,12 @@ send_dbg "bg:on"
 sleep 3
 S_BG_ON=$(read_state)
 assert_eq "$(field "$S_BG_ON" owner)" "process" "background audio process engine"
+assert_eq "$(field "$S_BG_ON" playing)" "true" "playback resumes after background audio on"
 send_dbg "bg:off"
 sleep 3
 S_BG_OFF=$(read_state)
 assert_eq "$(field "$S_BG_OFF" owner)" "screen" "background audio off returns to screen engine"
+assert_eq "$(field "$S_BG_OFF" playing)" "true" "playback resumes after background audio off"
 
 log "== 7. Checking logcat for FATAL EXCEPTION"
 if "$ADB" logcat -d | grep -E "FATAL EXCEPTION|ForegroundServiceDidNotStartInTimeException|AndroidRuntime:.*$PKG" > qa/fatal.txt; then

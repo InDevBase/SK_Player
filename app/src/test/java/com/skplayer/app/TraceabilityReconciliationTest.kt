@@ -186,4 +186,13 @@ class TraceabilityReconciliationTest {
         assertEquals(64, f3.get())
         assertEquals(listOf(16, 32, 64), order)
     }
+
+    @Test
+    fun adoptNewIntentPreservesOriginalPlaybackIntent() {
+        val policy = com.skplayer.app.ui.player4.Player4MediaPolicy
+        assertFalse(policy.shouldReplaceIntentOnNewIntent(adoptRequested = true, adoptedLivePlayback = true))
+        assertTrue(policy.shouldReplaceIntentOnNewIntent(adoptRequested = true, adoptedLivePlayback = false))
+        assertTrue(policy.shouldReplaceIntentOnNewIntent(adoptRequested = false, adoptedLivePlayback = true))
+        assertTrue(policy.shouldReplaceIntentOnNewIntent(adoptRequested = false, adoptedLivePlayback = false))
+    }
 }
