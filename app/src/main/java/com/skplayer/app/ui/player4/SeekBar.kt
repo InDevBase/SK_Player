@@ -42,8 +42,8 @@ fun SeekBar(
     onScrubEnd: (commit: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var dragging by remember { mutableStateOf(false) }
-    val shown = if (previewMs >= 0) previewMs else positionMs
+    val scrubbing = previewMs >= 0
+    val shown = if (scrubbing) previewMs else positionMs
     val total = durationMs.coerceAtLeast(1L)
 
     Box(
@@ -59,8 +59,10 @@ fun SeekBar(
                     current = shown.toFloat().coerceIn(0f, total.toFloat()),
                     range = 0f..total.toFloat(),
                 )
-                setProgress {
-                    onScrub((total * it).toLong().coerceIn(0L, total))
+                setProgress { targetMs ->
+                    // ProgressBarRangeInfo is in [0f..total.toFloat()] ms, so TalkBack passes
+                    // targetMs directly in milliseconds (not a 0..1 fraction).
+                    onScrub(targetMs.toLong().coerceIn(0L, total))
                     onScrubEnd(true)
                     true
                 }
@@ -106,8 +108,8 @@ fun SeekBar(
                 )
             }
             // thumb
-            drawCircle(color = if (dragging) Color.White else BrandCyan, radius = thumbR, center = Offset(px, cy))
-            if (dragging) drawCircle(color = BrandCyan, radius = thumbR * 0.6f, center = Offset(px, cy))
+            drawCircle(color = if (scrubbing) Color.White else BrandCyan, radius = thumbR, center = Offset(px, cy))
+            if (scrubbing) drawCircle(color = BrandCyan, radius = thumbR * 0.6f, center = Offset(px, cy))
         }
     }
 }

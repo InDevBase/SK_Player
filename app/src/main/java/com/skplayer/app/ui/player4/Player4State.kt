@@ -712,6 +712,7 @@ class Player4State(
     )
         private set
     var isPlaying by mutableStateOf(true); private set
+    var isBuffering by mutableStateOf(false); private set
     var positionMs by mutableLongStateOf(0L); private set
     var durationMs by mutableLongStateOf(0L); private set
     var bufferedMs by mutableLongStateOf(0L); private set
@@ -936,6 +937,7 @@ class Player4State(
                 onPlayStateChanged?.invoke(playing)
             }
             override fun onPlaybackStateChanged(state: Int) {
+                isBuffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
                     onPlayStateChanged?.invoke(runCatching { exo.isPlaying }.getOrDefault(false))
                 }

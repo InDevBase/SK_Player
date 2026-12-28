@@ -106,4 +106,11 @@ class TraceabilityReconciliationTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun holdSpeedPillFormatsActiveMultiplierAccurately() {
+        assertEquals("2× speed", com.skplayer.app.ui.player4.formatHoldSpeedLabel(2f))
+        assertEquals("1.5× speed", com.skplayer.app.ui.player4.formatHoldSpeedLabel(1.5f))
+        assertEquals("1.25× speed", com.skplayer.app.ui.player4.formatHoldSpeedLabel(1.25f))
+    }
 }

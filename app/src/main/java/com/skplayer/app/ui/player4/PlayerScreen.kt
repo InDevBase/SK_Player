@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Brightness6
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -385,7 +386,20 @@ fun PlayerScreen(
                 .playerGestures(state, state.chromeVisible, scope, chromeTapResolver)
         )
 
+        // ---- buffering indicator (PlayerView disables its own spinner) ----
+        if (state.isBuffering && !pipActive) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    color = BrandCyan,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(40.dp),
+                )
+            }
+        }
+
         // ---- gesture feedback ----
+        val hudStatusInset = systemBarPaddingDp[1].dp
+        val hudNavInset = systemBarPaddingDp[3].dp
         state.hudVolume?.let { if (!state.locked) VolumeHud(it, landscape) }
         state.hudBrightness?.let { if (!state.locked) BrightnessHud(it, landscape) }
         if (state.seekPreviewMs >= 0) {
@@ -394,15 +408,19 @@ fun PlayerScreen(
                 deltaSeconds = state.seekDeltaSeconds,
                 durationMs = state.durationMs,
                 landscape = landscape,
+                statusInset = hudStatusInset,
             )
         }
         state.doubleTapFlash?.let { flash -> DoubleTapFlashView(flash, landscape) }
         if (state.holdSpeed) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Pill(text = "2× speed", modifier = Modifier.padding(top = topBand + 16.dp))
+                Pill(
+                    text = formatHoldSpeedLabel(state.premiumTools.hold),
+                    modifier = Modifier.padding(top = hudStatusInset + topBand + 16.dp),
+                )
             }
         }
-        if (state.locked) UnlockChip({ state.toggleLock() }, navInset = systemBarPaddingDp[3].dp)
+        if (state.locked) UnlockChip({ state.toggleLock() }, navInset = hudNavInset)
 
         // ---- drawer + dialogs ----
         DrawerOverlay(state)
@@ -414,7 +432,7 @@ fun PlayerScreen(
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = chromeHeight + 24.dp)
+                    .padding(bottom = hudNavInset + chromeHeight + 24.dp)
             ) { Pill(text = message) }
         }
     }
@@ -538,9 +556,10 @@ private fun BottomBand(state: Player4State, landscape: Boolean, onExit: () -> Un
                 .padding(horizontal = MX.SeekInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val shownMs = if (state.seekPreviewMs >= 0) state.seekPreviewMs else state.positionMs
             Text(
-                text = if (state.showRemaining) "-" + Player4State.format((state.durationMs - state.positionMs).coerceAtLeast(0))
-                else Player4State.format(if (state.seekPreviewMs >= 0) state.seekPreviewMs else state.positionMs),
+                text = if (state.showRemaining) "-" + Player4State.format((state.durationMs - shownMs).coerceAtLeast(0))
+                else Player4State.format(shownMs),
                 color = BrandText,
                 fontSize = 12.sp,
                 textAlign = TextAlign.End,
@@ -610,8 +629,8 @@ private fun TransportRow(state: Player4State, landscape: Boolean, onExit: () -> 
             // by default and keeps the pair available as an opt-in preference.
             if (showSeekPair) {
                 if (rightGap > 0.dp) Spacer(Modifier.width(rightGap))
-                LabeledIcon("Rewind 10 seconds", MX.LockWidth, MX.Transport, { state.seekBy(-state.seekStepS) }, Icons.Filled.Replay10)
-                LabeledIcon("Forward 10 seconds", MX.LockWidth, MX.Transport, { state.seekBy(state.seekStepS) }, Icons.Filled.Forward10)
+                LabeledIcon("Rewind ${state.seekStepS} seconds", MX.LockWidth, MX.Transport, { state.seekBy(-state.seekStepS) }, Icons.Filled.Replay10)
+                LabeledIcon("Forward ${state.seekStepS} seconds", MX.LockWidth, MX.Transport, { state.seekBy(state.seekStepS) }, Icons.Filled.Forward10)
             }
             Spacer(Modifier.width(MX.Edge))
         }
@@ -687,11 +706,17 @@ private fun VerticalHud(
 
 /** Seek feedback: the target time, the delta and a thin line, top centre. */
 @Composable
-private fun SeekHud(targetMs: Long, deltaSeconds: Float, durationMs: Long, landscape: Boolean) {
+private fun SeekHud(
+    targetMs: Long,
+    deltaSeconds: Float,
+    durationMs: Long,
+    landscape: Boolean,
+    statusInset: Dp = 0.dp,
+) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
-                .padding(top = MX.topBand(landscape) + 18.dp)
+                .padding(top = statusInset + MX.topBand(landscape) + 18.dp)
                 .background(BrandPanel.copy(alpha = Tokens.HudCard), RoundedCornerShape(10.dp))
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -763,9 +788,9 @@ private fun UnlockChip(onUnlock: () -> Unit, navInset: Dp) {
             Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = MX.Edge, bottom = navInset)
-                .size(MX.LockWidth, MX.Transport)
-                // G6-10: same 48 dp touch floor as the transport controls next to it.
-                .heightIn(min = 48.dp)
+                // G6-10 / G9-02: coerceAtLeast(48.dp) inside size() so the 48 dp touch floor
+                // actually takes effect (a trailing heightIn cannot override a fixed size).
+                .size(MX.LockWidth, MX.Transport.coerceAtLeast(48.dp))
                 .background(BrandPanel.copy(alpha = Tokens.UnlockChip), RoundedCornerShape(12.dp))
         ) {
             IconButton(onClick = onUnlock, modifier = Modifier.fillMaxSize()) {
@@ -789,4 +814,11 @@ fun Pill(text: String, modifier: Modifier = Modifier) {
     ) {
         Text(text, color = BrandText, fontSize = 13.sp)
     }
+}
+
+/** Formats the active hold-to-speed multiplier cleanly (e.g. 2.0 -> "2× speed", 1.25 -> "1.25× speed"). */
+internal fun formatHoldSpeedLabel(speed: Float): String {
+    val label = if (speed % 1f == 0f) speed.toInt().toString()
+    else speed.toString().trimEnd('0').trimEnd('.')
+    return "${label}× speed"
 }

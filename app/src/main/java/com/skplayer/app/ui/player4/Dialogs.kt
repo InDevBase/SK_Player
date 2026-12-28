@@ -93,7 +93,12 @@ fun DrawerOverlay(state: Player4State) {
                     }
                     DrawerRowItem("Help", false) {
                         state.closeDrawer()
-                        state.showDialog(PlayerDialog.SpecOnly("Help", "SK Player 4.2 prototype. Playback behaviour follows the measured MX Player 3.7.1 reference; the settings sheet lists what is wired and what is specified only."))
+                        state.showDialog(
+                            PlayerDialog.SpecOnly(
+                                "Help",
+                                "SK Player 4.2 — Swipe left for brightness, swipe right for volume, drag horizontally to seek, double-tap edges to skip, press and hold to speed up, and pinch to zoom.",
+                            ),
+                        )
                     }
                 } else {
                     Row(
@@ -153,7 +158,12 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
         "Sound Boost" -> state.showDialog(PlayerDialog.SoundBoost)
         "Equalizer" -> state.showDialog(PlayerDialog.Equalizer)
         "Style" -> state.showDialog(PlayerDialog.SubtitleStyle)
-        "Open" -> state.showDialog(PlayerDialog.SpecOnly("Open", "Picks a subtitle or audio file from storage. The prototype ships its subtitle tracks inside the media, so the picker is specified but not wired."))
+        "Open" -> state.showDialog(
+            PlayerDialog.SpecOnly(
+                "Open",
+                "Sidecar subtitle files placed next to a video (.srt, .vtt, .ass, .ssa) are loaded automatically. Manual file picking is not available in this version.",
+            ),
+        )
         "Stereo mode" -> state.showDialog(PlayerDialog.Stereo)
         "Premium tools" -> state.showDialog(PlayerDialog.PremiumTools)
         "AV sync" -> state.showDialog(PlayerDialog.AvSync)
