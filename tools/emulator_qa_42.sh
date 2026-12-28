@@ -488,13 +488,15 @@ XML
 "$ADB" shell "run-as $PKG mkdir -p shared_prefs && run-as $PKG cp /data/local/tmp/sk_test_entitlement.xml shared_prefs/sk_test_entitlement.xml && run-as $PKG cp /data/local/tmp/sk_stream_boost.xml shared_prefs/sk_stream_boost.xml && rm -f /data/local/tmp/sk_test_entitlement.xml /data/local/tmp/sk_stream_boost.xml"
 
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
-  --es uri "http://127.0.0.1:18080/SK42_Hls.m3u8" \
-  --es title "SK42_HLS_Test" \
+  --esa uris "http://127.0.0.1:18080/SK42_Hls.m3u8,http://127.0.0.1:18080/SK42_Clip1.mp4" \
+  --esa titles "SK42_HLS_Test,SK42_HTTP_MP4_Test" \
+  --ei index 0 \
   --el startMs 0
 sleep 5
 S_HLS1=$(read_state)
 assert_eq "$(field "$S_HLS1" playing)" "true" "HLS playback started"
 assert_eq "$(field "$S_HLS1" err)" "-" "HLS playback error-free"
+assert_eq "$(field "$S_HLS1" q)" "0/2" "HTTP/HLS 2-item queue index 0"
 assert_eq "$(field "$S_HLS1" sbMode)" "PRO" "StreamBoost Pro mode active"
 assert_eq "$(field "$S_HLS1" sbCache)" "true" "StreamBoost Pro cache active"
 GEN1=$(field "$S_HLS1" sbCacheGen)
@@ -509,19 +511,23 @@ echo "$CACHE_LIMIT_EVT" | grep -q "op=limit mib=16" || fail "Unexpected cachelim
 echo "$CACHE_LIMIT_EVT" | grep -q -E "status=APPLIED|status=DEFERRED_ACTIVE" || fail "cachelimit failed: $CACHE_LIMIT_EVT"
 log "PASS: cachelimit:16 completed safely ($CACHE_LIMIT_EVT)"
 
-# Trigger a fresh segment load inside the SAME existing runtime and verify replacement live cache
-send_dbg "seek:28000"
-sleep 3
+# Advance to the second HTTP item inside the SAME existing runtime (no Activity/runtime rebuild)
+# so CacheRoutingDataSource.open() runs after cachelimit retirement and acquires a live replacement cache.
+send_dbg "next"
+sleep 4
 S_HLS2=$(read_state)
-assert_eq "$(field "$S_HLS2" playing)" "true" "HLS continues playing after cachelimit"
-assert_eq "$(field "$S_HLS2" err)" "-" "HLS error-free after cachelimit"
+assert_eq "$(field "$S_HLS2" q)" "1/2" "switched to second HTTP item on same runtime"
+assert_eq "$(field "$S_HLS2" playing)" "true" "HTTP MP4 playing after cachelimit"
+assert_eq "$(field "$S_HLS2" err)" "-" "HTTP MP4 error-free after cachelimit"
 GEN2=$(field "$S_HLS2" sbCacheGen)
+BYTES2=$(field "$S_HLS2" sbCacheBytes)
 assert_ge "${GEN2:-0}" $((GEN1 + 1)) "existing runtime acquired replacement live SimpleCache (gen ${GEN1} -> ${GEN2})"
+assert_ge "${BYTES2:-0}" $((BYTES1 + 1024)) "replacement cache wrote second HTTP stream (${BYTES1} -> ${BYTES2} B)"
 HLS_P1=$(field "$S_HLS2" livePos)
 sleep 2
 S_HLS3=$(read_state)
 HLS_P2=$(field "$S_HLS3" livePos)
-assert_ge $((HLS_P2 - HLS_P1)) 1000 "HLS advances after cache replacement"
+assert_ge $((HLS_P2 - HLS_P1)) 1000 "HTTP stream advances after cache replacement"
 
 # Pause so loader is idle and verify safe cache clear
 send_dbg "pause"
