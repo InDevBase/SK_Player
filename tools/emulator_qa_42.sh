@@ -281,19 +281,54 @@ assert_eq "$(field "$S_HIDE" chrome)" "false" "chrome hidden before real tap"
 
 # Real tap at screen center toggles chrome ON
 "$ADB" shell input tap $((SCREEN_W / 2)) $((SCREEN_H / 2))
-sleep 1
+sleep 0.5
 S_TAP_CHROME=$(read_state)
 assert_eq "$(field "$S_TAP_CHROME" chrome)" "true" "real center tap shows chrome"
 
-# Real tap on center Play/Pause button in bottom transport row (46.1dp tall transport row -> ~23dp from bottom)
-PLAY_Y=$((SCREEN_H - (23 * DENSITY / 160)))
-"$ADB" shell input tap $((SCREEN_W / 2)) "$PLAY_Y"
+# Compute exact Play/Pause button center from TransportLayout geometry (same formula as ChromeTap/PlayerScreen).
+read -r PLAY_X PLAY_Y <<EOF
+$(python3 - "$SCREEN_W" "$SCREEN_H" "$DENSITY" <<'PY'
+import sys
+w_px, h_px, dpi = float(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3])
+scale = dpi / 160.0
+w_dp = w_px / scale
+slot, lock_w, edge = 56.0, 54.0, 9.1
+trio, pair = slot * 3.0, lock_w * 2.0
+raw_right_gap = (w_dp - edge - pair) - (w_dp / 2.0 + trio / 2.0)
+compact = raw_right_gap < 0.0
+if compact:
+    avail = max(0.0, w_dp - edge * 2.0)
+    equal = avail / 6.0
+    min_touch = lock_w * (48.0 / 54.0)
+    btn = max(min(min_touch, equal), min(equal, lock_w))
+    eff_slot = min(btn, slot)
+    lock_btn = btn
+    used = edge * 2.0 + lock_btn + eff_slot * 3.0 + btn * 2.0
+    left_gap = max(0.0, w_dp - used) / 2.0
+else:
+    eff_slot, lock_btn = slot, lock_w
+    left_gap = max(0.0, (w_dp / 2.0 - eff_slot * 1.5) - edge - lock_btn)
+play_start = edge + lock_btn + left_gap + eff_slot
+play_cx_dp = play_start + eff_slot / 2.0
+play_x = int(round(play_cx_dp * scale))
+play_y = int(round(h_px - (23.0 * scale)))
+print(play_x, play_y)
+PY
+)
+EOF
+log "Computed Play/Pause tap target: (${PLAY_X}, ${PLAY_Y})"
+
+# Pure real touch: hide chrome, tap screen center to reveal chrome, then tap Play/Pause immediately
+send_dbg "hide"
+"$ADB" shell input tap $((SCREEN_W / 2)) $((SCREEN_H / 2))
+sleep 0.4
+"$ADB" shell input tap "$PLAY_X" "$PLAY_Y"
 sleep 1
 S_TAP_PAUSE=$(read_state)
 assert_eq "$(field "$S_TAP_PAUSE" playing)" "false" "real touch tap on Pause pauses playback"
 
-# Real tap on Play/Pause button resumes playback
-"$ADB" shell input tap $((SCREEN_W / 2)) "$PLAY_Y"
+# Chrome never auto-hides while paused; tap Play/Pause again to resume playback
+"$ADB" shell input tap "$PLAY_X" "$PLAY_Y"
 sleep 1
 S_TAP_PLAY=$(read_state)
 assert_eq "$(field "$S_TAP_PLAY" playing)" "true" "real touch tap on Play resumes playback"
