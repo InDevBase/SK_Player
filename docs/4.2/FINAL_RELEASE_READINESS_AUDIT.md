@@ -102,9 +102,14 @@ Remaining release-blocking items (unchanged, owner decisions):
   related change is the action-name namespace (constants are private and self-consistent).
 - Emuly cloud phone unavailable (billing) as described above.
 
-## 8. 2026-12-27 Overnight Release-Readiness Addendum (`reconcile/4.2-ta-fixes`, PR #12)
+## 8. 2026-12-28 Complete Engineering Audit Addendum (`reconcile/4.2-ta-fixes`, PR #12)
 
-- Reconciled `origin/develop/4.2` (`01dbab4`) with `audit/4.2-traceability-checkpoint` (`5822e2d`), porting all missing verified fixes (TA-01/04/05/06/12/13/14/15) plus Phase 2 audit fixes (`Player4NotificationService` `onCreate()` ownerless-engine leak, `Player4Activity.onStart()` live palette refresh, and 3 `ObsoleteSdkInt` warning removals).
-- Verification: `testPreviewUnitTest` **460/460 PASS**, `testReleaseUnitTest` **460/460 PASS**, `lintRelease` **0 errors, 28 warnings**, `assemblePreview` **PASS**, `assembleRelease` **PASS** (`8,266,991 B`), `bundleRelease` **PASS** (`12,272,840 B`), `tools/check_42_manifest.py` **3/3 PASS**.
+- Reconciled `origin/develop/4.2` (`01dbab4`) with `audit/4.2-traceability-checkpoint` (`5822e2d`), porting all missing verified fixes (TA-01/04/05/06/12/13/14/15) and completing a full project-wide engineering audit fixing:
+  - `Player4NotificationService` ownerless-engine leak (`peek()`-only `onCreate()`) + Android 8+ foreground-service crash race (`startForeground()` + `stopForeground(STOP_FOREGROUND_REMOVE)` on early stop),
+  - Serialized `applyStreamCacheLimit()` on `StreamBoostRuntime.ioExecutor` + `StreamBoostCache` generation invalidation for active `CacheRoutingDataSource`s,
+  - `Player4Activity.onStart()` live palette refresh + PiP drawer/dialog/HUD hiding,
+  - Unified `TransportLayout` (`>= 48 dp` width for all 6 portrait controls from `320 dp` to landscape, shared with `ChromeTap`),
+  - Playback UI/UX fixes (buffering spinner + `adopt()` sync, inset-aware HUDs/toast, live scrub remaining clock & active `SeekBar` thumb, `SeekBarAccessibility`, dynamic hold-speed & seek-step labels, 48 dp `UnlockChip` & dialog chips, AMOLED preview Light-tap fix, production 4.2 Help/Open copy, 3 `ObsoleteSdkInt` removals).
+- Verification: `testPreviewUnitTest` **465/465 PASS**, `testReleaseUnitTest` **465/465 PASS**, `lintRelease` **0 errors, 28 warnings**, `assemblePreview` (`30,916,010 B`), `assembleRelease` (`8,283,375 B`), `bundleRelease` (`12,279,766 B`), `tools/check_42_manifest.py` **3/3 PASS**, plus free GitHub Actions x86_64 `-PrenderQa` (18 renders PASS), 16 KB ELF/zipalign PASS, and KVM Android 14 emulator QA PASS.
 - Detailed matrix, hashes, and owner checklists: `docs/4.2/TRACEABILITY_AUDIT.md`.
-- Assessment: **CONDITIONALLY READY** (automated gates PASS; physical-device, Play Billing sandbox with `SK_PLAY_PUBLIC_KEY`, and signed 3.5.2 → 4.2 upgrade remain owner-BLOCKED).
+- Assessment: **READY TO MERGE into `develop/4.2`**; **CONDITIONALLY READY for Play Store release** (physical-device, Play Billing sandbox with `SK_PLAY_PUBLIC_KEY`, and production-signed `3.5.2 → 4.2` upgrade remain owner-BLOCKED).

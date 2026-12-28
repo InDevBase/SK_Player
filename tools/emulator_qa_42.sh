@@ -227,8 +227,29 @@ RDELTA=$((RPOS2 - RPOS1))
 log "PASS: PiP restored to fullscreen and playback advanced ${RDELTA}ms"
 shot "10-player-restored"
 
+log "== 6.5. Asserting sidecar subtitle attachment & background audio service teardown"
+SRT_ID=$("$ADB" shell content query --uri content://media/external/file --projection _id:_display_name 2>/dev/null \
+  | grep "SK42_Clip1.srt" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
+if [ -n "$SRT_ID" ]; then
+  send_dbg "subcfg:content://media/external/file/${SRT_ID}"
+  sleep 2
+  S_SUB=$(read_state)
+  assert_eq "$(field "$S_SUB" sbSubCfg)" "1" "sidecar subtitle attached"
+else
+  log "NOTE: SK42_Clip1.srt not indexed in MediaStore.Files; skipping subcfg assertion"
+fi
+
+send_dbg "bg:on"
+sleep 3
+S_BG_ON=$(read_state)
+assert_eq "$(field "$S_BG_ON" owner)" "process" "background audio process engine"
+send_dbg "bg:off"
+sleep 3
+S_BG_OFF=$(read_state)
+assert_eq "$(field "$S_BG_OFF" owner)" "screen" "background audio off returns to screen engine"
+
 log "== 7. Checking logcat for FATAL EXCEPTION"
-if "$ADB" logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime:.*$PKG" > qa/fatal.txt; then
+if "$ADB" logcat -d | grep -E "FATAL EXCEPTION|ForegroundServiceDidNotStartInTimeException|AndroidRuntime:.*$PKG" > qa/fatal.txt; then
   log "FAIL: FATAL EXCEPTION detected!"
   cat qa/fatal.txt | tee -a "$REPORT"
   exit 1

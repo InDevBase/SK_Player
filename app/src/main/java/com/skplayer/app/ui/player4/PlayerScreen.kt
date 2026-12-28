@@ -615,6 +615,7 @@ private fun TransportRow(state: Player4State, landscape: Boolean, onExit: () -> 
             edge = MX.Edge.value,
             showSeekPair = showSeekPair,
         )
+        val effSlot = g.slotW.dp
         val lockBtnW = g.lockBtnW.dp
         val seekBtnW = g.seekBtnW.dp
         val leftGap = g.leftGap.dp
@@ -627,14 +628,14 @@ private fun TransportRow(state: Player4State, landscape: Boolean, onExit: () -> 
                 if (state.locked) Icons.Filled.LockOpen else Icons.Filled.Lock,
             )
             if (leftGap > 0.dp) Spacer(Modifier.width(leftGap))
-            LabeledIcon("Previous", slot, MX.Transport, { state.previousClip() }, Icons.Filled.SkipPrevious, MX.IconPrimary)
+            LabeledIcon("Previous", effSlot, MX.Transport, { state.previousClip() }, Icons.Filled.SkipPrevious, MX.IconPrimary)
             LabeledIcon(
                 if (state.isPlaying) "Pause" else "Play",
-                slot, MX.Transport, { TapLog.d("play"); state.togglePlay() },
+                effSlot, MX.Transport, { TapLog.d("play"); state.togglePlay() },
                 if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 MX.IconPlay,
             )
-            LabeledIcon("Next", slot, MX.Transport, { state.nextClip() }, Icons.Filled.SkipNext)
+            LabeledIcon("Next", effSlot, MX.Transport, { state.nextClip() }, Icons.Filled.SkipNext)
             // MX's landscape row stops after `next`: no -10/+10 buttons. SK follows that
             // by default and keeps the pair available as an opt-in preference.
             if (showSeekPair) {

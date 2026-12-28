@@ -781,9 +781,15 @@ fun B2App(
                             paletteId = paletteId,
                             premiumActive = premiumActive,
                             previewId = previewPaletteId,
-                            onThemeChange = {
-                                light = it
-                                prefs.themeLight = it
+                            onThemeChange = { wantedLight ->
+                                // Switching to Light while previewing Midnight AMOLED exits the
+                                // dark-only preview so the user sees immediate visual feedback
+                                // instead of mutating a hidden preference.
+                                if (wantedLight && previewPalette?.id == "amoled") {
+                                    previewPaletteId = null
+                                }
+                                light = wantedLight
+                                prefs.themeLight = wantedLight
                             },
                             onPaletteChange = {
                                 previewPaletteId = null
@@ -1021,6 +1027,7 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
             var emerald by remember { mutableStateOf(LauncherIcon.emerald(app)) }
             var feedback by remember { mutableStateOf("") }
             var clearing by remember { mutableStateOf(false) }
+            var applyingLimit by remember { mutableStateOf(false) }
             Text("Player → Tools → Premium tools opens gestures, video profiles and diagnostics. Save presets in Audio → Equalizer.",
                 color = c.text2, fontSize = 13.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(12.dp))
@@ -1040,16 +1047,18 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
                     cap = when (cap) { 16 -> 32; 32 -> 64; else -> 16 }
                     prefs.cacheMiB = cap
                     val targetCap = cap
+                    applyingLimit = true
                     scope.launch {
-                        val freed = com.skplayer.app.playback.applyStreamCacheLimit(app, targetCap)
+                        val freed = com.skplayer.app.playback.applyStreamCacheLimit(app)
                         feedback = if (freed > 0L) {
                             "Cache limit set to $targetCap MiB · evicted ${"%.1f".format(freed / 1048576.0)} MiB."
                         } else {
                             "Cache limit set to $targetCap MiB."
                         }
+                        applyingLimit = false
                     }
                 }
-            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost)
+            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost, enabled = !applyingLimit && !clearing)
             Spacer(Modifier.height(8.dp))
             B2Button("Clear stream cache", {
                 clearing = true
@@ -1058,7 +1067,7 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
                         else "Unable to empty cache. Stop streaming and try again."
                     clearing = false
                 }
-            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost, enabled = !clearing)
+            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost, enabled = !clearing && !applyingLimit)
             Text(feedback, color = c.text2, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
         }

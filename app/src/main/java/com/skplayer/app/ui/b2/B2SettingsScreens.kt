@@ -230,8 +230,9 @@ fun B2AppearanceContent(
                 }
             }
         }
+        val statusVerb = if (previewPalette != null) "Previewing" else "Selected"
         Text(
-            "Premium includes all current and future Premium themes. Selected · ${active.name} · ${if (light) "Light" else "Dark"}.",
+            "Premium includes all current and future Premium themes. $statusVerb · ${active.name} · ${if (light) "Light" else "Dark"}.",
             color = c.muted,
             fontSize = 11.5.sp,
             lineHeight = 17.sp,

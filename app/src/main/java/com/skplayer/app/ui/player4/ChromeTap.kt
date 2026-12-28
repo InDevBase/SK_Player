@@ -27,6 +27,7 @@ package com.skplayer.app.ui.player4
  * outer lock and seek buttons compact slightly to stay inside [width] without clipping or overlap.
  */
 data class TransportRowGeometry(
+    val slotW: Float,
     val lockBtnW: Float,
     val seekBtnW: Float,
     val leftGap: Float,
@@ -51,22 +52,37 @@ object TransportLayout {
         lockW: Float,
         edge: Float,
         showSeekPair: Boolean,
-        minCompactBtnW: Float = lockW * (40f / 54f),
+        minTouchW: Float = lockW * (48f / 54f),
     ): TransportRowGeometry {
         val trio = slot * 3f
         val pair = lockW * 2f
         val rawRightGap = (width - edge - pair) - (width / 2f + trio / 2f)
         val compact = showSeekPair && rawRightGap < 0f
-        val seekBtnW = if (compact) {
-            ((width - edge * 2f - lockW - trio) / 2f).coerceIn(minCompactBtnW, lockW)
-        } else lockW
-        val lockBtnW = if (compact) seekBtnW else lockW
-        val used = edge * 2f + lockBtnW + trio + if (showSeekPair) seekBtnW * 2f else 0f
+        // On narrow portrait widths (320-360 dp), compact all 6 slots together toward 48 dp
+        // (scale-invariant via minTouchW) so every button keeps a >= 48 dp touch target width
+        // with zero clipping or overlap.
+        val available = (width - edge * 2f).coerceAtLeast(0f)
+        val effSlot: Float
+        val lockBtnW: Float
+        val seekBtnW: Float
+        if (compact) {
+            val equalShare = available / 6f
+            val targetBtn = equalShare.coerceIn(minTouchW.coerceAtMost(equalShare), lockW)
+            effSlot = targetBtn.coerceAtMost(slot)
+            lockBtnW = targetBtn
+            seekBtnW = targetBtn
+        } else {
+            effSlot = slot
+            lockBtnW = lockW
+            seekBtnW = lockW
+        }
+        val effTrio = effSlot * 3f
+        val used = edge * 2f + lockBtnW + effTrio + if (showSeekPair) seekBtnW * 2f else 0f
         val remaining = (width - used).coerceAtLeast(0f)
         val leftGap = if (compact) {
             remaining / 2f
         } else {
-            ((width / 2f - trio / 2f) - edge - lockBtnW).coerceAtLeast(0f)
+            ((width / 2f - effTrio / 2f) - edge - lockBtnW).coerceAtLeast(0f)
         }
         val rightGap = if (compact) {
             remaining - leftGap
@@ -76,17 +92,18 @@ object TransportLayout {
 
         val lockEnd = edge + lockBtnW
         val prevStart = lockEnd + leftGap
-        val prevEnd = prevStart + slot
+        val prevEnd = prevStart + effSlot
         val playStart = prevEnd
-        val playEnd = playStart + slot
+        val playEnd = playStart + effSlot
         val nextStart = playEnd
-        val nextEnd = nextStart + slot
+        val nextEnd = nextStart + effSlot
         val rewStart = nextEnd + rightGap
         val rewEnd = rewStart + seekBtnW
         val fwdStart = rewEnd
         val fwdEnd = fwdStart + seekBtnW
 
         return TransportRowGeometry(
+            slotW = effSlot,
             lockBtnW = lockBtnW,
             seekBtnW = seekBtnW,
             leftGap = leftGap,

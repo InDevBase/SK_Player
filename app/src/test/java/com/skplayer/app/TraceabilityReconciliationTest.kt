@@ -134,8 +134,9 @@ class TraceabilityReconciliationTest {
                 "w=$w: fwdEnd (${g.fwdEnd}) must fit inside width (${w - 9.1f})",
                 g.fwdEnd <= w - 9.1f + 0.05f,
             )
-            assertTrue("w=$w: seekBtnW >= 40", g.seekBtnW >= 40f)
-            assertTrue("w=$w: lockBtnW >= 40", g.lockBtnW >= 40f)
+            assertTrue("w=$w: slotW (${g.slotW}) >= 48", g.slotW >= 48f - 0.01f)
+            assertTrue("w=$w: seekBtnW (${g.seekBtnW}) >= 48", g.seekBtnW >= 48f - 0.01f)
+            assertTrue("w=$w: lockBtnW (${g.lockBtnW}) >= 48", g.lockBtnW >= 48f - 0.01f)
         }
     }
 
@@ -147,5 +148,42 @@ class TraceabilityReconciliationTest {
         assertEquals(0L, com.skplayer.app.ui.player4.SeekBarAccessibility.resolveTargetMs(-500f, 60_000L))
         assertEquals(30_000L, com.skplayer.app.ui.player4.SeekBarAccessibility.resolveTargetMs(30_000f, 60_000L))
         assertEquals(60_000L, com.skplayer.app.ui.player4.SeekBarAccessibility.resolveTargetMs(99_000f, 60_000L))
+    }
+
+    @Test
+    fun notificationServicePolicyStopsWhenEngineMissingOrEmptyStickyRestart() {
+        val policy = com.skplayer.app.ui.player4.NotificationServicePolicy
+        // No live engine -> always stop regardless of intent/media
+        assertTrue(policy.shouldStopWithoutWork(hasLiveEngine = false, hasIntent = false, hasMedia = false))
+        assertTrue(policy.shouldStopWithoutWork(hasLiveEngine = false, hasIntent = true, hasMedia = false))
+        assertTrue(policy.shouldStopWithoutWork(hasLiveEngine = false, hasIntent = true, hasMedia = true))
+        // Live engine but null sticky restart with no media -> stop
+        assertTrue(policy.shouldStopWithoutWork(hasLiveEngine = true, hasIntent = false, hasMedia = false))
+        // Live engine with either explicit intent or active media -> keep running
+        assertFalse(policy.shouldStopWithoutWork(hasLiveEngine = true, hasIntent = true, hasMedia = false))
+        assertFalse(policy.shouldStopWithoutWork(hasLiveEngine = true, hasIntent = false, hasMedia = true))
+        assertFalse(policy.shouldStopWithoutWork(hasLiveEngine = true, hasIntent = true, hasMedia = true))
+    }
+
+    @Test
+    fun serializedStreamBoostIoPreservesSubmissionOrder() {
+        val order = java.util.Collections.synchronizedList(mutableListOf<Int>())
+        val f1 = com.skplayer.app.playback.StreamBoostRuntime.submitIo {
+            Thread.sleep(20)
+            order.add(16)
+            16
+        }
+        val f2 = com.skplayer.app.playback.StreamBoostRuntime.submitIo {
+            order.add(32)
+            32
+        }
+        val f3 = com.skplayer.app.playback.StreamBoostRuntime.submitIo {
+            order.add(64)
+            64
+        }
+        assertEquals(16, f1.get())
+        assertEquals(32, f2.get())
+        assertEquals(64, f3.get())
+        assertEquals(listOf(16, 32, 64), order)
     }
 }

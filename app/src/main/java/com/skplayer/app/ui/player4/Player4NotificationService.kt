@@ -72,45 +72,58 @@ class Player4NotificationService : Service() {
         // A sticky restart with no intent and no live holder must stop without leaving an
         // ownerless ExoPlayer behind.
         val peek = com.skplayer.app.playback.PlaybackEngineHolder.peek()
-        if (peek == null || (intent == null &&
-                runCatching { peek.backend.exoPlayer.mediaItemCount == 0 }.getOrDefault(true))
+        val hasMedia = peek != null &&
+            runCatching { peek.backend.exoPlayer.mediaItemCount > 0 }.getOrDefault(false)
+        if (NotificationServicePolicy.shouldStopWithoutWork(
+                hasLiveEngine = peek != null,
+                hasIntent = intent != null,
+                hasMedia = hasMedia,
+            )
         ) {
+            // Android 8+ contract: if this service was started via startForegroundService() right
+            // before the engine was released, calling stopSelf() without startForeground() throws
+            // ForegroundServiceDidNotStartInTimeException. Satisfy the contract and exit cleanly.
+            runCatching {
+                startForeground(NOTIFICATION_ID, buildNotification("SK Player", false))
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }
             stopSelf()
             return START_NOT_STICKY
         }
-        ensureListenerAttached(peek)
+        val live = peek!!
+        ensureListenerAttached(live)
         running = true
         // Take the foreground on the very first call, before any player work, so the platform
         // deadline can never be missed.
-        val playing = runCatching { peek.isPlaying() }.getOrDefault(false)
+        val playing = runCatching { live.isPlaying() }.getOrDefault(false)
         startForeground(NOTIFICATION_ID, buildNotification(title(), playing))
 
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
-                val playingNow = runCatching { peek.backend.exoPlayer.isPlaying }.getOrDefault(false)
-                if (playingNow) peek.backend.exoPlayer.pause() else peek.backend.exoPlayer.play()
+                val playingNow = runCatching { live.backend.exoPlayer.isPlaying }.getOrDefault(false)
+                if (playingNow) live.backend.exoPlayer.pause() else live.backend.exoPlayer.play()
                 refresh()
             }
 
             ACTION_NEXT -> {
-                runCatching { peek.queue.next() }
+                runCatching { live.queue.next() }
                 refresh()
             }
 
             ACTION_PREVIOUS -> {
-                runCatching { peek.queue.previous() }
+                runCatching { live.queue.previous() }
                 refresh()
             }
 
             ACTION_STOP -> {
-                runCatching { peek.backend.exoPlayer.pause() }
-                peek.queue.saveNow()
+                runCatching { live.backend.exoPlayer.pause() }
+                live.queue.saveNow()
                 stopSelf()
                 // G11-04: only release the engine when no player screen is attached. Releasing a
                 // holder that a visible activity is still driving left that screen pointing at a
                 // released player.
-                if (runCatching { peek.ownerCount() == 0 }.getOrDefault(false)) {
-                    runCatching { peek.release() }
+                if (runCatching { live.ownerCount() == 0 }.getOrDefault(false)) {
+                    runCatching { live.release() }
                 }
             }
         }
@@ -226,6 +239,8 @@ class Player4NotificationService : Service() {
         /** Starts (or refreshes) the foreground notification. Safe to call repeatedly. */
         fun show(context: Context) {
             if (!canPost(context)) return
+            // Do not start a foreground service when no live engine exists.
+            if (com.skplayer.app.playback.PlaybackEngineHolder.peek() == null) return
             // G16-01: a rejected start must not look like success; report it instead of
             // pretending background audio is running.
             runCatching {
@@ -251,4 +266,13 @@ class Player4NotificationService : Service() {
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         }
     }
+}
+
+/** Pure lifecycle decision for [Player4NotificationService], unit tested on the JVM. */
+object NotificationServicePolicy {
+    fun shouldStopWithoutWork(
+        hasLiveEngine: Boolean,
+        hasIntent: Boolean,
+        hasMedia: Boolean,
+    ): Boolean = !hasLiveEngine || (!hasIntent && !hasMedia)
 }

@@ -309,31 +309,47 @@ internal suspend fun clearStreamCache(context: Context): Boolean =
     }
 
 /**
- * Applies a new Pro disk-cache limit immediately: releases any open SimpleCache (so the next
- * session constructs a matching LRU evictor) and evicts the oldest cached span files down to
- * the new limit while preserving SimpleCache metadata.
+ * Applies the currently persisted Pro disk-cache limit on the serialized StreamBoost I/O executor:
+ * releases any open SimpleCache (bumping its generation so active [CacheRoutingDataSource]s drop
+ * the stale cache handle) and evicts the oldest cached span files down to the latest persisted
+ * limit while preserving SimpleCache metadata.
  *
- * @return bytes freed by eviction, or 0 if already within the new limit.
+ * Reading the latest persisted preference inside the serialized task guarantees that rapid taps
+ * in the UI can never apply an older limit out of order, and closing the UI sheet cannot cancel
+ * an in-flight eviction mid-way.
+ *
+ * @return bytes freed by eviction, or 0 if already within the limit.
  */
-internal suspend fun applyStreamCacheLimit(context: Context, limitMiB: Int): Long =
-    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        if (!PremiumEntitlement.isActive(context)) return@withContext 0L
-        val limitBytes = limitMiB.coerceIn(16, 64) * 1048576L
-        StreamBoostCache.applyLimit(context, limitBytes)
+internal suspend fun applyStreamCacheLimit(context: Context): Long {
+    val app = context.applicationContext
+    if (!PremiumEntitlement.isActive(app)) return 0L
+    val future = StreamBoostRuntime.submitIo {
+        val latestMiB = StreamBoostPrefs(app).cacheMiB.coerceIn(16, 64)
+        StreamBoostCache.applyLimit(app, latestMiB * 1048576L)
     }
+    return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching { future.get() }.getOrDefault(0L)
+    }
+}
 
 private object StreamBoostCache {
     @Volatile
     private var cache: SimpleCache? = null
 
+    /** Bumped on every release/recreation so active data sources drop stale released caches. */
+    private val generation = java.util.concurrent.atomic.AtomicInteger(0)
+
     /** Limit the currently open cache was configured with (-1 until one is created). */
     private var activeLimitBytes: Long = -1L
+
+    fun currentGeneration(): Int = generation.get()
 
     private fun dir(context: Context) = File(context.applicationContext.cacheDir, "stream_boost_cache")
 
     fun get(context: Context, maxBytes: Long): SimpleCache? = synchronized(this) {
         val limit = effectiveLimit(maxBytes)
         if (cache != null && activeLimitBytes != limit) {
+            generation.incrementAndGet()
             runCatching { cache?.release() }
             cache = null
         }
@@ -346,11 +362,15 @@ private object StreamBoostCache {
                 LeastRecentlyUsedCacheEvictor(limit),
                 StandaloneDatabaseProvider(context.applicationContext),
             )
-        }.getOrNull().also { cache = it }
+        }.getOrNull().also {
+            cache = it
+            if (it != null) generation.incrementAndGet()
+        }
     }
 
     fun applyLimit(context: Context, maxBytes: Long): Long = synchronized(this) {
         val limit = effectiveLimit(maxBytes)
+        generation.incrementAndGet()
         runCatching { cache?.release() }
         cache = null
         activeLimitBytes = limit
@@ -402,6 +422,7 @@ private class CacheRoutingDataSource(
     private val upstream = upstreamFactory.createDataSource()
     private val listeners = ArrayList<TransferListener>(2)
     private var cacheSource: DataSource? = null
+    private var cacheSourceGen: Int = -1
     private var active: DataSource? = null
 
     override fun addTransferListener(transferListener: TransferListener) {
@@ -413,11 +434,18 @@ private class CacheRoutingDataSource(
     override fun open(dataSpec: DataSpec): Long {
         val scheme = dataSpec.uri.scheme?.lowercase()
         val network = scheme == "http" || scheme == "https"
+        // If SimpleCache was released (e.g. cache limit changed), drop the stale CacheDataSource
+        // instead of hitting a released SimpleCache instance on subsequent opens.
+        if (cacheSource != null && cacheSourceGen != StreamBoostCache.currentGeneration()) {
+            cacheSource = null
+            cacheSourceGen = -1
+        }
         // G26-07 follow-up: only network loads that may cache wait for the async cache; local
         // playback never blocks on cache initialization (fixes the Pro-cache startup regression).
         if (network && gate.get() && cacheSource == null) {
             val cache = cacheHolder.await(700L)
-            if (cache != null) {
+            val gen = StreamBoostCache.currentGeneration()
+            if (cache != null && cacheHolder.matchesGeneration(gen)) {
                 val created = CacheDataSource.Factory()
                     .setCache(cache)
                     .setUpstreamDataSourceFactory(upstreamFactory)
@@ -425,6 +453,7 @@ private class CacheRoutingDataSource(
                     .createDataSource()
                 listeners.forEach { created.addTransferListener(it) }
                 cacheSource = created
+                cacheSourceGen = gen
             }
         }
         val chosen = if (network && gate.get() && cacheSource != null) {
@@ -453,12 +482,17 @@ private class CacheRoutingDataSource(
 private class AsyncCacheHolder {
     @Volatile
     private var value: SimpleCache? = null
+    @Volatile
+    private var publishedGen: Int = -1
     private val latch = java.util.concurrent.CountDownLatch(1)
 
-    fun publish(cache: SimpleCache?) {
+    fun publish(cache: SimpleCache?, generation: Int) {
         value = cache
+        publishedGen = generation
         latch.countDown()
     }
+
+    fun matchesGeneration(currentGen: Int): Boolean = publishedGen == currentGen && publishedGen > 0
 
     fun peek(): SimpleCache? = value
 
@@ -542,7 +576,7 @@ class StreamBoostRuntime(context: Context) {
                 val built = runCatching {
                     StreamBoostCache.get(appContext, prefs.cacheMiB * 1048576L)
                 }.getOrNull()
-                cacheHolder.publish(built)
+                cacheHolder.publish(built, StreamBoostCache.currentGeneration())
             }
         }
         // Initial environment/cache probe runs off the main thread.
@@ -604,9 +638,12 @@ class StreamBoostRuntime(context: Context) {
     /** G24-06: cache size walks the directory at most once per 5 s, not once per sample tick. */
     fun cacheBytes(): Long = if (cacheRequested) cachedCacheBytes else 0L
 
-    private companion object {
+    internal companion object {
         val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "sk-streamboost-io").apply { isDaemon = true }
         }
+
+        fun <T> submitIo(task: () -> T): java.util.concurrent.Future<T> =
+            ioExecutor.submit(java.util.concurrent.Callable { task() })
     }
 }

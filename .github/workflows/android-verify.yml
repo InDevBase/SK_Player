@@ -48,6 +48,10 @@ jobs:
             app/src/main/AndroidManifest.xml \
             app/build/intermediates/merged_manifests/preview/processPreviewManifest/AndroidManifest.xml \
             app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
+      - name: Preserve full Preview unit-test report before renderQa filter
+        run: |
+          rm -rf app/build/reports/tests/testPreviewUnitTest-full
+          cp -r app/build/reports/tests/testPreviewUnitTest app/build/reports/tests/testPreviewUnitTest-full
       - name: Run x86_64 Robolectric native renders & offline host startup test
         run: |
           ./gradlew --no-daemon -PrenderQa :app:testPreviewUnitTest \
