@@ -29,7 +29,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Forward30
+import androidx.compose.material.icons.filled.Forward5
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Memory
@@ -38,6 +42,8 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Replay30
+import androidx.compose.material.icons.filled.Replay5
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Subtitles
@@ -412,7 +418,7 @@ fun PlayerScreen(
                     statusInset = hudStatusInset,
                 )
             }
-            state.doubleTapFlash?.let { flash -> DoubleTapFlashView(flash, landscape) }
+            state.doubleTapFlash?.let { flash -> DoubleTapFlashView(flash, state.seekStepS, landscape) }
             if (state.holdSpeed) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     Pill(
@@ -640,8 +646,20 @@ private fun TransportRow(state: Player4State, landscape: Boolean, onExit: () -> 
             // by default and keeps the pair available as an opt-in preference.
             if (showSeekPair) {
                 if (rightGap > 0.dp) Spacer(Modifier.width(rightGap))
-                LabeledIcon("Rewind ${state.seekStepS} seconds", seekBtnW, MX.Transport, { state.seekBy(-state.seekStepS) }, Icons.Filled.Replay10)
-                LabeledIcon("Forward ${state.seekStepS} seconds", seekBtnW, MX.Transport, { state.seekBy(state.seekStepS) }, Icons.Filled.Forward10)
+                LabeledIcon(
+                    SeekStepPresentation.rewindLabel(state.seekStepS),
+                    seekBtnW,
+                    MX.Transport,
+                    { state.seekBy(-state.seekStepS) },
+                    rewindIconFor(state.seekStepS),
+                )
+                LabeledIcon(
+                    SeekStepPresentation.forwardLabel(state.seekStepS),
+                    seekBtnW,
+                    MX.Transport,
+                    { state.seekBy(state.seekStepS) },
+                    forwardIconFor(state.seekStepS),
+                )
             }
             Spacer(Modifier.width(MX.Edge))
         }
@@ -759,7 +777,7 @@ private fun SeekHud(
 
 /** MX answers a double tap with a ripple and a label on the side that was tapped. */
 @Composable
-private fun DoubleTapFlashView(flash: Player4State.DoubleTapFlash, landscape: Boolean) {
+private fun DoubleTapFlashView(flash: Player4State.DoubleTapFlash, seekStepS: Int, landscape: Boolean) {
     val alignment = when (flash.zone) {
         Zone.LEFT -> Alignment.CenterStart
         Zone.RIGHT -> Alignment.CenterEnd
@@ -775,7 +793,7 @@ private fun DoubleTapFlashView(flash: Player4State.DoubleTapFlash, landscape: Bo
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    if (flash.zone == Zone.LEFT) Icons.Filled.Replay10 else Icons.Filled.Forward10,
+                    if (flash.zone == Zone.LEFT) rewindIconFor(seekStepS) else forwardIconFor(seekStepS),
                     contentDescription = null, tint = BrandText, modifier = Modifier.size(28.dp),
                 )
                 Spacer(Modifier.height(4.dp))
@@ -832,4 +850,33 @@ internal fun formatHoldSpeedLabel(speed: Float): String {
     val label = if (speed % 1f == 0f) speed.toInt().toString()
     else speed.toString().trimEnd('0').trimEnd('.')
     return "${label}× speed"
+}
+
+/** Pure mapping from user-selected seek step (5/10/15/30 s) to consistent icon kind and labels. */
+internal enum class SeekStepIconKind { STEP_5, STEP_10, STEP_30, GENERIC }
+
+internal object SeekStepPresentation {
+    fun iconKind(seconds: Int): SeekStepIconKind = when (seconds) {
+        5 -> SeekStepIconKind.STEP_5
+        10 -> SeekStepIconKind.STEP_10
+        30 -> SeekStepIconKind.STEP_30
+        else -> SeekStepIconKind.GENERIC
+    }
+
+    fun rewindLabel(seconds: Int): String = "Rewind $seconds seconds"
+    fun forwardLabel(seconds: Int): String = "Forward $seconds seconds"
+}
+
+private fun rewindIconFor(seconds: Int) = when (SeekStepPresentation.iconKind(seconds)) {
+    SeekStepIconKind.STEP_5 -> Icons.Filled.Replay5
+    SeekStepIconKind.STEP_10 -> Icons.Filled.Replay10
+    SeekStepIconKind.STEP_30 -> Icons.Filled.Replay30
+    SeekStepIconKind.GENERIC -> Icons.Filled.FastRewind
+}
+
+private fun forwardIconFor(seconds: Int) = when (SeekStepPresentation.iconKind(seconds)) {
+    SeekStepIconKind.STEP_5 -> Icons.Filled.Forward5
+    SeekStepIconKind.STEP_10 -> Icons.Filled.Forward10
+    SeekStepIconKind.STEP_30 -> Icons.Filled.Forward30
+    SeekStepIconKind.GENERIC -> Icons.Filled.FastForward
 }

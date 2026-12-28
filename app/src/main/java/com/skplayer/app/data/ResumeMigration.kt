@@ -64,4 +64,21 @@ object ResumeMigration {
         legacyEntries.keys.filter {
             it.startsWith(LEGACY_POS_PREFIX) || it.startsWith(LEGACY_DUR_PREFIX)
         }
+
+    /**
+     * Commit-safe migration sequence: when pending records exist, [commitUnified] MUST return true
+     * before [commitLegacyCleanup] is ever invoked. Returns true only when both the unified write
+     * (if any) and the legacy cleanup commit succeeded, so a disk-full or I/O failure never deletes
+     * the only surviving copy of a user's resume history.
+     */
+    fun runSafeMigration(
+        hasPendingWrites: Boolean,
+        commitUnified: () -> Boolean,
+        commitLegacyCleanup: () -> Boolean,
+    ): Boolean {
+        if (hasPendingWrites && !commitUnified()) {
+            return false
+        }
+        return commitLegacyCleanup()
+    }
 }

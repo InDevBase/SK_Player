@@ -83,6 +83,9 @@ class Player4Activity : ComponentActivity() {
         const val EXTRA_BUCKETS = "buckets"
         const val EXTRA_INDEX = "index"
         const val EXTRA_START_MS = "startMs"
+        const val EXTRA_REBUILD = "rebuild"
+        const val EXTRA_PLAY_WHEN_READY = "playWhenReady"
+        const val EXTRA_SUBTITLES_DISABLED = "subtitlesDisabled"
 
         /** Test/debug switch: play the bundled demo set instead of the device library. */
         const val EXTRA_DEMO = "demo"
@@ -150,6 +153,9 @@ class Player4Activity : ComponentActivity() {
         val entries = requested.first
         val startIndex = requested.second.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
         // Missing EXTRA_START_MS means "resume" (-1); an explicit 0 means play from the beginning.
+        val isRebuild = intent.getBooleanExtra(EXTRA_REBUILD, false)
+        val initialPlayWhenReady = intent.getBooleanExtra(EXTRA_PLAY_WHEN_READY, true)
+        val initialSubtitlesDisabled = intent.getBooleanExtra(EXTRA_SUBTITLES_DISABLED, false)
         val startMs = if (intent.hasExtra(EXTRA_START_MS)) {
             intent.getLongExtra(EXTRA_START_MS, 0L)
         } else {
@@ -206,6 +212,9 @@ class Player4Activity : ComponentActivity() {
                         startIndex = startIndex,
                         startPositionMs = startMs,
                         explicitSelection = hasExplicitSelection(),
+                        engineRebuild = isRebuild,
+                        initialPlayWhenReady = initialPlayWhenReady,
+                        initialSubtitlesDisabled = initialSubtitlesDisabled,
                     )
                 }
                 state = playerState
@@ -315,20 +324,22 @@ class Player4Activity : ComponentActivity() {
                 androidx.compose.runtime.LaunchedEffect(playerState.recreateForPrefs) {
                     if (playerState.recreateForPrefs) {
                         playerState.clearRecreateFlag()
-                        // Preserve the active queue and index across engine-rebuild recreations
-                        // (background audio / decoder toggle) without EXTRA_ADOPT, so an activity
-                        // opened from a notification never hits the adopt-only exit guard after
-                        // releasing the process engine.
-                        if (playerState.entries.isNotEmpty()) {
+                        // Preserve exact playback position, play/pause state, queue, index, and
+                        // subtitle configuration across engine-rebuild recreations (background audio
+                        // / decoder toggle) — including when Resume Playback is disabled — without
+                        // carrying EXTRA_ADOPT.
+                        val snap = playerState.consumeRebuildSnapshot()
+                        if (snap.entries.isNotEmpty()) {
                             val rebuild = intentFor(
                                 context = this@Player4Activity,
-                                entries = playerState.entries,
-                                index = Player4MediaPolicy.clampIndex(
-                                    playerState.entries.size,
-                                    playerState.queueIndex,
-                                ),
-                                startMs = -1L,
-                            )
+                                entries = snap.entries,
+                                index = snap.queueIndex,
+                                startMs = snap.positionMs,
+                            ).apply {
+                                putExtra(EXTRA_REBUILD, true)
+                                putExtra(EXTRA_PLAY_WHEN_READY, snap.playWhenReady)
+                                putExtra(EXTRA_SUBTITLES_DISABLED, snap.subtitlesDisabled)
+                            }
                             intent?.let { cur ->
                                 if (cur.data != null &&
                                     (cur.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0

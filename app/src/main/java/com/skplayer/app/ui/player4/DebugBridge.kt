@@ -112,6 +112,12 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "sleep" -> setSleepTimer(arg.toIntOrNull() ?: 0)
         "sleepsec" -> setSleepTimerSeconds(arg.toLongOrNull() ?: 0L)
         "bg" -> setBackgroundAudio(arg.equals("on", true))
+        "swdec" -> setPreferSoftwareDecoder(arg.equals("on", true))
+        "resume" -> debugSetResumeEnabled(arg.equals("on", true))
+        "seekstep" -> arg.toIntOrNull()?.takeIf { it in listOf(5, 10, 15, 30) }?.let { seekStepS = it }
+        "suboff" -> selectSubtitle(null)
+        "cachelimit" -> arg.toIntOrNull()?.let { debugApplyCacheLimit(it) }
+        "cacheclear" -> debugClearStreamCache()
         "rename" -> renameCurrent(arg)
         "delete" -> deleteCurrent()
         // Debug-only queue surgery hook for the G20-05 device check (no provider delete).
@@ -126,14 +132,15 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             "SKSTATE",
             "playing=$isPlaying locked=$locked chrome=$chromeVisible drawer=$drawerOpen " +
                 "pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} " +
-                "orientation=${orientationLock} scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons " +
+                "orientation=${orientationLock} scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons seekStep=$seekStepS " +
+                "resume=${debugIsResumeEnabled()} subOff=${debugSubtitlesDisabled()} " +
                 "pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
                 "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +
                 "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
                 "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
                 "livePos=${livePosition()} sleepRemainMs=${sleepRemainingMs()} " +
                 "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.key} q=${queueIndex}/${entries.size} err=${(lastError ?: "-").replace(' ', '_')} loop=${loopMode.name} shuffle=$shuffle " +
-                streamBoostDiagnostics(),
+                "${debugCacheReport()} ${streamBoostDiagnostics()}",
         )
         else -> return false
     }

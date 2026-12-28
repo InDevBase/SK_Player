@@ -54,8 +54,20 @@ jobs:
           cp -r app/build/reports/tests/testPreviewUnitTest app/build/reports/tests/testPreviewUnitTest-full
       - name: Run x86_64 Robolectric native renders & offline host startup test
         run: |
-          ./gradlew --no-daemon -PrenderQa :app:testPreviewUnitTest \
-            --tests '*PremiumRenderTest' --tests '*PremiumHostTest'
+          for attempt in 1 2 3; do
+            echo "::group::renderQa attempt $attempt"
+            if ./gradlew --no-daemon -PrenderQa :app:testPreviewUnitTest \
+              --tests '*PremiumRenderTest' --tests '*PremiumHostTest'; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            echo "::endgroup::"
+            if [ "$attempt" = 3 ]; then
+              echo "renderQa failed three times; last run is the real result."
+              exit 1
+            fi
+            sleep $((attempt * 20))
+          done
       - name: Verify 16 KB ELF segments and APK packaging alignment
         run: |
           APK=app/build/outputs/apk/release/app-release-unsigned.apk

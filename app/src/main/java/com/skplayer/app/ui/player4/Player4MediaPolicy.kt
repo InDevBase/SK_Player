@@ -246,6 +246,48 @@ object Player4MediaPolicy {
     )
 
     /**
+     * Snapshot of live playback state captured right before an engine-ownership or decoder rebuild
+     * (`setBackgroundAudio` / `setPreferSoftwareDecoder`), before any engine detach/release occurs.
+     */
+    data class EngineRebuildSnapshot(
+        val entries: List<MediaEntry>,
+        val queueIndex: Int,
+        val positionMs: Long,
+        val playWhenReady: Boolean,
+        val subtitlesDisabled: Boolean,
+    )
+
+    /** Pure plan for opening a queue, distinguishing explicit launches from engine rebuilds. */
+    data class OpenQueuePlan(
+        val startAtMs: Long,
+        val shouldClearResume: Boolean,
+        val shouldSeekSavedResume: Boolean,
+        val startPlaying: Boolean,
+    )
+
+    fun planOpenQueue(
+        startMs: Long,
+        isEngineRebuild: Boolean,
+        rebuildPlayWhenReady: Boolean,
+    ): OpenQueuePlan {
+        if (isEngineRebuild) {
+            return OpenQueuePlan(
+                startAtMs = startMs.coerceAtLeast(0L),
+                shouldClearResume = false,
+                shouldSeekSavedResume = false,
+                startPlaying = rebuildPlayWhenReady,
+            )
+        }
+        val policy = startPolicy(startMs)
+        return OpenQueuePlan(
+            startAtMs = if (policy == StartPolicy.AT_POSITION) startMs else 0L,
+            shouldClearResume = policy == StartPolicy.FROM_BEGINNING,
+            shouldSeekSavedResume = policy == StartPolicy.RESUME,
+            startPlaying = true,
+        )
+    }
+
+    /**
      * Whether [Player4Activity.onNewIntent] should replace the activity's stored launch intent.
      *
      * An adopt-only reopen (notification body / PiP restore) must keep the original queue/URI

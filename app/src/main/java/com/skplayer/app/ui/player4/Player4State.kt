@@ -112,6 +112,10 @@ class Player4State(
     startPositionMs: Long = 0L,
     /** True when the launch named exactly what to play, so re-attaching would ignore the user. */
     private val explicitSelection: Boolean = false,
+    /** True when recreating for an engine-ownership/decoder change: preserve exact pos & pause. */
+    private val engineRebuild: Boolean = false,
+    private val initialPlayWhenReady: Boolean = true,
+    private val initialSubtitlesDisabled: Boolean = false,
 ) {
     /**
      * The queue this screen plays.
@@ -684,18 +688,31 @@ class Player4State(
      * background-audio mode the shared process engine can have a paused timeline restored by a
      * previous session, and an explicit open must not inherit that pause.
      */
-    fun openQueue(newEntries: List<MediaEntry>, index: Int, startMs: Long) {
-        val startPolicy = Player4MediaPolicy.startPolicy(startMs)
-        val startAt = if (startPolicy == Player4MediaPolicy.StartPolicy.AT_POSITION) startMs else 0L
+    fun openQueue(
+        newEntries: List<MediaEntry>,
+        index: Int,
+        startMs: Long,
+        isEngineRebuild: Boolean = false,
+        rebuildPlayWhenReady: Boolean = true,
+    ) {
+        val plan = Player4MediaPolicy.planOpenQueue(
+            startMs = startMs,
+            isEngineRebuild = isEngineRebuild,
+            rebuildPlayWhenReady = rebuildPlayWhenReady,
+        )
         val safeIndex = index.coerceIn(0, (newEntries.size - 1).coerceAtLeast(0))
         val selected = newEntries.getOrNull(safeIndex)
         // "Play from beginning" / Replay must discard the old resume record immediately: if the
         // user exits before the first 2 s checkpoint, the previous position must not return.
-        if (startPolicy == Player4MediaPolicy.StartPolicy.FROM_BEGINNING && selected != null) {
+        if (plan.shouldClearResume && selected != null) {
             prefs.clearPosition(selected.key)
         }
-        setQueue(newEntries, index, startAt, startPlaying = true)
-        if (startPolicy == Player4MediaPolicy.StartPolicy.RESUME && selected != null) {
+        setQueue(newEntries, index, plan.startAtMs, startPlaying = plan.startPlaying)
+        if (!plan.startPlaying) {
+            isPlaying = false
+            positionMs = plan.startAtMs
+        }
+        if (plan.shouldSeekSavedResume && selected != null) {
             val resume = prefs.resumeAt(selected.key)
             if (resume > 0L) exo.seekTo(resume)
         }
@@ -1090,6 +1107,17 @@ class Player4State(
             if (adoptIfPlaying()) return
         }
         if (entries.isEmpty()) return
+        if (engineRebuild) {
+            if (initialSubtitlesDisabled) selectSubtitle(null)
+            openQueue(
+                newEntries = entries,
+                index = queueIndex.coerceIn(0, entries.lastIndex),
+                startMs = initialStartMs,
+                isEngineRebuild = true,
+                rebuildPlayWhenReady = initialPlayWhenReady,
+            )
+            return
+        }
         // 0 = play from the beginning (library "Play from beginning"/replay), negative = resume
         // from the saved point, positive = explicit restore position. Before this split, both 0 and
         // -1 fell through to the resume branch, so "Play from beginning" silently resumed.
@@ -1196,8 +1224,51 @@ class Player4State(
 
     /** Debug-only QA helper attaches a real SRT configuration for subtitle rescue tests. */
     fun debugAttachSubtitle(uri: String) {
+        if (queueIndex in entries.indices) {
+            val updated = entries[queueIndex].copy(
+                subtitleUri = uri,
+                subtitleMime = androidx.media3.common.MimeTypes.APPLICATION_SUBRIP,
+            )
+            entries = entries.toMutableList().also { it[queueIndex] = updated }
+            clip = updated
+        }
         runCatching { backend.debugAttachSubtitle(uri) }
     }
+
+    /** Debug-only QA helpers for emulator verification (never invoked in release builds). */
+    fun debugSetResumeEnabled(enabled: Boolean) {
+        prefs.resumeEnabled = enabled
+    }
+
+    fun debugIsResumeEnabled(): Boolean = prefs.resumeEnabled
+
+    fun debugSubtitlesDisabled(): Boolean = runCatching {
+        exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+    }.getOrDefault(false)
+
+    fun debugApplyCacheLimit(mib: Int) {
+        com.skplayer.app.playback.StreamBoostPrefs(context).cacheMiB = mib
+        scope.launch {
+            val res = com.skplayer.app.playback.applyStreamCacheLimit(context)
+            android.util.Log.i(
+                "SKCACHE",
+                "op=limit mib=${res.limitMiB} status=${res.status.name} freed=${res.freedBytes} rem=${res.remainingBytes} gen=${com.skplayer.app.playback.currentStreamCacheGeneration()}",
+            )
+        }
+    }
+
+    fun debugClearStreamCache() {
+        scope.launch {
+            val ok = com.skplayer.app.playback.clearStreamCache(context)
+            android.util.Log.i(
+                "SKCACHE",
+                "op=clear ok=$ok bytes=${com.skplayer.app.playback.currentStreamCacheBytes(context)} gen=${com.skplayer.app.playback.currentStreamCacheGeneration()}",
+            )
+        }
+    }
+
+    fun debugCacheReport(): String =
+        "sbCacheBytes=${com.skplayer.app.playback.currentStreamCacheBytes(context)} sbCacheGen=${com.skplayer.app.playback.currentStreamCacheGeneration()}"
 
     /** Called when the play state changes, so the activity can keep PiP auto-enter honest. */
     var onPlayStateChanged: ((Boolean) -> Unit)? = null
@@ -1212,12 +1283,38 @@ class Player4State(
     var recreateForPrefs by mutableStateOf(false)
         private set
 
+    private var pendingRebuildSnapshot: Player4MediaPolicy.EngineRebuildSnapshot? = null
+
+    fun consumeRebuildSnapshot(): Player4MediaPolicy.EngineRebuildSnapshot {
+        val snap = pendingRebuildSnapshot
+        pendingRebuildSnapshot = null
+        return snap ?: captureRebuildSnapshotNow()
+    }
+
+    private fun captureRebuildSnapshotNow(): Player4MediaPolicy.EngineRebuildSnapshot {
+        val exactPos = livePosition().coerceAtLeast(0L)
+        val wantPlaying = runCatching { exo.playWhenReady }.getOrDefault(isPlaying)
+        val subOff = runCatching {
+            exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+        }.getOrDefault(false)
+        return Player4MediaPolicy.EngineRebuildSnapshot(
+            entries = entries,
+            queueIndex = Player4MediaPolicy.clampIndex(entries.size, queueIndex),
+            positionMs = exactPos,
+            playWhenReady = wantPlaying,
+            subtitlesDisabled = subOff,
+        )
+    }
+
     fun clearRecreateFlag() {
         recreateForPrefs = false
     }
 
     /** Asks the screen to rebuild the engine once, after the user has been told why. */
     fun requestEngineRebuild() {
+        if (pendingRebuildSnapshot == null) {
+            pendingRebuildSnapshot = captureRebuildSnapshotNow()
+        }
         recreateForPrefs = true
     }
 
@@ -1225,10 +1322,11 @@ class Player4State(
      * Applies the hardware/software decoder preference.
      *
      * Media3 reads its `MediaCodecSelector` once, when the player is built, so a real switch has to
-     * rebuild the engine. The current position is saved first, so the rebuild resumes where the user
-     * was instead of silently jumping to the start.
+     * rebuild the engine. Live position, play/pause state, queue and subtitle state are snapshotted
+     * before detaching/releasing the engine so the rebuild restores them even when resume is off.
      */
     fun setPreferSoftwareDecoder(enabled: Boolean) {
+        pendingRebuildSnapshot = captureRebuildSnapshotNow()
         if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         prefs.preferSoftwareDecoder = enabled
         if (processOwned) {
@@ -1280,6 +1378,7 @@ class Player4State(
             }
             return
         }
+        pendingRebuildSnapshot = captureRebuildSnapshotNow()
         if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         com.skplayer.app.playback.BackgroundPlayback.setEnabled(context, enabled)
         if (!enabled) {

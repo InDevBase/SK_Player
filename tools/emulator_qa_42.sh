@@ -1,16 +1,46 @@
 #!/usr/bin/env bash
 # Free GitHub Actions KVM Emulator QA for SK Player 4.2 (com.skplayer.app.preview).
-# Generates synthetic fixtures, installs the 4.2 preview APK, exercises B2 shell +
-# Player4Activity playback/chrome/dialogs/lock/PiP entry+exit+restoration with REAL
-# assertions (no silent no-op debug commands), captures screenshots, and verifies zero crashes.
+# Generates synthetic MP4 + SRT + HLS fixtures, preserves complete logcat evidence across
+# the entire run (never clearing logcat between steps), and asserts:
+# - Multi-item queue launch + next/prev navigation + sidecar subtitle attachment (no skips)
+# - Real touch interactions (tap chrome toggle, tap Play/Pause transport button, horizontal seek swipe)
+# - Seek-step configuration, lock/unlock, drawer, and dialogs
+# - Actual PiP entry/exit/fullscreen restoration
+# - Engine rebuilds (bg:on, bg:off, swdec:on/off) preserving exact position (even with resume OFF),
+#   paused/playing state, active multi-item queue, and subtitle configuration
+# - Real HTTP/HLS StreamBoost Pro disk-cache lifecycle (populate, cachelimit retirement + live
+#   replacement cache acquisition on existing runtime, and idle cacheclear)
+# - Complete full-run logcat scan for FATAL EXCEPTION, FGS timeout, and CacheException.
 set -euo pipefail
 
 ADB="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb"
 OUT="qa/screenshots-4.2"
 REPORT="qa/emulator-4.2-report.txt"
+FULL_LOGCAT="qa/full-logcat.txt"
 PKG="com.skplayer.app.preview"
 mkdir -p "$OUT"
 : > "$REPORT"
+: > "$FULL_LOGCAT"
+
+LOGCAT_PID=""
+HTTP_PID=""
+TMP=""
+
+cleanup() {
+  if [ -n "$LOGCAT_PID" ]; then
+    kill "$LOGCAT_PID" 2>/dev/null || true
+    wait "$LOGCAT_PID" 2>/dev/null || true
+  fi
+  if [ -n "$HTTP_PID" ]; then
+    kill "$HTTP_PID" 2>/dev/null || true
+    wait "$HTTP_PID" 2>/dev/null || true
+  fi
+  "$ADB" reverse --remove tcp:18080 >/dev/null 2>&1 || true
+  if [ -n "$TMP" ] && [ -d "$TMP" ]; then
+    rm -rf "$TMP"
+  fi
+}
+trap cleanup EXIT
 
 log() {
   echo "$1" | tee -a "$REPORT"
@@ -36,12 +66,40 @@ send_dbg() {
   sleep 1.5
 }
 
+# NEVER calls `adb logcat -c`: counts existing SKSTATE lines and reads only the new entry
+# logged after our report broadcast so complete crash/exception evidence is preserved.
 read_state() {
-  "$ADB" logcat -c
+  local prev
+  prev=$("$ADB" logcat -d -s SKSTATE:I | grep -c "SKSTATE" || true)
   send_dbg "report"
-  local line
-  line=$("$ADB" logcat -d -s SKSTATE:I | grep "SKSTATE" | tail -n 1 || true)
-  [ -n "$line" ] || fail "No SKSTATE line logged after report"
+  local line=""
+  for _ in $(seq 1 12); do
+    local cur
+    cur=$("$ADB" logcat -d -s SKSTATE:I | grep -c "SKSTATE" || true)
+    if [ "${cur:-0}" -gt "${prev:-0}" ]; then
+      line=$("$ADB" logcat -d -s SKSTATE:I | grep "SKSTATE" | tail -n 1 || true)
+      break
+    fi
+    sleep 0.5
+  done
+  [ -n "$line" ] || fail "No new SKSTATE line logged after report (prev=${prev})"
+  echo "$line" | tee -a "$REPORT" >&2
+  echo "$line"
+}
+
+read_cache_event() {
+  local prev="$1"
+  local line=""
+  for _ in $(seq 1 16); do
+    local cur
+    cur=$("$ADB" logcat -d -s SKCACHE:I | grep -c "SKCACHE" || true)
+    if [ "${cur:-0}" -gt "${prev:-0}" ]; then
+      line=$("$ADB" logcat -d -s SKCACHE:I | grep "SKCACHE" | tail -n 1 || true)
+      break
+    fi
+    sleep 0.5
+  done
+  [ -n "$line" ] || fail "No new SKCACHE line logged (prev=${prev})"
   echo "$line" | tee -a "$REPORT" >&2
   echo "$line"
 }
@@ -59,6 +117,22 @@ assert_eq() {
   log "PASS: ${label} == ${expected}"
 }
 
+assert_ge() {
+  local actual="$1" min="$2" label="$3"
+  if [ "${actual:-0}" -lt "$min" ]; then
+    fail "${label}: expected >= ${min}, got '${actual:-0}'"
+  fi
+  log "PASS: ${label} (${actual} >= ${min})"
+}
+
+assert_range() {
+  local actual="$1" min="$2" max="$3" label="$4"
+  if [ "${actual:-0}" -lt "$min" ] || [ "${actual:-0}" -gt "$max" ]; then
+    fail "${label}: expected [${min}..${max}], got '${actual:-0}'"
+  fi
+  log "PASS: ${label} (${actual} in [${min}..${max}])"
+}
+
 if ! command -v ffmpeg >/dev/null 2>&1; then
   sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 fi
@@ -74,6 +148,7 @@ done
 "$ADB" shell settings put global window_animation_scale 0 || true
 "$ADB" shell settings put global transition_animation_scale 0 || true
 "$ADB" shell settings put global animator_duration_scale 0 || true
+"$ADB" shell svc wifi enable >/dev/null 2>&1 || true
 
 [ -f app/build/outputs/apk/preview/app-preview.apk ] || fail "Expected app-preview.apk from unit-and-lint artifact"
 
@@ -82,16 +157,25 @@ log "== Installing $PKG"
 "$ADB" shell pm grant "$PKG" android.permission.READ_MEDIA_VIDEO 2>/dev/null || true
 "$ADB" shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 
-log "== Generating synthetic test media + sidecar subtitle"
+# Clear logcat ONCE before starting the QA session, then capture continuously until exit.
+"$ADB" logcat -c
+"$ADB" logcat -v threadtime > "$FULL_LOGCAT" &
+LOGCAT_PID=$!
+
+log "== Generating synthetic MP4, sidecar SRT, and HLS VOD fixtures"
 TMP="$(mktemp -d)"
 ffmpeg -y -loglevel error \
   -f lavfi -i "testsrc=size=1280x720:rate=30:duration=120" \
   -f lavfi -i "sine=frequency=440:duration=120" \
   -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$TMP/SK42_Clip1.mp4"
 ffmpeg -y -loglevel error \
-  -f lavfi -i "testsrc=size=640x360:rate=25:duration=20" \
-  -f lavfi -i "sine=frequency=660:duration=20" \
+  -f lavfi -i "testsrc=size=640x360:rate=25:duration=40" \
+  -f lavfi -i "sine=frequency=660:duration=40" \
   -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$TMP/SK42_Clip2.mp4"
+ffmpeg -y -loglevel error \
+  -i "$TMP/SK42_Clip2.mp4" \
+  -c copy -f hls -hls_time 4 -hls_list_size 0 -hls_playlist_type vod \
+  -hls_segment_filename "$TMP/seg_%03d.ts" "$TMP/SK42_Hls.m3u8"
 cat > "$TMP/SK42_Clip1.srt" <<'SRT'
 1
 00:00:00,000 --> 00:00:30,000
@@ -107,59 +191,133 @@ SRT
 "$ADB" push "$TMP/SK42_Clip1.srt" /sdcard/Movies/SK42QA/SK42_Clip1.srt >/dev/null
 "$ADB" push "$TMP/SK42_Clip2.mp4" /sdcard/Movies/SK42QA/SK42_Clip2.mp4 >/dev/null
 "$ADB" shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1 || true
-for f in /storage/emulated/0/Movies/SK42QA/SK42_Clip1.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip2.mp4; do
+for f in /storage/emulated/0/Movies/SK42QA/SK42_Clip1.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip2.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip1.srt; do
   "$ADB" shell content call --uri content://media --method scan_file --arg "$f" >/dev/null 2>&1 || true
   "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$f" >/dev/null 2>&1 || true
 done
 
-MEDIA_ID=""
+MEDIA_ID_1=""
+MEDIA_ID_2=""
+SRT_ID=""
 for _ in $(seq 1 15); do
-  MEDIA_ID=$("$ADB" shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null \
-    | grep "SK42_Clip1.mp4" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
-  [ -n "$MEDIA_ID" ] && break
+  if [ -z "$MEDIA_ID_1" ]; then
+    MEDIA_ID_1=$("$ADB" shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null \
+      | grep "SK42_Clip1.mp4" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
+  fi
+  if [ -z "$MEDIA_ID_2" ]; then
+    MEDIA_ID_2=$("$ADB" shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null \
+      | grep "SK42_Clip2.mp4" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
+  fi
+  if [ -z "$SRT_ID" ]; then
+    SRT_ID=$("$ADB" shell content query --uri content://media/external/file --projection _id:_display_name 2>/dev/null \
+      | grep "SK42_Clip1.srt" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
+  fi
+  [ -n "$MEDIA_ID_1" ] && [ -n "$MEDIA_ID_2" ] && [ -n "$SRT_ID" ] && break
   sleep 2
 done
-log "Indexed SK42_Clip1.mp4 media_id=${MEDIA_ID:-NONE}"
-[ -n "${MEDIA_ID:-}" ] || fail "SK42_Clip1.mp4 was not indexed by MediaStore"
+log "Indexed fixtures: Clip1=${MEDIA_ID_1:-NONE} Clip2=${MEDIA_ID_2:-NONE} SRT=${SRT_ID:-NONE}"
+[ -n "${MEDIA_ID_1:-}" ] || fail "SK42_Clip1.mp4 was not indexed by MediaStore"
+[ -n "${MEDIA_ID_2:-}" ] || fail "SK42_Clip2.mp4 was not indexed by MediaStore"
+[ -n "${SRT_ID:-}" ] || fail "SK42_Clip1.srt was not indexed by MediaStore (required, no silent skip)"
+
+URI1="content://media/external/video/media/${MEDIA_ID_1}"
+URI2="content://media/external/video/media/${MEDIA_ID_2}"
+SRT_URI="content://media/external/file/${SRT_ID}"
 
 log "== 1. Launching MainActivity (B2 Home)"
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.MainActivity"
 sleep 4
 shot "01-b2-home"
 
-log "== 2. Launching Player4Activity via ACTION_VIEW on content:// URI"
-"$ADB" shell am start -W -a android.intent.action.VIEW \
-  -d "content://media/external/video/media/${MEDIA_ID}" \
-  -t "video/mp4" \
-  -n "$PKG/com.skplayer.app.MainActivity"
+log "== 2. Launching Player4Activity with 2-item queue + sidecar SRT"
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --esa uris "${URI1},${URI2}" \
+  --esa titles "SK42_Clip1,SK42_Clip2" \
+  --esa subtitles "${SRT_URI}," \
+  --esa subtitleMimes "application/x-subrip," \
+  --ei index 0 \
+  --el startMs 0
 sleep 5
 shot "02-player-playing"
 
-log "== 3. Asserting live playback state & real forward playback progress"
+log "== 3. Asserting multi-item queue, sidecar subtitle, and forward playback progress"
 S1=$(read_state)
 assert_eq "$(field "$S1" playing)" "true" "initial playing"
 assert_eq "$(field "$S1" err)" "-" "initial error"
+assert_eq "$(field "$S1" q)" "0/2" "initial 2-item queue index"
+assert_eq "$(field "$S1" sbSubCfg)" "1" "initial sidecar subtitle attached"
 POS1=$(field "$S1" livePos)
 DUR=$(field "$S1" dur)
-[ "${DUR:-0}" -gt 60000 ] || fail "Expected 120s fixture duration > 60000ms, got ${DUR:-0}"
+assert_ge "${DUR:-0}" 60000 "fixture duration > 60s"
 sleep 3
 S2=$(read_state)
 assert_eq "$(field "$S2" playing)" "true" "still playing after 3s"
 POS2=$(field "$S2" livePos)
 DELTA=$((POS2 - POS1))
-log "Playback progress: ${POS1}ms -> ${POS2}ms (delta=${DELTA}ms)"
-[ "$DELTA" -ge 1500 ] || fail "Playback did not advance >= 1500ms (delta=${DELTA}ms)"
-log "PASS: Playback advanced ${DELTA}ms"
+assert_ge "$DELTA" 1500 "forward playback progress"
 
-log "== 4. Asserting seek, lock/unlock, drawer, and dialogs (exact lowercase DebugBridge commands)"
+send_dbg "next"
+sleep 1
+S_NEXT=$(read_state)
+assert_eq "$(field "$S_NEXT" q)" "1/2" "queue next advances to Clip2"
+assert_eq "$(field "$S_NEXT" playing)" "true" "Clip2 playing"
+send_dbg "prev"
+sleep 1
+S_PREV=$(read_state)
+assert_eq "$(field "$S_PREV" q)" "0/2" "queue prev returns to Clip1"
+assert_eq "$(field "$S_PREV" sbSubCfg)" "1" "Clip1 retains sidecar subtitle"
+
+log "== 4. Asserting REAL touch interactions (tap chrome, tap Play/Pause, horizontal swipe seek)"
+WM_SIZE=$("$ADB" shell wm size | tail -n 1 | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+SCREEN_W=$(echo "$WM_SIZE" | awk '{print $1}')
+SCREEN_H=$(echo "$WM_SIZE" | awk '{print $2}')
+DENSITY=$("$ADB" shell wm density | tail -n 1 | sed -n 's/.*: \([0-9]*\).*/\1/p')
+[ -n "$SCREEN_W" ] && [ -n "$SCREEN_H" ] && [ -n "$DENSITY" ] || fail "Could not read display size/density"
+log "Display metrics: ${SCREEN_W}x${SCREEN_H} @ ${DENSITY}dpi"
+
+send_dbg "hide"
+S_HIDE=$(read_state)
+assert_eq "$(field "$S_HIDE" chrome)" "false" "chrome hidden before real tap"
+
+# Real tap at screen center toggles chrome ON
+"$ADB" shell input tap $((SCREEN_W / 2)) $((SCREEN_H / 2))
+sleep 1
+S_TAP_CHROME=$(read_state)
+assert_eq "$(field "$S_TAP_CHROME" chrome)" "true" "real center tap shows chrome"
+
+# Real tap on center Play/Pause button in bottom transport row (46.1dp tall transport row -> ~23dp from bottom)
+PLAY_Y=$((SCREEN_H - (23 * DENSITY / 160)))
+"$ADB" shell input tap $((SCREEN_W / 2)) "$PLAY_Y"
+sleep 1
+S_TAP_PAUSE=$(read_state)
+assert_eq "$(field "$S_TAP_PAUSE" playing)" "false" "real touch tap on Pause pauses playback"
+
+# Real tap on Play/Pause button resumes playback
+"$ADB" shell input tap $((SCREEN_W / 2)) "$PLAY_Y"
+sleep 1
+S_TAP_PLAY=$(read_state)
+assert_eq "$(field "$S_TAP_PLAY" playing)" "true" "real touch tap on Play resumes playback"
+
+# Real horizontal swipe right across video seeks forward
+SWIPE_BEFORE=$(field "$S_TAP_PLAY" livePos)
+"$ADB" shell input swipe $((SCREEN_W / 4)) $((SCREEN_H / 2)) $((SCREEN_W * 3 / 4)) $((SCREEN_H / 2)) 350
+sleep 1.5
+S_SWIPE=$(read_state)
+SWIPE_AFTER=$(field "$S_SWIPE" livePos)
+SWIPE_DELTA=$((SWIPE_AFTER - SWIPE_BEFORE))
+assert_ge "$SWIPE_DELTA" 5000 "real horizontal swipe seek delta"
+
+log "== 5. Asserting seek-step consistency, seek, lock/unlock, drawer, and dialogs"
+send_dbg "seekstep:30"
+S_STEP=$(read_state)
+assert_eq "$(field "$S_STEP" seekStep)" "30" "seek step set to 30s"
 send_dbg "seek:30000"
 sleep 1
 S_SEEK=$(read_state)
-POS_SEEK=$(field "$S_SEEK" livePos)
-[ "${POS_SEEK:-0}" -ge 28000 ] || fail "Seek to 30000ms failed: livePos=${POS_SEEK:-0}"
-log "PASS: Seek moved livePos to ${POS_SEEK}ms"
+assert_ge "$(field "$S_SEEK" livePos)" 28000 "seek to 30000ms"
 send_dbg "chrome"
 shot "03-player-chrome-seek"
+send_dbg "seekstep:10"
 
 send_dbg "lock"
 S_LOCK=$(read_state)
@@ -195,7 +353,7 @@ send_dbg "closedialog"
 S_CD=$(read_state)
 assert_eq "$(field "$S_CD" dialog)" "null" "dialog dismissed"
 
-log "== 5. Asserting actual PiP entry (closes open drawer), exit, and fullscreen restoration"
+log "== 6. Asserting actual PiP entry (closes open drawer), exit, and fullscreen restoration"
 send_dbg "drawer"
 S_PREPIP=$(read_state)
 assert_eq "$(field "$S_PREPIP" drawer)" "true" "drawer open before PiP"
@@ -209,54 +367,147 @@ assert_eq "$(field "$S_PIP" drawer)" "false" "drawer closed on PiP entry"
 assert_eq "$(field "$S_PIP" dialog)" "null" "dialog closed on PiP entry"
 shot "09-player-pip"
 
-log "== 6. Restoring Player4Activity from PiP to fullscreen and verifying playback continues"
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" --ez adopt true
 sleep 2
 AFTER_PIP_DUMP=$("$ADB" shell dumpsys activity activities | grep -i "windowingMode=pinned" | head -n 3 || true)
-if [ -n "$AFTER_PIP_DUMP" ]; then
-  fail "Player4Activity remained in pinned PiP mode after restore: $AFTER_PIP_DUMP"
-fi
+[ -z "$AFTER_PIP_DUMP" ] || fail "Player4Activity remained in pinned PiP mode after restore: $AFTER_PIP_DUMP"
 S_RESTORE1=$(read_state)
 assert_eq "$(field "$S_RESTORE1" playing)" "true" "playing after PiP restore"
 RPOS1=$(field "$S_RESTORE1" livePos)
 sleep 2
 S_RESTORE2=$(read_state)
 RPOS2=$(field "$S_RESTORE2" livePos)
-RDELTA=$((RPOS2 - RPOS1))
-[ "$RDELTA" -ge 1000 ] || fail "Playback stalled after PiP restore (${RPOS1}ms -> ${RPOS2}ms)"
-log "PASS: PiP restored to fullscreen and playback advanced ${RDELTA}ms"
+assert_ge $((RPOS2 - RPOS1)) 1000 "playback advances after PiP restore"
 shot "10-player-restored"
 
-log "== 6.5. Asserting sidecar subtitle attachment & background audio service teardown"
-SRT_ID=$("$ADB" shell content query --uri content://media/external/file --projection _id:_display_name 2>/dev/null \
-  | grep "SK42_Clip1.srt" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
-if [ -n "$SRT_ID" ]; then
-  send_dbg "subcfg:content://media/external/file/${SRT_ID}"
-  sleep 2
-  S_SUB=$(read_state)
-  assert_eq "$(field "$S_SUB" sbSubCfg)" "1" "sidecar subtitle attached"
-else
-  log "NOTE: SK42_Clip1.srt not indexed in MediaStore.Files; skipping subcfg assertion"
-fi
+log "== 7. Asserting engine rebuilds (bg:on, bg:off, swdec) preserve exact pos with resume OFF, paused state, queue, and subtitle"
+send_dbg "resume:off"
+send_dbg "seek:45000"
+send_dbg "pause"
+sleep 1
+S_PRE_REBUILD=$(read_state)
+assert_eq "$(field "$S_PRE_REBUILD" resume)" "false" "resume disabled before rebuild"
+assert_eq "$(field "$S_PRE_REBUILD" playing)" "false" "paused before bg:on rebuild"
+assert_eq "$(field "$S_PRE_REBUILD" q)" "0/2" "queue before bg:on rebuild"
+assert_eq "$(field "$S_PRE_REBUILD" sbSubCfg)" "1" "subtitle config before bg:on rebuild"
+PRE_POS=$(field "$S_PRE_REBUILD" livePos)
+assert_range "$PRE_POS" 43000 48000 "position before bg:on rebuild"
 
 send_dbg "bg:on"
 sleep 3
 S_BG_ON=$(read_state)
-assert_eq "$(field "$S_BG_ON" owner)" "process" "background audio process engine"
-assert_eq "$(field "$S_BG_ON" playing)" "true" "playback resumes after background audio on"
+assert_eq "$(field "$S_BG_ON" owner)" "process" "bg:on switches to process engine"
+assert_eq "$(field "$S_BG_ON" playing)" "false" "bg:on preserves paused state"
+assert_eq "$(field "$S_BG_ON" q)" "0/2" "bg:on preserves 2-item queue"
+assert_eq "$(field "$S_BG_ON" sbSubCfg)" "1" "bg:on preserves sidecar subtitle config"
+assert_range "$(field "$S_BG_ON" livePos)" 42000 49000 "bg:on preserves exact position with resume OFF"
+
+send_dbg "play"
+sleep 1
+S_BG_PLAY=$(read_state)
+assert_eq "$(field "$S_BG_PLAY" playing)" "true" "resumed playing in background engine"
+
 send_dbg "bg:off"
 sleep 3
 S_BG_OFF=$(read_state)
-assert_eq "$(field "$S_BG_OFF" owner)" "screen" "background audio off returns to screen engine"
-assert_eq "$(field "$S_BG_OFF" playing)" "true" "playback resumes after background audio off"
+assert_eq "$(field "$S_BG_OFF" owner)" "screen" "bg:off returns to screen engine"
+assert_eq "$(field "$S_BG_OFF" playing)" "true" "bg:off preserves playing state"
+assert_eq "$(field "$S_BG_OFF" q)" "0/2" "bg:off preserves 2-item queue"
+assert_eq "$(field "$S_BG_OFF" sbSubCfg)" "1" "bg:off preserves sidecar subtitle config"
+assert_ge "$(field "$S_BG_OFF" livePos)" 43000 "bg:off preserves position with resume OFF"
 
-log "== 7. Checking logcat for FATAL EXCEPTION"
-if "$ADB" logcat -d | grep -E "FATAL EXCEPTION|ForegroundServiceDidNotStartInTimeException|AndroidRuntime:.*$PKG" > qa/fatal.txt; then
-  log "FAIL: FATAL EXCEPTION detected!"
+send_dbg "swdec:on"
+sleep 3
+S_SW=$(read_state)
+assert_eq "$(field "$S_SW" playing)" "true" "swdec:on preserves playing state"
+assert_eq "$(field "$S_SW" q)" "0/2" "swdec:on preserves 2-item queue"
+assert_eq "$(field "$S_SW" sbSubCfg)" "1" "swdec:on preserves sidecar subtitle config"
+assert_ge "$(field "$S_SW" livePos)" 43000 "swdec:on preserves position with resume OFF"
+
+send_dbg "swdec:off"
+sleep 2
+send_dbg "resume:on"
+
+log "== 8. Asserting real HTTP/HLS StreamBoost Pro cache lifecycle (populate -> cachelimit -> live replacement cache -> cacheclear)"
+python3 -m http.server 18080 --bind 127.0.0.1 --directory "$TMP" >/dev/null 2>&1 &
+HTTP_PID=$!
+sleep 1
+"$ADB" reverse tcp:18080 tcp:18080
+
+"$ADB" shell am force-stop "$PKG"
+"$ADB" shell run-as "$PKG" mkdir -p shared_prefs
+"$ADB" shell run-as "$PKG" sh -c 'cat > shared_prefs/sk_test_entitlement.xml <<EOF
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map><boolean name="active" value="true" /></map>
+EOF
+cat > shared_prefs/sk_stream_boost.xml <<EOF
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+  <boolean name="enabled" value="true" />
+  <boolean name="pro_extended" value="true" />
+  <boolean name="pro_disk_cache" value="true" />
+  <int name="cache_mib" value="64" />
+</map>
+EOF'
+
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --es uri "http://127.0.0.1:18080/SK42_Hls.m3u8" \
+  --es title "SK42_HLS_Test" \
+  --el startMs 0
+sleep 5
+S_HLS1=$(read_state)
+assert_eq "$(field "$S_HLS1" playing)" "true" "HLS playback started"
+assert_eq "$(field "$S_HLS1" err)" "-" "HLS playback error-free"
+assert_eq "$(field "$S_HLS1" sbMode)" "PRO" "StreamBoost Pro mode active"
+assert_eq "$(field "$S_HLS1" sbCache)" "true" "StreamBoost Pro cache active"
+GEN1=$(field "$S_HLS1" sbCacheGen)
+BYTES1=$(field "$S_HLS1" sbCacheBytes)
+assert_ge "${GEN1:-0}" 1 "initial SimpleCache generation >= 1"
+assert_ge "${BYTES1:-0}" 1024 "HTTP/HLS stream populated disk cache (> 1 KiB)"
+
+PREV_CACHE_EVT=$("$ADB" logcat -d -s SKCACHE:I | grep -c "SKCACHE" || true)
+send_dbg "cachelimit:16"
+CACHE_LIMIT_EVT=$(read_cache_event "$PREV_CACHE_EVT")
+echo "$CACHE_LIMIT_EVT" | grep -q "op=limit mib=16" || fail "Unexpected cachelimit event: $CACHE_LIMIT_EVT"
+echo "$CACHE_LIMIT_EVT" | grep -q -E "status=APPLIED|status=DEFERRED_ACTIVE" || fail "cachelimit failed: $CACHE_LIMIT_EVT"
+log "PASS: cachelimit:16 completed safely ($CACHE_LIMIT_EVT)"
+
+# Trigger a fresh segment load inside the SAME existing runtime and verify replacement live cache
+send_dbg "seek:28000"
+sleep 3
+S_HLS2=$(read_state)
+assert_eq "$(field "$S_HLS2" playing)" "true" "HLS continues playing after cachelimit"
+assert_eq "$(field "$S_HLS2" err)" "-" "HLS error-free after cachelimit"
+GEN2=$(field "$S_HLS2" sbCacheGen)
+assert_ge "${GEN2:-0}" $((GEN1 + 1)) "existing runtime acquired replacement live SimpleCache (gen ${GEN1} -> ${GEN2})"
+HLS_P1=$(field "$S_HLS2" livePos)
+sleep 2
+S_HLS3=$(read_state)
+HLS_P2=$(field "$S_HLS3" livePos)
+assert_ge $((HLS_P2 - HLS_P1)) 1000 "HLS advances after cache replacement"
+
+# Pause so loader is idle and verify safe cache clear
+send_dbg "pause"
+sleep 2
+PREV_CLEAR_EVT=$("$ADB" logcat -d -s SKCACHE:I | grep -c "SKCACHE" || true)
+send_dbg "cacheclear"
+CACHE_CLEAR_EVT=$(read_cache_event "$PREV_CLEAR_EVT")
+echo "$CACHE_CLEAR_EVT" | grep -q "op=clear ok=true" || fail "cacheclear did not succeed when idle: $CACHE_CLEAR_EVT"
+log "PASS: cacheclear succeeded safely when idle ($CACHE_CLEAR_EVT)"
+
+# Remove debug test entitlement pref
+"$ADB" shell run-as "$PKG" rm -f shared_prefs/sk_test_entitlement.xml
+
+log "== 9. Scanning COMPLETE full-run logcat for FATAL EXCEPTION, FGS timeout, or CacheException"
+sleep 1
+"$ADB" logcat -d > qa/final-logcat-tail.txt
+if grep -E "FATAL EXCEPTION|ForegroundServiceDidNotStartInTimeException|ForegroundServiceStartNotAllowedException|AndroidRuntime:.*$PKG|CacheException" "$FULL_LOGCAT" qa/final-logcat-tail.txt > qa/fatal.txt; then
+  log "FAIL: Fatal/FGS/Cache exception detected in full-run logcat!"
   cat qa/fatal.txt | tee -a "$REPORT"
   exit 1
 else
-  log "PASS: Zero FATAL EXCEPTIONs in logcat."
+  FULL_LINES=$(wc -l < "$FULL_LOGCAT")
+  log "PASS: Zero FATAL/FGS/CacheException errors across full-run logcat (${FULL_LINES} lines preserved)."
 fi
 
 log "== Emulator QA 4.2 COMPLETE (ALL ASSERTIONS PASSED)"

@@ -1046,15 +1046,10 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
                 if (PremiumEntitlement.isActive(app)) {
                     cap = when (cap) { 16 -> 32; 32 -> 64; else -> 16 }
                     prefs.cacheMiB = cap
-                    val targetCap = cap
                     applyingLimit = true
                     scope.launch {
-                        val freed = com.skplayer.app.playback.applyStreamCacheLimit(app)
-                        feedback = if (freed > 0L) {
-                            "Cache limit set to $targetCap MiB · evicted ${"%.1f".format(freed / 1048576.0)} MiB."
-                        } else {
-                            "Cache limit set to $targetCap MiB."
-                        }
+                        val result = com.skplayer.app.playback.applyStreamCacheLimit(app)
+                        feedback = com.skplayer.app.playback.StreamBoostPolicy.formatCacheLimitFeedback(result)
                         applyingLimit = false
                     }
                 }
