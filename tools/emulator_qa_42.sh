@@ -470,12 +470,11 @@ sleep 1
 "$ADB" reverse tcp:18080 tcp:18080
 
 "$ADB" shell am force-stop "$PKG"
-"$ADB" shell run-as "$PKG" mkdir -p shared_prefs
-"$ADB" shell run-as "$PKG" sh -c 'cat > shared_prefs/sk_test_entitlement.xml <<EOF
+cat > "$TMP/sk_test_entitlement.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
 <map><boolean name="active" value="true" /></map>
-EOF
-cat > shared_prefs/sk_stream_boost.xml <<EOF
+XML
+cat > "$TMP/sk_stream_boost.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
 <map>
   <boolean name="enabled" value="true" />
@@ -483,7 +482,10 @@ cat > shared_prefs/sk_stream_boost.xml <<EOF
   <boolean name="pro_disk_cache" value="true" />
   <int name="cache_mib" value="64" />
 </map>
-EOF'
+XML
+"$ADB" push "$TMP/sk_test_entitlement.xml" /data/local/tmp/sk_test_entitlement.xml >/dev/null
+"$ADB" push "$TMP/sk_stream_boost.xml" /data/local/tmp/sk_stream_boost.xml >/dev/null
+"$ADB" shell "run-as $PKG mkdir -p shared_prefs && run-as $PKG cp /data/local/tmp/sk_test_entitlement.xml shared_prefs/sk_test_entitlement.xml && run-as $PKG cp /data/local/tmp/sk_stream_boost.xml shared_prefs/sk_stream_boost.xml && rm -f /data/local/tmp/sk_test_entitlement.xml /data/local/tmp/sk_stream_boost.xml"
 
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
   --es uri "http://127.0.0.1:18080/SK42_Hls.m3u8" \
