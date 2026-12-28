@@ -575,6 +575,31 @@ private object StreamBoostCache {
 }
 
 /**
+ * Enforces the DataSource + cache-lease lifecycle invariant: if [open] throws, [close] MUST
+ * execute BEFORE [releaseLease] so any partially initialized CacheDataSource / CacheSpan lock is
+ * closed before a retired SimpleCache can be released. Always invokes [releaseLease] even if
+ * [close] itself throws.
+ */
+internal object LeaseOpenGuard {
+    fun <R> openOrCloseBeforeRelease(
+        open: () -> R,
+        close: () -> Unit,
+        releaseLease: () -> Unit,
+    ): R = try {
+        open()
+    } catch (t: Throwable) {
+        try {
+            close()
+        } catch (_: Throwable) {
+            // Preserve the original open() failure while still releasing the lease below.
+        } finally {
+            releaseLease()
+        }
+        throw t
+    }
+}
+
+/**
  * Routes HTTP(S) reads through the bounded Pro cache only when the gate currently allows caching
  * (StreamBoost + Pro + VOD + resource guard). Local files, RTSP and live streams stay on the
  * default upstream path.
@@ -633,13 +658,17 @@ private class CacheRoutingDataSource(
             upstream
         }
         active = chosen
-        return try {
-            chosen.open(dataSpec)
-        } catch (t: Throwable) {
-            active = null
-            releaseActiveLease()
-            throw t
-        }
+        return LeaseOpenGuard.openOrCloseBeforeRelease(
+            open = { chosen.open(dataSpec) },
+            close = {
+                chosen.close()
+                active = null
+            },
+            releaseLease = {
+                active = null
+                releaseActiveLease()
+            },
+        )
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {

@@ -176,6 +176,16 @@ ffmpeg -y -loglevel error \
   -i "$TMP/SK42_Clip2.mp4" \
   -c copy -f hls -hls_time 4 -hls_list_size 0 -hls_playlist_type vod \
   -hls_segment_filename "$TMP/seg_%03d.ts" "$TMP/SK42_Hls.m3u8"
+# Generate a >18 MiB high-bitrate MP4 fixture so Step 8 verifies real >16 MiB SimpleCache eviction.
+ffmpeg -y -loglevel error \
+  -f lavfi -i "testsrc=size=1280x720:rate=30:duration=22" \
+  -f lavfi -i "sine=frequency=520:duration=22" \
+  -vf "noise=alls=45:allf=t+u" \
+  -c:v libx264 -preset ultrafast -b:v 8500k -minrate 8000k -maxrate 9500k -bufsize 4000k \
+  -pix_fmt yuv420p -c:a aac -movflags +faststart -shortest "$TMP/SK42_Big20M.mp4"
+BIG_SZ=$(wc -c < "$TMP/SK42_Big20M.mp4")
+log "Generated SK42_Big20M.mp4 (${BIG_SZ} bytes)"
+assert_ge "$BIG_SZ" 18874368 "SK42_Big20M.mp4 fixture >= 18 MiB"
 cat > "$TMP/SK42_Clip1.srt" <<'SRT'
 1
 00:00:00,000 --> 00:00:30,000
@@ -463,7 +473,7 @@ send_dbg "swdec:off"
 sleep 2
 send_dbg "resume:on"
 
-log "== 8. Asserting real HTTP/HLS StreamBoost Pro cache lifecycle (populate -> cachelimit -> live replacement cache -> cacheclear)"
+log "== 8. Asserting real HTTP/HLS StreamBoost Pro cache lifecycle (>16 MiB populate -> actual eviction -> live replacement cache -> cacheclear)"
 python3 -m http.server 18080 --bind 127.0.0.1 --directory "$TMP" >/dev/null 2>&1 &
 HTTP_PID=$!
 sleep 1
@@ -488,32 +498,56 @@ XML
 "$ADB" shell "run-as $PKG mkdir -p shared_prefs && run-as $PKG cp /data/local/tmp/sk_test_entitlement.xml shared_prefs/sk_test_entitlement.xml && run-as $PKG cp /data/local/tmp/sk_stream_boost.xml shared_prefs/sk_stream_boost.xml && rm -f /data/local/tmp/sk_test_entitlement.xml /data/local/tmp/sk_stream_boost.xml"
 
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
-  --esa uris "http://127.0.0.1:18080/SK42_Hls.m3u8,http://127.0.0.1:18080/SK42_Clip1.mp4" \
-  --esa titles "SK42_HLS_Test,SK42_HTTP_MP4_Test" \
+  --esa uris "http://127.0.0.1:18080/SK42_Hls.m3u8,http://127.0.0.1:18080/SK42_Big20M.mp4" \
+  --esa titles "SK42_HLS_Test,SK42_Big20M_Test" \
   --ei index 0 \
   --el startMs 0
-sleep 5
-S_HLS1=$(read_state)
+# Wait until >16 MiB (17,500,000 B) is actually cached on disk across the HLS + 20 MiB HTTP queue.
+S_HLS1=""
+BYTES1=0
+for _ in $(seq 1 12); do
+  sleep 2
+  S_HLS1=$(read_state)
+  BYTES1=$(field "$S_HLS1" sbCacheBytes)
+  [ "${BYTES1:-0}" -ge 17500000 ] && break
+done
 assert_eq "$(field "$S_HLS1" playing)" "true" "HLS playback started"
 assert_eq "$(field "$S_HLS1" err)" "-" "HLS playback error-free"
 assert_eq "$(field "$S_HLS1" q)" "0/2" "HTTP/HLS 2-item queue index 0"
 assert_eq "$(field "$S_HLS1" sbMode)" "PRO" "StreamBoost Pro mode active"
 assert_eq "$(field "$S_HLS1" sbCache)" "true" "StreamBoost Pro cache active"
 GEN1=$(field "$S_HLS1" sbCacheGen)
-BYTES1=$(field "$S_HLS1" sbCacheBytes)
 assert_ge "${GEN1:-0}" 1 "initial SimpleCache generation >= 1"
-assert_ge "${BYTES1:-0}" 1024 "HTTP/HLS stream populated disk cache (> 1 KiB)"
+assert_ge "${BYTES1:-0}" 17500000 "HTTP/HLS stream populated >16 MiB disk cache (${BYTES1} B)"
 
+# Pause briefly so progressive pre-buffer loader closes its lease cleanly, then lower limit to 16 MiB
+# and assert ACTUAL byte eviction (freed >= 1 MiB and remaining <= 16 MiB).
+send_dbg "pause"
+sleep 3
 PREV_CACHE_EVT=$("$ADB" logcat -d -s SKCACHE:I | grep -c "SKCACHE" || true)
 send_dbg "cachelimit:16"
 CACHE_LIMIT_EVT=$(read_cache_event "$PREV_CACHE_EVT")
 echo "$CACHE_LIMIT_EVT" | grep -q "op=limit mib=16" || fail "Unexpected cachelimit event: $CACHE_LIMIT_EVT"
-echo "$CACHE_LIMIT_EVT" | grep -q -E "status=APPLIED|status=DEFERRED_ACTIVE" || fail "cachelimit failed: $CACHE_LIMIT_EVT"
-log "PASS: cachelimit:16 completed safely ($CACHE_LIMIT_EVT)"
+EVICT_STATUS=$(field "$CACHE_LIMIT_EVT" status)
+EVICT_FREED=$(field "$CACHE_LIMIT_EVT" freed)
+EVICT_REM=$(field "$CACHE_LIMIT_EVT" rem)
+assert_eq "$EVICT_STATUS" "APPLIED" "cachelimit:16 applied immediate >16 MiB eviction"
+assert_ge "${EVICT_FREED:-0}" 1048576 "cachelimit:16 actually evicted >= 1 MiB (${EVICT_FREED} B)"
+if [ "${EVICT_REM:-999999999}" -gt 16777216 ]; then
+  fail "cachelimit:16 remaining bytes still exceed 16 MiB: rem=${EVICT_REM}"
+fi
+log "PASS: cachelimit:16 evicted ${EVICT_FREED} B leaving ${EVICT_REM} B (<= 16 MiB)"
+
+S_POST_EVICT=$(read_state)
+BYTES_POST_EVICT=$(field "$S_POST_EVICT" sbCacheBytes)
+if [ "${BYTES_POST_EVICT:-999999999}" -gt 16777216 ]; then
+  fail "On-disk cache bytes after eviction still exceed 16 MiB: ${BYTES_POST_EVICT}"
+fi
+log "PASS: on-disk sbCacheBytes after eviction == ${BYTES_POST_EVICT} B (<= 16 MiB)"
 
 # Open a brand-new HTTP URL on the SAME singleTop Player4Activity & StreamBoostRuntime via
-# onNewIntent (guaranteed not pre-buffered in ExoPlayer's RAM queue) and verify that the
-# existing runtime transparently acquires a live replacement SimpleCache (gen >= GEN1 + 1).
+# onNewIntent and verify that the existing runtime transparently acquires a live replacement
+# SimpleCache (gen >= GEN1 + 1) with intact metadata and caches the new stream.
 PID_BEFORE=$("$ADB" shell pidof "$PKG" | tr -d '\r')
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
   --es uri "http://127.0.0.1:18080/SK42_Clip2.mp4" \
@@ -523,17 +557,17 @@ sleep 4
 PID_AFTER=$("$ADB" shell pidof "$PKG" | tr -d '\r')
 assert_eq "$PID_AFTER" "$PID_BEFORE" "same Player4Activity process/runtime handled onNewIntent"
 S_HLS2=$(read_state)
-assert_eq "$(field "$S_HLS2" playing)" "true" "HTTP Clip2 playing after cachelimit"
-assert_eq "$(field "$S_HLS2" err)" "-" "HTTP Clip2 error-free after cachelimit"
+assert_eq "$(field "$S_HLS2" playing)" "true" "HTTP Clip2 playing after >16 MiB eviction"
+assert_eq "$(field "$S_HLS2" err)" "-" "HTTP Clip2 error-free after >16 MiB eviction"
 GEN2=$(field "$S_HLS2" sbCacheGen)
 BYTES2=$(field "$S_HLS2" sbCacheBytes)
 assert_ge "${GEN2:-0}" $((GEN1 + 1)) "existing runtime acquired replacement live SimpleCache (gen ${GEN1} -> ${GEN2})"
-assert_ge "${BYTES2:-0}" $((BYTES1 + 1024)) "replacement cache wrote new HTTP stream (${BYTES1} -> ${BYTES2} B)"
+assert_ge "${BYTES2:-0}" $((BYTES_POST_EVICT + 1024)) "replacement cache wrote new HTTP stream (${BYTES_POST_EVICT} -> ${BYTES2} B)"
 HLS_P1=$(field "$S_HLS2" livePos)
 sleep 2
 S_HLS3=$(read_state)
 HLS_P2=$(field "$S_HLS3" livePos)
-assert_ge $((HLS_P2 - HLS_P1)) 1000 "HTTP stream advances after cache replacement"
+assert_ge $((HLS_P2 - HLS_P1)) 1000 "HTTP stream advances after >16 MiB eviction & replacement"
 
 # Pause so loader is idle and verify safe cache clear
 send_dbg "pause"

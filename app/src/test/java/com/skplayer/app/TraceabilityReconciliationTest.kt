@@ -419,4 +419,245 @@ class TraceabilityReconciliationTest {
         assertEquals("Rewind 30 seconds", p.rewindLabel(30))
         assertEquals("Forward 30 seconds", p.forwardLabel(30))
     }
+
+    @Test
+    fun cacheRoutingOpenFailureClosesDataSourceBeforeReleasingLease() {
+        val manager = com.skplayer.app.playback.CacheLeaseManager<String>()
+        val events = mutableListOf<String>()
+
+        val lease = manager.acquire(
+            limitBytes = 64L * 1024 * 1024,
+            onRelease = { events += "cache-release:$it" },
+            onDeferredEvict = { events += "evict:$it" },
+            open = { "cache-1" },
+        )!!
+        // Retire while lease is held so releasing the lease immediately triggers cache release.
+        val retire = manager.retireAndApply(
+            limitBytes = 16L * 1024 * 1024,
+            limitMiB = 16,
+            onRelease = { events += "cache-release:$it" },
+            onEvict = { throw AssertionError("Deferred while lease held") },
+        )
+        assertEquals(com.skplayer.app.playback.CacheLimitStatus.DEFERRED_ACTIVE, retire.status)
+
+        // 1. open() throws -> close() MUST run strictly before lease release & cache release.
+        var caught: java.io.IOException? = null
+        try {
+            com.skplayer.app.playback.LeaseOpenGuard.openOrCloseBeforeRelease<Long>(
+                open = {
+                    events += "open-fail"
+                    throw java.io.IOException("injected open failure")
+                },
+                close = { events += "datasource-close" },
+                releaseLease = {
+                    events += "lease-release"
+                    manager.release(
+                        lease,
+                        onRelease = { events += "cache-release:$it" },
+                        onDeferredEvict = { events += "evict:$it" },
+                    )
+                },
+            )
+        } catch (e: java.io.IOException) {
+            caught = e
+        }
+        assertEquals("injected open failure", caught?.message)
+        assertEquals(0, manager.activeLeaseCount())
+        assertEquals(
+            listOf("open-fail", "datasource-close", "lease-release", "cache-release:cache-1", "evict:${16L * 1024 * 1024}"),
+            events,
+        )
+
+        // 2. open() throws AND close() ALSO throws -> lease STILL releases and original error wins.
+        events.clear()
+        val lease2 = manager.acquire(
+            limitBytes = 16L * 1024 * 1024,
+            onRelease = { events += "cache-release:$it" },
+            onDeferredEvict = { events += "evict:$it" },
+            open = { "cache-2" },
+        )!!
+        manager.retireAndApply(
+            limitBytes = 16L * 1024 * 1024,
+            limitMiB = 16,
+            onRelease = { events += "cache-release:$it" },
+            onEvict = { throw AssertionError("Deferred while lease2 held") },
+        )
+        var caught2: java.io.IOException? = null
+        try {
+            com.skplayer.app.playback.LeaseOpenGuard.openOrCloseBeforeRelease<Long>(
+                open = {
+                    events += "open-fail-2"
+                    throw java.io.IOException("primary open failure")
+                },
+                close = {
+                    events += "datasource-close-throws"
+                    throw IllegalStateException("secondary close failure")
+                },
+                releaseLease = {
+                    events += "lease-release-2"
+                    manager.release(
+                        lease2,
+                        onRelease = { events += "cache-release:$it" },
+                        onDeferredEvict = { events += "evict:$it" },
+                    )
+                },
+            )
+        } catch (e: java.io.IOException) {
+            caught2 = e
+        }
+        assertEquals("primary open failure", caught2?.message)
+        assertEquals(0, manager.activeLeaseCount())
+        assertEquals(
+            listOf("open-fail-2", "datasource-close-throws", "lease-release-2", "cache-release:cache-2", "evict:${16L * 1024 * 1024}"),
+            events,
+        )
+    }
+
+    /**
+     * Faithful model of AOSP SharedPreferencesImpl:
+     * - `commit()` mutates `memMap` immediately even when disk write fails (`failNextDiskWrite`).
+     * - If a subsequent `commit()` writes only values already equal to `memMap`, AOSP sets
+     *   `changesMade = false` and skips writing to disk while still returning `true`.
+     * - `simulateRestart()` discards `memMap` and reloads from durable `diskMap`.
+     */
+    private class FakeAospSharedPreferences : android.content.SharedPreferences {
+        val diskMap = LinkedHashMap<String, Any?>()
+        var memMap = LinkedHashMap<String, Any?>()
+        var failNextDiskWrite: Boolean = false
+        var diskWriteCount: Int = 0
+
+        fun simulateRestart() {
+            memMap = LinkedHashMap(diskMap)
+        }
+
+        override fun getAll(): MutableMap<String, *> = LinkedHashMap(memMap)
+        override fun getString(key: String?, defValue: String?): String? = (memMap[key] as? String) ?: defValue
+        @Suppress("UNCHECKED_CAST")
+        override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? =
+            (memMap[key] as? MutableSet<String>) ?: defValues
+        override fun getInt(key: String?, defValue: Int): Int = (memMap[key] as? Int) ?: defValue
+        override fun getLong(key: String?, defValue: Long): Long = (memMap[key] as? Long) ?: defValue
+        override fun getFloat(key: String?, defValue: Float): Float = (memMap[key] as? Float) ?: defValue
+        override fun getBoolean(key: String?, defValue: Boolean): Boolean = (memMap[key] as? Boolean) ?: defValue
+        override fun contains(key: String?): Boolean = memMap.containsKey(key)
+        override fun registerOnSharedPreferenceChangeListener(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+        override fun unregisterOnSharedPreferenceChangeListener(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+
+        override fun edit(): android.content.SharedPreferences.Editor = object : android.content.SharedPreferences.Editor {
+            private val pending = LinkedHashMap<String, Any?>()
+            private var clearRequested = false
+            private val removed = LinkedHashSet<String>()
+
+            override fun putString(key: String?, value: String?) = apply { if (key != null) { removed.remove(key); pending[key] = value } }
+            override fun putStringSet(key: String?, values: MutableSet<String>?) = apply { if (key != null) { removed.remove(key); pending[key] = values } }
+            override fun putInt(key: String?, value: Int) = apply { if (key != null) { removed.remove(key); pending[key] = value } }
+            override fun putLong(key: String?, value: Long) = apply { if (key != null) { removed.remove(key); pending[key] = value } }
+            override fun putFloat(key: String?, value: Float) = apply { if (key != null) { removed.remove(key); pending[key] = value } }
+            override fun putBoolean(key: String?, value: Boolean) = apply { if (key != null) { removed.remove(key); pending[key] = value } }
+            override fun remove(key: String?) = apply { if (key != null) { pending.remove(key); removed.add(key) } }
+            override fun clear() = apply { clearRequested = true; pending.clear(); removed.clear() }
+
+            override fun commit(): Boolean {
+                var changesMade = false
+                if (clearRequested && memMap.isNotEmpty()) {
+                    memMap.clear()
+                    changesMade = true
+                }
+                for (k in removed) {
+                    if (memMap.containsKey(k)) {
+                        memMap.remove(k)
+                        changesMade = true
+                    }
+                }
+                for ((k, v) in pending) {
+                    if (!memMap.containsKey(k) || memMap[k] != v) {
+                        memMap[k] = v
+                        changesMade = true
+                    }
+                }
+                if (!changesMade) return true
+                if (failNextDiskWrite) {
+                    failNextDiskWrite = false
+                    return false
+                }
+                diskWriteCount++
+                diskMap.clear()
+                diskMap.putAll(memMap)
+                return true
+            }
+
+            override fun apply() {
+                commit()
+            }
+        }
+    }
+
+    @Test
+    fun playbackHistoryFailedCommitRetryAndProcessRestartPreservesRecords() {
+        val unified = FakeAospSharedPreferences()
+        val legacy = FakeAospSharedPreferences()
+        val dirtyKeys = HashSet<String>()
+        var txSeq = 0L
+
+        val uri1 = "content://media/external/video/media/101"
+        val uri2 = "content://media/external/video/media/202"
+        legacy.edit()
+            .putLong(com.skplayer.app.data.ResumeMigration.LEGACY_POS_PREFIX + uri1, 42_000L)
+            .putLong(com.skplayer.app.data.ResumeMigration.LEGACY_DUR_PREFIX + uri1, 120_000L)
+            .putLong(com.skplayer.app.data.ResumeMigration.LEGACY_DUR_PREFIX + uri2, 95_000L)
+            .commit()
+
+        // Attempt 1: unified disk write fails, leaving dirty in-memory values in unified.memMap.
+        unified.failNextDiskWrite = true
+        val attempt1 = com.skplayer.app.data.PlaybackHistory.migrateBetween(unified, legacy, dirtyKeys) { ++txSeq }
+        assertFalse("Attempt 1 must report failure", attempt1)
+        assertEquals(42_000L, unified.memMap[com.skplayer.app.data.HistoryKeys.key(uri1)])
+        assertTrue("Disk must still be empty after failed commit", unified.diskMap.isEmpty())
+        assertFalse("Legacy MIGRATED_FLAG must remain false", legacy.getBoolean(com.skplayer.app.data.ResumeMigration.MIGRATED_FLAG, false))
+        assertEquals(42_000L, legacy.getLong(com.skplayer.app.data.ResumeMigration.LEGACY_POS_PREFIX + uri1, 0L))
+
+        // Attempt 2: retry in the SAME process (disk now healthy). Must ignore dirty in-memory
+        // values, force a real disk flush despite matching memMap values, and only then clean legacy.
+        val attempt2 = com.skplayer.app.data.PlaybackHistory.migrateBetween(unified, legacy, dirtyKeys) { ++txSeq }
+        assertTrue("Attempt 2 must succeed", attempt2)
+        assertTrue("Retry must perform a real disk write", unified.diskWriteCount >= 1)
+        assertTrue("Legacy MIGRATED_FLAG should now be true", legacy.getBoolean(com.skplayer.app.data.ResumeMigration.MIGRATED_FLAG, false))
+        assertFalse("Legacy raw pos key should now be removed", legacy.contains(com.skplayer.app.data.ResumeMigration.LEGACY_POS_PREFIX + uri1))
+
+        // Process restart: discard all in-memory maps and reload exclusively from durable disk.
+        unified.simulateRestart()
+        legacy.simulateRestart()
+        assertEquals(42_000L, unified.getLong(com.skplayer.app.data.HistoryKeys.key(uri1), 0L))
+        assertEquals(120_000L, unified.getLong(com.skplayer.app.data.HistoryKeys.durationKey(uri1), 0L))
+        assertEquals(95_000L, unified.getLong(com.skplayer.app.data.HistoryKeys.durationKey(uri2), 0L))
+    }
+
+    @Test
+    fun evictDirectoryExceeding16MiBReducesBelowLimitAndPreservesMetadata() {
+        val root = Files.createTempDirectory("sk-evict-over-16m").toFile()
+        try {
+            val now = System.currentTimeMillis()
+            val uid = File(root, "uid").apply { writeBytes(ByteArray(32)); setLastModified(now - 900_000L) }
+            val index = File(root, "cached_content_index.exi").apply { writeBytes(ByteArray(128)); setLastModified(now - 800_000L) }
+            val chunkBytes = 5 * 1024 * 1024 // 5 MiB fragments matching Media3 CacheDataSink
+            val chunks = (0 until 4).map { i ->
+                val bucket = File(root, i.toString()).apply { mkdirs() }
+                File(bucket, "$i.0.$chunkBytes.v3.exo").apply {
+                    writeBytes(ByteArray(chunkBytes))
+                    setLastModified(now - (4 - i) * 60_000L)
+                }
+            }
+            val limit16 = 16L * 1024 * 1024
+            val result = StreamBoostPolicy.evictDirectoryToLimit(root, limit16, limitMiB = 16)
+            assertEquals(com.skplayer.app.playback.CacheLimitStatus.APPLIED, result.status)
+            assertTrue("Expected >= 5 MiB freed, got ${result.freedBytes}", result.freedBytes >= chunkBytes.toLong())
+            assertTrue("Expected remaining <= 16 MiB, got ${result.remainingBytes}", result.remainingBytes <= limit16)
+            assertTrue("uid metadata must survive", uid.exists())
+            assertTrue("index metadata must survive", index.exists())
+            assertFalse("oldest 5 MiB span must be evicted", chunks[0].exists())
+            assertTrue("newest 5 MiB span must survive", chunks[3].exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

@@ -42,11 +42,21 @@ object HistoryRetention {
 object PlaybackHistory {
 
     private const val PREFS = "sk_positions"
+    private const val MIGRATION_TX_KEY = "_mig_tx"
 
     private val migrationLock = Any()
 
     @Volatile
     private var migrationChecked = false
+
+    /**
+     * Unified keys written to SharedPreferences in memory during a migration whose `commit()`
+     * returned false. Android's SharedPreferencesImpl updates its in-memory map even when disk
+     * persistence fails; tracking these keys prevents a retry in the same process from mistaking
+     * dirty in-memory values for durable storage and deleting the legacy copy.
+     */
+    private val unpersistedUnifiedKeys = HashSet<String>()
+    private var migrationTxSeq = 0L
 
     /** Keep this many resume/watched records; older ones are pruned on scan. */
     const val MAX_RECORDS = 500
@@ -84,43 +94,73 @@ object PlaybackHistory {
         synchronized(migrationLock) {
             if (migrationChecked) return
             val app = context.applicationContext
-            val legacy = legacyPrefs(app)
-            if (legacy.getBoolean(ResumeMigration.MIGRATED_FLAG, false)) {
-                migrationChecked = true
-                return
-            }
-            val current = prefs(app)
-            val legacyEntries = legacy.all.orEmpty()
-            val historyEntries = current.all.orEmpty()
-            val positions = ResumeMigration.pendingPositions(legacyEntries, historyEntries)
-            val durations = ResumeMigration.pendingDurations(legacyEntries, historyEntries)
-            val completed = ResumeMigration.runSafeMigration(
-                hasPendingWrites = positions.isNotEmpty() || durations.isNotEmpty(),
-                commitUnified = {
-                    val now = System.currentTimeMillis()
-                    val editor = current.edit()
-                    positions.forEach { (uri, position) ->
-                        editor.putLong(HistoryKeys.key(uri), position)
-                        editor.putLong(HistoryKeys.timestampKey(uri), now)
-                    }
-                    durations.forEach { (uri, duration) ->
-                        editor.putLong(HistoryKeys.durationKey(uri), duration)
-                    }
-                    // Commit before deleting the legacy copy: never lose the only record.
-                    editor.commit()
-                },
-                commitLegacyCleanup = {
-                    val legacyEditor = legacy.edit()
-                    ResumeMigration.legacyResumeKeys(legacyEntries).forEach { legacyEditor.remove(it) }
-                    legacyEditor.remove(ResumeMigration.LEGACY_HISTORY_KEY)
-                    legacyEditor.putBoolean(ResumeMigration.MIGRATED_FLAG, true)
-                    legacyEditor.commit()
-                },
-            )
-            if (completed) {
+            if (migrateBetween(prefs(app), legacyPrefs(app), unpersistedUnifiedKeys) { ++migrationTxSeq }) {
                 migrationChecked = true
             }
         }
+    }
+
+    /**
+     * Internal commit-safe migration implementation, testable directly against fake
+     * SharedPreferences that model Android's dirty in-memory map after a failed `commit()`.
+     */
+    internal fun migrateBetween(
+        current: android.content.SharedPreferences,
+        legacy: android.content.SharedPreferences,
+        dirtyKeys: MutableSet<String>,
+        nextTx: () -> Long,
+    ): Boolean {
+        if (legacy.getBoolean(ResumeMigration.MIGRATED_FLAG, false)) {
+            dirtyKeys.clear()
+            return true
+        }
+        val legacyEntries = legacy.all.orEmpty()
+        val historyEntries = current.all.orEmpty()
+        val positions = ResumeMigration.pendingPositions(legacyEntries, historyEntries, dirtyKeys)
+        val durations = ResumeMigration.pendingDurations(legacyEntries, historyEntries, dirtyKeys)
+        val attemptedKeys = LinkedHashSet<String>()
+        val retryingAfterFailure = dirtyKeys.isNotEmpty()
+        val completed = ResumeMigration.runSafeMigration(
+            hasPendingWrites = positions.isNotEmpty() || durations.isNotEmpty() || retryingAfterFailure,
+            commitUnified = {
+                val now = System.currentTimeMillis()
+                val editor = current.edit()
+                positions.forEach { (uri, position) ->
+                    val pk = HistoryKeys.key(uri)
+                    val tk = HistoryKeys.timestampKey(uri)
+                    attemptedKeys += pk
+                    attemptedKeys += tk
+                    editor.putLong(pk, position)
+                    editor.putLong(tk, now)
+                }
+                durations.forEach { (uri, duration) ->
+                    val dk = HistoryKeys.durationKey(uri)
+                    attemptedKeys += dk
+                    editor.putLong(dk, duration)
+                }
+                // On retry after a failed commit, AOSP SharedPreferencesImpl already holds the
+                // previous values in memory and skips disk write if all puts equal its in-memory
+                // map (changesMade=false). Bumping a monotonic tx marker forces a real disk flush.
+                if (retryingAfterFailure) {
+                    editor.putLong(MIGRATION_TX_KEY, nextTx())
+                }
+                val committed = editor.commit()
+                if (committed) {
+                    dirtyKeys.clear()
+                } else {
+                    dirtyKeys.addAll(attemptedKeys)
+                }
+                committed
+            },
+            commitLegacyCleanup = {
+                val legacyEditor = legacy.edit()
+                ResumeMigration.legacyResumeKeys(legacyEntries).forEach { legacyEditor.remove(it) }
+                legacyEditor.remove(ResumeMigration.LEGACY_HISTORY_KEY)
+                legacyEditor.putBoolean(ResumeMigration.MIGRATED_FLAG, true)
+                legacyEditor.commit()
+            },
+        )
+        return completed
     }
 
     fun save(context: Context, uri: Uri, positionMs: Long) {
