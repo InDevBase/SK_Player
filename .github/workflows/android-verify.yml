@@ -90,11 +90,9 @@ jobs:
       - name: Place preview APK in expected output path
         run: |
           mkdir -p app/build/outputs/apk/preview
-          if [ -f downloaded/app/build/outputs/apk/preview/app-preview.apk ]; then
-            cp downloaded/app/build/outputs/apk/preview/app-preview.apk app/build/outputs/apk/preview/app-preview.apk
-          elif [ -f downloaded/app-preview.apk ]; then
-            cp downloaded/app-preview.apk app/build/outputs/apk/preview/app-preview.apk
-          fi
+          FOUND="$(find downloaded -name 'app-preview.apk' -print -quit)"
+          test -n "$FOUND"
+          cp "$FOUND" app/build/outputs/apk/preview/app-preview.apk
           test -f app/build/outputs/apk/preview/app-preview.apk
       - name: Enable KVM for the emulator
         run: |
