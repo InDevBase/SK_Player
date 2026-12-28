@@ -565,6 +565,10 @@ class Player4Activity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
         pipActive.value = isInPip
+        if (isInPip) {
+            state?.closeDrawer()
+            state?.dismissDialog()
+        }
     }
 
     override fun onStart() {

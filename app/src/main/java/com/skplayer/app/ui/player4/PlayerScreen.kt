@@ -397,43 +397,45 @@ fun PlayerScreen(
             }
         }
 
-        // ---- gesture feedback ----
-        val hudStatusInset = systemBarPaddingDp[1].dp
-        val hudNavInset = systemBarPaddingDp[3].dp
-        state.hudVolume?.let { if (!state.locked) VolumeHud(it, landscape) }
-        state.hudBrightness?.let { if (!state.locked) BrightnessHud(it, landscape) }
-        if (state.seekPreviewMs >= 0) {
-            SeekHud(
-                targetMs = state.seekPreviewMs,
-                deltaSeconds = state.seekDeltaSeconds,
-                durationMs = state.durationMs,
-                landscape = landscape,
-                statusInset = hudStatusInset,
-            )
-        }
-        state.doubleTapFlash?.let { flash -> DoubleTapFlashView(flash, landscape) }
-        if (state.holdSpeed) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Pill(
-                    text = formatHoldSpeedLabel(state.premiumTools.hold),
-                    modifier = Modifier.padding(top = hudStatusInset + topBand + 16.dp),
+        if (!pipActive) {
+            // ---- gesture feedback ----
+            val hudStatusInset = systemBarPaddingDp[1].dp
+            val hudNavInset = systemBarPaddingDp[3].dp
+            state.hudVolume?.let { if (!state.locked) VolumeHud(it, landscape) }
+            state.hudBrightness?.let { if (!state.locked) BrightnessHud(it, landscape) }
+            if (state.seekPreviewMs >= 0) {
+                SeekHud(
+                    targetMs = state.seekPreviewMs,
+                    deltaSeconds = state.seekDeltaSeconds,
+                    durationMs = state.durationMs,
+                    landscape = landscape,
+                    statusInset = hudStatusInset,
                 )
             }
-        }
-        if (state.locked) UnlockChip({ state.toggleLock() }, navInset = hudNavInset)
+            state.doubleTapFlash?.let { flash -> DoubleTapFlashView(flash, landscape) }
+            if (state.holdSpeed) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Pill(
+                        text = formatHoldSpeedLabel(state.premiumTools.hold),
+                        modifier = Modifier.padding(top = hudStatusInset + topBand + 16.dp),
+                    )
+                }
+            }
+            if (state.locked) UnlockChip({ state.toggleLock() }, navInset = hudNavInset)
 
-        // ---- drawer + dialogs ----
-        DrawerOverlay(state)
-        PlayerDialogs(state)
+            // ---- drawer + dialogs ----
+            DrawerOverlay(state)
+            PlayerDialogs(state)
 
-        // a content-sized toast: a full-screen overlay here would sit above the chrome
-        // in the hit-test order and swallow transport taps
-        state.toast?.let { message ->
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = hudNavInset + chromeHeight + 24.dp)
-            ) { Pill(text = message) }
+            // a content-sized toast: a full-screen overlay here would sit above the chrome
+            // in the hit-test order and swallow transport taps
+            state.toast?.let { message ->
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = hudNavInset + chromeHeight + 24.dp)
+                ) { Pill(text = message) }
+            }
         }
     }
 }
@@ -607,13 +609,23 @@ private fun TransportRow(state: Player4State, landscape: Boolean, onExit: () -> 
         val w = maxWidth
         val trio = slot * 3
         val pair = MX.LockWidth * 2
-        val leftGap = (w / 2 - trio / 2) - MX.Edge - MX.LockWidth
-        val rightGap = (w - MX.Edge - pair) - (w / 2 + trio / 2)
+        val rawRightGap = (w - MX.Edge - pair) - (w / 2 + trio / 2)
+        // On narrow portrait screens (e.g. 360 dp), keep all 6 controls inside maxWidth
+        // instead of clipping the rightmost +10 button off-screen.
+        val compact = showSeekPair && rawRightGap < 0.dp
+        val seekBtnW = if (compact) {
+            ((w - MX.Edge * 2 - MX.LockWidth - trio) / 2f).coerceIn(40.dp, MX.LockWidth)
+        } else MX.LockWidth
+        val lockBtnW = if (compact) seekBtnW else MX.LockWidth
+        val remaining = (w - MX.Edge * 2 - lockBtnW - trio - if (showSeekPair) seekBtnW * 2 else 0.dp)
+            .coerceAtLeast(0.dp)
+        val leftGap = if (compact) remaining / 2f else ((w / 2 - trio / 2) - MX.Edge - MX.LockWidth).coerceAtLeast(0.dp)
+        val rightGap = if (compact) remaining - leftGap else rawRightGap.coerceAtLeast(0.dp)
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(MX.Edge))
             LabeledIcon(
                 if (state.locked) "Unlock screen" else "Lock screen",
-                MX.LockWidth, MX.Transport, { TapLog.d("lock"); state.toggleLock() },
+                lockBtnW, MX.Transport, { TapLog.d("lock"); state.toggleLock() },
                 if (state.locked) Icons.Filled.LockOpen else Icons.Filled.Lock,
             )
             if (leftGap > 0.dp) Spacer(Modifier.width(leftGap))
@@ -629,8 +641,8 @@ private fun TransportRow(state: Player4State, landscape: Boolean, onExit: () -> 
             // by default and keeps the pair available as an opt-in preference.
             if (showSeekPair) {
                 if (rightGap > 0.dp) Spacer(Modifier.width(rightGap))
-                LabeledIcon("Rewind ${state.seekStepS} seconds", MX.LockWidth, MX.Transport, { state.seekBy(-state.seekStepS) }, Icons.Filled.Replay10)
-                LabeledIcon("Forward ${state.seekStepS} seconds", MX.LockWidth, MX.Transport, { state.seekBy(state.seekStepS) }, Icons.Filled.Forward10)
+                LabeledIcon("Rewind ${state.seekStepS} seconds", seekBtnW, MX.Transport, { state.seekBy(-state.seekStepS) }, Icons.Filled.Replay10)
+                LabeledIcon("Forward ${state.seekStepS} seconds", seekBtnW, MX.Transport, { state.seekBy(state.seekStepS) }, Icons.Filled.Forward10)
             }
             Spacer(Modifier.width(MX.Edge))
         }
