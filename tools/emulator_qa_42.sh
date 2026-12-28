@@ -511,18 +511,24 @@ echo "$CACHE_LIMIT_EVT" | grep -q "op=limit mib=16" || fail "Unexpected cachelim
 echo "$CACHE_LIMIT_EVT" | grep -q -E "status=APPLIED|status=DEFERRED_ACTIVE" || fail "cachelimit failed: $CACHE_LIMIT_EVT"
 log "PASS: cachelimit:16 completed safely ($CACHE_LIMIT_EVT)"
 
-# Advance to the second HTTP item inside the SAME existing runtime (no Activity/runtime rebuild)
-# so CacheRoutingDataSource.open() runs after cachelimit retirement and acquires a live replacement cache.
-send_dbg "next"
+# Open a brand-new HTTP URL on the SAME singleTop Player4Activity & StreamBoostRuntime via
+# onNewIntent (guaranteed not pre-buffered in ExoPlayer's RAM queue) and verify that the
+# existing runtime transparently acquires a live replacement SimpleCache (gen >= GEN1 + 1).
+PID_BEFORE=$("$ADB" shell pidof "$PKG" | tr -d '\r')
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --es uri "http://127.0.0.1:18080/SK42_Clip2.mp4" \
+  --es title "SK42_HTTP_Clip2" \
+  --el startMs 0
 sleep 4
+PID_AFTER=$("$ADB" shell pidof "$PKG" | tr -d '\r')
+assert_eq "$PID_AFTER" "$PID_BEFORE" "same Player4Activity process/runtime handled onNewIntent"
 S_HLS2=$(read_state)
-assert_eq "$(field "$S_HLS2" q)" "1/2" "switched to second HTTP item on same runtime"
-assert_eq "$(field "$S_HLS2" playing)" "true" "HTTP MP4 playing after cachelimit"
-assert_eq "$(field "$S_HLS2" err)" "-" "HTTP MP4 error-free after cachelimit"
+assert_eq "$(field "$S_HLS2" playing)" "true" "HTTP Clip2 playing after cachelimit"
+assert_eq "$(field "$S_HLS2" err)" "-" "HTTP Clip2 error-free after cachelimit"
 GEN2=$(field "$S_HLS2" sbCacheGen)
 BYTES2=$(field "$S_HLS2" sbCacheBytes)
 assert_ge "${GEN2:-0}" $((GEN1 + 1)) "existing runtime acquired replacement live SimpleCache (gen ${GEN1} -> ${GEN2})"
-assert_ge "${BYTES2:-0}" $((BYTES1 + 1024)) "replacement cache wrote second HTTP stream (${BYTES1} -> ${BYTES2} B)"
+assert_ge "${BYTES2:-0}" $((BYTES1 + 1024)) "replacement cache wrote new HTTP stream (${BYTES1} -> ${BYTES2} B)"
 HLS_P1=$(field "$S_HLS2" livePos)
 sleep 2
 S_HLS3=$(read_state)
