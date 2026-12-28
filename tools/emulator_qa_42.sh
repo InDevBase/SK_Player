@@ -562,7 +562,11 @@ assert_eq "$(field "$S_HLS2" err)" "-" "HTTP Clip2 error-free after >16 MiB evic
 GEN2=$(field "$S_HLS2" sbCacheGen)
 BYTES2=$(field "$S_HLS2" sbCacheBytes)
 assert_ge "${GEN2:-0}" $((GEN1 + 1)) "existing runtime acquired replacement live SimpleCache (gen ${GEN1} -> ${GEN2})"
-assert_ge "${BYTES2:-0}" $((BYTES_POST_EVICT + 1024)) "replacement cache wrote new HTTP stream (${BYTES_POST_EVICT} -> ${BYTES2} B)"
+assert_ge "${BYTES2:-0}" 100000 "replacement cache actively cached new HTTP stream (${BYTES2} B)"
+if [ "${BYTES2:-999999999}" -gt 16777216 ]; then
+  fail "replacement cache exceeded new 16 MiB limit: ${BYTES2}"
+fi
+log "PASS: replacement cache holds ${BYTES2} B within new 16 MiB ceiling"
 HLS_P1=$(field "$S_HLS2" livePos)
 sleep 2
 S_HLS3=$(read_state)
