@@ -30,3 +30,7 @@ artifacts/**/*.apk
 # prototype/4.2/shots.js regenerates it; prototype/4.2/serve/ is the tunnel root.
 prototype/4.2/screens/
 artifacts/4.2/video/
+
+# Local CI / emulator QA downloads & secrets (never commit)
+qa/
+.circleci-artifacts/
