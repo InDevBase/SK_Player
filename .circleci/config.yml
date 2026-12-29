@@ -35,8 +35,18 @@ jobs:
           command: |
             export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
             export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-            yes | sdkmanager --licenses >/dev/null || true
-            yes | sdkmanager "platforms;android-36" "build-tools;35.0.0" >/dev/null
+            run_sdkmanager() {
+              local rc=0
+              set +o pipefail
+              yes | sdkmanager "$@" >/dev/null || rc="${PIPESTATUS[1]}"
+              set -o pipefail
+              return "$rc"
+            }
+            run_sdkmanager --licenses
+            run_sdkmanager "platforms;android-36" "build-tools;35.0.0"
+            test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+            test -x "$ANDROID_HOME/build-tools/35.0.0/zipalign"
+            echo "Validated SDK: platforms;android-36 and build-tools;35.0.0"
 
       - run:
           name: Preview & Release unit tests, Release lint, and unsigned APKs
@@ -155,7 +165,7 @@ jobs:
               sudo apt-get update -qq
               sudo apt-get install -y --no-install-recommends ffmpeg
             fi
-            ffmpeg -version | head -n 1
+            ffmpeg -version | awk 'NR==1'
 
       - run:
           name: Install Android 14 (API 34) x86_64 system image & boot headless KVM emulator
@@ -163,12 +173,23 @@ jobs:
           command: |
             export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android/sdk}}"
             export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-            yes | sdkmanager --licenses >/dev/null || true
-            yes | sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" >/dev/null
-            echo "no" | avdmanager create avd --force \
+            run_sdkmanager() {
+              local rc=0
+              set +o pipefail
+              yes | sdkmanager "$@" >/dev/null || rc="${PIPESTATUS[1]}"
+              set -o pipefail
+              return "$rc"
+            }
+            run_sdkmanager --licenses
+            run_sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"
+            test -x "$ANDROID_HOME/platform-tools/adb"
+            test -x "$ANDROID_HOME/emulator/emulator"
+            test -d "$ANDROID_HOME/system-images/android-34/google_apis/x86_64"
+            echo "Validated SDK: platform-tools, emulator, and system-images;android-34;google_apis;x86_64"
+            avdmanager create avd --force \
               -n sk42_api34 \
               -k "system-images;android-34;google_apis;x86_64" \
-              --device "pixel_6"
+              --device "pixel_6" <<< "no"
             nohup "$ANDROID_HOME/emulator/emulator" \
               -avd sk42_api34 \
               -no-window \
