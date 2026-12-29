@@ -113,8 +113,15 @@ class Player4Prefs(context: Context) {
         set(value) = prefs.edit().putBoolean("prefer_sw", value).apply()
 
     var autoHideMs: Long
-        get() = prefs.getLong("auto_hide_ms", MX.AUTO_HIDE_MS)
-        set(value) = prefs.edit().putLong("auto_hide_ms", value).apply()
+        get() = if (prefs.getBoolean("auto_hide_ms_explicit", false)) {
+            prefs.getLong("auto_hide_ms", MX.AUTO_HIDE_MS)
+        } else {
+            MX.AUTO_HIDE_MS
+        }
+        set(value) = prefs.edit()
+            .putLong("auto_hide_ms", value)
+            .putBoolean("auto_hide_ms_explicit", true)
+            .apply()
 
     var seekStepS: Int
         get() = prefs.getInt("seek_step_s", Behaviour.SEEK_STEP_S)

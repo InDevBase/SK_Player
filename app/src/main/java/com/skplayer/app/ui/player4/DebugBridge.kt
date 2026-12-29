@@ -52,8 +52,8 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "release" -> { holdChrome = false; showChrome() }
         "chrome" -> showChrome()
         "hide" -> hideChrome()
-        "play" -> if (!exo.isPlaying) togglePlay()
-        "pause" -> if (exo.isPlaying) togglePlay()
+        "play" -> play()
+        "pause" -> pause()
         "lock" -> if (!locked) toggleLock()
         "unlock" -> if (locked) toggleLock()
         "seek" -> seekTo(arg.toLongOrNull() ?: 0L)
@@ -95,6 +95,8 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "release2x" -> endHold()
         "aspect" -> AspectOption.entries.firstOrNull { it.name.equals(arg, true) || it.label == arg }?.let { chooseAspect(it) }
         "zoom" -> chooseZoomMode(ZoomMode.entries.firstOrNull { it.name.equals(arg, true) } ?: ZoomMode.FIT)
+        "fitfill" -> cycleFitFillZoom()
+        "rotate" -> toggleManualOrientation(arg.equals("port", true))
         "seekbtns" -> landscapeSeekButtons = arg.equals("on", true)
         "boost" -> setBoostDb(arg.toFloatOrNull() ?: 0f)
         "eqpreset" -> chooseEqPreset(arg.toIntOrNull() ?: 0)
@@ -131,8 +133,9 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "report" -> android.util.Log.i(
             "SKSTATE",
             "playing=$isPlaying locked=$locked chrome=$chromeVisible drawer=$drawerOpen " +
-                "pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} " +
-                "orientation=${orientationLock} scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons seekStep=$seekStepS " +
+                "pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} zoomMode=${zoomMode.name} " +
+                "orientation=${orientationLock} video=${videoWidth}x${videoHeight} bright=${(brightness * 100).toInt()} vol=${(volume * 100).toInt()} " +
+                "scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons seekStep=$seekStepS " +
                 "resume=${debugIsResumeEnabled()} subOff=${debugSubtitlesDisabled()} " +
                 "pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
                 "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +

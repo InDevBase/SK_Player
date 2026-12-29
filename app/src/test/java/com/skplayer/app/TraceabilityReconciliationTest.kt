@@ -660,4 +660,80 @@ class TraceabilityReconciliationTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun orientationPolicyAdaptsToVideoAspectRespectsManualRotateAndSettingsLock() {
+        val policy = com.skplayer.app.ui.player4.Player4MediaPolicy
+        val land = com.skplayer.app.ui.player4.Player4MediaPolicy.OrientationDecision.SENSOR_LANDSCAPE
+        val port = com.skplayer.app.ui.player4.Player4MediaPolicy.OrientationDecision.SENSOR_PORTRAIT
+        val auto = com.skplayer.app.ui.player4.Player4MediaPolicy.OrientationDecision.SENSOR_AUTO
+
+        // Auto mode (0): landscape video -> SENSOR_LANDSCAPE, portrait video -> SENSOR_PORTRAIT
+        assertEquals(land, policy.resolveOrientation(0, null, 1920, 1080))
+        assertEquals(port, policy.resolveOrientation(0, null, 1080, 1920))
+        assertEquals(auto, policy.resolveOrientation(0, null, 1080, 1080))
+        assertEquals(auto, policy.resolveOrientation(0, null, 0, 0))
+
+        // Manual rotate override flips reliably regardless of video aspect
+        assertEquals(port, policy.resolveOrientation(0, false, 1920, 1080))
+        assertEquals(land, policy.resolveOrientation(0, true, 1080, 1920))
+
+        // Explicit settings lock (1=Portrait, 2=Landscape) takes precedence
+        assertEquals(port, policy.resolveOrientation(1, true, 1920, 1080))
+        assertEquals(land, policy.resolveOrientation(2, false, 1080, 1920))
+    }
+
+    @Test
+    fun gestureClassifierEnforcesSlopEdgeExclusionHysteresisAndZones() {
+        val c = com.skplayer.app.ui.player4.GestureClassifier
+        val w = 1080f
+        val h = 1920f
+        val slop = 36f
+        val edge = 72f
+
+        // Below touch slop -> NONE (prevents accidental drags on tap jitter)
+        assertEquals(com.skplayer.app.ui.player4.Mode.NONE, c.classifyDrag(500f, 900f, 20f, 15f, w, h, slop, edge, false, false, false))
+
+        // Top & bottom system-bar edge exclusion -> NONE
+        assertEquals(com.skplayer.app.ui.player4.Mode.NONE, c.classifyDrag(200f, 30f, 0f, 120f, w, h, slop, edge, false, false, false))
+        assertEquals(com.skplayer.app.ui.player4.Mode.NONE, c.classifyDrag(900f, h - 30f, 0f, -120f, w, h, slop, edge, false, false, false))
+
+        // Non-seek chrome -> NONE; Seek row horizontal -> SEEK_ABS
+        assertEquals(com.skplayer.app.ui.player4.Mode.NONE, c.classifyDrag(500f, 100f, 100f, 0f, w, h, slop, edge, true, false, false))
+        assertEquals(com.skplayer.app.ui.player4.Mode.SEEK_ABS, c.classifyDrag(500f, 1700f, 80f, 10f, w, h, slop, edge, false, true, false))
+
+        // Dominant horizontal -> SEEK; Left vertical -> BRIGHTNESS; Right vertical -> VOLUME; Center vertical -> NONE
+        assertEquals(com.skplayer.app.ui.player4.Mode.SEEK, c.classifyDrag(540f, 900f, 120f, 20f, w, h, slop, edge, false, false, false))
+        assertEquals(com.skplayer.app.ui.player4.Mode.BRIGHTNESS, c.classifyDrag(200f, 900f, 10f, -120f, w, h, slop, edge, false, false, false))
+        assertEquals(com.skplayer.app.ui.player4.Mode.VOLUME, c.classifyDrag(900f, 900f, -10f, -120f, w, h, slop, edge, false, false, false))
+        assertEquals(com.skplayer.app.ui.player4.Mode.NONE, c.classifyDrag(540f, 900f, 0f, -120f, w, h, slop, edge, false, false, false))
+
+        // Ambiguous 45-degree diagonal -> NONE (hysteresis prevents mis-triggers)
+        assertEquals(com.skplayer.app.ui.player4.Mode.NONE, c.classifyDrag(200f, 900f, 80f, 80f, w, h, slop, edge, false, false, false))
+
+        // Zoomed video drag -> PAN
+        assertEquals(com.skplayer.app.ui.player4.Mode.PAN, c.classifyDrag(540f, 900f, 80f, 20f, w, h, slop, edge, false, false, true))
+    }
+
+    @Test
+    fun panBoundsAndFitFillZoomCycleStayConsistent() {
+        val policy = com.skplayer.app.ui.player4.Player4MediaPolicy
+        assertEquals(0f, policy.clampPan(500f, 1080f, 1.0f), 0.01f)
+        assertEquals(540f, policy.clampPan(900f, 1080f, 2.0f), 0.01f)
+        assertEquals(-540f, policy.clampPan(-900f, 1080f, 2.0f), 0.01f)
+        assertEquals(0f, policy.clampPan(Float.NaN, 1080f, 2.0f), 0.01f)
+
+        assertEquals(com.skplayer.app.ui.player4.ZoomMode.CROP, policy.nextFitFillMode(com.skplayer.app.ui.player4.ZoomMode.FIT, 1f))
+        assertEquals(com.skplayer.app.ui.player4.ZoomMode.STRETCH, policy.nextFitFillMode(com.skplayer.app.ui.player4.ZoomMode.CROP, 1f))
+        assertEquals(com.skplayer.app.ui.player4.ZoomMode.FIT, policy.nextFitFillMode(com.skplayer.app.ui.player4.ZoomMode.STRETCH, 1f))
+        assertEquals(com.skplayer.app.ui.player4.ZoomMode.FIT, policy.nextFitFillMode(com.skplayer.app.ui.player4.ZoomMode.CUSTOM, 2.2f))
+
+        // Portrait & landscape top bar both expose quick Fit/Fill and Rotate actions
+        val portActions = com.skplayer.app.ui.player4.TopBarPolicy.actionsFor(landscape = false)
+        val landActions = com.skplayer.app.ui.player4.TopBarPolicy.actionsFor(landscape = true)
+        assertTrue(portActions.contains(com.skplayer.app.ui.player4.TopBarAction.ROTATE))
+        assertTrue(portActions.contains(com.skplayer.app.ui.player4.TopBarAction.FIT_FILL))
+        assertTrue(landActions.contains(com.skplayer.app.ui.player4.TopBarAction.ROTATE))
+        assertTrue(landActions.contains(com.skplayer.app.ui.player4.TopBarAction.FIT_FILL))
+    }
 }

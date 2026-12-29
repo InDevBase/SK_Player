@@ -245,6 +245,47 @@ object Player4MediaPolicy {
         buckets = entries.map { it.bucket ?: "" }.toTypedArray(),
     )
 
+    /** Desired activity orientation resolved from video dimensions, manual rotate, and user lock. */
+    enum class OrientationDecision { SENSOR_LANDSCAPE, SENSOR_PORTRAIT, SENSOR_AUTO }
+
+    /**
+     * Pure video-aware orientation policy:
+     * 1. Explicit Settings lock (`1` = Portrait, `2` = Landscape) wins.
+     * 2. Manual Rotate button override flips cleanly regardless of system Auto-Rotate.
+     * 3. Auto (`0`) adapts to the video's natural aspect ratio so landscape videos open in
+     *    landscape and portrait videos open in portrait.
+     */
+    fun resolveOrientation(
+        orientationLock: Int,
+        manualOverrideLandscape: Boolean?,
+        videoWidth: Int,
+        videoHeight: Int,
+    ): OrientationDecision = when {
+        orientationLock == 1 -> OrientationDecision.SENSOR_PORTRAIT
+        orientationLock == 2 -> OrientationDecision.SENSOR_LANDSCAPE
+        manualOverrideLandscape == true -> OrientationDecision.SENSOR_LANDSCAPE
+        manualOverrideLandscape == false -> OrientationDecision.SENSOR_PORTRAIT
+        videoWidth > 0 && videoHeight > 0 && videoWidth > videoHeight -> OrientationDecision.SENSOR_LANDSCAPE
+        videoWidth > 0 && videoHeight > 0 && videoHeight > videoWidth -> OrientationDecision.SENSOR_PORTRAIT
+        else -> OrientationDecision.SENSOR_AUTO
+    }
+
+    /** Clamps 1-finger pan offsets so a zoomed video can never be dragged off-screen. */
+    fun clampPan(panPx: Float, viewportPx: Float, zoomScale: Float): Float {
+        if (!panPx.isFinite() || !viewportPx.isFinite() || !zoomScale.isFinite()) return 0f
+        if (viewportPx <= 0f || zoomScale <= 1.02f) return 0f
+        val maxOffset = viewportPx * (zoomScale - 1f) * 0.5f
+        return panPx.coerceIn(-maxOffset, maxOffset)
+    }
+
+    /** Cycles quick display modes reliably: Fit -> Fill (Crop) -> Stretch -> Fit (or resets Custom zoom). */
+    fun nextFitFillMode(current: ZoomMode, zoomScale: Float): ZoomMode = when {
+        zoomScale > 1.05f || current == ZoomMode.CUSTOM -> ZoomMode.FIT
+        current == ZoomMode.FIT -> ZoomMode.CROP
+        current == ZoomMode.CROP -> ZoomMode.STRETCH
+        else -> ZoomMode.FIT
+    }
+
     /**
      * Snapshot of live playback state captured right before an engine-ownership or decoder rebuild
      * (`setBackgroundAudio` / `setPreferSoftwareDecoder`), before any engine detach/release occurs.

@@ -29,8 +29,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.CropFree
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Forward30
 import androidx.compose.material.icons.filled.Forward5
@@ -44,6 +47,7 @@ import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Replay30
 import androidx.compose.material.icons.filled.Replay5
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Subtitles
@@ -142,8 +146,16 @@ fun PlayerScreen(
         // G6-04: an untouched player must open at the system brightness, not at the 0.5 default
         // the window override used to force on every visit.
         if (!state.brightnessTouched) return@LaunchedEffect
+        val target = state.brightness.coerceIn(0.02f, 1f)
         activity?.window?.let { w ->
-            w.attributes = w.attributes.apply { screenBrightness = state.brightness.coerceIn(0.02f, 1f) }
+            if (kotlin.math.abs(w.attributes.screenBrightness - target) >= 0.01f) {
+                w.attributes = w.attributes.apply { screenBrightness = target }
+                // Android 11 (API 30) PhoneWindow.setAttributes() resets insetsFlags.behavior
+                // to BEHAVIOR_SHOW_BARS_BY_TOUCH, spawning nav_input_consumer and dropping the
+                // next gesture unless BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE is re-asserted.
+                androidx.core.view.WindowInsetsControllerCompat(w, w.decorView).systemBarsBehavior =
+                    androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
         }
     }
     // Audit G1-07: the window brightness override belongs to the player only. Leaving it set
@@ -308,8 +320,10 @@ fun PlayerScreen(
         val topPx = with(densityForTap) { topBand.toPx() }
         val overflowPx = with(densityForTap) { 48.dp.toPx() }   // the hit box, not the visual box
         val backPx = with(densityForTap) { 56.dp.toPx() }
-        val navPx = with(densityForTap) { systemBarPaddingDp[3].dp.toPx() }
+        val leftInsetPx = with(densityForTap) { systemBarPaddingDp[0].dp.toPx() }
         val statusPx = with(densityForTap) { systemBarPaddingDp[1].dp.toPx() }
+        val rightInsetPx = with(densityForTap) { systemBarPaddingDp[2].dp.toPx() }
+        val navPx = with(densityForTap) { systemBarPaddingDp[3].dp.toPx() }
         // G4-09: publish the seek row's geometry so a drag that starts on the bar can scrub to the
         // finger instead of moving by the 60 s window the free-surface gesture uses.
         val chromeTapResolver: (androidx.compose.ui.geometry.Offset, Float, Float) -> Boolean =
@@ -318,8 +332,8 @@ fun PlayerScreen(
                 // must not disagree with this number.
                 state.seekRowTopPx = hpx - navPx - seekPx - transportPx
                 state.seekRowHeightPx = seekPx
-                state.seekBarLeftPx = seekInsetPx + clockPx
-                state.seekBarRightPx = wpx - seekInsetPx - clockPx
+                state.seekBarLeftPx = leftInsetPx + seekInsetPx + clockPx
+                state.seekBarRightPx = wpx - rightInsetPx - seekInsetPx - clockPx
                 chromeTap(
                     state, offset.x, offset.y, wpx, hpx,
                     seekPx, transportPx, slotPx, lockPx, edgePx, clockPx, seekInsetPx,
@@ -327,6 +341,8 @@ fun PlayerScreen(
                     seekButtonsVisible = !landscape || state.landscapeSeekButtons,
                     landscape = landscape,
                     onExit = onExit,
+                    leftInsetPx = leftInsetPx,
+                    rightInsetPx = rightInsetPx,
                 )
             }
 
@@ -347,13 +363,15 @@ fun PlayerScreen(
             // The bands live inside the system insets, exactly like the reference: when a
             // bar is visible the chrome moves up by that inset instead of hiding under it
             // (measured: MX's bands shift by 126 px between A01 and A03).
-    val statusInset = systemBarPaddingDp[1].dp
+            val leftInset = systemBarPaddingDp[0].dp
+            val statusInset = systemBarPaddingDp[1].dp
+            val rightInset = systemBarPaddingDp[2].dp
             val navInset = systemBarPaddingDp[3].dp
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = chromeAlpha }) {
                 Box(
                     Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = statusInset)
+                        .padding(start = leftInset, top = statusInset, end = rightInset)
                         // G9-04: the toolbar's own height, so the gesture layer can leave it alone.
                         .onGloballyPositioned { c ->
                             state.topBandBottomPx = c.positionInRoot().y + c.size.height
@@ -364,7 +382,7 @@ fun PlayerScreen(
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = navInset)
+                        .padding(start = leftInset, end = rightInset, bottom = navInset)
                         // measured, not derived from the insets: the subtitle reserves the
                         // space that is really covered, whatever the system bars report
                         .onGloballyPositioned { coords ->
@@ -373,8 +391,8 @@ fun PlayerScreen(
                             // resolver - otherwise the first drag on the bar was still relative.
                             state.seekRowTopPx = coords.positionInRoot().y
                             state.seekRowHeightPx = seekPx
-                            state.seekBarLeftPx = seekInsetPx + clockPx
-                            state.seekBarRightPx = coords.size.width - seekInsetPx - clockPx
+                            state.seekBarLeftPx = coords.positionInRoot().x + seekInsetPx + clockPx
+                            state.seekBarRightPx = coords.positionInRoot().x + coords.size.width - seekInsetPx - clockPx
                         }
                 ) {
                     BottomBand(state, landscape, onExit)
@@ -427,7 +445,19 @@ fun PlayerScreen(
                     )
                 }
             }
-            if (state.locked) UnlockChip({ state.toggleLock() }, navInset = hudNavInset)
+            state.hudZoom?.let { z ->
+                if (!state.locked) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        Pill(
+                            text = if (z <= 1.05f) "Fit" else "Zoom ${"%.1f".format(z)}×",
+                            modifier = Modifier.padding(top = hudStatusInset + topBand + 16.dp),
+                        )
+                    }
+                }
+            }
+            if (state.locked && state.unlockChipVisible) {
+                UnlockChip({ state.toggleLock() }, navInset = hudNavInset)
+            }
 
             // ---- drawer + dialogs ----
             DrawerOverlay(state)
@@ -488,17 +518,16 @@ fun LabeledIcon(
 
 @Composable
 private fun TopBand(state: Player4State, landscape: Boolean, height: Dp, onExit: () -> Unit) {
-    val actions = if (landscape) 4 else 2
+    val barActions = TopBarPolicy.actionsFor(landscape)
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .height(height)
             .background(Brush.verticalGradient(listOf(Tokens.ScrimTop, Tokens.ScrimMid)))
     ) {
-        // Visual boxes stay on the measured reference positions; the overflow target is wider
-        // than its visual box and overlaps the audio slot by 8 dp (see ToolbarMath).
+        // Visual boxes stay aligned with ChromeTap.kt hit regions via shared TopBarPolicy.
         val d = androidx.compose.ui.platform.LocalDensity.current
-        val lay = with(d) { toolbarLayout(maxWidth.toPx(), 56.dp.toPx(), density, actions) }
+        val lay = with(d) { toolbarLayout(maxWidth.toPx(), 56.dp.toPx(), density, barActions.size) }
         val actionW = with(d) { lay.actionWidthPx.toDp() }
         val overflowHit = with(d) { lay.overflowHitWidthPx.toDp() }
         val overflowVisual = with(d) { lay.overflowVisualWidthPx.toDp() }
@@ -517,14 +546,39 @@ private fun TopBand(state: Player4State, landscape: Boolean, height: Dp, onExit:
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
-            LabeledIcon("Playlist", actionW, height, { state.showDialog(PlayerDialog.Queue) }, Icons.Filled.PlaylistPlay, MX.IconSecondary)
-            LabeledIcon(
-                "Decoder", actionW, height,
-                { state.showDialog(PlayerDialog.Decoder) }, Icons.Filled.Memory, MX.IconSecondary,
-            )
-            if (landscape) {
-                LabeledIcon("Subtitle", actionW, height, { state.showDialog(PlayerDialog.SubtitleTrack) }, Icons.Filled.Subtitles, MX.IconSecondary)
-                LabeledIcon("Audio track", actionW, height, { state.showDialog(PlayerDialog.AudioTrack) }, Icons.Filled.VolumeUp, MX.IconSecondary)
+            barActions.forEach { act ->
+                when (act) {
+                    TopBarAction.QUEUE -> LabeledIcon(
+                        act.label, actionW, height,
+                        { state.showDialog(PlayerDialog.Queue) }, Icons.Filled.PlaylistPlay, MX.IconSecondary,
+                    )
+                    TopBarAction.DECODER -> LabeledIcon(
+                        act.label, actionW, height,
+                        { state.showDialog(PlayerDialog.Decoder) }, Icons.Filled.Memory, MX.IconSecondary,
+                    )
+                    TopBarAction.SUBTITLE -> LabeledIcon(
+                        act.label, actionW, height,
+                        { state.showDialog(PlayerDialog.SubtitleTrack) }, Icons.Filled.Subtitles, MX.IconSecondary,
+                    )
+                    TopBarAction.AUDIO -> LabeledIcon(
+                        act.label, actionW, height,
+                        { state.showDialog(PlayerDialog.AudioTrack) }, Icons.Filled.VolumeUp, MX.IconSecondary,
+                    )
+                    TopBarAction.FIT_FILL -> LabeledIcon(
+                        act.label, actionW, height,
+                        { state.cycleFitFillZoom() },
+                        when (state.zoomMode) {
+                            ZoomMode.CROP -> Icons.Filled.CropFree
+                            ZoomMode.STRETCH -> Icons.Filled.AspectRatio
+                            else -> Icons.Filled.FitScreen
+                        },
+                        MX.IconSecondary,
+                    )
+                    TopBarAction.ROTATE -> LabeledIcon(
+                        act.label, actionW, height,
+                        { state.toggleManualOrientation(landscape) }, Icons.Filled.ScreenRotation, MX.IconSecondary,
+                    )
+                }
             }
         }
         // overflow: 48 dp hit box ending on the frame edge, 40 dp visual inside it

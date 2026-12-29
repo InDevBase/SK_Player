@@ -19,6 +19,34 @@ package com.skplayer.app.ui.player4
  *
  * Returns true when the tap was inside the chrome and has been handled.
  */
+/** Single source of truth for TopBand action buttons, shared by rendering and touch hit-testing. */
+enum class TopBarAction(val label: String) {
+    QUEUE("Playlist"),
+    DECODER("Decoder"),
+    SUBTITLE("Subtitle"),
+    AUDIO("Audio track"),
+    FIT_FILL("Display mode"),
+    ROTATE("Rotate screen"),
+}
+
+object TopBarPolicy {
+    fun actionsFor(landscape: Boolean): List<TopBarAction> = if (landscape) {
+        listOf(
+            TopBarAction.QUEUE,
+            TopBarAction.DECODER,
+            TopBarAction.SUBTITLE,
+            TopBarAction.AUDIO,
+            TopBarAction.FIT_FILL,
+            TopBarAction.ROTATE,
+        )
+    } else {
+        listOf(
+            TopBarAction.FIT_FILL,
+            TopBarAction.ROTATE,
+        )
+    }
+}
+
 /**
  * Pure geometry for the 6-slot bottom transport row (`lock | prev | play | next | -step | +step`).
  *
@@ -144,7 +172,11 @@ fun chromeTap(
     seekButtonsVisible: Boolean,
     landscape: Boolean,
     onExit: () -> Unit,
+    leftInsetPx: Float = 0f,
+    rightInsetPx: Float = 0f,
 ): Boolean {
+    val contentW = (w - leftInsetPx - rightInsetPx).coerceAtLeast(1f)
+    val localX = x - leftInsetPx
     // Measure, do not assume: the band's own layout publishes its top edge, and the transport
     // row is a touch taller than the 46 dp visual constant (48 dp accessibility floor). Using
     // the constant here made the last 2 dp of the row fall into the seek row, so a play tap
@@ -155,19 +187,19 @@ fun chromeTap(
     // ---- transport row ----
     if (y >= bandTop + seek) {
         val g = TransportLayout.compute(
-            width = w,
+            width = contentW,
             slot = slot,
             lockW = lockW,
             edge = edge,
             showSeekPair = seekButtonsVisible,
         )
         when {
-            x < g.lockEnd -> state.toggleLock()
-            x in g.prevStart..g.prevEnd -> state.previousClip()
-            x in g.playStart..g.playEnd -> state.togglePlay()
-            x in g.nextStart..g.nextEnd -> state.nextClip()
-            seekButtonsVisible && x in g.rewStart..g.rewEnd -> state.seekBy(-state.seekStepS)
-            seekButtonsVisible && x >= g.fwdStart -> state.seekBy(state.seekStepS)
+            localX < g.lockEnd -> state.toggleLock()
+            localX in g.prevStart..g.prevEnd -> state.previousClip()
+            localX in g.playStart..g.playEnd -> state.togglePlay()
+            localX in g.nextStart..g.nextEnd -> state.nextClip()
+            seekButtonsVisible && localX in g.rewStart..g.rewEnd -> state.seekBy(-state.seekStepS)
+            seekButtonsVisible && localX >= g.fwdStart -> state.seekBy(state.seekStepS)
             else -> Unit   // empty part of the row: swallow it, do not toggle the chrome
         }
         return true
@@ -176,14 +208,14 @@ fun chromeTap(
     // ---- seek row: a tap on the bar seeks to that fraction ----
     if (y >= bandTop) {
         val barLeft = seekInset + clockW
-        val barRight = w - seekInset - clockW
-        if (x in barLeft..barRight && state.durationMs > 0) {
-            val fraction = ((x - barLeft) / (barRight - barLeft)).coerceIn(0f, 1f)
+        val barRight = contentW - seekInset - clockW
+        if (localX in barLeft..barRight && state.durationMs > 0) {
+            val fraction = ((localX - barLeft) / (barRight - barLeft)).coerceIn(0f, 1f)
             state.seekTo((state.durationMs * fraction).toLong())
             return true
         }
         // tapping a timestamp flips the remaining-time display, like the reference
-        if (x < barLeft || x > barRight) {
+        if (localX < barLeft || localX > barRight) {
             state.toggleRemaining()
             return true
         }
@@ -192,18 +224,22 @@ fun chromeTap(
 
     // ---- toolbar: back, then actions anchored to the right ----
     if (y <= topPx) {
-        val overflowLeft = w - overflowPx
-        if (x < backPx) { onExit(); return true }
-        if (x > overflowLeft) { state.openDrawer(null); return true }
-        // Actions sit 48 dp apart, immediately left of the overflow. G4-05: the row ends where the
-        // actions end, so a tap on the title strip must not fall through to the last action.
-        val index = ((overflowLeft - x) / actionW).toInt()   // 0 = rightmost action
-        val order = if (landscape)
-            listOf(PlayerDialog.AudioTrack, PlayerDialog.SubtitleTrack, PlayerDialog.Decoder, PlayerDialog.Queue)
-        else
-            listOf(PlayerDialog.Decoder, PlayerDialog.Queue)
-        if (index < 0 || index >= order.size) return true
-        state.showDialog(order[index])
+        val overflowLeft = contentW - overflowPx
+        if (localX < backPx) { onExit(); return true }
+        if (localX > overflowLeft) { state.openDrawer(null); return true }
+        // Actions sit 48 dp apart, immediately left of the overflow, matching TopBarPolicy order.
+        val actions = TopBarPolicy.actionsFor(landscape)
+        val idxFromRight = ((overflowLeft - localX) / actionW).toInt()
+        val actionIndex = actions.lastIndex - idxFromRight
+        val action = actions.getOrNull(actionIndex) ?: return true
+        when (action) {
+            TopBarAction.QUEUE -> state.showDialog(PlayerDialog.Queue)
+            TopBarAction.DECODER -> state.showDialog(PlayerDialog.Decoder)
+            TopBarAction.SUBTITLE -> state.showDialog(PlayerDialog.SubtitleTrack)
+            TopBarAction.AUDIO -> state.showDialog(PlayerDialog.AudioTrack)
+            TopBarAction.FIT_FILL -> state.cycleFitFillZoom()
+            TopBarAction.ROTATE -> state.toggleManualOrientation(landscape)
+        }
         return true
     }
     return false

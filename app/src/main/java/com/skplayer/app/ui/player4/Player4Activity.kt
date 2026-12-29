@@ -121,17 +121,26 @@ class Player4Activity : ComponentActivity() {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        // A video player owns the whole screen: draw behind the system bars and hide them, so the
-        // measured chrome geometry is expressed in screen coordinates (no 63 px status offset) and
-        // the video is not letterboxed by the status bar colour.
+    private fun applyImmersiveFullscreen() {
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior =
                 androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // A video player owns the whole screen: draw behind the system bars and display cutout
+        // in immersive sticky fullscreen so landscape playback is truly edge-to-edge.
+        applyImmersiveFullscreen()
 
         // G23-06: an adopt-only launch has no explicit queue. If the process died and no live
         // process-owned engine holds an item, there is nothing to adopt - return to the library
@@ -247,13 +256,22 @@ class Player4Activity : ComponentActivity() {
                         // G5-02: the holder owns the session's effects in this mode.
                         playerState.externalAudioFx = true
                     }
-                    // G4-06: the sheet's orientation chips move the real window.
-                    playerState.orientationWriter = { lock ->
-                        requestedOrientation = when (lock) {
-                            1 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                            2 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                            else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    // Video-aware auto-orientation + manual rotation + Settings orientation lock.
+                    playerState.orientationDecisionWriter = { decision ->
+                        val target = when (decision) {
+                            Player4MediaPolicy.OrientationDecision.SENSOR_PORTRAIT ->
+                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                            Player4MediaPolicy.OrientationDecision.SENSOR_LANDSCAPE ->
+                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                            Player4MediaPolicy.OrientationDecision.SENSOR_AUTO ->
+                                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                         }
+                        if (requestedOrientation != target) {
+                            requestedOrientation = target
+                        }
+                    }
+                    playerState.orientationWriter = { lock ->
+                        playerState.applyEffectiveOrientation()
                     }
                     playerState.applyPreferences()
                     if (holder != null) {
@@ -278,6 +296,13 @@ class Player4Activity : ComponentActivity() {
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
+                    // On Android 11 (API 30), mutating window flags via PhoneWindow can reset
+                    // insetsFlags.behavior back to BEHAVIOR_SHOW_BARS_BY_TOUCH (spawning
+                    // nav_input_consumer and swallowing the next touch). Keep transient swipe
+                    // behavior pinned.
+                    androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+                        .systemBarsBehavior =
+                        androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 }
 
                 // G4-08: surface a decoder/source failure instead of a silent black screen.
@@ -359,11 +384,27 @@ class Player4Activity : ComponentActivity() {
                 // recreate it. Keying the measured insets on the configuration makes them follow
                 // the rotation instead of keeping the portrait values.
                 val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-                val insetsDp = remember(configuration.orientation, configuration.screenWidthDp) {
+                val insetsDp = remember(configuration.orientation, configuration.screenWidthDp, configuration.screenHeightDp) {
                     if (Build.VERSION.SDK_INT >= 30) {
-                        val i = windowManager.currentWindowMetrics.windowInsets
-                            .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars())
-                        floatArrayOf(i.left / density, i.top / density, i.right / density, i.bottom / density)
+                        val wi = windowManager.currentWindowMetrics.windowInsets
+                        // Protect display cutouts on all 4 edges in immersive fullscreen without
+                        // reserving hidden navigation-bar height as dead bottom margin.
+                        val cut = wi.getInsets(android.view.WindowInsets.Type.displayCutout())
+                        val vis = wi.getInsets(android.view.WindowInsets.Type.systemBars())
+                        floatArrayOf(
+                            maxOf(cut.left, vis.left) / density,
+                            maxOf(cut.top, vis.top) / density,
+                            maxOf(cut.right, vis.right) / density,
+                            maxOf(cut.bottom, vis.bottom) / density,
+                        )
+                    } else if (Build.VERSION.SDK_INT >= 28) {
+                        val cut = window.decorView.rootWindowInsets?.displayCutout
+                        floatArrayOf(
+                            (cut?.safeInsetLeft ?: 0) / density,
+                            (cut?.safeInsetTop ?: 0) / density,
+                            (cut?.safeInsetRight ?: 0) / density,
+                            (cut?.safeInsetBottom ?: 0) / density,
+                        )
                     } else floatArrayOf(0f, 0f, 0f, 0f)
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -608,6 +649,21 @@ class Player4Activity : ComponentActivity() {
             state?.closeDrawer()
             state?.dismissDialog()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyImmersiveFullscreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveFullscreen()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyImmersiveFullscreen()
     }
 
     override fun onStart() {

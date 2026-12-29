@@ -621,7 +621,7 @@ private fun SettingsScreen(state: Player4State) {
                 SettingsGroup("Player")
                 OptionRow("Auto-hide controls", false, trailing = "${state.autoHideMs / 1000f} s", info = true)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1500L, 2000L, 3000L).forEach { ms ->
+                    listOf(2000L, 3500L, 5000L).forEach { ms ->
                         Chip("${ms / 1000f} s", state.autoHideMs == ms) { state.autoHideMs = ms }
                     }
                 }

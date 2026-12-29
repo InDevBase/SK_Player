@@ -13,10 +13,11 @@
 # - Complete full-run logcat scan for FATAL EXCEPTION, FGS timeout, and CacheException.
 set -euo pipefail
 
-ADB="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb"
-OUT="qa/screenshots-4.2"
-REPORT="qa/emulator-4.2-report.txt"
-FULL_LOGCAT="qa/full-logcat.txt"
+ADB="${ADB:-${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb}"
+OUT="${QA_OUT:-qa/screenshots-4.2}"
+REPORT="${QA_REPORT:-qa/emulator-4.2-report.txt}"
+FULL_LOGCAT="${QA_LOGCAT:-qa/full-logcat.txt}"
+HTTP_PORT="${QA_HTTP_PORT:-18080}"
 PKG="com.skplayer.app.preview"
 mkdir -p "$OUT"
 : > "$REPORT"
@@ -35,7 +36,7 @@ cleanup() {
     kill "$HTTP_PID" 2>/dev/null || true
     wait "$HTTP_PID" 2>/dev/null || true
   fi
-  "$ADB" reverse --remove tcp:18080 >/dev/null 2>&1 || true
+  "$ADB" reverse --remove "tcp:${HTTP_PORT}" >/dev/null 2>&1 || true
   if [ -n "$TMP" ] && [ -d "$TMP" ]; then
     rm -rf "$TMP"
   fi
@@ -71,16 +72,16 @@ send_dbg() {
 read_state() {
   local prev
   prev=$("$ADB" logcat -d -s SKSTATE:I | grep -c "SKSTATE" || true)
-  send_dbg "report"
+  "$ADB" shell am broadcast -a "${PKG}.DEBUG" -p "$PKG" --es cmd "report" >/dev/null
   local line=""
-  for _ in $(seq 1 12); do
+  for _ in $(seq 1 24); do
     local cur
     cur=$("$ADB" logcat -d -s SKSTATE:I | grep -c "SKSTATE" || true)
     if [ "${cur:-0}" -gt "${prev:-0}" ]; then
       line=$("$ADB" logcat -d -s SKSTATE:I | grep "SKSTATE" | tail -n 1 || true)
       break
     fi
-    sleep 0.5
+    sleep 0.25
   done
   [ -n "$line" ] || fail "No new SKSTATE line logged after report (prev=${prev})"
   echo "$line" | tee -a "$REPORT" >&2
@@ -173,6 +174,10 @@ ffmpeg -y -loglevel error \
   -f lavfi -i "sine=frequency=660:duration=40" \
   -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$TMP/SK42_Clip2.mp4"
 ffmpeg -y -loglevel error \
+  -f lavfi -i "testsrc=size=720x1280:rate=25:duration=20" \
+  -f lavfi -i "sine=frequency=500:duration=20" \
+  -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$TMP/SK42_Portrait.mp4"
+ffmpeg -y -loglevel error \
   -i "$TMP/SK42_Clip2.mp4" \
   -c copy -f hls -hls_time 4 -hls_list_size 0 -hls_playlist_type vod \
   -hls_segment_filename "$TMP/seg_%03d.ts" "$TMP/SK42_Hls.m3u8"
@@ -200,14 +205,16 @@ SRT
 "$ADB" push "$TMP/SK42_Clip1.mp4" /sdcard/Movies/SK42QA/SK42_Clip1.mp4 >/dev/null
 "$ADB" push "$TMP/SK42_Clip1.srt" /sdcard/Movies/SK42QA/SK42_Clip1.srt >/dev/null
 "$ADB" push "$TMP/SK42_Clip2.mp4" /sdcard/Movies/SK42QA/SK42_Clip2.mp4 >/dev/null
+"$ADB" push "$TMP/SK42_Portrait.mp4" /sdcard/Movies/SK42QA/SK42_Portrait.mp4 >/dev/null
 "$ADB" shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1 || true
-for f in /storage/emulated/0/Movies/SK42QA/SK42_Clip1.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip2.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip1.srt; do
+for f in /storage/emulated/0/Movies/SK42QA/SK42_Clip1.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip2.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Portrait.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip1.srt; do
   "$ADB" shell content call --uri content://media --method scan_file --arg "$f" >/dev/null 2>&1 || true
   "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$f" >/dev/null 2>&1 || true
 done
 
 MEDIA_ID_1=""
 MEDIA_ID_2=""
+MEDIA_ID_PORT=""
 SRT_ID=""
 for _ in $(seq 1 15); do
   if [ -z "$MEDIA_ID_1" ]; then
@@ -218,21 +225,59 @@ for _ in $(seq 1 15); do
     MEDIA_ID_2=$("$ADB" shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null \
       | grep "SK42_Clip2.mp4" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
   fi
+  if [ -z "$MEDIA_ID_PORT" ]; then
+    MEDIA_ID_PORT=$("$ADB" shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null \
+      | grep "SK42_Portrait.mp4" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
+  fi
   if [ -z "$SRT_ID" ]; then
     SRT_ID=$("$ADB" shell content query --uri content://media/external/file --projection _id:_display_name 2>/dev/null \
       | grep "SK42_Clip1.srt" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
   fi
-  [ -n "$MEDIA_ID_1" ] && [ -n "$MEDIA_ID_2" ] && [ -n "$SRT_ID" ] && break
+  [ -n "$MEDIA_ID_1" ] && [ -n "$MEDIA_ID_2" ] && [ -n "$MEDIA_ID_PORT" ] && [ -n "$SRT_ID" ] && break
   sleep 2
 done
-log "Indexed fixtures: Clip1=${MEDIA_ID_1:-NONE} Clip2=${MEDIA_ID_2:-NONE} SRT=${SRT_ID:-NONE}"
+log "Indexed fixtures: Clip1=${MEDIA_ID_1:-NONE} Clip2=${MEDIA_ID_2:-NONE} Portrait=${MEDIA_ID_PORT:-NONE} SRT=${SRT_ID:-NONE}"
 [ -n "${MEDIA_ID_1:-}" ] || fail "SK42_Clip1.mp4 was not indexed by MediaStore"
 [ -n "${MEDIA_ID_2:-}" ] || fail "SK42_Clip2.mp4 was not indexed by MediaStore"
+[ -n "${MEDIA_ID_PORT:-}" ] || fail "SK42_Portrait.mp4 was not indexed by MediaStore"
 [ -n "${SRT_ID:-}" ] || fail "SK42_Clip1.srt was not indexed by MediaStore (required, no silent skip)"
 
 URI1="content://media/external/video/media/${MEDIA_ID_1}"
 URI2="content://media/external/video/media/${MEDIA_ID_2}"
+URI_PORT="content://media/external/video/media/${MEDIA_ID_PORT}"
 SRT_URI="content://media/external/file/${SRT_ID}"
+
+logical_dims() {
+  local cur w h
+  cur=$("$ADB" shell dumpsys window displays 2>/dev/null \
+    | sed -n 's/.*cur=\([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1 \2/p' | head -n 1 || true)
+  if [ -n "$cur" ]; then
+    w=$(echo "$cur" | awk '{print $1}')
+    h=$(echo "$cur" | awk '{print $2}')
+    if [ "$w" -gt "$h" ]; then
+      echo "$w $h 1"
+    else
+      echo "$w $h 0"
+    fi
+    return
+  fi
+  local wm_size pw ph rot is_land=0
+  wm_size=$("$ADB" shell wm size | tail -n 1 | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+  pw=$(echo "$wm_size" | awk '{print $1}')
+  ph=$(echo "$wm_size" | awk '{print $2}')
+  rot=$("$ADB" shell dumpsys window displays 2>/dev/null \
+    | grep -m 1 -E 'mCurrentRotation=ROTATION_(90|270)' || true)
+  if [ -n "$rot" ]; then is_land=1; fi
+  if [ "$is_land" = "1" ]; then
+    if [ "$pw" -lt "$ph" ]; then echo "$ph $pw 1"; else echo "$pw $ph 1"; fi
+  else
+    if [ "$pw" -gt "$ph" ]; then echo "$ph $pw 0"; else echo "$pw $ph 0"; fi
+  fi
+}
+
+is_landscape_now() {
+  logical_dims | awk '{print $3}'
+}
 
 log "== 1. Launching MainActivity (B2 Home)"
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.MainActivity"
@@ -277,13 +322,47 @@ S_PREV=$(read_state)
 assert_eq "$(field "$S_PREV" q)" "0/2" "queue prev returns to Clip1"
 assert_eq "$(field "$S_PREV" sbSubCfg)" "1" "Clip1 retains sidecar subtitle"
 
-log "== 4. Asserting REAL touch interactions (tap chrome, tap Play/Pause, horizontal swipe seek)"
-WM_SIZE=$("$ADB" shell wm size | tail -n 1 | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
-SCREEN_W=$(echo "$WM_SIZE" | awk '{print $1}')
-SCREEN_H=$(echo "$WM_SIZE" | awk '{print $2}')
+log "== 3.5. Asserting video-aware auto-orientation (landscape -> landscape), repeated manual rotation, and Fit/Fill/Stretch modes"
+assert_eq "$(is_landscape_now)" "1" "1280x720 landscape video auto-orients to landscape"
+send_dbg "chrome"
+shot "02b-player-landscape-auto"
+
+# Repeated manual rotation preserves position, play state, audio, and subtitle without restarting playback
+ROT_POS_BEFORE=$(field "$(read_state)" livePos)
+send_dbg "rotate:port"
+sleep 1.5
+assert_eq "$(is_landscape_now)" "0" "manual rotate switches to portrait"
+S_ROT_PORT=$(read_state)
+assert_eq "$(field "$S_ROT_PORT" playing)" "true" "playing preserved after rotate to portrait"
+assert_eq "$(field "$S_ROT_PORT" sbAudOn)" "1" "audio preserved after rotate to portrait"
+assert_eq "$(field "$S_ROT_PORT" sbSubCfg)" "1" "subtitle preserved after rotate to portrait"
+assert_ge "$(field "$S_ROT_PORT" livePos)" "$ROT_POS_BEFORE" "position preserved after rotate to portrait"
+
+send_dbg "rotate:land"
+sleep 1.5
+assert_eq "$(is_landscape_now)" "1" "manual rotate switches back to landscape"
+S_ROT_LAND=$(read_state)
+assert_eq "$(field "$S_ROT_LAND" playing)" "true" "playing preserved after rotate to landscape"
+assert_eq "$(field "$S_ROT_LAND" sbSubCfg)" "1" "subtitle preserved after rotate to landscape"
+
+# Cycle Fit -> Fill (CROP) -> Stretch -> Fit
+send_dbg "fitfill"
+assert_eq "$(field "$(read_state)" zoomMode)" "CROP" "fitfill 1 -> Fill (CROP)"
+send_dbg "fitfill"
+assert_eq "$(field "$(read_state)" zoomMode)" "STRETCH" "fitfill 2 -> Stretch"
+send_dbg "fitfill"
+assert_eq "$(field "$(read_state)" zoomMode)" "FIT" "fitfill 3 -> Fit"
+
+# Rotate to portrait for consistent portrait touch & screenshot suite below
+send_dbg "rotate:port"
+sleep 1.5
+assert_eq "$(is_landscape_now)" "0" "portrait orientation active for portrait touch suite"
+
+log "== 4. Asserting REAL touch interactions (tap chrome, instant Play/Pause, horizontal seek, brightness & volume swipes)"
+read -r SCREEN_W SCREEN_H IS_LAND <<< "$(logical_dims)"
 DENSITY=$("$ADB" shell wm density | tail -n 1 | sed -n 's/.*: \([0-9]*\).*/\1/p')
 [ -n "$SCREEN_W" ] && [ -n "$SCREEN_H" ] && [ -n "$DENSITY" ] || fail "Could not read display size/density"
-log "Display metrics: ${SCREEN_W}x${SCREEN_H} @ ${DENSITY}dpi"
+log "Display metrics: ${SCREEN_W}x${SCREEN_H} @ ${DENSITY}dpi (land=${IS_LAND})"
 
 send_dbg "hide"
 S_HIDE=$(read_state)
@@ -291,21 +370,23 @@ assert_eq "$(field "$S_HIDE" chrome)" "false" "chrome hidden before real tap"
 
 # Real tap at screen center toggles chrome ON
 "$ADB" shell input tap $((SCREEN_W / 2)) $((SCREEN_H / 2))
-sleep 0.5
+sleep 0.35
 S_TAP_CHROME=$(read_state)
 assert_eq "$(field "$S_TAP_CHROME" chrome)" "true" "real center tap shows chrome"
 
 # Compute exact Play/Pause button center from TransportLayout geometry (same formula as ChromeTap/PlayerScreen).
 read -r PLAY_X PLAY_Y <<EOF
-$(python3 - "$SCREEN_W" "$SCREEN_H" "$DENSITY" <<'PY'
+$(python3 - "$SCREEN_W" "$SCREEN_H" "$DENSITY" "$IS_LAND" <<'PY'
 import sys
-w_px, h_px, dpi = float(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3])
+w_px, h_px, dpi, is_land = float(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4])
 scale = dpi / 160.0
 w_dp = w_px / scale
-slot, lock_w, edge = 56.0, 54.0, 9.1
+slot = 102.5 if is_land else 56.8
+lock_w, edge = 56.8, 9.1
+show_seek = (is_land == 0)
 trio, pair = slot * 3.0, lock_w * 2.0
 raw_right_gap = (w_dp - edge - pair) - (w_dp / 2.0 + trio / 2.0)
-compact = raw_right_gap < 0.0
+compact = show_seek and raw_right_gap < 0.0
 if compact:
     avail = max(0.0, w_dp - edge * 2.0)
     equal = avail / 6.0
@@ -330,10 +411,8 @@ log "Computed Play/Pause tap target: (${PLAY_X}, ${PLAY_Y})"
 
 # Pure real touch: hide chrome, tap screen center to reveal chrome, then tap Play/Pause immediately
 send_dbg "hide"
-"$ADB" shell input tap $((SCREEN_W / 2)) $((SCREEN_H / 2))
-sleep 0.4
-"$ADB" shell input tap "$PLAY_X" "$PLAY_Y"
-sleep 1
+"$ADB" shell "input tap $((SCREEN_W / 2)) $((SCREEN_H / 2)) && sleep 0.3 && input tap ${PLAY_X} ${PLAY_Y}"
+sleep 0.5
 S_TAP_PAUSE=$(read_state)
 assert_eq "$(field "$S_TAP_PAUSE" playing)" "false" "real touch tap on Pause pauses playback"
 
@@ -343,14 +422,69 @@ sleep 1
 S_TAP_PLAY=$(read_state)
 assert_eq "$(field "$S_TAP_PLAY" playing)" "true" "real touch tap on Play resumes playback"
 
-# Real horizontal swipe right across video seeks forward
-SWIPE_BEFORE=$(field "$S_TAP_PLAY" livePos)
+# Hide chrome before surface swipe gestures
+send_dbg "hide"
+S_PRE_SWIPE=$(read_state)
+SWIPE_BEFORE=$(field "$S_PRE_SWIPE" livePos)
+BRIGHT_BEFORE=$(field "$S_PRE_SWIPE" bright)
+
+# Real horizontal swipe right across video seeks forward without popping chrome
 "$ADB" shell input swipe $((SCREEN_W / 4)) $((SCREEN_H / 2)) $((SCREEN_W * 3 / 4)) $((SCREEN_H / 2)) 350
-sleep 1.5
+sleep 1
 S_SWIPE=$(read_state)
 SWIPE_AFTER=$(field "$S_SWIPE" livePos)
 SWIPE_DELTA=$((SWIPE_AFTER - SWIPE_BEFORE))
 assert_ge "$SWIPE_DELTA" 5000 "real horizontal swipe seek delta"
+assert_eq "$(field "$S_SWIPE" chrome)" "false" "horizontal swipe seek did not pop chrome open"
+
+# Real left-side vertical swipe DOWN then UP adjusts brightness cleanly without popping chrome
+"$ADB" shell input swipe $((SCREEN_W / 6)) $((SCREEN_H * 3 / 10)) $((SCREEN_W / 6)) $((SCREEN_H * 7 / 10)) 350
+sleep 1
+S_BRIGHT_DOWN=$(read_state)
+BRIGHT_LOW=$(field "$S_BRIGHT_DOWN" bright)
+"$ADB" shell input swipe $((SCREEN_W / 6)) $((SCREEN_H * 7 / 10)) $((SCREEN_W / 6)) $((SCREEN_H * 3 / 10)) 350
+sleep 1
+S_BRIGHT=$(read_state)
+BRIGHT_HIGH=$(field "$S_BRIGHT" bright)
+assert_ge "$BRIGHT_HIGH" $((BRIGHT_LOW + 15)) "real left vertical swipe adjusted brightness (${BRIGHT_LOW} -> ${BRIGHT_HIGH})"
+assert_eq "$(field "$S_BRIGHT" chrome)" "false" "brightness swipe did not pop chrome open"
+
+# Real right-side vertical swipe DOWN then UP exercises volume gesture without popping chrome
+"$ADB" shell input swipe $((SCREEN_W * 5 / 6)) $((SCREEN_H * 3 / 10)) $((SCREEN_W * 5 / 6)) $((SCREEN_H * 7 / 10)) 350
+sleep 1
+S_VOL_DOWN=$(read_state)
+VOL_LOW=$(field "$S_VOL_DOWN" vol)
+"$ADB" shell input swipe $((SCREEN_W * 5 / 6)) $((SCREEN_H * 7 / 10)) $((SCREEN_W * 5 / 6)) $((SCREEN_H * 3 / 10)) 350
+sleep 1
+S_VOL_UP=$(read_state)
+VOL_HIGH=$(field "$S_VOL_UP" vol)
+assert_ge "$VOL_HIGH" $((VOL_LOW + 10)) "real right vertical swipe adjusted volume (${VOL_LOW} -> ${VOL_HIGH})"
+assert_eq "$(field "$S_VOL_UP" chrome)" "false" "volume swipe did not pop chrome open"
+
+# Verify portrait video (720x1280) auto-orients to portrait even when starting from landscape
+send_dbg "rotate:land"
+sleep 1.5
+assert_eq "$(is_landscape_now)" "1" "landscape before launching portrait video"
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --es uri "$URI_PORT" \
+  --es title "SK42_Portrait" \
+  --el startMs 0
+sleep 3
+assert_eq "$(is_landscape_now)" "0" "720x1280 portrait video auto-orients to portrait"
+S_PORT_VID=$(read_state)
+assert_eq "$(field "$S_PORT_VID" playing)" "true" "portrait video playing"
+
+# Re-open the 2-item landscape queue + sidecar SRT for Steps 5-7
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --esa uris "${URI1},${URI2}" \
+  --esa titles "SK42_Clip1,SK42_Clip2" \
+  --esa subtitles "${SRT_URI}," \
+  --esa subtitleMimes "application/x-subrip," \
+  --ei index 0 \
+  --el startMs 0
+sleep 3
+send_dbg "rotate:port"
+sleep 1.5
 
 log "== 5. Asserting seek-step consistency, seek, lock/unlock, drawer, and dialogs"
 send_dbg "seekstep:30"
@@ -474,10 +608,10 @@ sleep 2
 send_dbg "resume:on"
 
 log "== 8. Asserting real HTTP/HLS StreamBoost Pro cache lifecycle (>16 MiB populate -> actual eviction -> live replacement cache -> cacheclear)"
-python3 -m http.server 18080 --bind 127.0.0.1 --directory "$TMP" >/dev/null 2>&1 &
+python3 -m http.server "$HTTP_PORT" --bind 127.0.0.1 --directory "$TMP" >/dev/null 2>&1 &
 HTTP_PID=$!
 sleep 1
-"$ADB" reverse tcp:18080 tcp:18080
+"$ADB" reverse "tcp:${HTTP_PORT}" "tcp:${HTTP_PORT}"
 
 "$ADB" shell am force-stop "$PKG"
 cat > "$TMP/sk_test_entitlement.xml" <<'XML'
@@ -498,7 +632,7 @@ XML
 "$ADB" shell "run-as $PKG mkdir -p shared_prefs && run-as $PKG cp /data/local/tmp/sk_test_entitlement.xml shared_prefs/sk_test_entitlement.xml && run-as $PKG cp /data/local/tmp/sk_stream_boost.xml shared_prefs/sk_stream_boost.xml && rm -f /data/local/tmp/sk_test_entitlement.xml /data/local/tmp/sk_stream_boost.xml"
 
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
-  --esa uris "http://127.0.0.1:18080/SK42_Hls.m3u8,http://127.0.0.1:18080/SK42_Big20M.mp4" \
+  --esa uris "http://127.0.0.1:${HTTP_PORT}/SK42_Hls.m3u8,http://127.0.0.1:${HTTP_PORT}/SK42_Big20M.mp4" \
   --esa titles "SK42_HLS_Test,SK42_Big20M_Test" \
   --ei index 0 \
   --el startMs 0
@@ -550,7 +684,7 @@ log "PASS: on-disk sbCacheBytes after eviction == ${BYTES_POST_EVICT} B (<= 16 M
 # SimpleCache (gen >= GEN1 + 1) with intact metadata and caches the new stream.
 PID_BEFORE=$("$ADB" shell pidof "$PKG" | tr -d '\r')
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
-  --es uri "http://127.0.0.1:18080/SK42_Clip2.mp4" \
+  --es uri "http://127.0.0.1:${HTTP_PORT}/SK42_Clip2.mp4" \
   --es title "SK42_HTTP_Clip2" \
   --el startMs 0
 sleep 4
@@ -587,10 +721,11 @@ log "PASS: cacheclear succeeded safely when idle ($CACHE_CLEAR_EVT)"
 
 log "== 9. Scanning COMPLETE full-run logcat for FATAL EXCEPTION, FGS timeout, or CacheException"
 sleep 1
-"$ADB" logcat -d > qa/final-logcat-tail.txt
-if grep -E "FATAL EXCEPTION|ForegroundServiceDidNotStartInTimeException|ForegroundServiceStartNotAllowedException|AndroidRuntime:.*$PKG|CacheException" "$FULL_LOGCAT" qa/final-logcat-tail.txt > qa/fatal.txt; then
+QA_DIR="$(dirname "$REPORT")"
+"$ADB" logcat -d > "${QA_DIR}/final-logcat-tail.txt"
+if grep -E "FATAL EXCEPTION|ForegroundServiceDidNotStartInTimeException|ForegroundServiceStartNotAllowedException|AndroidRuntime:.*$PKG|CacheException" "$FULL_LOGCAT" "${QA_DIR}/final-logcat-tail.txt" > "${QA_DIR}/fatal.txt"; then
   log "FAIL: Fatal/FGS/Cache exception detected in full-run logcat!"
-  cat qa/fatal.txt | tee -a "$REPORT"
+  cat "${QA_DIR}/fatal.txt" | tee -a "$REPORT"
   exit 1
 else
   FULL_LINES=$(wc -l < "$FULL_LOGCAT")

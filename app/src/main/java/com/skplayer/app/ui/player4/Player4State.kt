@@ -247,9 +247,9 @@ class Player4State(
         prefs.aspectForAll?.let { name ->
             AspectOption.entries.firstOrNull { it.name == name }?.let { aspect = it }
         }
-        autoHideMs = prefs.autoHideMs
-        seekStepS = prefs.seekStepS
-        keepScreenOn = prefs.keepScreenOn
+        autoHideMsState = prefs.autoHideMs
+        seekStepState = prefs.seekStepS
+        keepScreenOnState = prefs.keepScreenOn
         // Restore the chip state without asking the window to rotate on every open: only an
         // explicit non-zero choice pins the orientation (G4-06 follow-up).
         orientationLockState = prefs.orientationLock
@@ -675,7 +675,13 @@ class Player4State(
         }
         queue.setAll(items, safeIndex, startMs)
         queueIndex = safeIndex
-        newEntries.getOrNull(safeIndex)?.let { clip = it }
+        newEntries.getOrNull(safeIndex)?.let {
+            clip = it
+            videoWidth = it.width
+            videoHeight = it.height
+        }
+        manualOrientationLandscape = null
+        applyEffectiveOrientation()
         exo.prepare()
         exo.playWhenReady = wasPlaying
         syncQueueState()
@@ -747,10 +753,17 @@ class Player4State(
     // ---- gesture feedback ----
     var hudBrightness by mutableStateOf<Float?>(null); private set
     var hudVolume by mutableStateOf<Float?>(null); private set
+    var hudZoom by mutableStateOf<Float?>(null); private set
     var seekPreviewMs by mutableLongStateOf(-1L); private set
     var seekDeltaSeconds by mutableFloatStateOf(0f); private set
     var doubleTapFlash by mutableStateOf<DoubleTapFlash?>(null); private set
     var holdSpeed by mutableStateOf(false); private set
+    var unlockChipVisible by mutableStateOf(false); private set
+
+    // ---- video dimensions & video-aware orientation ----
+    var videoWidth by mutableIntStateOf(clip.width); private set
+    var videoHeight by mutableIntStateOf(clip.height); private set
+    var manualOrientationLandscape by mutableStateOf<Boolean?>(null); private set
 
     // ---- playback options ----
     var speed by mutableFloatStateOf(1f); private set
@@ -885,9 +898,41 @@ class Player4State(
         get() = orientationLockState
         set(value) {
             orientationLockState = value
+            manualOrientationLandscape = null
             prefs.orientationLock = value
+            applyEffectiveOrientation()
             orientationWriter?.invoke(value)
         }
+
+    /** Installed by the activity: translates resolved OrientationDecision to requestedOrientation. */
+    var orientationDecisionWriter: ((Player4MediaPolicy.OrientationDecision) -> Unit)? = null
+
+    fun applyEffectiveOrientation() {
+        val decision = Player4MediaPolicy.resolveOrientation(
+            orientationLock = orientationLockState,
+            manualOverrideLandscape = manualOrientationLandscape,
+            videoWidth = videoWidth,
+            videoHeight = videoHeight,
+        )
+        orientationDecisionWriter?.invoke(decision)
+    }
+
+    /** Reliable 1-tap manual rotation between Landscape and Portrait (even if system Auto-Rotate is off). */
+    fun toggleManualOrientation(currentlyLandscape: Boolean) {
+        if (locked) {
+            flashUnlockChip()
+            return
+        }
+        val targetLandscape = !currentlyLandscape
+        if (orientationLockState != 0) {
+            orientationLockState = 0
+            prefs.orientationLock = 0
+        }
+        manualOrientationLandscape = targetLandscape
+        applyEffectiveOrientation()
+        showToast(if (targetLandscape) "Landscape" else "Portrait")
+        showChrome()
+    }
 
     /** Seeds the displayed offsets from the engine that really applies them (G5-09). */
     fun restoreOffsets(subtitleMs: Long, audioMs: Long) {
@@ -916,7 +961,26 @@ class Player4State(
     fun chooseSubtitleSize(size: Float) { subtitleSize = size.coerceIn(0.6f, 2f) }
     fun chooseZoomMode(mode: ZoomMode) {
         zoomMode = mode
-        if (mode == ZoomMode.FIT) { zoomScale = 1f; panX = 0f; panY = 0f }
+        if (mode != ZoomMode.CUSTOM) {
+            zoomScale = 1f
+            panX = 0f
+            panY = 0f
+        }
+    }
+
+    /** Quick 1-tap toggle across Fit -> Fill (Crop) -> Stretch -> Fit (resets pinch zoom). */
+    fun cycleFitFillZoom() {
+        val next = Player4MediaPolicy.nextFitFillMode(zoomMode, zoomScale)
+        aspect = AspectOption.DEFAULT
+        chooseZoomMode(next)
+        val label = when (next) {
+            ZoomMode.FIT -> "Fit"
+            ZoomMode.CROP -> "Fill"
+            ZoomMode.STRETCH -> "Stretch"
+            else -> next.label
+        }
+        showToast(label)
+        showChrome()
     }
 
     // ---- tracks ----
@@ -941,6 +1005,10 @@ class Player4State(
     private var flashJob: Job? = null
     private var toastJob: Job? = null
     private var hideJob: Job? = null
+    private var unlockChipJob: Job? = null
+    private var cumulativeTapZone: Zone? = null
+    private var cumulativeTapSeconds: Int = 0
+    private var lastDoubleTapAtMs: Long = 0L
 
     init {
         volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() /
@@ -948,7 +1016,18 @@ class Player4State(
         playerListener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
-                if (playing) scheduleHide() else showChrome(keep = true)
+                if (playing) {
+                    scheduleHide()
+                } else {
+                    // Transient buffering (e.g. during a horizontal seek) briefly reports
+                    // isPlaying=false while playWhenReady is still true; never pop chrome open
+                    // over the video on a seek or rebuffer. Only keep chrome open when paused
+                    // or ended.
+                    val showForPauseOrEnd = runCatching {
+                        !exo.playWhenReady || exo.playbackState == Player.STATE_ENDED
+                    }.getOrDefault(true)
+                    if (showForPauseOrEnd) showChrome(keep = true)
+                }
                 // G14-02: PiP auto-enter follows the real play state; without this call the flag
                 // stayed true after the user paused, and leaving the app opened a paused PiP window.
                 onPlayStateChanged?.invoke(playing)
@@ -987,6 +1066,19 @@ class Player4State(
                     if (loopMode != LoopMode.ALL) showToast("End of ${clip.title}")
                 }
             }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    val ratio = videoSize.pixelWidthHeightRatio.takeIf { it.isFinite() && it > 0f } ?: 1f
+                    val displayW = (videoSize.width * ratio).roundToInt().coerceAtLeast(1)
+                    val displayH = videoSize.height
+                    if (displayW != videoWidth || displayH != videoHeight) {
+                        videoWidth = displayW
+                        videoHeight = displayH
+                        applyEffectiveOrientation()
+                    }
+                }
+            }
+
             override fun onTracksChanged(tracks: Tracks) {
                 refreshTracks()
                 refreshDecoder()
@@ -1008,7 +1100,13 @@ class Player4State(
                 // not carry them onto the next video.
                 abStartMs = -1
                 abEndMs = -1
+                manualOrientationLandscape = null
                 syncQueueState()
+                if (clip.width > 0 && clip.height > 0) {
+                    videoWidth = clip.width
+                    videoHeight = clip.height
+                }
+                applyEffectiveOrientation()
             }
             override fun onAudioSessionIdChanged(sessionId: Int) {
                 audioSessionId = sessionId
@@ -1153,6 +1251,15 @@ class Player4State(
             }
         }
         this.clip = playing
+        val liveSize = runCatching { exo.videoSize }.getOrNull()
+        if (liveSize != null && liveSize.width > 0 && liveSize.height > 0) {
+            videoWidth = liveSize.width
+            videoHeight = liveSize.height
+        } else if (playing.width > 0 && playing.height > 0) {
+            videoWidth = playing.width
+            videoHeight = playing.height
+        }
+        applyEffectiveOrientation()
         applyVideoProfile()
         entries.indexOfFirst { it.key == playing.key }
             .takeIf { it >= 0 }?.let { queueIndex = it }
@@ -1196,6 +1303,8 @@ class Player4State(
 
     fun pause() {
         exo.pause()
+        isPlaying = false
+        showChrome(keep = true)
     }
 
 
@@ -1402,7 +1511,11 @@ class Player4State(
     fun togglePlay() {
         if (exo.playbackState == Player.STATE_ENDED) {
             exo.seekTo(0); exo.play()
-        } else if (exo.isPlaying) exo.pause() else exo.play()
+        } else if (exo.playWhenReady) {
+            pause()
+        } else {
+            exo.play()
+        }
     }
 
     fun seekTo(ms: Long) {
@@ -1592,8 +1705,27 @@ class Player4State(
 
     fun toggleLock() {
         locked = !locked
-        if (locked) { chromeVisible = false; drawerOpen = false; dialog = null }
-        else showChrome()
+        if (locked) {
+            chromeVisible = false
+            drawerOpen = false
+            dialog = null
+            flashUnlockChip()
+        } else {
+            unlockChipJob?.cancel()
+            unlockChipVisible = false
+            showChrome()
+        }
+    }
+
+    /** Reveals the Unlock chip briefly when the user taps a locked screen. */
+    fun flashUnlockChip() {
+        if (!locked) return
+        unlockChipVisible = true
+        unlockChipJob?.cancel()
+        unlockChipJob = scope.launch {
+            delay(3000)
+            if (locked) unlockChipVisible = false
+        }
     }
 
     fun toast(message: String) = showToast(message)
@@ -1634,8 +1766,13 @@ class Player4State(
     fun onSeekEnd(commit: Boolean) {
         val target = seekPreviewMs
         seekPreviewMs = -1L
-        if (commit && target >= 0) exo.seekTo(target)
-        showChrome()
+        if (commit && target >= 0) {
+            exo.seekTo(target)
+            positionMs = target
+        }
+        // Keep chrome hidden after a clean video-surface swipe seek; if chrome was already up
+        // (e.g. SeekBar scrub), reset its auto-hide timer.
+        if (chromeVisible) scheduleHide()
     }
 
     private var baseBrightness = 0.5f
@@ -1649,6 +1786,18 @@ class Player4State(
             val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
             volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
         }
+        // Seed initial brightness from the real system setting before the first brightness swipe
+        // so the screen never jumps abruptly to 50% on first touch.
+        if (!brightnessTouched) {
+            runCatching {
+                val sys = android.provider.Settings.System.getInt(
+                    context.contentResolver,
+                    android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                    128,
+                )
+                brightness = (sys / 255f).coerceIn(0.02f, 1f)
+            }
+        }
         baseBrightness = brightness
         baseVolume = volume
     }
@@ -1658,6 +1807,7 @@ class Player4State(
         brightness = (baseBrightness + delta).coerceIn(0.02f, 1f)
         hudBrightness = brightness
         hudVolume = null
+        hudZoom = null
         if (isPlaying) hideJob?.cancel()
     }
 
@@ -1665,6 +1815,7 @@ class Player4State(
         volume = (baseVolume + delta).coerceIn(0f, 1f)
         hudVolume = volume
         hudBrightness = null
+        hudZoom = null
         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (volume * max).roundToInt(), 0)
         if (isPlaying) hideJob?.cancel()
@@ -1673,36 +1824,78 @@ class Player4State(
     fun onGestureEnd() {
         hudBrightness = null
         hudVolume = null
-        showChrome()
+        hudZoom = null
+        if (chromeVisible) scheduleHide()
     }
 
     fun onZoom(scale: Float) {
-        zoomScale = (zoomScale * scale).coerceIn(Behaviour.ZOOM_MIN, Behaviour.ZOOM_MAX)
-        if (zoomScale < 1.05f) { panX = 0f; panY = 0f }
+        setZoom(zoomScale * scale)
     }
 
-    fun onPan(dx: Float, dy: Float) {
+    fun onPan(dx: Float, dy: Float, viewportW: Float = 0f, viewportH: Float = 0f) {
         if (zoomScale <= 1.02f) return
-        panX += dx
-        panY += dy
+        if (viewportW > 0f && viewportH > 0f) {
+            panX = Player4MediaPolicy.clampPan(panX + dx, viewportW, zoomScale)
+            panY = Player4MediaPolicy.clampPan(panY + dy, viewportH, zoomScale)
+        } else {
+            panX += dx
+            panY += dy
+        }
     }
 
     fun onTwoFingerEnd() {
-        if (zoomScale > 1f) showToast("Zoom ${"%.1f".format(zoomScale)}x - drag to pan")
+        hudZoom = null
+        if (zoomScale <= 1.05f) {
+            zoomScale = 1f
+            panX = 0f
+            panY = 0f
+            if (zoomMode == ZoomMode.CUSTOM) zoomMode = ZoomMode.FIT
+        } else {
+            zoomMode = ZoomMode.CUSTOM
+            showToast("Zoom ${"%.1f".format(zoomScale)}×")
+        }
+        if (chromeVisible) scheduleHide()
     }
 
     fun onDoubleTap(zone: Zone) {
+        val now = android.os.SystemClock.elapsedRealtime()
         when (zone) {
-            Zone.LEFT -> seekBy(-seekStepS)
-            Zone.RIGHT -> seekBy(seekStepS)
-            Zone.CENTRE -> togglePlay()
+            Zone.LEFT, Zone.RIGHT -> {
+                val delta = if (zone == Zone.RIGHT) seekStepS else -seekStepS
+                if (cumulativeTapZone == zone && now - lastDoubleTapAtMs <= MX.MULTI_TAP_WINDOW_MS) {
+                    cumulativeTapSeconds += delta
+                } else {
+                    cumulativeTapZone = zone
+                    cumulativeTapSeconds = delta
+                }
+                lastDoubleTapAtMs = now
+                val live = runCatching { exo.currentPosition }.getOrDefault(positionMs)
+                val raw = live + delta * 1000L
+                val target = if (durationMs > 0L) raw.coerceIn(0L, durationMs) else raw.coerceAtLeast(0L)
+                exo.seekTo(target)
+                positionMs = target
+                flashSeek(cumulativeTapSeconds, target)
+            }
+            Zone.CENTRE -> {
+                cumulativeTapZone = null
+                cumulativeTapSeconds = 0
+                togglePlay()
+            }
         }
     }
 
     /** Absolute zoom, used by the pinch handler. */
     fun setZoom(value: Float) {
         zoomScale = value.coerceIn(Behaviour.ZOOM_MIN, Behaviour.ZOOM_MAX)
-        if (zoomScale < 1.05f) { panX = 0f; panY = 0f }
+        if (zoomScale < 1.05f) {
+            panX = 0f
+            panY = 0f
+            if (zoomMode == ZoomMode.CUSTOM) zoomMode = ZoomMode.FIT
+            hudZoom = 1f
+        } else {
+            zoomMode = ZoomMode.CUSTOM
+            hudZoom = zoomScale
+        }
     }
 
     private fun flashSeek(seconds: Int, target: Long) {

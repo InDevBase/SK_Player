@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -76,16 +77,24 @@ enum class B2Tab(val label: String, val icon: ImageVector) {
 }
 
 @Composable
-fun B2BrandMark(size: Int = 30) {
+fun B2BrandMark(size: Int = 32) {
     val c = LocalB2Colors.current
+    val shape = RoundedCornerShape((size / 3.2).dp)
     Box(
         modifier = Modifier
             .size(size.dp)
-            .clip(RoundedCornerShape((size / 3.8).dp))
-            .background(c.accent),
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(c.accent, c.accentDeep)))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        Text("SK", color = c.onAccent, fontSize = (size * 0.36).sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp)
+        Text(
+            "SK",
+            color = c.onAccent,
+            fontSize = (size * 0.36).sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-0.4).sp,
+        )
     }
 }
 
@@ -123,11 +132,11 @@ fun B2TopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
+            .heightIn(min = 58.dp)
             .background(c.bg)
-            .padding(start = if (onBack != null) 4.dp else 10.dp, end = 6.dp, top = 2.dp, bottom = 6.dp),
+            .padding(start = if (onBack != null) 4.dp else 14.dp, end = 8.dp, top = 4.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (onBack != null) {
             B2IconButton(
@@ -137,7 +146,7 @@ fun B2TopBar(
                 size = 48,
             )
         } else if (brand) {
-            B2BrandMark(30)
+            B2BrandMark(32)
         }
         Column(
             modifier = Modifier
@@ -147,9 +156,10 @@ fun B2TopBar(
             Text(
                 title,
                 color = c.text,
-                fontSize = 18.sp,
-                lineHeight = 22.sp,
+                fontSize = 19.sp,
+                lineHeight = 23.sp,
                 fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.25).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
@@ -190,18 +200,27 @@ private fun TabButton(tab: B2Tab, selected: Boolean, onClick: () -> Unit, modifi
             verticalArrangement = Arrangement.Center,
             modifier = if (rail) Modifier.padding(vertical = 8.dp) else Modifier.padding(vertical = 5.dp),
         ) {
-            Icon(
-                tab.icon,
-                contentDescription = null,
-                tint = if (selected) c.accent else c.muted,
-                modifier = Modifier.size(if (rail) 24.dp else 22.dp),
-            )
-            Spacer(Modifier.height(3.dp))
+            Box(
+                modifier = Modifier
+                    .width(if (rail) 44.dp else 52.dp)
+                    .height(if (rail) 32.dp else 28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (!rail && selected) c.accentSoft else Color.Transparent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    tab.icon,
+                    contentDescription = null,
+                    tint = if (selected) c.accent else c.muted,
+                    modifier = Modifier.size(if (rail) 24.dp else 21.dp),
+                )
+            }
+            Spacer(Modifier.height(2.dp))
             Text(
                 tab.label,
                 color = if (selected) c.accent else c.muted,
                 fontSize = if (rail) 10.sp else 10.5.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
             )
         }
