@@ -113,24 +113,23 @@ fun PlayerScreen(
     val configuration = LocalConfiguration.current
     val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val topBand = MX.topBand(landscape)
-    val chromeHeight = MX.SeekRow + MX.Transport
+    // Actual bottom dock height: 40 dp seek row + 4 dp gap + 52 dp utility bar + safe bottom padding.
+    val chromeHeight = 96.dp + if (landscape) 12.dp else 18.dp
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val density = androidx.compose.ui.platform.LocalDensity.current
-    // no extra gap: MX's subtitle box ends exactly on the chrome edge (723 px with the
-    // chrome up in landscape, 1542 px in portrait), so the reserved space is the bands
-    // themselves and nothing else
-    // reserved space = the two bands plus the navigation inset, so the subtitle bottom
-    // lands on the chrome edge (MX: 1542 px in portrait, 702 px in landscape)
     val chromePx = with(density) { (chromeHeight + systemBarPaddingDp[3].dp).toPx() }
-    // The padding fraction must use the display height, not the view's height at the
-    // moment of the update: during the first layout frames the PlayerView is still short,
-    // which clamped the fraction to 0.6 and parked the subtitle near the middle.
     val subSidePx = with(density) { MX.SubtitleSideInset.toPx().toInt() }
-    val subOverlapPx = with(density) { 8.dp.toPx() }
+    val subClearancePx = with(density) { 8.dp.toPx() }
     val screenHeightPx = with(density) {
         configuration.screenHeightDp.dp.toPx().coerceAtLeast(1f)
     }
+    val chromeAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (PipPolicy.chromeVisible(state.chromeVisible, state.locked, pipActive)) 1f else 0f,
+        animationSpec = tween(MX.HUD_FADE_MS),
+        label = "chromeAlpha",
+    )
+    val chromeShowing = !pipActive && (state.chromeVisible || chromeAlpha > 0.01f)
 
     // screen brightness is a window property, so it is applied here and not in the state
     val activity = context as? android.app.Activity
@@ -266,28 +265,23 @@ fun PlayerScreen(
                                 )
                             }
                             setFractionalTextSize(0.048f * state.subtitleSize)
-                            val h = view.height.coerceAtLeast(1)
-                            // reserve exactly the pixels the bands cover under the video:
-                            // the band top is measured at layout, so the subtitle bottom
-                            // lands on the chrome edge in portrait and landscape alike
                             val vh = if (state.videoHeightPx > 0f) state.videoHeightPx else screenHeightPx
                             val bottom = if (state.videoBottomPx > 0f) state.videoBottomPx else screenHeightPx
-                            // G5-06: with the chrome hidden the caption drops into the space the
-                            // band freed, instead of staying parked at the stale measured edge.
-                            // G8-04: both branches used to compute the same edge, so hiding the
-                            // chrome never moved the caption. Hidden chrome keeps only the
-                            // navigation inset as reserve.
-                            val top = if (state.chromeVisible && state.chromeTopPx > 0f) state.chromeTopPx
-                            else screenHeightPx - with(density) { systemBarPaddingDp[3].dp.toPx() }
-                            // the reference's subtitle box ends 21 px inside the band
-                            // (569-723 with the chrome up), so the reserve is 8 dp short
+                            val navPx = with(density) { systemBarPaddingDp[3].dp.toPx() }
                             val raisePx = if (state.subtitleRaised) with(density) { 24.dp.toPx() } else 0f
-                            val fraction = PlayerMath.subtitlePadFraction(bottom, top, subOverlapPx + raisePx, vh)
+                            val fraction = PlayerMath.subtitleBottomPaddingFraction(
+                                chromeShowing = chromeShowing,
+                                videoBottomPx = bottom,
+                                measuredChromeTopPx = state.chromeTopPx,
+                                fallbackChromeHeightPx = chromePx,
+                                screenHeightPx = screenHeightPx,
+                                navInsetPx = navPx,
+                                clearancePx = subClearancePx,
+                                raisePx = raisePx,
+                                videoHeightPx = vh,
+                            )
                             setBottomPaddingFraction(fraction)
-                            // 36 dp side inset, measured in both orientations
                             setPadding(subSidePx, 0, subSidePx, 0)
-                            // Only publish when it really moved: this update lambda runs on every
-                            // recomposition and used to write snapshot state each time.
                             if (kotlin.math.abs(state.subtitlePadFraction - fraction) > 0.0005f) {
                                 state.subtitlePadFraction = fraction
                             }
@@ -303,6 +297,7 @@ fun PlayerScreen(
         val hitRegistry = remember { ChromeHitRegistry() }
         LaunchedEffect(landscape, state.pipSupported) {
             hitRegistry.clear()
+            state.chromeTopPx = 0f
         }
         val chromeTapResolver: (androidx.compose.ui.geometry.Offset, Float, Float) -> Boolean =
             { offset, _, _ ->
@@ -317,11 +312,6 @@ fun PlayerScreen(
             }
 
         // ---- redesigned original SK Player cinematic chrome ----
-        val chromeAlpha by androidx.compose.animation.core.animateFloatAsState(
-            targetValue = if (PipPolicy.chromeVisible(state.chromeVisible, state.locked, pipActive)) 1f else 0f,
-            animationSpec = tween(MX.HUD_FADE_MS),
-            label = "chromeAlpha",
-        )
         val leftInset = systemBarPaddingDp[0].dp
         val statusInset = systemBarPaddingDp[1].dp
         val rightInset = systemBarPaddingDp[2].dp
@@ -343,10 +333,10 @@ fun PlayerScreen(
                     Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .height(topSafeTop + if (landscape) 80.dp else 88.dp)
+                        .height(topSafeTop + if (landscape) 84.dp else 92.dp)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xCC050A12), Color(0x66050A12), Color.Transparent),
+                                listOf(Color(0xD8050A12), Color(0x78050A12), Color.Transparent),
                             ),
                         ),
                 )
@@ -354,10 +344,10 @@ fun PlayerScreen(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(bottomSafeBottom + if (landscape) 122.dp else 132.dp)
+                        .height(bottomSafeBottom + if (landscape) 128.dp else 138.dp)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0x70050A12), Color(0xE0050A12)),
+                                listOf(Color.Transparent, Color(0x88050A12), Color(0xEA050A12)),
                             ),
                         ),
                 )
@@ -804,7 +794,7 @@ private fun BottomChromeDock(
             ) {
                 Text(
                     text = Player4State.format(state.durationMs),
-                    color = TextSecondary,
+                    color = BrandText.copy(alpha = 0.88f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -814,11 +804,11 @@ private fun BottomChromeDock(
 
         Spacer(Modifier.height(4.dp))
 
-        // Row 2: Evenly spaced 7-action utility bar (Lock, Speed, Audio, Subtitles, Queue, Fit/Fill, Rotate)
+        // Row 2: Evenly spaced 7-action utility bar (Lock, Speed, Audio, Subs, Queue, Fit/Fill, Rotate)
         Row(
             modifier = Modifier.fillMaxWidth().height(52.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (landscape) Arrangement.spacedBy(8.dp) else Arrangement.SpaceEvenly,
+            horizontalArrangement = if (landscape) Arrangement.spacedBy(6.dp) else Arrangement.SpaceEvenly,
         ) {
             UtilityControl(
                 modifier = Modifier.weight(1f),
@@ -842,11 +832,12 @@ private fun BottomChromeDock(
                 hitRegistry = hitRegistry,
                 onClick = { state.showDialog(PlayerDialog.Speed) },
             )
+            val audioPillLabel = PlayerChromePolicy.audioUtilityLabel(audioLang, state.audioGroups.size)
             UtilityControl(
                 modifier = Modifier.weight(1f),
                 id = ChromeActionId.AUDIO,
-                label = if (landscape && audioLang != null) "Audio · $audioLang" else "Audio",
-                contentDesc = "Audio track",
+                label = audioPillLabel,
+                contentDesc = if (audioLang != null) "Audio track $audioLang" else "Audio track",
                 icon = Icons.Filled.Audiotrack,
                 landscape = landscape,
                 active = state.audioGroups.size > 1,
@@ -856,7 +847,7 @@ private fun BottomChromeDock(
             UtilityControl(
                 modifier = Modifier.weight(1f),
                 id = ChromeActionId.SUBTITLE,
-                label = if (landscape) "Subtitles" else "Subs",
+                label = PlayerChromePolicy.subtitleUtilityLabel(),
                 contentDesc = "Subtitle track",
                 icon = Icons.Filled.Subtitles,
                 landscape = landscape,
@@ -867,7 +858,7 @@ private fun BottomChromeDock(
             UtilityControl(
                 modifier = Modifier.weight(1f),
                 id = ChromeActionId.PLAYLIST,
-                label = if (landscape) "Playlist" else "Queue",
+                label = PlayerChromePolicy.queueUtilityLabel(),
                 contentDesc = "Playlist",
                 icon = Icons.Filled.PlaylistPlay,
                 landscape = landscape,
@@ -936,12 +927,12 @@ private fun UtilityControl(
                         color = if (active) BrandCyan.copy(alpha = 0.55f) else GlassBorder,
                         shape = RoundedCornerShape(18.dp),
                     )
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(5.dp))
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(
                     text = label,
                     color = tint,
@@ -960,7 +951,7 @@ private fun UtilityControl(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = label,
-                    color = if (active) BrandCyan else TextSecondary,
+                    color = if (active) BrandCyan else Color(0xFFD8E4F0),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -1033,7 +1024,7 @@ private fun UtilityTextControl(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = label,
-                    color = if (active) BrandCyan else TextSecondary,
+                    color = if (active) BrandCyan else Color(0xFFD8E4F0),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,

@@ -15,15 +15,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -70,9 +73,8 @@ fun DrawerOverlay(state: Player4State) {
             Column(
                 Modifier
                     .align(Alignment.TopEnd)
-                    // anchored like the reference: first row at 63 px (24 dp) and the panel
-                    // 10 px (4 dp) from the right edge, instead of an 8 dp margin on both
-                    .padding(top = 24.dp, end = 4.dp, bottom = 8.dp)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(top = 8.dp, end = 6.dp, bottom = 8.dp)
                     .width(MX.DrawerWidth)
                     .heightIn(max = 640.dp)
                     .verticalScroll(rememberScrollState())
@@ -174,7 +176,7 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
             if (section == DrawerSection.AUDIO) PlayerDialog.AvSync else PlayerDialog.SubtitleSync
         )
         "Panel" -> state.showDialog(PlayerDialog.SubtitlePanel)
-        "Online subtitles" -> state.showDialog(PlayerDialog.SpecOnly("Online subtitles", "Downloads a subtitle by file hash. Out of scope for the prototype: it needs a network service."))
+        "Online subtitles" -> state.showDialog(PlayerDialog.SpecOnly("Online subtitles", "Online subtitle download is not available in this version."))
         "Sleep Timer" -> state.showDialog(PlayerDialog.SleepTimer)
         "Properties" -> state.showDialog(PlayerDialog.Properties)
         "Picture-in-Picture" -> state.enterPip()
@@ -264,9 +266,19 @@ private fun DecoderDialog(state: Player4State) {
                 videoName,
                 color = BrandCyan,
                 fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
             )
-            OptionRow("Audio decoder", false, trailing = audioName, info = true)
+            OptionRow("Audio decoder", false, info = true)
+            Text(
+                audioName,
+                color = BrandCyan,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+            )
             OptionRow("Audio output", false, trailing = audioSummary, info = true)
             OptionRow("Auto (Hardware first)", !preferSw) {
                 if (preferSw) {
@@ -326,8 +338,24 @@ internal fun OptionRow(label: String, selected: Boolean, trailing: String? = nul
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = BrandText, fontSize = Tokens.DialogRowLabelSp.sp, modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, color = TextSecondary, fontSize = 13.sp)
+        Text(
+            label,
+            color = BrandText,
+            fontSize = Tokens.DialogRowLabelSp.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) {
+            Text(
+                trailing,
+                color = TextSecondary,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
         if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = BrandCyan, modifier = Modifier.padding(start = 8.dp).size(20.dp))
     }
 }
@@ -437,18 +465,15 @@ private fun TrackDialog(
         tracks.forEachIndexed { index, track ->
             OptionRow(track.label, selected == index) { onPick(track) }
         }
-        OptionRow("Disable", false) { onOff() }
+        OptionRow("Disable", selected == null) { onOff() }
         if (footer != null) {
-            // G4-12: this used to be a greyed checkbox that did nothing. A disabled control with no
-            // explanation reads as unfinished, so the row now states the limitation like the
-            // drawer's SPEC-only rows do.
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
                 Text(
                     if (footer == "Use SW audio decoder")
-                        "Software decoding: Settings → Decoder → Prefer software decoder (rebuilds the engine)."
-                    else "$footer",
+                        "Tap HW/SW in the top bar or Settings → Decoder to switch hardware/software decoding."
+                    else footer,
                     color = TextSecondary,
-                    fontSize = Tokens.DialogRowLabelSp.sp,
+                    fontSize = 12.sp,
                 )
             }
         }
@@ -555,10 +580,6 @@ private fun QueueDialog(state: Player4State) {
 private fun SpecDialog(title: String, detail: String, onClose: () -> Unit) {
     DialogShell(title, onClose) {
         Text(detail, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
-        Text(
-            "Specified in PLAYBACK_ARCHITECTURE_SPEC.md · not wired in this prototype.",
-            color = BrandCyan, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-        )
     }
 }
 
@@ -660,10 +681,6 @@ private fun SettingsScreen(state: Player4State) {
                     }
                 }
                 SettingsGroup("Playback")
-                OptionRow(
-                    "Landscape seek buttons", state.landscapeSeekButtons,
-                    trailing = if (state.landscapeSeekButtons) "shown" else "hidden",
-                ) { state.landscapeSeekButtons = !state.landscapeSeekButtons }
                 OptionRow("Keep the screen on", state.keepScreenOn) { state.keepScreenOn = !state.keepScreenOn }
                 Text("Orientation", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

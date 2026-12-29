@@ -844,5 +844,83 @@ class TraceabilityReconciliationTest {
         assertNull(reg.hitTest(100f, 500f))
         reg.clear()
         assertNull(reg.hitTest(540f, 960f))
+
+        // Compact utility labels never exceed 5 chars (prevents "Subtit..." / "Audio ·..." clipping on 640 dp landscape).
+        assertEquals("Audio", policy.audioUtilityLabel(null, 1))
+        assertEquals("Audio", policy.audioUtilityLabel("EN", 1))
+        assertEquals("TA", policy.audioUtilityLabel("TA", 2))
+        assertEquals("EN", policy.audioUtilityLabel("EN", 2))
+        assertEquals("Subs", policy.subtitleUtilityLabel())
+        assertEquals("Queue", policy.queueUtilityLabel())
+    }
+
+    @Test
+    fun subtitleBottomPaddingFallbackAndRaiseDirectionStayAboveChrome() {
+        val m = com.skplayer.app.ui.player4.PlayerMath
+        // 720p landscape: bottom=720, measured chromeTop=504 (216px dock), clearance=16px, raise=48px
+        val normalChrome = m.subtitleBottomPaddingFraction(
+            chromeShowing = true,
+            videoBottomPx = 720f,
+            measuredChromeTopPx = 504f,
+            fallbackChromeHeightPx = 216f,
+            screenHeightPx = 720f,
+            navInsetPx = 0f,
+            clearancePx = 16f,
+            raisePx = 0f,
+            videoHeightPx = 720f,
+        )
+        val raisedChrome = m.subtitleBottomPaddingFraction(
+            chromeShowing = true,
+            videoBottomPx = 720f,
+            measuredChromeTopPx = 504f,
+            fallbackChromeHeightPx = 216f,
+            screenHeightPx = 720f,
+            navInsetPx = 0f,
+            clearancePx = 16f,
+            raisePx = 48f,
+            videoHeightPx = 720f,
+        )
+        assertTrue("Subtitle with chrome must sit above 216px dock (> 0.30)", normalChrome > 0.30f)
+        assertTrue("Lift above chrome must strictly increase bottom padding ($raisedChrome > $normalChrome)", raisedChrome > normalChrome + 0.05f)
+
+        // First-frame unmeasured (0f) and stale portrait (>= 720f) chromeTopPx must NOT drop under seek bar
+        val unmeasured = m.subtitleBottomPaddingFraction(
+            chromeShowing = true,
+            videoBottomPx = 720f,
+            measuredChromeTopPx = 0f,
+            fallbackChromeHeightPx = 216f,
+            screenHeightPx = 720f,
+            navInsetPx = 0f,
+            clearancePx = 16f,
+            raisePx = 0f,
+            videoHeightPx = 720f,
+        )
+        val stalePortrait = m.subtitleBottomPaddingFraction(
+            chromeShowing = true,
+            videoBottomPx = 720f,
+            measuredChromeTopPx = 1040f,
+            fallbackChromeHeightPx = 216f,
+            screenHeightPx = 720f,
+            navInsetPx = 0f,
+            clearancePx = 16f,
+            raisePx = 0f,
+            videoHeightPx = 720f,
+        )
+        assertEquals(normalChrome, unmeasured, 0.001f)
+        assertEquals(normalChrome, stalePortrait, 0.001f)
+
+        // Hidden chrome drops cleanly toward the bottom edge
+        val hidden = m.subtitleBottomPaddingFraction(
+            chromeShowing = false,
+            videoBottomPx = 720f,
+            measuredChromeTopPx = 504f,
+            fallbackChromeHeightPx = 216f,
+            screenHeightPx = 720f,
+            navInsetPx = 0f,
+            clearancePx = 16f,
+            raisePx = 0f,
+            videoHeightPx = 720f,
+        )
+        assertEquals(0f, hidden, 0.001f)
     }
 }

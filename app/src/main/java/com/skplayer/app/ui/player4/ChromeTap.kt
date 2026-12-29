@@ -137,6 +137,19 @@ object PlayerChromePolicy {
         ChromeActionId.FORWARD,
         ChromeActionId.NEXT,
     )
+
+    /**
+     * Compact, clip-free bottom utility labels shared across portrait and landscape so compact
+     * 640 dp landscape phones never truncate labels like "Subtit..." or "Audio ·...".
+     */
+    fun audioUtilityLabel(audioLangShort: String?, audioTrackCount: Int): String {
+        val code = audioLangShort?.trim()?.takeIf { it.isNotEmpty() && it.length <= 3 }
+        return if (audioTrackCount > 1 && code != null) code else "Audio"
+    }
+
+    fun subtitleUtilityLabel(): String = "Subs"
+
+    fun queueUtilityLabel(): String = "Queue"
 }
 
 /** Dispatches a single tap on the redesigned SK Player chrome using measured control bounds. */

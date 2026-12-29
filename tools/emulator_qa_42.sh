@@ -352,8 +352,21 @@ log "PASS: active decoder stayed truthful across queue next/prev ($(field "$S_PR
 
 log "== 3.5. Asserting video-aware auto-orientation (landscape -> landscape), repeated manual rotation, and Fit/Fill/Stretch modes"
 assert_eq "$(is_landscape_now)" "1" "1280x720 landscape video auto-orients to landscape"
-send_dbg "chrome"
+send_dbg "hold"
 shot "02b-player-landscape-auto"
+S_SUB_NORM=$(read_state)
+PAD_NORM=$(field "$S_SUB_NORM" pad)
+send_dbg "subraise:on"
+S_SUB_RAISE=$(read_state)
+PAD_RAISE=$(field "$S_SUB_RAISE" pad)
+python3 -c "
+n, r = float('${PAD_NORM:-0}'), float('${PAD_RAISE:-0}')
+assert n >= 0.25, f'Expected subtitle above chrome (>=0.25), got {n}'
+assert r > n + 0.04, f'Expected subraise:on to lift subtitle ({r} > {n})'
+" || fail "subtitle padding / lift above chrome failed (norm=${PAD_NORM}, raised=${PAD_RAISE})"
+log "PASS: subtitle sits cleanly above chrome and subraise lifts upward (${PAD_NORM} -> ${PAD_RAISE})"
+send_dbg "subraise:off"
+send_dbg "release"
 
 # Repeated manual rotation preserves position, play state, audio, and subtitle without restarting playback
 ROT_POS_BEFORE=$(field "$(read_state)" livePos)
@@ -537,6 +550,23 @@ assert_eq "$(field "$S_MULTI_REOPEN" audLang)" "ta" "Tamil audio persisted & res
 assert_eq "$(field "$S_MULTI_REOPEN" subOff)" "true" "disabled subtitles persisted & restored after cold restart reopen"
 assert_ge "$(field "$S_MULTI_REOPEN" livePos)" 18000 "playback position resumed alongside Tamil audio"
 assert_eq "$(field "$S_MULTI_REOPEN" pipSup)" "true" "PiP discoverability enabled on PiP-capable device"
+
+# Capture visual proof of reopened multilingual Tamil landscape chrome + Audio / Subtitle / Decoder dialogs
+send_dbg "chrome"
+shot "04b-multilingual-tamil-landscape"
+send_dbg "dialog:audio"
+S_DLG_AUD=$(read_state)
+assert_eq "$(field "$S_DLG_AUD" dialog)" "AudioTrack" "Audio track dialog opened on multilingual clip"
+shot "04c-dialog-audio-tamil"
+send_dbg "dialog:subtitle"
+S_DLG_SUB=$(read_state)
+assert_eq "$(field "$S_DLG_SUB" dialog)" "SubtitleTrack" "Subtitle track dialog opened (showing Disable selected)"
+shot "04e-dialog-subtitle-off"
+send_dbg "dialog:decoder"
+S_DLG_DEC=$(read_state)
+assert_eq "$(field "$S_DLG_DEC" dialog)" "Decoder" "Decoder dialog opened showing truthful HW/audio decoders"
+shot "04d-dialog-decoder"
+send_dbg "closedialog"
 
 # Re-open the 2-item landscape queue + sidecar SRT for Steps 5-7
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
