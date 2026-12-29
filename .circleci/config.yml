@@ -186,10 +186,11 @@ jobs:
             test -x "$ANDROID_HOME/emulator/emulator"
             test -d "$ANDROID_HOME/system-images/android-34/google_apis/x86_64"
             echo "Validated SDK: platform-tools, emulator, and system-images;android-34;google_apis;x86_64"
+            printf 'no\n' > /tmp/sk42-avd-answer.txt
             avdmanager create avd --force \
               -n sk42_api34 \
               -k "system-images;android-34;google_apis;x86_64" \
-              --device "pixel_6" <<< "no"
+              --device "pixel_6" < /tmp/sk42-avd-answer.txt
             nohup "$ANDROID_HOME/emulator/emulator" \
               -avd sk42_api34 \
               -no-window \

@@ -294,7 +294,9 @@ def cmd_status(client: CircleCIClient, branch: str | None, sha: str | None) -> i
         print(f"No pipeline found for slug={client.slug} branch={branch} sha={sha}")
         return 2
     rev = ((pipe.get("vcs") or {}).get("revision") or "")[:12]
-    print(f"Pipeline #{pipe.get('number')} id={pipe.get('id')} branch={(pipe.get('vcs') or {}).get('branch')} sha={rev}")
+    print(f"Pipeline #{pipe.get('number')} id={pipe.get('id')} branch={(pipe.get('vcs') or {}).get('branch')} sha={rev} state={pipe.get('state')}")
+    for err in pipe.get("errors") or []:
+        print(f"  PIPELINE ERROR ({err.get('type')}): {err.get('message')}")
     for wf in client.pipeline_workflows(pipe["id"]):
         print(f"  Workflow {wf.get('name')} ({wf.get('id')}): {wf.get('status')}")
         for job in client.workflow_jobs(wf["id"]):
@@ -329,7 +331,11 @@ def cmd_watch(
     pipe_id = pipe["id"]
     pipe_num = pipe.get("number")
     rev = ((pipe.get("vcs") or {}).get("revision") or "")[:12]
-    print(f"Watching Pipeline #{pipe_num} (sha={rev}, id={pipe_id})")
+    print(f"Watching Pipeline #{pipe_num} (sha={rev}, id={pipe_id}, state={pipe.get('state')})")
+    if (pipe.get("state") or "").lower() == "errored" or (pipe.get("errors") or []):
+        for err in pipe.get("errors") or []:
+            print(f"PIPELINE ERROR ({err.get('type')}): {err.get('message')}", file=sys.stderr)
+        return 1
 
     workflows: list[dict[str, Any]] = []
     while time.monotonic() < deadline:
