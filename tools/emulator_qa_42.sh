@@ -72,16 +72,18 @@ send_dbg() {
 read_state() {
   local prev
   prev=$("$ADB" logcat -d -s SKSTATE:I | grep -c "SKSTATE" || true)
-  "$ADB" shell am broadcast -a "${PKG}.DEBUG" -p "$PKG" --es cmd "report" >/dev/null
   local line=""
-  for _ in $(seq 1 24); do
+  for i in $(seq 0 27); do
+    if [ $((i % 6)) -eq 0 ]; then
+      "$ADB" shell am broadcast -a "${PKG}.DEBUG" -p "$PKG" --es cmd "report" >/dev/null
+    fi
+    sleep 0.25
     local cur
     cur=$("$ADB" logcat -d -s SKSTATE:I | grep -c "SKSTATE" || true)
     if [ "${cur:-0}" -gt "${prev:-0}" ]; then
       line=$("$ADB" logcat -d -s SKSTATE:I | grep "SKSTATE" | tail -n 1 || true)
       break
     fi
-    sleep 0.25
   done
   [ -n "$line" ] || fail "No new SKSTATE line logged after report (prev=${prev})"
   echo "$line" | tee -a "$REPORT" >&2
@@ -155,6 +157,8 @@ done
 
 log "== Installing $PKG"
 "$ADB" install -r -g app/build/outputs/apk/preview/app-preview.apk
+# Start from clean player prefs on reused devices/containers so default track & resume checks are deterministic.
+"$ADB" shell run-as "$PKG" rm -f shared_prefs/sk_player_p4.xml 2>/dev/null || true
 "$ADB" shell pm grant "$PKG" android.permission.READ_MEDIA_VIDEO 2>/dev/null || true
 "$ADB" shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 
@@ -177,6 +181,16 @@ ffmpeg -y -loglevel error \
   -f lavfi -i "testsrc=size=720x1280:rate=25:duration=20" \
   -f lavfi -i "sine=frequency=500:duration=20" \
   -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$TMP/SK42_Portrait.mp4"
+# Multilingual fixture: English (eng) + Tamil (tam) audio tracks for real per-media audio persistence QA
+ffmpeg -y -loglevel error \
+  -f lavfi -i "testsrc2=size=1280x720:rate=25:duration=60" \
+  -f lavfi -i "sine=frequency=440:duration=60" \
+  -f lavfi -i "sine=frequency=660:duration=60" \
+  -map 0:v -map 1:a -map 2:a \
+  -c:v libx264 -pix_fmt yuv420p -c:a aac \
+  -metadata:s:a:0 language=eng -metadata:s:a:0 title="English" \
+  -metadata:s:a:1 language=tam -metadata:s:a:1 title="Tamil" \
+  -shortest "$TMP/SK42_MultiAudio.mp4"
 ffmpeg -y -loglevel error \
   -i "$TMP/SK42_Clip2.mp4" \
   -c copy -f hls -hls_time 4 -hls_list_size 0 -hls_playlist_type vod \
@@ -206,8 +220,9 @@ SRT
 "$ADB" push "$TMP/SK42_Clip1.srt" /sdcard/Movies/SK42QA/SK42_Clip1.srt >/dev/null
 "$ADB" push "$TMP/SK42_Clip2.mp4" /sdcard/Movies/SK42QA/SK42_Clip2.mp4 >/dev/null
 "$ADB" push "$TMP/SK42_Portrait.mp4" /sdcard/Movies/SK42QA/SK42_Portrait.mp4 >/dev/null
+"$ADB" push "$TMP/SK42_MultiAudio.mp4" /sdcard/Movies/SK42QA/SK42_MultiAudio.mp4 >/dev/null
 "$ADB" shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1 || true
-for f in /storage/emulated/0/Movies/SK42QA/SK42_Clip1.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip2.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Portrait.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip1.srt; do
+for f in /storage/emulated/0/Movies/SK42QA/SK42_Clip1.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip2.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Portrait.mp4 /storage/emulated/0/Movies/SK42QA/SK42_MultiAudio.mp4 /storage/emulated/0/Movies/SK42QA/SK42_Clip1.srt; do
   "$ADB" shell content call --uri content://media --method scan_file --arg "$f" >/dev/null 2>&1 || true
   "$ADB" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$f" >/dev/null 2>&1 || true
 done
@@ -215,6 +230,7 @@ done
 MEDIA_ID_1=""
 MEDIA_ID_2=""
 MEDIA_ID_PORT=""
+MEDIA_ID_MULTI=""
 SRT_ID=""
 for _ in $(seq 1 15); do
   if [ -z "$MEDIA_ID_1" ]; then
@@ -229,22 +245,28 @@ for _ in $(seq 1 15); do
     MEDIA_ID_PORT=$("$ADB" shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null \
       | grep "SK42_Portrait.mp4" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
   fi
+  if [ -z "$MEDIA_ID_MULTI" ]; then
+    MEDIA_ID_MULTI=$("$ADB" shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null \
+      | grep "SK42_MultiAudio.mp4" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
+  fi
   if [ -z "$SRT_ID" ]; then
     SRT_ID=$("$ADB" shell content query --uri content://media/external/file --projection _id:_display_name 2>/dev/null \
       | grep "SK42_Clip1.srt" | sed -n 's/.*_id=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)
   fi
-  [ -n "$MEDIA_ID_1" ] && [ -n "$MEDIA_ID_2" ] && [ -n "$MEDIA_ID_PORT" ] && [ -n "$SRT_ID" ] && break
+  [ -n "$MEDIA_ID_1" ] && [ -n "$MEDIA_ID_2" ] && [ -n "$MEDIA_ID_PORT" ] && [ -n "$MEDIA_ID_MULTI" ] && [ -n "$SRT_ID" ] && break
   sleep 2
 done
-log "Indexed fixtures: Clip1=${MEDIA_ID_1:-NONE} Clip2=${MEDIA_ID_2:-NONE} Portrait=${MEDIA_ID_PORT:-NONE} SRT=${SRT_ID:-NONE}"
+log "Indexed fixtures: Clip1=${MEDIA_ID_1:-NONE} Clip2=${MEDIA_ID_2:-NONE} Portrait=${MEDIA_ID_PORT:-NONE} MultiAudio=${MEDIA_ID_MULTI:-NONE} SRT=${SRT_ID:-NONE}"
 [ -n "${MEDIA_ID_1:-}" ] || fail "SK42_Clip1.mp4 was not indexed by MediaStore"
 [ -n "${MEDIA_ID_2:-}" ] || fail "SK42_Clip2.mp4 was not indexed by MediaStore"
 [ -n "${MEDIA_ID_PORT:-}" ] || fail "SK42_Portrait.mp4 was not indexed by MediaStore"
+[ -n "${MEDIA_ID_MULTI:-}" ] || fail "SK42_MultiAudio.mp4 was not indexed by MediaStore"
 [ -n "${SRT_ID:-}" ] || fail "SK42_Clip1.srt was not indexed by MediaStore (required, no silent skip)"
 
 URI1="content://media/external/video/media/${MEDIA_ID_1}"
 URI2="content://media/external/video/media/${MEDIA_ID_2}"
 URI_PORT="content://media/external/video/media/${MEDIA_ID_PORT}"
+URI_MULTI="content://media/external/video/media/${MEDIA_ID_MULTI}"
 SRT_URI="content://media/external/file/${SRT_ID}"
 
 logical_dims() {
@@ -321,6 +343,8 @@ sleep 1
 S_PREV=$(read_state)
 assert_eq "$(field "$S_PREV" q)" "0/2" "queue prev returns to Clip1"
 assert_eq "$(field "$S_PREV" sbSubCfg)" "1" "Clip1 retains sidecar subtitle"
+[ "$(field "$S_PREV" decoder)" != "none" ] || fail "decoder readback dropped to none after queue next/prev transition"
+log "PASS: active decoder stayed truthful across queue next/prev ($(field "$S_PREV" decoder))"
 
 log "== 3.5. Asserting video-aware auto-orientation (landscape -> landscape), repeated manual rotation, and Fit/Fill/Stretch modes"
 assert_eq "$(is_landscape_now)" "1" "1280x720 landscape video auto-orients to landscape"
@@ -374,53 +398,23 @@ sleep 0.35
 S_TAP_CHROME=$(read_state)
 assert_eq "$(field "$S_TAP_CHROME" chrome)" "true" "real center tap shows chrome"
 
-# Compute exact Play/Pause button center from TransportLayout geometry (same formula as ChromeTap/PlayerScreen).
-read -r PLAY_X PLAY_Y <<EOF
-$(python3 - "$SCREEN_W" "$SCREEN_H" "$DENSITY" "$IS_LAND" <<'PY'
-import sys
-w_px, h_px, dpi, is_land = float(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4])
-scale = dpi / 160.0
-w_dp = w_px / scale
-slot = 102.5 if is_land else 56.8
-lock_w, edge = 56.8, 9.1
-show_seek = (is_land == 0)
-trio, pair = slot * 3.0, lock_w * 2.0
-raw_right_gap = (w_dp - edge - pair) - (w_dp / 2.0 + trio / 2.0)
-compact = show_seek and raw_right_gap < 0.0
-if compact:
-    avail = max(0.0, w_dp - edge * 2.0)
-    equal = avail / 6.0
-    min_touch = lock_w * (48.0 / 54.0)
-    btn = max(min(min_touch, equal), min(equal, lock_w))
-    eff_slot = min(btn, slot)
-    lock_btn = btn
-    used = edge * 2.0 + lock_btn + eff_slot * 3.0 + btn * 2.0
-    left_gap = max(0.0, w_dp - used) / 2.0
-else:
-    eff_slot, lock_btn = slot, lock_w
-    left_gap = max(0.0, (w_dp / 2.0 - eff_slot * 1.5) - edge - lock_btn)
-play_start = edge + lock_btn + left_gap + eff_slot
-play_cx_dp = play_start + eff_slot / 2.0
-play_x = int(round(play_cx_dp * scale))
-play_y = int(round(h_px - (23.0 * scale)))
-print(play_x, play_y)
-PY
-)
-EOF
-log "Computed Play/Pause tap target: (${PLAY_X}, ${PLAY_Y})"
+# In the redesigned SK Player UI, the elevated Play/Pause hero button sits at exact screen center.
+PLAY_X=$((SCREEN_W / 2))
+PLAY_Y=$((SCREEN_H / 2))
+log "Center Play/Pause hero tap target: (${PLAY_X}, ${PLAY_Y})"
 
-# Pure real touch: hide chrome, tap screen center to reveal chrome, then tap Play/Pause immediately
+# Pure real touch: hide chrome, tap screen center to reveal chrome, then tap center Play/Pause to pause
 send_dbg "hide"
-"$ADB" shell "input tap $((SCREEN_W / 2)) $((SCREEN_H / 2)) && sleep 0.3 && input tap ${PLAY_X} ${PLAY_Y}"
+"$ADB" shell "input tap ${PLAY_X} ${PLAY_Y} && sleep 0.4 && input tap ${PLAY_X} ${PLAY_Y}"
 sleep 0.5
 S_TAP_PAUSE=$(read_state)
-assert_eq "$(field "$S_TAP_PAUSE" playing)" "false" "real touch tap on Pause pauses playback"
+assert_eq "$(field "$S_TAP_PAUSE" playing)" "false" "real touch tap on center Pause pauses playback"
 
-# Chrome never auto-hides while paused; tap Play/Pause again to resume playback
+# Chrome never auto-hides while paused; tap center Play/Pause again to resume playback
 "$ADB" shell input tap "$PLAY_X" "$PLAY_Y"
 sleep 1
 S_TAP_PLAY=$(read_state)
-assert_eq "$(field "$S_TAP_PLAY" playing)" "true" "real touch tap on Play resumes playback"
+assert_eq "$(field "$S_TAP_PLAY" playing)" "true" "real touch tap on center Play resumes playback"
 
 # Hide chrome before surface swipe gestures
 send_dbg "hide"
@@ -473,6 +467,72 @@ sleep 3
 assert_eq "$(is_landscape_now)" "0" "720x1280 portrait video auto-orients to portrait"
 S_PORT_VID=$(read_state)
 assert_eq "$(field "$S_PORT_VID" playing)" "true" "portrait video playing"
+send_dbg "chrome"
+shot "02c-player-portrait-ui"
+
+log "== 4.5. Asserting multilingual Tamil audio & subtitle-off persistence across reopen, cold restart, rotation, and decoder switch"
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --esa uris "${URI_MULTI}" \
+  --esa titles "SK42_MultiAudio" \
+  --esa subtitles "${SRT_URI}" \
+  --esa subtitleMimes "application/x-subrip" \
+  --ei index 0 \
+  --el startMs 0
+sleep 3
+S_MULTI_INIT=$(read_state)
+assert_eq "$(field "$S_MULTI_INIT" tracks)" "audio=2" "multilingual fixture reports 2 audio tracks"
+assert_eq "$(field "$S_MULTI_INIT" audLang)" "en" "initial default audio track is English"
+[ "$(field "$S_MULTI_INIT" decoder)" != "none" ] || fail "active video decoder must be reported truthfully (not none)"
+log "PASS: truthful active decoder reported (${S_MULTI_INIT#*decoder=})"
+
+# User selects Tamil audio, disables subtitles, seeks to 20s
+send_dbg "audio:ta"
+send_dbg "sub:off"
+send_dbg "seek:20000"
+sleep 2
+S_MULTI_TA=$(read_state)
+assert_eq "$(field "$S_MULTI_TA" audLang)" "ta" "selected audio switched to Tamil"
+assert_eq "$(field "$S_MULTI_TA" subOff)" "true" "subtitles explicitly disabled"
+assert_ge "$(field "$S_MULTI_TA" livePos)" 19000 "seeked to ~20s before persistence checks"
+
+# Rotation preserves Tamil audio & disabled subtitles
+send_dbg "rotate:port"
+sleep 1.5
+S_MULTI_ROT=$(read_state)
+assert_eq "$(field "$S_MULTI_ROT" audLang)" "ta" "Tamil audio preserved across rotation"
+assert_eq "$(field "$S_MULTI_ROT" subOff)" "true" "subtitles-off preserved across rotation"
+
+# Decoder switch (swdec:on -> swdec:off) rebuilds engine and preserves Tamil audio & disabled subtitles
+send_dbg "swdec:on"
+sleep 4
+S_MULTI_SW=$(read_state)
+assert_eq "$(field "$S_MULTI_SW" audLang)" "ta" "Tamil audio preserved across swdec:on rebuild"
+assert_eq "$(field "$S_MULTI_SW" subOff)" "true" "subtitles-off preserved across swdec:on rebuild"
+send_dbg "swdec:off"
+sleep 4
+S_MULTI_HW=$(read_state)
+assert_eq "$(field "$S_MULTI_HW" audLang)" "ta" "Tamil audio preserved across swdec:off rebuild"
+assert_eq "$(field "$S_MULTI_HW" subOff)" "true" "subtitles-off preserved across swdec:off rebuild"
+
+# Exit playback cleanly like a real user, then cold-restart app process and reopen with resume (-1)
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1.5
+"$ADB" shell am force-stop "$PKG"
+sleep 1
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --esa uris "${URI_MULTI}" \
+  --esa titles "SK42_MultiAudio" \
+  --esa subtitles "${SRT_URI}" \
+  --esa subtitleMimes "application/x-subrip" \
+  --ei index 0 \
+  --el startMs -1
+sleep 4
+S_MULTI_REOPEN=$(read_state)
+assert_eq "$(field "$S_MULTI_REOPEN" playing)" "true" "reopened multilingual video playing"
+assert_eq "$(field "$S_MULTI_REOPEN" audLang)" "ta" "Tamil audio persisted & restored after cold restart reopen"
+assert_eq "$(field "$S_MULTI_REOPEN" subOff)" "true" "disabled subtitles persisted & restored after cold restart reopen"
+assert_ge "$(field "$S_MULTI_REOPEN" livePos)" 18000 "playback position resumed alongside Tamil audio"
+assert_eq "$(field "$S_MULTI_REOPEN" pipSup)" "true" "PiP discoverability enabled on PiP-capable device"
 
 # Re-open the 2-item landscape queue + sidecar SRT for Steps 5-7
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \

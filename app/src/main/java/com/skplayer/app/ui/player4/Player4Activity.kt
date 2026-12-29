@@ -257,6 +257,9 @@ class Player4Activity : ComponentActivity() {
                         playerState.externalAudioFx = true
                     }
                     // Video-aware auto-orientation + manual rotation + Settings orientation lock.
+                    playerState.pipSupported =
+                        packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+                    playerState.onEnterPip = { enterPipNow() }
                     playerState.orientationDecisionWriter = { decision ->
                         val target = when (decision) {
                             Player4MediaPolicy.OrientationDecision.SENSOR_PORTRAIT ->
@@ -602,8 +605,11 @@ class Player4Activity : ComponentActivity() {
      * hard-coded 16:9, with 16:9 as the fallback when the dimensions are unknown.
      */
     private fun pipAspectRatio(): Rational {
-        val entry = state?.clip
-        val ratio = com.skplayer.app.ui.pipRatio(entry?.width ?: 0, entry?.height ?: 0)
+        val st = state
+        val entry = st?.clip
+        val w = st?.videoWidth?.takeIf { it > 0 } ?: entry?.width ?: 0
+        val h = st?.videoHeight?.takeIf { it > 0 } ?: entry?.height ?: 0
+        val ratio = com.skplayer.app.ui.pipRatio(w, h)
         return if (ratio != null) Rational(ratio.first, ratio.second) else Rational(16, 9)
     }
 

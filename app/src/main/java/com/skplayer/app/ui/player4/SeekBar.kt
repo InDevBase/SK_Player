@@ -82,27 +82,27 @@ fun SeekBar(
     ) {
         Canvas(Modifier.fillMaxWidth().fillMaxHeight()) {
             val cy = size.height / 2f
-            val trackH = 3.dp.toPx()
-            val thumbR = 14.dp.toPx() / 2f
-            val usable = size.width - thumbR * 2
+            val trackH = if (scrubbing) 5.dp.toPx() else 3.5.dp.toPx()
+            val thumbR = if (scrubbing) 9.dp.toPx() else 7.dp.toPx()
+            val usable = (size.width - thumbR * 2).coerceAtLeast(1f)
             fun xFor(ms: Long): Float =
                 thumbR + (ms.coerceIn(0L, total).toFloat() / total) * usable
 
             // rest track
             drawRoundRect(
-                color = TrackRest,
+                color = Color.White.copy(alpha = 0.24f),
                 topLeft = Offset(thumbR, cy - trackH / 2),
                 size = Size(usable, trackH),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2)
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2),
             )
             // buffered
             val bufferedX = xFor(bufferedMs.coerceAtMost(total))
             if (bufferedX > thumbR) {
                 drawRoundRect(
-                    color = BrandCyan.copy(alpha = 0.38f),
+                    color = Color.White.copy(alpha = 0.44f),
                     topLeft = Offset(thumbR, cy - trackH / 2),
                     size = Size(bufferedX - thumbR, trackH),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2)
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2),
                 )
             }
             // played
@@ -112,12 +112,15 @@ fun SeekBar(
                     color = BrandCyan,
                     topLeft = Offset(thumbR, cy - trackH / 2),
                     size = Size(px - thumbR, trackH),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2)
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2),
                 )
             }
-            // thumb
-            drawCircle(color = if (scrubbing) Color.White else BrandCyan, radius = thumbR, center = Offset(px, cy))
-            if (scrubbing) drawCircle(color = BrandCyan, radius = thumbR * 0.6f, center = Offset(px, cy))
+            // outer glow + crisp thumb
+            if (scrubbing) {
+                drawCircle(color = BrandCyan.copy(alpha = 0.30f), radius = thumbR + 5.dp.toPx(), center = Offset(px, cy))
+            }
+            drawCircle(color = Color.White, radius = thumbR, center = Offset(px, cy))
+            drawCircle(color = BrandCyan, radius = thumbR * 0.62f, center = Offset(px, cy))
         }
     }
 }

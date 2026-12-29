@@ -27,6 +27,8 @@ enum class TopBarAction(val label: String) {
     AUDIO("Audio track"),
     FIT_FILL("Display mode"),
     ROTATE("Rotate screen"),
+    ASPECT_RATIO("Aspect ratio"),
+    PIP("Picture-in-Picture"),
 }
 
 object TopBarPolicy {
@@ -45,6 +47,154 @@ object TopBarPolicy {
             TopBarAction.ROTATE,
         )
     }
+}
+
+/**
+ * Unified identifiers for every interactive button in the redesigned SK Player chrome.
+ *
+ * Each rendered control registers its actual root-coordinate bounds in [ChromeHitRegistry] via
+ * `onGloballyPositioned`, guaranteeing 1:1 pixel accuracy between visual controls and touch
+ * hit-testing across all screen widths, DPIs, display cutouts, and orientations.
+ */
+enum class ChromeActionId {
+    BACK,
+    DECODER,
+    ASPECT_RATIO,
+    PIP,
+    MORE,
+    PREV,
+    REWIND,
+    PLAY_PAUSE,
+    FORWARD,
+    NEXT,
+    LOCK,
+    SPEED,
+    AUDIO,
+    SUBTITLE,
+    PLAYLIST,
+    FIT_FILL,
+    ROTATE,
+    TIME_ELAPSED,
+    TIME_TOTAL,
+}
+
+/** Pure, JVM-testable registry of measured chrome control rectangles in root pixels. */
+class ChromeHitRegistry {
+    data class HitRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+        fun contains(x: Float, y: Float): Boolean =
+            x >= left && x <= right && y >= top && y <= bottom
+    }
+
+    private val rects = LinkedHashMap<ChromeActionId, HitRect>()
+
+    fun register(id: ChromeActionId, left: Float, top: Float, right: Float, bottom: Float) {
+        if (right > left && bottom > top) {
+            rects[id] = HitRect(left, top, right, bottom)
+        }
+    }
+
+    fun unregister(id: ChromeActionId) {
+        rects.remove(id)
+    }
+
+    fun clear() {
+        rects.clear()
+    }
+
+    fun hitTest(x: Float, y: Float): ChromeActionId? {
+        for ((id, rect) in rects) {
+            if (rect.contains(x, y)) return id
+        }
+        return null
+    }
+
+    fun boundsOf(id: ChromeActionId): HitRect? = rects[id]
+}
+
+/** Pure policy describing the redesigned top bar and bottom utility bar controls. */
+object PlayerChromePolicy {
+    fun topActions(landscape: Boolean, pipSupported: Boolean): List<ChromeActionId> = buildList {
+        add(ChromeActionId.DECODER)
+        if (landscape) add(ChromeActionId.ASPECT_RATIO)
+        if (pipSupported) add(ChromeActionId.PIP)
+        add(ChromeActionId.MORE)
+    }
+
+    fun utilityActions(): List<ChromeActionId> = listOf(
+        ChromeActionId.LOCK,
+        ChromeActionId.SPEED,
+        ChromeActionId.AUDIO,
+        ChromeActionId.SUBTITLE,
+        ChromeActionId.PLAYLIST,
+        ChromeActionId.FIT_FILL,
+        ChromeActionId.ROTATE,
+    )
+
+    fun centerTransportActions(): List<ChromeActionId> = listOf(
+        ChromeActionId.PREV,
+        ChromeActionId.REWIND,
+        ChromeActionId.PLAY_PAUSE,
+        ChromeActionId.FORWARD,
+        ChromeActionId.NEXT,
+    )
+}
+
+/** Dispatches a single tap on the redesigned SK Player chrome using measured control bounds. */
+fun resolveChromeTap(
+    state: Player4State,
+    x: Float,
+    y: Float,
+    hitRegistry: ChromeHitRegistry,
+    landscape: Boolean,
+    onExit: () -> Unit,
+): Boolean {
+    val hit = hitRegistry.hitTest(x, y)
+    if (hit != null) {
+        TapLog.d("hit $hit at $x,$y")
+        when (hit) {
+            ChromeActionId.BACK -> onExit()
+            ChromeActionId.DECODER -> state.showDialog(PlayerDialog.Decoder)
+            ChromeActionId.ASPECT_RATIO -> state.showDialog(PlayerDialog.AspectRatio)
+            ChromeActionId.PIP -> state.enterPip()
+            ChromeActionId.MORE -> state.openDrawer(null)
+            ChromeActionId.PREV -> state.previousClip()
+            ChromeActionId.REWIND -> state.seekBy(-state.seekStepS)
+            ChromeActionId.PLAY_PAUSE -> state.togglePlay()
+            ChromeActionId.FORWARD -> state.seekBy(state.seekStepS)
+            ChromeActionId.NEXT -> state.nextClip()
+            ChromeActionId.LOCK -> state.toggleLock()
+            ChromeActionId.SPEED -> state.showDialog(PlayerDialog.Speed)
+            ChromeActionId.AUDIO -> state.showDialog(PlayerDialog.AudioTrack)
+            ChromeActionId.SUBTITLE -> state.showDialog(PlayerDialog.SubtitleTrack)
+            ChromeActionId.PLAYLIST -> state.showDialog(PlayerDialog.Queue)
+            ChromeActionId.FIT_FILL -> state.cycleFitFillZoom()
+            ChromeActionId.ROTATE -> state.toggleManualOrientation(landscape)
+            ChromeActionId.TIME_ELAPSED, ChromeActionId.TIME_TOTAL -> state.toggleRemaining()
+        }
+        return true
+    }
+
+    // Tap directly on the seek bar track jumps immediately to that fraction.
+    if (state.seekRowHeightPx > 0f &&
+        y >= state.seekRowTopPx &&
+        y <= state.seekRowTopPx + state.seekRowHeightPx &&
+        state.seekBarRightPx > state.seekBarLeftPx
+    ) {
+        if (x in state.seekBarLeftPx..state.seekBarRightPx && state.durationMs > 0) {
+            val fraction = ((x - state.seekBarLeftPx) / (state.seekBarRightPx - state.seekBarLeftPx)).coerceIn(0f, 1f)
+            state.seekTo((state.durationMs * fraction).toLong())
+            return true
+        }
+        state.toggleRemaining()
+        return true
+    }
+
+    // Swallow taps on empty background inside the top bar or bottom dock so an accidental 2 px miss
+    // between two utility buttons does not unexpectedly hide the controls.
+    if (state.topBandBottomPx > 0f && y <= state.topBandBottomPx) return true
+    if (state.chromeTopPx > 0f && y >= state.chromeTopPx) return true
+
+    return false
 }
 
 /**
@@ -239,6 +389,8 @@ fun chromeTap(
             TopBarAction.AUDIO -> state.showDialog(PlayerDialog.AudioTrack)
             TopBarAction.FIT_FILL -> state.cycleFitFillZoom()
             TopBarAction.ROTATE -> state.toggleManualOrientation(landscape)
+            TopBarAction.ASPECT_RATIO -> state.showDialog(PlayerDialog.AspectRatio)
+            TopBarAction.PIP -> state.enterPip()
         }
         return true
     }

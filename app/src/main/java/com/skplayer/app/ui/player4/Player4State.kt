@@ -165,12 +165,47 @@ class Player4State(
     var decoderKind by mutableStateOf(DecoderInfo.Kind.UNKNOWN)
         private set
 
+    var audioDecoderName by mutableStateOf<String?>(null)
+        private set
+
+    /** True when the device supports Picture-in-Picture (controls PiP UI discoverability). */
+    var pipSupported by mutableStateOf(false)
+
+    /** Installed by Player4Activity to enter PiP mode directly from player chrome / menu. */
+    var onEnterPip: (() -> Unit)? = null
+
+    fun enterPip() {
+        if (!pipSupported) return
+        closeDrawer()
+        dismissDialog()
+        onEnterPip?.invoke()
+    }
+
+    /** Short truthful badge for the top bar ("HW", "SW", or "DEC" while initializing). */
+    fun decoderBadgeText(): String = when (decoderKind) {
+        DecoderInfo.Kind.HARDWARE -> "HW"
+        DecoderInfo.Kind.SOFTWARE -> "SW"
+        DecoderInfo.Kind.UNKNOWN -> "DEC"
+    }
+
+    /** Short active audio language badge (e.g. "TA", "EN") when known. */
+    fun activeAudioLangShort(): String? =
+        selectedAudio?.let { audioGroups.getOrNull(it)?.language }
+            ?.let { Player4MediaPolicy.normalizeLanguage(it)?.uppercase() }
+
     private fun refreshDecoder() {
-        val name = backend.activeDecoder().codecName
-        if (name != decoderName) {
-            decoderName = name
-            decoderKind = DecoderInfo.classify(name)
+        val status = backend.activeDecoder()
+        val name = status.codecName
+        val kind = when {
+            name.isNullOrBlank() -> DecoderInfo.Kind.UNKNOWN
+            status.isHardware == true -> DecoderInfo.Kind.HARDWARE
+            status.isHardware == false -> DecoderInfo.Kind.SOFTWARE
+            else -> DecoderInfo.classify(name)
         }
+        if (name != decoderName) decoderName = name
+        if (kind != decoderKind) decoderKind = kind
+        val aud = backend.activeAudioDecoder()
+        if (aud != audioDecoderName) audioDecoderName = aud
     }
 
     /**
@@ -673,15 +708,17 @@ class Player4State(
             hadMedia -> runCatching { exo.playWhenReady }.getOrDefault(true)
             else -> true
         }
-        queue.setAll(items, safeIndex, startMs)
-        queueIndex = safeIndex
         newEntries.getOrNull(safeIndex)?.let {
             clip = it
             videoWidth = it.width
             videoHeight = it.height
         }
+        backend.noteMediaId(clip.key)
+        queue.setAll(items, safeIndex, startMs)
+        queueIndex = safeIndex
         manualOrientationLandscape = null
         applyEffectiveOrientation()
+        prepareTrackRestoreForClip(clip.key)
         exo.prepare()
         exo.playWhenReady = wasPlaying
         syncQueueState()
@@ -996,7 +1033,16 @@ class Player4State(
         val language: String?,
         /** Stable format identity so a queue transition cannot redirect the choice by index. */
         val groupId: String? = null,
+        val trackId: String? = null,
+        val channelCount: Int = -1,
+        val roleFlags: Int = 0,
+        val mimeType: String? = null,
+        val rawLabel: String? = null,
     )
+
+    private var audioRestoredForKey: String? = null
+    private var subtitleRestoredForKey: String? = null
+    private var decoderObserverJob: Job? = null
 
     data class DoubleTapFlash(val zone: Zone, val text: String, val id: Long)
 
@@ -1107,6 +1153,7 @@ class Player4State(
                     videoHeight = clip.height
                 }
                 applyEffectiveOrientation()
+                prepareTrackRestoreForClip(clip.key)
             }
             override fun onAudioSessionIdChanged(sessionId: Int) {
                 audioSessionId = sessionId
@@ -1114,6 +1161,14 @@ class Player4State(
             }
         }
         exo.addListener(playerListener)
+        decoderObserverJob = scope.launch {
+            launch {
+                backend.decoderStatus.collect { refreshDecoder() }
+            }
+            launch {
+                backend.audioDecoderStatus.collect { refreshDecoder() }
+            }
+        }
         ticker = scope.launch {
             while (true) {
                 // Visible chrome (or an armed A-B loop / HUD) needs 5 Hz. With the chrome hidden
@@ -1918,39 +1973,192 @@ class Player4State(
     }
 
     // ---------------------------------------------------------------- tracks
+    private fun prepareTrackRestoreForClip(itemKey: String) {
+        val savedAudio = prefs.audioSelection(itemKey)
+        val savedSub = prefs.subtitleSelection(itemKey)
+        audioRestoredForKey = if (savedAudio == null || savedAudio.mode == Player4MediaPolicy.TrackSelectionMode.DISABLED) itemKey else null
+        subtitleRestoredForKey = if (savedSub == null || savedSub.mode == Player4MediaPolicy.TrackSelectionMode.DISABLED) itemKey else null
+
+        val params = exo.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+
+        when (savedAudio?.mode) {
+            Player4MediaPolicy.TrackSelectionMode.DISABLED -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                params.setPreferredAudioLanguage(null)
+            }
+            Player4MediaPolicy.TrackSelectionMode.TRACK -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                params.setPreferredAudioLanguage(savedAudio.language)
+            }
+            else -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                params.setPreferredAudioLanguage(null)
+            }
+        }
+
+        when (savedSub?.mode) {
+            Player4MediaPolicy.TrackSelectionMode.DISABLED -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                params.setPreferredTextLanguage(null)
+            }
+            Player4MediaPolicy.TrackSelectionMode.TRACK -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                params.setPreferredTextLanguage(savedSub.language)
+            }
+            else -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                params.setPreferredTextLanguage(null)
+            }
+        }
+
+        runCatching { exo.trackSelectionParameters = params.build() }
+    }
+
+    private fun toCandidates(choices: List<TrackChoice>): List<Player4MediaPolicy.TrackCandidate> =
+        choices.mapIndexed { idx, c ->
+            Player4MediaPolicy.TrackCandidate(
+                index = idx,
+                trackId = c.trackId ?: c.groupId,
+                language = c.language,
+                label = c.rawLabel ?: c.label,
+                channelCount = c.channelCount,
+                roleFlags = c.roleFlags,
+                mimeType = c.mimeType,
+            )
+        }
+
+    private fun restoreSavedTracksIfNeeded(
+        audio: List<TrackChoice>,
+        subs: List<TrackChoice>,
+    ) {
+        val key = clip.key
+        var paramsBuilder: androidx.media3.common.TrackSelectionParameters.Builder? = null
+        fun builder() = paramsBuilder ?: exo.trackSelectionParameters.buildUpon().also { paramsBuilder = it }
+
+        if (audioRestoredForKey != key && audio.isNotEmpty()) {
+            audioRestoredForKey = key
+            val saved = prefs.audioSelection(key)
+            if (saved != null && saved.mode == Player4MediaPolicy.TrackSelectionMode.TRACK) {
+                val matchedIdx = Player4MediaPolicy.matchSavedTrack(saved, toCandidates(audio))
+                val target = matchedIdx?.let { audio.getOrNull(it) }
+                if (target != null && selectedAudio != matchedIdx) {
+                    val group = resolveGroup(target, C.TRACK_TYPE_AUDIO)
+                    if (group != null) {
+                        builder()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                            .setOverrideForType(TrackSelectionOverride(group, target.trackIndex))
+                    }
+                }
+            }
+        }
+
+        if (subtitleRestoredForKey != key) {
+            val saved = prefs.subtitleSelection(key)
+            if (saved?.mode == Player4MediaPolicy.TrackSelectionMode.DISABLED) {
+                subtitleRestoredForKey = key
+                if (!exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) {
+                    builder()
+                        .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                }
+            } else if (subs.isNotEmpty()) {
+                subtitleRestoredForKey = key
+                if (saved != null && saved.mode == Player4MediaPolicy.TrackSelectionMode.TRACK) {
+                    val matchedIdx = Player4MediaPolicy.matchSavedTrack(saved, toCandidates(subs))
+                    val target = matchedIdx?.let { subs.getOrNull(it) }
+                    if (target != null && selectedSubtitle != matchedIdx) {
+                        val group = resolveGroup(target, C.TRACK_TYPE_TEXT)
+                        if (group != null) {
+                            builder()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                                .setOverrideForType(TrackSelectionOverride(group, target.trackIndex))
+                        }
+                    }
+                }
+            }
+        }
+
+        paramsBuilder?.let { b -> runCatching { exo.trackSelectionParameters = b.build() } }
+    }
+
     private fun refreshTracks() {
         val tracks = exo.currentTracks
-        val audio = mutableListOf<TrackChoice>()
-        val subs = mutableListOf<TrackChoice>()
+        val rawAudio = mutableListOf<Triple<Int, Int, androidx.media3.common.Format>>()
+        val rawSubs = mutableListOf<Triple<Int, Int, androidx.media3.common.Format>>()
         var selectedAudioIdx: Int? = null
         var selectedSubIdx: Int? = null
+
         tracks.groups.forEachIndexed { groupIndex, group ->
             if (group.type == C.TRACK_TYPE_AUDIO) {
                 for (i in 0 until group.length) {
-                    val f = group.getTrackFormat(i)
                     if (!group.isTrackSupported(i)) continue
-                    audio += TrackChoice(
-                        groupIndex, i, f.label ?: f.language ?: "Track ${i + 1}", f.language,
-                        runCatching { group.mediaTrackGroup.getFormat(0).id }.getOrNull(),
-                    )
-                    if (group.isTrackSelected(i)) selectedAudioIdx = audio.lastIndex
+                    rawAudio += Triple(groupIndex, i, group.getTrackFormat(i))
+                    if (group.isTrackSelected(i)) selectedAudioIdx = rawAudio.lastIndex
                 }
             } else if (group.type == C.TRACK_TYPE_TEXT) {
                 for (i in 0 until group.length) {
-                    val f = group.getTrackFormat(i)
                     if (!group.isTrackSupported(i)) continue
-                    subs += TrackChoice(
-                        groupIndex, i, f.label ?: f.language ?: "Subtitle ${i + 1}", f.language,
-                        runCatching { group.mediaTrackGroup.getFormat(0).id }.getOrNull(),
-                    )
-                    if (group.isTrackSelected(i)) selectedSubIdx = subs.lastIndex
+                    rawSubs += Triple(groupIndex, i, group.getTrackFormat(i))
+                    if (group.isTrackSelected(i)) selectedSubIdx = rawSubs.lastIndex
                 }
             }
+        }
+
+        val audioLangCounts = rawAudio.groupingBy { Player4MediaPolicy.normalizeLanguage(it.third.language) }.eachCount()
+        val audio = rawAudio.mapIndexed { idx, (groupIndex, trackIndex, f) ->
+            val group = tracks.groups[groupIndex]
+            val lang = Player4MediaPolicy.normalizeLanguage(f.language)
+            val dupLang = (audioLangCounts[lang] ?: 0) > 1
+            TrackChoice(
+                groupIndex = groupIndex,
+                trackIndex = trackIndex,
+                label = Player4MediaPolicy.formatTrackLabel(
+                    rawLabel = f.label,
+                    rawLanguage = f.language,
+                    channelCount = f.channelCount,
+                    fallbackIndex = idx,
+                    isSubtitle = false,
+                    includeChannelHint = dupLang,
+                ),
+                language = f.language,
+                groupId = runCatching { group.mediaTrackGroup.getFormat(0).id }.getOrNull(),
+                trackId = f.id,
+                channelCount = f.channelCount,
+                roleFlags = f.roleFlags,
+                mimeType = f.sampleMimeType,
+                rawLabel = f.label,
+            )
+        }
+        val subs = rawSubs.mapIndexed { idx, (groupIndex, trackIndex, f) ->
+            val group = tracks.groups[groupIndex]
+            TrackChoice(
+                groupIndex = groupIndex,
+                trackIndex = trackIndex,
+                label = Player4MediaPolicy.formatTrackLabel(
+                    rawLabel = f.label,
+                    rawLanguage = f.language,
+                    channelCount = -1,
+                    fallbackIndex = idx,
+                    isSubtitle = true,
+                ),
+                language = f.language,
+                groupId = runCatching { group.mediaTrackGroup.getFormat(0).id }.getOrNull(),
+                trackId = f.id,
+                channelCount = -1,
+                roleFlags = f.roleFlags,
+                mimeType = f.sampleMimeType,
+                rawLabel = f.label,
+            )
         }
         audioGroups = audio
         subtitleGroups = subs
         selectedAudio = selectedAudioIdx
         selectedSubtitle = selectedSubIdx
+        restoreSavedTracksIfNeeded(audio, subs)
     }
 
     /** Resolves the current Media3 group for [choice] by stable identity, not a stale index. */
@@ -1979,6 +2187,12 @@ class Player4State(
         params.clearOverridesOfType(C.TRACK_TYPE_AUDIO)
         if (choice == null) {
             params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+            params.setPreferredAudioLanguage(null)
+            prefs.saveAudioSelection(
+                clip.key,
+                Player4MediaPolicy.SavedTrackSelection(Player4MediaPolicy.TrackSelectionMode.DISABLED),
+            )
+            audioRestoredForKey = clip.key
         } else {
             val group = resolveGroup(choice, C.TRACK_TYPE_AUDIO)
             if (group == null) {
@@ -1987,7 +2201,14 @@ class Player4State(
                 return
             }
             params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+            params.setPreferredAudioLanguage(Player4MediaPolicy.normalizeLanguage(choice.language))
             params.setOverrideForType(TrackSelectionOverride(group, choice.trackIndex))
+            val idx = audioGroups.indexOfFirst {
+                it.groupIndex == choice.groupIndex && it.trackIndex == choice.trackIndex
+            }.takeIf { it >= 0 } ?: 0
+            val saved = Player4MediaPolicy.buildSavedSelection(toCandidates(audioGroups), idx)
+            prefs.saveAudioSelection(clip.key, saved)
+            audioRestoredForKey = clip.key
         }
         exo.trackSelectionParameters = params.build()
         showToast(choice?.let { "Audio: ${it.label}" } ?: "Audio disabled")
@@ -1999,6 +2220,12 @@ class Player4State(
         params.clearOverridesOfType(C.TRACK_TYPE_TEXT)
         if (choice == null) {
             params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            params.setPreferredTextLanguage(null)
+            prefs.saveSubtitleSelection(
+                clip.key,
+                Player4MediaPolicy.SavedTrackSelection(Player4MediaPolicy.TrackSelectionMode.DISABLED),
+            )
+            subtitleRestoredForKey = clip.key
         } else {
             val group = resolveGroup(choice, C.TRACK_TYPE_TEXT)
             if (group == null) {
@@ -2007,7 +2234,14 @@ class Player4State(
                 return
             }
             params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            params.setPreferredTextLanguage(Player4MediaPolicy.normalizeLanguage(choice.language))
             params.setOverrideForType(TrackSelectionOverride(group, choice.trackIndex))
+            val idx = subtitleGroups.indexOfFirst {
+                it.groupIndex == choice.groupIndex && it.trackIndex == choice.trackIndex
+            }.takeIf { it >= 0 } ?: 0
+            val saved = Player4MediaPolicy.buildSavedSelection(toCandidates(subtitleGroups), idx)
+            prefs.saveSubtitleSelection(clip.key, saved)
+            subtitleRestoredForKey = clip.key
         }
         exo.trackSelectionParameters = params.build()
         showToast(choice?.let { "Subtitle: ${it.label}" } ?: "Subtitles off")
@@ -2032,6 +2266,7 @@ class Player4State(
         // screen. Playback continues in background-audio mode, but the A-B loop is screen-scoped
         // and stops with it (G23-07: removed the contradictory G7-04 comment).
         ticker?.cancel()
+        decoderObserverJob?.cancel()
         sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
         // The sleep timer itself stays armed: with no attached screen it pauses the process engine.
         SleepTimer.detach(sleepOwner)
@@ -2042,7 +2277,8 @@ class Player4State(
     }
 
     fun release() {
-        ticker?.cancel(); sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
+        ticker?.cancel(); decoderObserverJob?.cancel()
+        sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
         SleepTimer.detach(sleepOwner)
         if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         // G4-14: a screen's loudness/equalizer effects must not outlive the screen that owns them.

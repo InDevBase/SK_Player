@@ -271,6 +271,9 @@ class Media3Backend(
     @Volatile
     private var audioDecoderName: String? = null
 
+    /** Observable live audio decoder name so UI & diagnostics stay truthful. */
+    val audioDecoderStatus = MutableStateFlow<String?>(null)
+
     /** The video decoder Media3 reported as initialised, else unknown. */
     override fun activeDecoder(): DecoderStatus = decoderStatus.value
 
@@ -290,6 +293,9 @@ class Media3Backend(
     }
 
     init {
+        if (CodecProbe.cachedOrNull() == null) {
+            StreamBoostRuntime.submitIo { runCatching { CodecProbe.prefetch() } }
+        }
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoDecoderInitialized(
                 eventTime: AnalyticsListener.EventTime,
@@ -301,12 +307,37 @@ class Media3Backend(
                 // current item: `currentMediaItem` may already point at the next
                 // video while this callback still describes the previous decoder,
                 // which would label the new media with the old codec.
-                if (eventMediaId(eventTime) != generationMediaId) return
+                val evId = eventMediaId(eventTime)
+                if (generationMediaId != null && evId != generationMediaId) return
                 decoderStatus.value = DecoderStatusClassifier.active(
                     codecName = decoderName,
                     mimeType = currentVideoMime(),
                     capabilities = CodecProbe.cachedOrNull().orEmpty(),
                 )
+            }
+
+            override fun onVideoDecoderReleased(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+            ) {
+                val evId = eventMediaId(eventTime)
+                if (evId != null && generationMediaId != null && evId != generationMediaId) return
+                if (decoderStatus.value.codecName == decoderName &&
+                    player.playbackState == Player.STATE_IDLE
+                ) {
+                    decoderStatus.value = DecoderStatusClassifier.unknown()
+                }
+            }
+
+            override fun onVideoDisabled(
+                eventTime: AnalyticsListener.EventTime,
+                decoderCounters: DecoderCounters,
+            ) {
+                val evId = eventMediaId(eventTime)
+                if (evId != null && generationMediaId != null && evId != generationMediaId) return
+                if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
+                    decoderStatus.value = DecoderStatusClassifier.unknown()
+                }
             }
 
             override fun onAudioDecoderInitialized(
@@ -315,8 +346,36 @@ class Media3Backend(
                 initializedTimestampMs: Long,
                 initializationDurationMs: Long,
             ) {
-                if (eventMediaId(eventTime) != generationMediaId) return
+                val evId = eventMediaId(eventTime)
+                if (generationMediaId != null && evId != generationMediaId) return
                 audioDecoderName = decoderName
+                audioDecoderStatus.value = decoderName
+            }
+
+            override fun onAudioDecoderReleased(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+            ) {
+                val evId = eventMediaId(eventTime)
+                if (evId != null && generationMediaId != null && evId != generationMediaId) return
+                if (audioDecoderName == decoderName &&
+                    player.playbackState == Player.STATE_IDLE
+                ) {
+                    audioDecoderName = null
+                    audioDecoderStatus.value = null
+                }
+            }
+
+            override fun onAudioDisabled(
+                eventTime: AnalyticsListener.EventTime,
+                decoderCounters: DecoderCounters,
+            ) {
+                val evId = eventMediaId(eventTime)
+                if (evId != null && generationMediaId != null && evId != generationMediaId) return
+                if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
+                    audioDecoderName = null
+                    audioDecoderStatus.value = null
+                }
             }
 
             override fun onVideoEnabled(
@@ -382,15 +441,21 @@ class Media3Backend(
      * generation, and the app could never report the component it really used.
      */
     fun noteMediaId(id: String) {
-        // Repeat-one (and a timeline transition that keeps the same media id) reuses the
-        // already-initialised decoders without emitting onVideoDecoderInitialized again.
-        // Resetting here made the read-back fall to `none` while hardware playback continued.
+        // Media3 reuses the already-initialised MediaCodec across consecutive same-codec items in
+        // a queue without firing onVideoDecoderInitialized again. Clearing decoderStatus here left
+        // the UI reporting `none/unknown` while hardware/software decode continued; instead rely on
+        // onVideoDisabled / onVideoDecoderReleased / onVideoDecoderInitialized for exact codec life.
         if (id == generationMediaId) return
-        decoderStatus.value = DecoderStatusClassifier.unknown()
-        audioDecoderName = null
         resetSyncTelemetry()
         generation.incrementAndGet()
         generationMediaId = id
+        val current = decoderStatus.value
+        if (current.kind == DecoderStateKind.ACTIVE && !current.codecName.isNullOrBlank()) {
+            val mime = currentVideoMime()
+            if (mime != null && mime != current.mimeType) {
+                decoderStatus.value = current.copy(mimeType = mime)
+            }
+        }
     }
 
     private fun resetSyncTelemetry() {
@@ -796,6 +861,7 @@ class Media3Backend(
         generationMediaId = null
         decoderStatus.value = DecoderStatusClassifier.unknown()
         audioDecoderName = null
+        audioDecoderStatus.value = null
         runCatching { player.release() }
     }
 }

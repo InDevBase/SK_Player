@@ -12,6 +12,8 @@ import com.skplayer.app.ui.player4.Player4Palette
 import com.skplayer.app.ui.theme.Contrast
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -735,5 +737,112 @@ class TraceabilityReconciliationTest {
         assertTrue(portActions.contains(com.skplayer.app.ui.player4.TopBarAction.FIT_FILL))
         assertTrue(landActions.contains(com.skplayer.app.ui.player4.TopBarAction.ROTATE))
         assertTrue(landActions.contains(com.skplayer.app.ui.player4.TopBarAction.FIT_FILL))
+    }
+
+    @Test
+    fun multilingualAudioAndSubtitlePersistenceHandlesDuplicatesUnavailableAndDisabled() {
+        val p = com.skplayer.app.ui.player4.Player4MediaPolicy
+
+        // Stable SHA-256 identity key normalizes whitespace and never collides across different URIs.
+        val k1 = p.stableMediaKey(" content://media/external/video/media/42 ")
+        val k2 = p.stableMediaKey("content://media/external/video/media/42")
+        val k3 = p.stableMediaKey("content://media/external/video/media/43")
+        assertEquals(64, k1.length)
+        assertEquals(k1, k2)
+        assertNotEquals(k1, k3)
+
+        // Display labels expand ISO-639 codes and add channel hints for duplicate languages.
+        assertEquals("Tamil", p.formatTrackLabel(null, "ta", 2, 0, isSubtitle = false, includeChannelHint = false))
+        assertEquals("Tamil · Stereo", p.formatTrackLabel(null, "ta", 2, 0, isSubtitle = false, includeChannelHint = true))
+        assertEquals("Tamil · 5.1", p.formatTrackLabel(null, "ta", 6, 1, isSubtitle = false, includeChannelHint = true))
+
+        // Multilingual candidates: English, Tamil Stereo, Tamil 5.1, Hindi.
+        val candidates = listOf(
+            com.skplayer.app.ui.player4.Player4MediaPolicy.TrackCandidate(0, "2", "en", "English", 2, 0, "audio/mp4a-latm"),
+            com.skplayer.app.ui.player4.Player4MediaPolicy.TrackCandidate(1, "3", "ta", "Tamil", 2, 0, "audio/mp4a-latm"),
+            com.skplayer.app.ui.player4.Player4MediaPolicy.TrackCandidate(2, "4", "ta", "Tamil", 6, 0, "audio/ac3"),
+            com.skplayer.app.ui.player4.Player4MediaPolicy.TrackCandidate(3, "5", "hi", "Hindi | Stereo", 2, 0, "audio/mp4a-latm"),
+        )
+
+        // Selecting Tamil 5.1 encodes/decodes losslessly and restores Tamil 5.1 (not English, not Tamil Stereo).
+        val savedTa51 = p.buildSavedSelection(candidates, 2)!!
+        val decodedTa51 = com.skplayer.app.ui.player4.Player4MediaPolicy.SavedTrackSelection.decode(savedTa51.encode())!!
+        assertEquals(2, p.matchSavedTrack(decodedTa51, candidates))
+
+        // Even if trackIds shift after remuxing, Tamil 5.1 still matches by (lang, label, channels, mime).
+        val remuxed = candidates.mapIndexed { idx, c -> c.copy(trackId = "remux_${idx + 10}") }
+        assertEquals(2, p.matchSavedTrack(decodedTa51, remuxed))
+
+        // Pipe characters in track labels survive encode/decode without corrupting fields.
+        val savedHi = p.buildSavedSelection(candidates, 3)!!
+        val decodedHi = com.skplayer.app.ui.player4.Player4MediaPolicy.SavedTrackSelection.decode(savedHi.encode())!!
+        assertEquals("Hindi | Stereo", decodedHi.label)
+        assertEquals(3, p.matchSavedTrack(decodedHi, candidates))
+
+        // Duplicate identical-metadata Tamil tracks disambiguate via occurrenceIndex.
+        val identicalDupes = listOf(
+            com.skplayer.app.ui.player4.Player4MediaPolicy.TrackCandidate(0, null, "en", "English", 2, 0, "audio/mp4a-latm"),
+            com.skplayer.app.ui.player4.Player4MediaPolicy.TrackCandidate(1, null, "ta", "Tamil", 2, 0, "audio/mp4a-latm"),
+            com.skplayer.app.ui.player4.Player4MediaPolicy.TrackCandidate(2, null, "ta", "Tamil", 2, 0, "audio/mp4a-latm"),
+        )
+        val savedSecondTa = p.buildSavedSelection(identicalDupes, 2)!!
+        assertEquals(1, savedSecondTa.occurrenceIndex)
+        assertEquals(2, p.matchSavedTrack(savedSecondTa, identicalDupes))
+
+        // Unavailable language gracefully returns null so Media3 keeps default audio instead of muting.
+        val unavailable = com.skplayer.app.ui.player4.Player4MediaPolicy.SavedTrackSelection(
+            mode = com.skplayer.app.ui.player4.Player4MediaPolicy.TrackSelectionMode.TRACK,
+            trackId = "99",
+            language = "ja",
+            label = "Japanese",
+        )
+        assertNull(p.matchSavedTrack(unavailable, candidates))
+
+        // Explicit DISABLED state (e.g. subtitles off) round-trips cleanly.
+        val subOff = com.skplayer.app.ui.player4.Player4MediaPolicy.SavedTrackSelection(
+            mode = com.skplayer.app.ui.player4.Player4MediaPolicy.TrackSelectionMode.DISABLED,
+        )
+        val decodedOff = com.skplayer.app.ui.player4.Player4MediaPolicy.SavedTrackSelection.decode(subOff.encode())!!
+        assertEquals(com.skplayer.app.ui.player4.Player4MediaPolicy.TrackSelectionMode.DISABLED, decodedOff.mode)
+        assertNull(p.matchSavedTrack(decodedOff, candidates))
+    }
+
+    @Test
+    fun redesignedPlayerChromePolicyAndHitRegistryExposePipAndAllCoreControls() {
+        val policy = com.skplayer.app.ui.player4.PlayerChromePolicy
+        val portWithPip = policy.topActions(landscape = false, pipSupported = true)
+        val portNoPip = policy.topActions(landscape = false, pipSupported = false)
+        val landWithPip = policy.topActions(landscape = true, pipSupported = true)
+
+        assertTrue(portWithPip.contains(com.skplayer.app.ui.player4.ChromeActionId.PIP))
+        assertTrue(portWithPip.contains(com.skplayer.app.ui.player4.ChromeActionId.DECODER))
+        assertFalse("PiP must not appear as a fake control when unsupported", portNoPip.contains(com.skplayer.app.ui.player4.ChromeActionId.PIP))
+        assertTrue(landWithPip.contains(com.skplayer.app.ui.player4.ChromeActionId.ASPECT_RATIO))
+        assertTrue(landWithPip.contains(com.skplayer.app.ui.player4.ChromeActionId.PIP))
+
+        val util = policy.utilityActions()
+        assertEquals(7, util.size)
+        assertTrue(util.containsAll(listOf(
+            com.skplayer.app.ui.player4.ChromeActionId.LOCK,
+            com.skplayer.app.ui.player4.ChromeActionId.SPEED,
+            com.skplayer.app.ui.player4.ChromeActionId.AUDIO,
+            com.skplayer.app.ui.player4.ChromeActionId.SUBTITLE,
+            com.skplayer.app.ui.player4.ChromeActionId.PLAYLIST,
+            com.skplayer.app.ui.player4.ChromeActionId.FIT_FILL,
+            com.skplayer.app.ui.player4.ChromeActionId.ROTATE,
+        )))
+
+        val center = policy.centerTransportActions()
+        assertEquals(5, center.size)
+        assertTrue(center.contains(com.skplayer.app.ui.player4.ChromeActionId.PLAY_PAUSE))
+
+        val reg = com.skplayer.app.ui.player4.ChromeHitRegistry()
+        reg.register(com.skplayer.app.ui.player4.ChromeActionId.PLAY_PAUSE, 450f, 870f, 630f, 1050f)
+        reg.register(com.skplayer.app.ui.player4.ChromeActionId.PIP, 820f, 40f, 950f, 170f)
+        assertEquals(com.skplayer.app.ui.player4.ChromeActionId.PLAY_PAUSE, reg.hitTest(540f, 960f))
+        assertEquals(com.skplayer.app.ui.player4.ChromeActionId.PIP, reg.hitTest(880f, 100f))
+        assertNull(reg.hitTest(100f, 500f))
+        reg.clear()
+        assertNull(reg.hitTest(540f, 960f))
     }
 }

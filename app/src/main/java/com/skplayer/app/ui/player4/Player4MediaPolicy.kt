@@ -369,6 +369,243 @@ object Player4MediaPolicy {
             )
         }
     }
+
+    // ---- Per-media persistent audio & subtitle track selection -----------------------
+
+    enum class TrackSelectionMode { DEFAULT, DISABLED, TRACK }
+
+    /**
+     * Media-independent metadata describing one supported audio or subtitle track, used both for
+     * persisting the user's choice and deterministically restoring it when tracks are discovered.
+     */
+    data class TrackCandidate(
+        val index: Int,
+        val trackId: String?,
+        val language: String?,
+        val label: String?,
+        val channelCount: Int = -1,
+        val roleFlags: Int = 0,
+        val mimeType: String? = null,
+    )
+
+    data class SavedTrackSelection(
+        val mode: TrackSelectionMode,
+        val trackId: String? = null,
+        val language: String? = null,
+        val label: String? = null,
+        val channelCount: Int = -1,
+        val roleFlags: Int = 0,
+        val mimeType: String? = null,
+        val occurrenceIndex: Int = 0,
+        val trackOrderIndex: Int = -1,
+    ) {
+        fun encode(): String {
+            fun esc(s: String?): String =
+                if (s.isNullOrEmpty()) "" else java.net.URLEncoder.encode(s, "UTF-8")
+            return listOf(
+                "v1",
+                mode.name,
+                esc(trackId),
+                esc(normalizeLanguage(language)),
+                esc(label),
+                channelCount.toString(),
+                roleFlags.toString(),
+                esc(mimeType),
+                occurrenceIndex.toString(),
+                trackOrderIndex.toString(),
+            ).joinToString("|")
+        }
+
+        companion object {
+            fun decode(raw: String?): SavedTrackSelection? {
+                if (raw.isNullOrBlank()) return null
+                val parts = raw.split('|')
+                if (parts.size < 10 || parts[0] != "v1") return null
+                val mode = runCatching { TrackSelectionMode.valueOf(parts[1]) }.getOrNull() ?: return null
+                fun unesc(s: String): String? =
+                    if (s.isEmpty()) null else runCatching { java.net.URLDecoder.decode(s, "UTF-8") }.getOrNull()
+                return SavedTrackSelection(
+                    mode = mode,
+                    trackId = unesc(parts[2]),
+                    language = normalizeLanguage(unesc(parts[3])),
+                    label = unesc(parts[4]),
+                    channelCount = parts[5].toIntOrNull() ?: -1,
+                    roleFlags = parts[6].toIntOrNull() ?: 0,
+                    mimeType = unesc(parts[7]),
+                    occurrenceIndex = parts[8].toIntOrNull() ?: 0,
+                    trackOrderIndex = parts[9].toIntOrNull() ?: -1,
+                )
+            }
+        }
+    }
+
+    /** Collision-free SHA-256 identity key for per-media preferences. */
+    fun stableMediaKey(rawKey: String): String {
+        val normalized = rawKey.trim()
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(normalized.toByteArray(Charsets.UTF_8))
+        val sb = StringBuilder(digest.size * 2)
+        for (b in digest) sb.append("%02x".format(b))
+        return sb.toString()
+    }
+
+    /** Normalizes BCP-47 / ISO-639 language codes (e.g. "ta-IN" -> "ta", "und" -> null). */
+    fun normalizeLanguage(raw: String?): String? {
+        val cleaned = raw?.trim()?.lowercase()?.replace('_', '-') ?: return null
+        if (cleaned.isEmpty() || cleaned == "und" || cleaned == "unknown") return null
+        return cleaned.substringBefore('-')
+    }
+
+    /** Human-readable display label for an audio or subtitle track (e.g. "Tamil · Stereo"). */
+    fun formatTrackLabel(
+        rawLabel: String?,
+        rawLanguage: String?,
+        channelCount: Int,
+        fallbackIndex: Int,
+        isSubtitle: Boolean,
+        includeChannelHint: Boolean = false,
+    ): String {
+        val langCode = normalizeLanguage(rawLanguage)
+        val langName = langCode?.let { code ->
+            runCatching {
+                java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.ENGLISH)
+            }.getOrNull()?.takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) }
+                ?: code.uppercase()
+        }
+        val cleanLabel = rawLabel?.trim()?.takeIf { it.isNotEmpty() && !it.equals("und", ignoreCase = true) }
+        val base = when {
+            cleanLabel != null && langName != null &&
+                !cleanLabel.contains(langName, ignoreCase = true) &&
+                !cleanLabel.equals(langCode, ignoreCase = true) -> "$langName · $cleanLabel"
+            cleanLabel != null && !cleanLabel.equals(langCode, ignoreCase = true) -> cleanLabel
+            langName != null -> langName
+            else -> if (isSubtitle) "Subtitle ${fallbackIndex + 1}" else "Track ${fallbackIndex + 1}"
+        }
+        if (isSubtitle || !includeChannelHint || channelCount <= 0) return base
+        val ch = when (channelCount) {
+            1 -> "Mono"
+            2 -> "Stereo"
+            6 -> "5.1"
+            8 -> "7.1"
+            else -> "${channelCount}ch"
+        }
+        return if (base.contains(ch, ignoreCase = true)) base else "$base · $ch"
+    }
+
+    /** Builds a durable descriptor for the selected track at [selectedIndex] within [candidates]. */
+    fun buildSavedSelection(
+        candidates: List<TrackCandidate>,
+        selectedIndex: Int,
+    ): SavedTrackSelection? {
+        val target = candidates.getOrNull(selectedIndex) ?: return null
+        val targetLang = normalizeLanguage(target.language)
+        val targetLabel = target.label?.trim()?.lowercase()
+        var occurrence = 0
+        for (i in 0 until selectedIndex) {
+            val c = candidates[i]
+            if (normalizeLanguage(c.language) == targetLang &&
+                c.label?.trim()?.lowercase() == targetLabel
+            ) {
+                occurrence++
+            }
+        }
+        return SavedTrackSelection(
+            mode = TrackSelectionMode.TRACK,
+            trackId = target.trackId?.takeIf { it.isNotBlank() },
+            language = targetLang,
+            label = target.label?.trim()?.takeIf { it.isNotEmpty() },
+            channelCount = target.channelCount,
+            roleFlags = target.roleFlags,
+            mimeType = target.mimeType?.takeIf { it.isNotBlank() },
+            occurrenceIndex = occurrence,
+            trackOrderIndex = selectedIndex,
+        )
+    }
+
+    /**
+     * Deterministically resolves a previously saved track selection against live [candidates].
+     *
+     * Handles exact trackId re-matching, duplicate language tracks (disambiguated by channel
+     * layout, role flags, MIME type, label, and occurrence index), and gracefully returns `null`
+     * when the saved track is no longer present in the media.
+     */
+    fun matchSavedTrack(
+        saved: SavedTrackSelection,
+        candidates: List<TrackCandidate>,
+    ): Int? {
+        if (saved.mode != TrackSelectionMode.TRACK || candidates.isEmpty()) return null
+        val savedLang = normalizeLanguage(saved.language)
+        val savedLabel = saved.label?.trim()?.lowercase()
+
+        // Tier 1: exact trackId match (verified against language when both are known).
+        if (!saved.trackId.isNullOrBlank()) {
+            val byId = candidates.filter { it.trackId == saved.trackId }
+            if (byId.size == 1) {
+                val cand = byId.first()
+                val candLang = normalizeLanguage(cand.language)
+                if (savedLang == null || candLang == null || savedLang == candLang) {
+                    return cand.index
+                }
+            } else if (byId.size > 1) {
+                val langFiltered = byId.firstOrNull { normalizeLanguage(it.language) == savedLang }
+                if (langFiltered != null) return langFiltered.index
+            }
+        }
+
+        // Tier 2: exact metadata match (language + label + channelCount + roleFlags + mimeType).
+        if (savedLang != null || savedLabel != null) {
+            val exactMeta = candidates.filter { c ->
+                normalizeLanguage(c.language) == savedLang &&
+                    c.label?.trim()?.lowercase() == savedLabel &&
+                    (saved.channelCount <= 0 || c.channelCount == saved.channelCount) &&
+                    (saved.roleFlags == 0 || c.roleFlags == saved.roleFlags) &&
+                    (saved.mimeType == null || c.mimeType.equals(saved.mimeType, ignoreCase = true))
+            }
+            if (exactMeta.isNotEmpty()) {
+                return (exactMeta.getOrNull(saved.occurrenceIndex) ?: exactMeta.first()).index
+            }
+        }
+
+        // Tier 3: language + label (preserving duplicate occurrence index).
+        if (savedLang != null && savedLabel != null) {
+            val byLangLabel = candidates.filter {
+                normalizeLanguage(it.language) == savedLang &&
+                    it.label?.trim()?.lowercase() == savedLabel
+            }
+            if (byLangLabel.isNotEmpty()) {
+                return (byLangLabel.getOrNull(saved.occurrenceIndex) ?: byLangLabel.first()).index
+            }
+        }
+
+        // Tier 4: language + channelCount (disambiguates duplicate language Stereo vs 5.1).
+        if (savedLang != null && saved.channelCount > 0) {
+            val byLangCh = candidates.filter {
+                normalizeLanguage(it.language) == savedLang && it.channelCount == saved.channelCount
+            }
+            if (byLangCh.isNotEmpty()) {
+                return (byLangCh.getOrNull(saved.occurrenceIndex) ?: byLangCh.first()).index
+            }
+        }
+
+        // Tier 5: language match (respecting occurrence index for duplicate language tracks).
+        if (savedLang != null) {
+            val byLang = candidates.filter { normalizeLanguage(it.language) == savedLang }
+            if (byLang.isNotEmpty()) {
+                return (byLang.getOrNull(saved.occurrenceIndex) ?: byLang.first()).index
+            }
+        }
+
+        // Tier 6: label-only match for unlabeled-language tracks (e.g. "Director Commentary").
+        if (savedLang == null && savedLabel != null) {
+            val byLabel = candidates.filter { it.label?.trim()?.lowercase() == savedLabel }
+            if (byLabel.isNotEmpty()) {
+                return (byLabel.getOrNull(saved.occurrenceIndex) ?: byLabel.first()).index
+            }
+        }
+
+        // Saved track is unavailable in this media -> let Media3 keep default audio/subtitle.
+        return null
+    }
 }
 
 /** Which sync offset a dialog edits. */

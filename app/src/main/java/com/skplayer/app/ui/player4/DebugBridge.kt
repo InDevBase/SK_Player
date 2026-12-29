@@ -118,6 +118,22 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "resume" -> debugSetResumeEnabled(arg.equals("on", true))
         "seekstep" -> arg.toIntOrNull()?.takeIf { it in listOf(5, 10, 15, 30) }?.let { seekStepS = it }
         "suboff" -> selectSubtitle(null)
+        "audio" -> when {
+            arg.equals("off", true) -> selectAudio(null)
+            arg.toIntOrNull() != null -> audioGroups.getOrNull(arg.toInt())?.let { selectAudio(it) }
+            else -> audioGroups.firstOrNull {
+                Player4MediaPolicy.normalizeLanguage(it.language) == Player4MediaPolicy.normalizeLanguage(arg) ||
+                    it.label.contains(arg, ignoreCase = true)
+            }?.let { selectAudio(it) }
+        }
+        "sub" -> when {
+            arg.equals("off", true) -> selectSubtitle(null)
+            arg.toIntOrNull() != null -> subtitleGroups.getOrNull(arg.toInt())?.let { selectSubtitle(it) }
+            else -> subtitleGroups.firstOrNull {
+                Player4MediaPolicy.normalizeLanguage(it.language) == Player4MediaPolicy.normalizeLanguage(arg) ||
+                    it.label.contains(arg, ignoreCase = true)
+            }?.let { selectSubtitle(it) }
+        }
         "cachelimit" -> arg.toIntOrNull()?.let { debugApplyCacheLimit(it) }
         "cacheclear" -> debugClearStreamCache()
         "rename" -> renameCurrent(arg)
@@ -137,8 +153,10 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
                 "orientation=${orientationLock} video=${videoWidth}x${videoHeight} bright=${(brightness * 100).toInt()} vol=${(volume * 100).toInt()} " +
                 "scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons seekStep=$seekStepS " +
                 "resume=${debugIsResumeEnabled()} subOff=${debugSubtitlesDisabled()} " +
+                "audIdx=${selectedAudio ?: -1} audLang=${selectedAudio?.let { audioGroups.getOrNull(it)?.language } ?: "none"} " +
+                "subIdx=${selectedSubtitle ?: -1} pipSup=$pipSupported " +
                 "pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
-                "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +
+                "decoder=${decoderName ?: "none"} kind=${decoderKind.label} audDec=${audioDecoderName ?: "none"} session=$audioSessionId " +
                 "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
                 "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
                 "livePos=${livePosition()} sleepRemainMs=${sleepRemainingMs()} " +

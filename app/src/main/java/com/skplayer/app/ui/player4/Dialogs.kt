@@ -88,6 +88,9 @@ fun DrawerOverlay(state: Player4State) {
                     if (!landscape) {
                         DrawerRowItem("Select subtitle", false) { state.showDialog(PlayerDialog.SubtitleTrack) }
                     }
+                    if (state.pipSupported) {
+                        DrawerRowItem("Picture-in-Picture", false) { state.enterPip() }
+                    }
                     DrawerSection.entries.forEach { s ->
                         DrawerRowItem(s.title, true) { state.openDrawer(s) }
                     }
@@ -174,6 +177,7 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
         "Online subtitles" -> state.showDialog(PlayerDialog.SpecOnly("Online subtitles", "Downloads a subtitle by file hash. Out of scope for the prototype: it needs a network service."))
         "Sleep Timer" -> state.showDialog(PlayerDialog.SleepTimer)
         "Properties" -> state.showDialog(PlayerDialog.Properties)
+        "Picture-in-Picture" -> state.enterPip()
         "Settings" -> state.showDialog(PlayerDialog.Settings)
         "Share" -> state.shareCurrent()
         "Delete" -> state.deleteCurrent()
@@ -238,26 +242,50 @@ fun PlayerDialogs(state: Player4State) {
 }
 
 /**
- * Decoder choice, from the toolbar slot the reference uses. The prototype has one real
- * decode path (Media3 hardware); the software row is listed as unavailable rather than
- * pretending to switch.
+ * Truthful Decoder dialog: shows the actual running Media3 video & audio decoders and exposes
+ * the real Hardware-first / Software-first preference (which rebuilds the engine while preserving
+ * playback position, play/pause state, queue, audio track, and subtitles).
  */
 @Composable
 private fun DecoderDialog(state: Player4State) {
+    val preferSw = state.prefs.preferSoftwareDecoder
     DialogShell("Decoder", onClose = { state.dismissDialog() }) {
         Column {
-            val name = state.decoderName ?: "not started yet"
-            val kind = state.decoderKind
-            OptionRow("Active decoder", true, trailing = kind.label, info = true)
-            Text(
-                name,
-                color = BrandText,
-                fontSize = Tokens.DialogRowLabelSp.sp,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+            val videoName = state.decoderName ?: "Initializing…"
+            val audioName = state.audioDecoderName ?: "—"
+            val audioFmt = state.exo.audioFormat
+            val audioSummary = Player4MediaPolicy.audioSummary(
+                audioFmt?.sampleMimeType,
+                audioFmt?.channelCount ?: 0,
+                audioFmt?.sampleRate ?: 0,
             )
+            OptionRow("Video decoder", false, trailing = state.decoderKind.label, info = true)
             Text(
-                "This is the component Media3/ExoPlayer selected for the running video, read from the " +
-                    "codec selector - not a label. The prototype does not switch decoders at runtime.",
+                videoName,
+                color = BrandCyan,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+            )
+            OptionRow("Audio decoder", false, trailing = audioName, info = true)
+            OptionRow("Audio output", false, trailing = audioSummary, info = true)
+            OptionRow("Auto (Hardware first)", !preferSw) {
+                if (preferSw) {
+                    state.dismissDialog()
+                    state.setPreferSoftwareDecoder(false)
+                } else {
+                    state.dismissDialog()
+                }
+            }
+            OptionRow("Software first", preferSw) {
+                if (!preferSw) {
+                    state.dismissDialog()
+                    state.setPreferSoftwareDecoder(true)
+                } else {
+                    state.dismissDialog()
+                }
+            }
+            Text(
+                "Switching decoder priority rebuilds the player at the exact current position, keeping your audio track and subtitles.",
                 color = TextSecondary, fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
             )
@@ -655,8 +683,16 @@ private fun SettingsScreen(state: Player4State) {
                 OptionRow(
                     "Active decoder", false,
                     trailing = state.decoderKind.label + " · " + (state.decoderName ?: "—"),
-                ) {}
-                OptionRow("Audio output", false, trailing = "PCM stereo", info = true)
+                ) { state.showDialog(PlayerDialog.Decoder) }
+                OptionRow(
+                    "Audio output", false,
+                    trailing = Player4MediaPolicy.audioSummary(
+                        state.exo.audioFormat?.sampleMimeType,
+                        state.exo.audioFormat?.channelCount ?: 0,
+                        state.exo.audioFormat?.sampleRate ?: 0,
+                    ),
+                    info = true,
+                )
                 OptionRow(
                     "Subtitle timing", false,
                     trailing = if (state.subtitleOffsetMs == 0L) "0.0 s" else
@@ -691,9 +727,8 @@ private fun SettingsScreen(state: Player4State) {
                     state.showToast(if (state.prefs.resumeEnabled) "Resume on" else "Resume off")
                     state.refreshDialog()
                 }
-                SettingsGroup("Development")
-                OptionRow("Prototype build", false, trailing = "4.2-demo", info = true)
-                OptionRow("Geometry source", false, trailing = "MX 3.7.1 dump", info = true)
+                SettingsGroup("About")
+                OptionRow("SK Player", false, trailing = com.skplayer.app.BuildConfig.VERSION_NAME, info = true)
                 Spacer(Modifier.height(24.dp))
             }
         }
