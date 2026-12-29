@@ -112,6 +112,10 @@ class Player4State(
     startPositionMs: Long = 0L,
     /** True when the launch named exactly what to play, so re-attaching would ignore the user. */
     private val explicitSelection: Boolean = false,
+    /** True when recreating for an engine-ownership/decoder change: preserve exact pos & pause. */
+    private val engineRebuild: Boolean = false,
+    private val initialPlayWhenReady: Boolean = true,
+    private val initialSubtitlesDisabled: Boolean = false,
 ) {
     /**
      * The queue this screen plays.
@@ -161,12 +165,47 @@ class Player4State(
     var decoderKind by mutableStateOf(DecoderInfo.Kind.UNKNOWN)
         private set
 
+    var audioDecoderName by mutableStateOf<String?>(null)
+        private set
+
+    /** True when the device supports Picture-in-Picture (controls PiP UI discoverability). */
+    var pipSupported by mutableStateOf(false)
+
+    /** Installed by Player4Activity to enter PiP mode directly from player chrome / menu. */
+    var onEnterPip: (() -> Unit)? = null
+
+    fun enterPip() {
+        if (!pipSupported) return
+        closeDrawer()
+        dismissDialog()
+        onEnterPip?.invoke()
+    }
+
+    /** Short truthful badge for the top bar ("HW", "SW", or "DEC" while initializing). */
+    fun decoderBadgeText(): String = when (decoderKind) {
+        DecoderInfo.Kind.HARDWARE -> "HW"
+        DecoderInfo.Kind.SOFTWARE -> "SW"
+        DecoderInfo.Kind.UNKNOWN -> "DEC"
+    }
+
+    /** Short active audio language badge (e.g. "TA", "EN") when known. */
+    fun activeAudioLangShort(): String? =
+        selectedAudio?.let { audioGroups.getOrNull(it)?.language }
+            ?.let { Player4MediaPolicy.normalizeLanguage(it)?.uppercase() }
+
     private fun refreshDecoder() {
-        val name = backend.activeDecoder().codecName
-        if (name != decoderName) {
-            decoderName = name
-            decoderKind = DecoderInfo.classify(name)
+        val status = backend.activeDecoder()
+        val name = status.codecName
+        val kind = when {
+            name.isNullOrBlank() -> DecoderInfo.Kind.UNKNOWN
+            status.isHardware == true -> DecoderInfo.Kind.HARDWARE
+            status.isHardware == false -> DecoderInfo.Kind.SOFTWARE
+            else -> DecoderInfo.classify(name)
         }
+        if (name != decoderName) decoderName = name
+        if (kind != decoderKind) decoderKind = kind
+        val aud = backend.activeAudioDecoder()
+        if (aud != audioDecoderName) audioDecoderName = aud
     }
 
     /**
@@ -243,9 +282,9 @@ class Player4State(
         prefs.aspectForAll?.let { name ->
             AspectOption.entries.firstOrNull { it.name == name }?.let { aspect = it }
         }
-        autoHideMs = prefs.autoHideMs
-        seekStepS = prefs.seekStepS
-        keepScreenOn = prefs.keepScreenOn
+        autoHideMsState = prefs.autoHideMs
+        seekStepState = prefs.seekStepS
+        keepScreenOnState = prefs.keepScreenOn
         // Restore the chip state without asking the window to rotate on every open: only an
         // explicit non-zero choice pins the orientation (G4-06 follow-up).
         orientationLockState = prefs.orientationLock
@@ -669,9 +708,17 @@ class Player4State(
             hadMedia -> runCatching { exo.playWhenReady }.getOrDefault(true)
             else -> true
         }
+        newEntries.getOrNull(safeIndex)?.let {
+            clip = it
+            videoWidth = it.width
+            videoHeight = it.height
+        }
+        backend.noteMediaId(clip.key)
         queue.setAll(items, safeIndex, startMs)
         queueIndex = safeIndex
-        newEntries.getOrNull(safeIndex)?.let { clip = it }
+        manualOrientationLandscape = null
+        applyEffectiveOrientation()
+        prepareTrackRestoreForClip(clip.key)
         exo.prepare()
         exo.playWhenReady = wasPlaying
         syncQueueState()
@@ -684,18 +731,31 @@ class Player4State(
      * background-audio mode the shared process engine can have a paused timeline restored by a
      * previous session, and an explicit open must not inherit that pause.
      */
-    fun openQueue(newEntries: List<MediaEntry>, index: Int, startMs: Long) {
-        val startPolicy = Player4MediaPolicy.startPolicy(startMs)
-        val startAt = if (startPolicy == Player4MediaPolicy.StartPolicy.AT_POSITION) startMs else 0L
+    fun openQueue(
+        newEntries: List<MediaEntry>,
+        index: Int,
+        startMs: Long,
+        isEngineRebuild: Boolean = false,
+        rebuildPlayWhenReady: Boolean = true,
+    ) {
+        val plan = Player4MediaPolicy.planOpenQueue(
+            startMs = startMs,
+            isEngineRebuild = isEngineRebuild,
+            rebuildPlayWhenReady = rebuildPlayWhenReady,
+        )
         val safeIndex = index.coerceIn(0, (newEntries.size - 1).coerceAtLeast(0))
         val selected = newEntries.getOrNull(safeIndex)
         // "Play from beginning" / Replay must discard the old resume record immediately: if the
         // user exits before the first 2 s checkpoint, the previous position must not return.
-        if (startPolicy == Player4MediaPolicy.StartPolicy.FROM_BEGINNING && selected != null) {
+        if (plan.shouldClearResume && selected != null) {
             prefs.clearPosition(selected.key)
         }
-        setQueue(newEntries, index, startAt, startPlaying = true)
-        if (startPolicy == Player4MediaPolicy.StartPolicy.RESUME && selected != null) {
+        setQueue(newEntries, index, plan.startAtMs, startPlaying = plan.startPlaying)
+        if (!plan.startPlaying) {
+            isPlaying = false
+            positionMs = plan.startAtMs
+        }
+        if (plan.shouldSeekSavedResume && selected != null) {
             val resume = prefs.resumeAt(selected.key)
             if (resume > 0L) exo.seekTo(resume)
         }
@@ -712,6 +772,7 @@ class Player4State(
     )
         private set
     var isPlaying by mutableStateOf(true); private set
+    var isBuffering by mutableStateOf(false); private set
     var positionMs by mutableLongStateOf(0L); private set
     var durationMs by mutableLongStateOf(0L); private set
     var bufferedMs by mutableLongStateOf(0L); private set
@@ -729,10 +790,17 @@ class Player4State(
     // ---- gesture feedback ----
     var hudBrightness by mutableStateOf<Float?>(null); private set
     var hudVolume by mutableStateOf<Float?>(null); private set
+    var hudZoom by mutableStateOf<Float?>(null); private set
     var seekPreviewMs by mutableLongStateOf(-1L); private set
     var seekDeltaSeconds by mutableFloatStateOf(0f); private set
     var doubleTapFlash by mutableStateOf<DoubleTapFlash?>(null); private set
     var holdSpeed by mutableStateOf(false); private set
+    var unlockChipVisible by mutableStateOf(false); private set
+
+    // ---- video dimensions & video-aware orientation ----
+    var videoWidth by mutableIntStateOf(clip.width); private set
+    var videoHeight by mutableIntStateOf(clip.height); private set
+    var manualOrientationLandscape by mutableStateOf<Boolean?>(null); private set
 
     // ---- playback options ----
     var speed by mutableFloatStateOf(1f); private set
@@ -867,9 +935,41 @@ class Player4State(
         get() = orientationLockState
         set(value) {
             orientationLockState = value
+            manualOrientationLandscape = null
             prefs.orientationLock = value
+            applyEffectiveOrientation()
             orientationWriter?.invoke(value)
         }
+
+    /** Installed by the activity: translates resolved OrientationDecision to requestedOrientation. */
+    var orientationDecisionWriter: ((Player4MediaPolicy.OrientationDecision) -> Unit)? = null
+
+    fun applyEffectiveOrientation() {
+        val decision = Player4MediaPolicy.resolveOrientation(
+            orientationLock = orientationLockState,
+            manualOverrideLandscape = manualOrientationLandscape,
+            videoWidth = videoWidth,
+            videoHeight = videoHeight,
+        )
+        orientationDecisionWriter?.invoke(decision)
+    }
+
+    /** Reliable 1-tap manual rotation between Landscape and Portrait (even if system Auto-Rotate is off). */
+    fun toggleManualOrientation(currentlyLandscape: Boolean) {
+        if (locked) {
+            flashUnlockChip()
+            return
+        }
+        val targetLandscape = !currentlyLandscape
+        if (orientationLockState != 0) {
+            orientationLockState = 0
+            prefs.orientationLock = 0
+        }
+        manualOrientationLandscape = targetLandscape
+        applyEffectiveOrientation()
+        showToast(if (targetLandscape) "Landscape" else "Portrait")
+        showChrome()
+    }
 
     /** Seeds the displayed offsets from the engine that really applies them (G5-09). */
     fun restoreOffsets(subtitleMs: Long, audioMs: Long) {
@@ -898,7 +998,26 @@ class Player4State(
     fun chooseSubtitleSize(size: Float) { subtitleSize = size.coerceIn(0.6f, 2f) }
     fun chooseZoomMode(mode: ZoomMode) {
         zoomMode = mode
-        if (mode == ZoomMode.FIT) { zoomScale = 1f; panX = 0f; panY = 0f }
+        if (mode != ZoomMode.CUSTOM) {
+            zoomScale = 1f
+            panX = 0f
+            panY = 0f
+        }
+    }
+
+    /** Quick 1-tap toggle across Fit -> Fill (Crop) -> Stretch -> Fit (resets pinch zoom). */
+    fun cycleFitFillZoom() {
+        val next = Player4MediaPolicy.nextFitFillMode(zoomMode, zoomScale)
+        aspect = AspectOption.DEFAULT
+        chooseZoomMode(next)
+        val label = when (next) {
+            ZoomMode.FIT -> "Fit"
+            ZoomMode.CROP -> "Fill"
+            ZoomMode.STRETCH -> "Stretch"
+            else -> next.label
+        }
+        showToast(label)
+        showChrome()
     }
 
     // ---- tracks ----
@@ -914,7 +1033,16 @@ class Player4State(
         val language: String?,
         /** Stable format identity so a queue transition cannot redirect the choice by index. */
         val groupId: String? = null,
+        val trackId: String? = null,
+        val channelCount: Int = -1,
+        val roleFlags: Int = 0,
+        val mimeType: String? = null,
+        val rawLabel: String? = null,
     )
+
+    private var audioRestoredForKey: String? = null
+    private var subtitleRestoredForKey: String? = null
+    private var decoderObserverJob: Job? = null
 
     data class DoubleTapFlash(val zone: Zone, val text: String, val id: Long)
 
@@ -923,6 +1051,10 @@ class Player4State(
     private var flashJob: Job? = null
     private var toastJob: Job? = null
     private var hideJob: Job? = null
+    private var unlockChipJob: Job? = null
+    private var cumulativeTapZone: Zone? = null
+    private var cumulativeTapSeconds: Int = 0
+    private var lastDoubleTapAtMs: Long = 0L
 
     init {
         volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() /
@@ -930,12 +1062,24 @@ class Player4State(
         playerListener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
-                if (playing) scheduleHide() else showChrome(keep = true)
+                if (playing) {
+                    scheduleHide()
+                } else {
+                    // Transient buffering (e.g. during a horizontal seek) briefly reports
+                    // isPlaying=false while playWhenReady is still true; never pop chrome open
+                    // over the video on a seek or rebuffer. Only keep chrome open when paused
+                    // or ended.
+                    val showForPauseOrEnd = runCatching {
+                        !exo.playWhenReady || exo.playbackState == Player.STATE_ENDED
+                    }.getOrDefault(true)
+                    if (showForPauseOrEnd) showChrome(keep = true)
+                }
                 // G14-02: PiP auto-enter follows the real play state; without this call the flag
                 // stayed true after the user paused, and leaving the app opened a paused PiP window.
                 onPlayStateChanged?.invoke(playing)
             }
             override fun onPlaybackStateChanged(state: Int) {
+                isBuffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
                     onPlayStateChanged?.invoke(runCatching { exo.isPlaying }.getOrDefault(false))
                 }
@@ -968,6 +1112,19 @@ class Player4State(
                     if (loopMode != LoopMode.ALL) showToast("End of ${clip.title}")
                 }
             }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    val ratio = videoSize.pixelWidthHeightRatio.takeIf { it.isFinite() && it > 0f } ?: 1f
+                    val displayW = (videoSize.width * ratio).roundToInt().coerceAtLeast(1)
+                    val displayH = videoSize.height
+                    if (displayW != videoWidth || displayH != videoHeight) {
+                        videoWidth = displayW
+                        videoHeight = displayH
+                        applyEffectiveOrientation()
+                    }
+                }
+            }
+
             override fun onTracksChanged(tracks: Tracks) {
                 refreshTracks()
                 refreshDecoder()
@@ -989,7 +1146,14 @@ class Player4State(
                 // not carry them onto the next video.
                 abStartMs = -1
                 abEndMs = -1
+                manualOrientationLandscape = null
                 syncQueueState()
+                if (clip.width > 0 && clip.height > 0) {
+                    videoWidth = clip.width
+                    videoHeight = clip.height
+                }
+                applyEffectiveOrientation()
+                prepareTrackRestoreForClip(clip.key)
             }
             override fun onAudioSessionIdChanged(sessionId: Int) {
                 audioSessionId = sessionId
@@ -997,6 +1161,14 @@ class Player4State(
             }
         }
         exo.addListener(playerListener)
+        decoderObserverJob = scope.launch {
+            launch {
+                backend.decoderStatus.collect { refreshDecoder() }
+            }
+            launch {
+                backend.audioDecoderStatus.collect { refreshDecoder() }
+            }
+        }
         ticker = scope.launch {
             while (true) {
                 // Visible chrome (or an armed A-B loop / HUD) needs 5 Hz. With the chrome hidden
@@ -1088,6 +1260,17 @@ class Player4State(
             if (adoptIfPlaying()) return
         }
         if (entries.isEmpty()) return
+        if (engineRebuild) {
+            if (initialSubtitlesDisabled) selectSubtitle(null)
+            openQueue(
+                newEntries = entries,
+                index = queueIndex.coerceIn(0, entries.lastIndex),
+                startMs = initialStartMs,
+                isEngineRebuild = true,
+                rebuildPlayWhenReady = initialPlayWhenReady,
+            )
+            return
+        }
         // 0 = play from the beginning (library "Play from beginning"/replay), negative = resume
         // from the saved point, positive = explicit restore position. Before this split, both 0 and
         // -1 fell through to the resume branch, so "Play from beginning" silently resumed.
@@ -1096,6 +1279,7 @@ class Player4State(
 
     /** Re-attaches this screen to what the engine is already playing, without touching it. */
     private fun adopt(playing: MediaEntry) {
+        isBuffering = runCatching { exo.playbackState == Player.STATE_BUFFERING }.getOrDefault(false)
         // The process engine restores its persisted timeline at construction, so the item is
         // already there but still IDLE: nothing was prepared, which left the adopted screen with
         // duration 0 and a paused player. Start the engine the same way a fresh queue does.
@@ -1122,6 +1306,15 @@ class Player4State(
             }
         }
         this.clip = playing
+        val liveSize = runCatching { exo.videoSize }.getOrNull()
+        if (liveSize != null && liveSize.width > 0 && liveSize.height > 0) {
+            videoWidth = liveSize.width
+            videoHeight = liveSize.height
+        } else if (playing.width > 0 && playing.height > 0) {
+            videoWidth = playing.width
+            videoHeight = playing.height
+        }
+        applyEffectiveOrientation()
         applyVideoProfile()
         entries.indexOfFirst { it.key == playing.key }
             .takeIf { it >= 0 }?.let { queueIndex = it }
@@ -1165,6 +1358,8 @@ class Player4State(
 
     fun pause() {
         exo.pause()
+        isPlaying = false
+        showChrome(keep = true)
     }
 
 
@@ -1193,8 +1388,51 @@ class Player4State(
 
     /** Debug-only QA helper attaches a real SRT configuration for subtitle rescue tests. */
     fun debugAttachSubtitle(uri: String) {
+        if (queueIndex in entries.indices) {
+            val updated = entries[queueIndex].copy(
+                subtitleUri = uri,
+                subtitleMime = androidx.media3.common.MimeTypes.APPLICATION_SUBRIP,
+            )
+            entries = entries.toMutableList().also { it[queueIndex] = updated }
+            clip = updated
+        }
         runCatching { backend.debugAttachSubtitle(uri) }
     }
+
+    /** Debug-only QA helpers for emulator verification (never invoked in release builds). */
+    fun debugSetResumeEnabled(enabled: Boolean) {
+        prefs.resumeEnabled = enabled
+    }
+
+    fun debugIsResumeEnabled(): Boolean = prefs.resumeEnabled
+
+    fun debugSubtitlesDisabled(): Boolean = runCatching {
+        exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+    }.getOrDefault(false)
+
+    fun debugApplyCacheLimit(mib: Int) {
+        com.skplayer.app.playback.StreamBoostPrefs(context).cacheMiB = mib
+        scope.launch {
+            val res = com.skplayer.app.playback.applyStreamCacheLimit(context)
+            android.util.Log.i(
+                "SKCACHE",
+                "op=limit mib=${res.limitMiB} status=${res.status.name} freed=${res.freedBytes} rem=${res.remainingBytes} gen=${com.skplayer.app.playback.currentStreamCacheGeneration()}",
+            )
+        }
+    }
+
+    fun debugClearStreamCache() {
+        scope.launch {
+            val ok = com.skplayer.app.playback.clearStreamCache(context)
+            android.util.Log.i(
+                "SKCACHE",
+                "op=clear ok=$ok bytes=${com.skplayer.app.playback.currentStreamCacheBytes(context)} gen=${com.skplayer.app.playback.currentStreamCacheGeneration()}",
+            )
+        }
+    }
+
+    fun debugCacheReport(): String =
+        "sbCacheBytes=${com.skplayer.app.playback.currentStreamCacheBytes(context)} sbCacheGen=${com.skplayer.app.playback.currentStreamCacheGeneration()}"
 
     /** Called when the play state changes, so the activity can keep PiP auto-enter honest. */
     var onPlayStateChanged: ((Boolean) -> Unit)? = null
@@ -1209,12 +1447,38 @@ class Player4State(
     var recreateForPrefs by mutableStateOf(false)
         private set
 
+    private var pendingRebuildSnapshot: Player4MediaPolicy.EngineRebuildSnapshot? = null
+
+    fun consumeRebuildSnapshot(): Player4MediaPolicy.EngineRebuildSnapshot {
+        val snap = pendingRebuildSnapshot
+        pendingRebuildSnapshot = null
+        return snap ?: captureRebuildSnapshotNow()
+    }
+
+    private fun captureRebuildSnapshotNow(): Player4MediaPolicy.EngineRebuildSnapshot {
+        val exactPos = livePosition().coerceAtLeast(0L)
+        val wantPlaying = runCatching { exo.playWhenReady }.getOrDefault(isPlaying)
+        val subOff = runCatching {
+            exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+        }.getOrDefault(false)
+        return Player4MediaPolicy.EngineRebuildSnapshot(
+            entries = entries,
+            queueIndex = Player4MediaPolicy.clampIndex(entries.size, queueIndex),
+            positionMs = exactPos,
+            playWhenReady = wantPlaying,
+            subtitlesDisabled = subOff,
+        )
+    }
+
     fun clearRecreateFlag() {
         recreateForPrefs = false
     }
 
     /** Asks the screen to rebuild the engine once, after the user has been told why. */
     fun requestEngineRebuild() {
+        if (pendingRebuildSnapshot == null) {
+            pendingRebuildSnapshot = captureRebuildSnapshotNow()
+        }
         recreateForPrefs = true
     }
 
@@ -1222,10 +1486,11 @@ class Player4State(
      * Applies the hardware/software decoder preference.
      *
      * Media3 reads its `MediaCodecSelector` once, when the player is built, so a real switch has to
-     * rebuild the engine. The current position is saved first, so the rebuild resumes where the user
-     * was instead of silently jumping to the start.
+     * rebuild the engine. Live position, play/pause state, queue and subtitle state are snapshotted
+     * before detaching/releasing the engine so the rebuild restores them even when resume is off.
      */
     fun setPreferSoftwareDecoder(enabled: Boolean) {
+        pendingRebuildSnapshot = captureRebuildSnapshotNow()
         if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         prefs.preferSoftwareDecoder = enabled
         if (processOwned) {
@@ -1277,6 +1542,7 @@ class Player4State(
             }
             return
         }
+        pendingRebuildSnapshot = captureRebuildSnapshotNow()
         if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         com.skplayer.app.playback.BackgroundPlayback.setEnabled(context, enabled)
         if (!enabled) {
@@ -1300,7 +1566,11 @@ class Player4State(
     fun togglePlay() {
         if (exo.playbackState == Player.STATE_ENDED) {
             exo.seekTo(0); exo.play()
-        } else if (exo.isPlaying) exo.pause() else exo.play()
+        } else if (exo.playWhenReady) {
+            pause()
+        } else {
+            exo.play()
+        }
     }
 
     fun seekTo(ms: Long) {
@@ -1490,8 +1760,27 @@ class Player4State(
 
     fun toggleLock() {
         locked = !locked
-        if (locked) { chromeVisible = false; drawerOpen = false; dialog = null }
-        else showChrome()
+        if (locked) {
+            chromeVisible = false
+            drawerOpen = false
+            dialog = null
+            flashUnlockChip()
+        } else {
+            unlockChipJob?.cancel()
+            unlockChipVisible = false
+            showChrome()
+        }
+    }
+
+    /** Reveals the Unlock chip briefly when the user taps a locked screen. */
+    fun flashUnlockChip() {
+        if (!locked) return
+        unlockChipVisible = true
+        unlockChipJob?.cancel()
+        unlockChipJob = scope.launch {
+            delay(3000)
+            if (locked) unlockChipVisible = false
+        }
     }
 
     fun toast(message: String) = showToast(message)
@@ -1532,8 +1821,13 @@ class Player4State(
     fun onSeekEnd(commit: Boolean) {
         val target = seekPreviewMs
         seekPreviewMs = -1L
-        if (commit && target >= 0) exo.seekTo(target)
-        showChrome()
+        if (commit && target >= 0) {
+            exo.seekTo(target)
+            positionMs = target
+        }
+        // Keep chrome hidden after a clean video-surface swipe seek; if chrome was already up
+        // (e.g. SeekBar scrub), reset its auto-hide timer.
+        if (chromeVisible) scheduleHide()
     }
 
     private var baseBrightness = 0.5f
@@ -1547,6 +1841,18 @@ class Player4State(
             val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
             volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
         }
+        // Seed initial brightness from the real system setting before the first brightness swipe
+        // so the screen never jumps abruptly to 50% on first touch.
+        if (!brightnessTouched) {
+            runCatching {
+                val sys = android.provider.Settings.System.getInt(
+                    context.contentResolver,
+                    android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                    128,
+                )
+                brightness = (sys / 255f).coerceIn(0.02f, 1f)
+            }
+        }
         baseBrightness = brightness
         baseVolume = volume
     }
@@ -1556,6 +1862,7 @@ class Player4State(
         brightness = (baseBrightness + delta).coerceIn(0.02f, 1f)
         hudBrightness = brightness
         hudVolume = null
+        hudZoom = null
         if (isPlaying) hideJob?.cancel()
     }
 
@@ -1563,6 +1870,7 @@ class Player4State(
         volume = (baseVolume + delta).coerceIn(0f, 1f)
         hudVolume = volume
         hudBrightness = null
+        hudZoom = null
         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (volume * max).roundToInt(), 0)
         if (isPlaying) hideJob?.cancel()
@@ -1571,36 +1879,78 @@ class Player4State(
     fun onGestureEnd() {
         hudBrightness = null
         hudVolume = null
-        showChrome()
+        hudZoom = null
+        if (chromeVisible) scheduleHide()
     }
 
     fun onZoom(scale: Float) {
-        zoomScale = (zoomScale * scale).coerceIn(Behaviour.ZOOM_MIN, Behaviour.ZOOM_MAX)
-        if (zoomScale < 1.05f) { panX = 0f; panY = 0f }
+        setZoom(zoomScale * scale)
     }
 
-    fun onPan(dx: Float, dy: Float) {
+    fun onPan(dx: Float, dy: Float, viewportW: Float = 0f, viewportH: Float = 0f) {
         if (zoomScale <= 1.02f) return
-        panX += dx
-        panY += dy
+        if (viewportW > 0f && viewportH > 0f) {
+            panX = Player4MediaPolicy.clampPan(panX + dx, viewportW, zoomScale)
+            panY = Player4MediaPolicy.clampPan(panY + dy, viewportH, zoomScale)
+        } else {
+            panX += dx
+            panY += dy
+        }
     }
 
     fun onTwoFingerEnd() {
-        if (zoomScale > 1f) showToast("Zoom ${"%.1f".format(zoomScale)}x - drag to pan")
+        hudZoom = null
+        if (zoomScale <= 1.05f) {
+            zoomScale = 1f
+            panX = 0f
+            panY = 0f
+            if (zoomMode == ZoomMode.CUSTOM) zoomMode = ZoomMode.FIT
+        } else {
+            zoomMode = ZoomMode.CUSTOM
+            showToast("Zoom ${"%.1f".format(zoomScale)}×")
+        }
+        if (chromeVisible) scheduleHide()
     }
 
     fun onDoubleTap(zone: Zone) {
+        val now = android.os.SystemClock.elapsedRealtime()
         when (zone) {
-            Zone.LEFT -> seekBy(-seekStepS)
-            Zone.RIGHT -> seekBy(seekStepS)
-            Zone.CENTRE -> togglePlay()
+            Zone.LEFT, Zone.RIGHT -> {
+                val delta = if (zone == Zone.RIGHT) seekStepS else -seekStepS
+                if (cumulativeTapZone == zone && now - lastDoubleTapAtMs <= MX.MULTI_TAP_WINDOW_MS) {
+                    cumulativeTapSeconds += delta
+                } else {
+                    cumulativeTapZone = zone
+                    cumulativeTapSeconds = delta
+                }
+                lastDoubleTapAtMs = now
+                val live = runCatching { exo.currentPosition }.getOrDefault(positionMs)
+                val raw = live + delta * 1000L
+                val target = if (durationMs > 0L) raw.coerceIn(0L, durationMs) else raw.coerceAtLeast(0L)
+                exo.seekTo(target)
+                positionMs = target
+                flashSeek(cumulativeTapSeconds, target)
+            }
+            Zone.CENTRE -> {
+                cumulativeTapZone = null
+                cumulativeTapSeconds = 0
+                togglePlay()
+            }
         }
     }
 
     /** Absolute zoom, used by the pinch handler. */
     fun setZoom(value: Float) {
         zoomScale = value.coerceIn(Behaviour.ZOOM_MIN, Behaviour.ZOOM_MAX)
-        if (zoomScale < 1.05f) { panX = 0f; panY = 0f }
+        if (zoomScale < 1.05f) {
+            panX = 0f
+            panY = 0f
+            if (zoomMode == ZoomMode.CUSTOM) zoomMode = ZoomMode.FIT
+            hudZoom = 1f
+        } else {
+            zoomMode = ZoomMode.CUSTOM
+            hudZoom = zoomScale
+        }
     }
 
     private fun flashSeek(seconds: Int, target: Long) {
@@ -1623,39 +1973,192 @@ class Player4State(
     }
 
     // ---------------------------------------------------------------- tracks
+    private fun prepareTrackRestoreForClip(itemKey: String) {
+        val savedAudio = prefs.audioSelection(itemKey)
+        val savedSub = prefs.subtitleSelection(itemKey)
+        audioRestoredForKey = if (savedAudio == null || savedAudio.mode == Player4MediaPolicy.TrackSelectionMode.DISABLED) itemKey else null
+        subtitleRestoredForKey = if (savedSub == null || savedSub.mode == Player4MediaPolicy.TrackSelectionMode.DISABLED) itemKey else null
+
+        val params = exo.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+
+        when (savedAudio?.mode) {
+            Player4MediaPolicy.TrackSelectionMode.DISABLED -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                params.setPreferredAudioLanguage(null)
+            }
+            Player4MediaPolicy.TrackSelectionMode.TRACK -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                params.setPreferredAudioLanguage(savedAudio.language)
+            }
+            else -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                params.setPreferredAudioLanguage(null)
+            }
+        }
+
+        when (savedSub?.mode) {
+            Player4MediaPolicy.TrackSelectionMode.DISABLED -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                params.setPreferredTextLanguage(null)
+            }
+            Player4MediaPolicy.TrackSelectionMode.TRACK -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                params.setPreferredTextLanguage(savedSub.language)
+            }
+            else -> {
+                params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                params.setPreferredTextLanguage(null)
+            }
+        }
+
+        runCatching { exo.trackSelectionParameters = params.build() }
+    }
+
+    private fun toCandidates(choices: List<TrackChoice>): List<Player4MediaPolicy.TrackCandidate> =
+        choices.mapIndexed { idx, c ->
+            Player4MediaPolicy.TrackCandidate(
+                index = idx,
+                trackId = c.trackId ?: c.groupId,
+                language = c.language,
+                label = c.rawLabel ?: c.label,
+                channelCount = c.channelCount,
+                roleFlags = c.roleFlags,
+                mimeType = c.mimeType,
+            )
+        }
+
+    private fun restoreSavedTracksIfNeeded(
+        audio: List<TrackChoice>,
+        subs: List<TrackChoice>,
+    ) {
+        val key = clip.key
+        var paramsBuilder: androidx.media3.common.TrackSelectionParameters.Builder? = null
+        fun builder() = paramsBuilder ?: exo.trackSelectionParameters.buildUpon().also { paramsBuilder = it }
+
+        if (audioRestoredForKey != key && audio.isNotEmpty()) {
+            audioRestoredForKey = key
+            val saved = prefs.audioSelection(key)
+            if (saved != null && saved.mode == Player4MediaPolicy.TrackSelectionMode.TRACK) {
+                val matchedIdx = Player4MediaPolicy.matchSavedTrack(saved, toCandidates(audio))
+                val target = matchedIdx?.let { audio.getOrNull(it) }
+                if (target != null && selectedAudio != matchedIdx) {
+                    val group = resolveGroup(target, C.TRACK_TYPE_AUDIO)
+                    if (group != null) {
+                        builder()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                            .setOverrideForType(TrackSelectionOverride(group, target.trackIndex))
+                    }
+                }
+            }
+        }
+
+        if (subtitleRestoredForKey != key) {
+            val saved = prefs.subtitleSelection(key)
+            if (saved?.mode == Player4MediaPolicy.TrackSelectionMode.DISABLED) {
+                subtitleRestoredForKey = key
+                if (!exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) {
+                    builder()
+                        .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                }
+            } else if (subs.isNotEmpty()) {
+                subtitleRestoredForKey = key
+                if (saved != null && saved.mode == Player4MediaPolicy.TrackSelectionMode.TRACK) {
+                    val matchedIdx = Player4MediaPolicy.matchSavedTrack(saved, toCandidates(subs))
+                    val target = matchedIdx?.let { subs.getOrNull(it) }
+                    if (target != null && selectedSubtitle != matchedIdx) {
+                        val group = resolveGroup(target, C.TRACK_TYPE_TEXT)
+                        if (group != null) {
+                            builder()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                                .setOverrideForType(TrackSelectionOverride(group, target.trackIndex))
+                        }
+                    }
+                }
+            }
+        }
+
+        paramsBuilder?.let { b -> runCatching { exo.trackSelectionParameters = b.build() } }
+    }
+
     private fun refreshTracks() {
         val tracks = exo.currentTracks
-        val audio = mutableListOf<TrackChoice>()
-        val subs = mutableListOf<TrackChoice>()
+        val rawAudio = mutableListOf<Triple<Int, Int, androidx.media3.common.Format>>()
+        val rawSubs = mutableListOf<Triple<Int, Int, androidx.media3.common.Format>>()
         var selectedAudioIdx: Int? = null
         var selectedSubIdx: Int? = null
+
         tracks.groups.forEachIndexed { groupIndex, group ->
             if (group.type == C.TRACK_TYPE_AUDIO) {
                 for (i in 0 until group.length) {
-                    val f = group.getTrackFormat(i)
                     if (!group.isTrackSupported(i)) continue
-                    audio += TrackChoice(
-                        groupIndex, i, f.label ?: f.language ?: "Track ${i + 1}", f.language,
-                        runCatching { group.mediaTrackGroup.getFormat(0).id }.getOrNull(),
-                    )
-                    if (group.isTrackSelected(i)) selectedAudioIdx = audio.lastIndex
+                    rawAudio += Triple(groupIndex, i, group.getTrackFormat(i))
+                    if (group.isTrackSelected(i)) selectedAudioIdx = rawAudio.lastIndex
                 }
             } else if (group.type == C.TRACK_TYPE_TEXT) {
                 for (i in 0 until group.length) {
-                    val f = group.getTrackFormat(i)
                     if (!group.isTrackSupported(i)) continue
-                    subs += TrackChoice(
-                        groupIndex, i, f.label ?: f.language ?: "Subtitle ${i + 1}", f.language,
-                        runCatching { group.mediaTrackGroup.getFormat(0).id }.getOrNull(),
-                    )
-                    if (group.isTrackSelected(i)) selectedSubIdx = subs.lastIndex
+                    rawSubs += Triple(groupIndex, i, group.getTrackFormat(i))
+                    if (group.isTrackSelected(i)) selectedSubIdx = rawSubs.lastIndex
                 }
             }
+        }
+
+        val audioLangCounts = rawAudio.groupingBy { Player4MediaPolicy.normalizeLanguage(it.third.language) }.eachCount()
+        val audio = rawAudio.mapIndexed { idx, (groupIndex, trackIndex, f) ->
+            val group = tracks.groups[groupIndex]
+            val lang = Player4MediaPolicy.normalizeLanguage(f.language)
+            val dupLang = (audioLangCounts[lang] ?: 0) > 1
+            TrackChoice(
+                groupIndex = groupIndex,
+                trackIndex = trackIndex,
+                label = Player4MediaPolicy.formatTrackLabel(
+                    rawLabel = f.label,
+                    rawLanguage = f.language,
+                    channelCount = f.channelCount,
+                    fallbackIndex = idx,
+                    isSubtitle = false,
+                    includeChannelHint = dupLang,
+                ),
+                language = f.language,
+                groupId = runCatching { group.mediaTrackGroup.getFormat(0).id }.getOrNull(),
+                trackId = f.id,
+                channelCount = f.channelCount,
+                roleFlags = f.roleFlags,
+                mimeType = f.sampleMimeType,
+                rawLabel = f.label,
+            )
+        }
+        val subs = rawSubs.mapIndexed { idx, (groupIndex, trackIndex, f) ->
+            val group = tracks.groups[groupIndex]
+            TrackChoice(
+                groupIndex = groupIndex,
+                trackIndex = trackIndex,
+                label = Player4MediaPolicy.formatTrackLabel(
+                    rawLabel = f.label,
+                    rawLanguage = f.language,
+                    channelCount = -1,
+                    fallbackIndex = idx,
+                    isSubtitle = true,
+                ),
+                language = f.language,
+                groupId = runCatching { group.mediaTrackGroup.getFormat(0).id }.getOrNull(),
+                trackId = f.id,
+                channelCount = -1,
+                roleFlags = f.roleFlags,
+                mimeType = f.sampleMimeType,
+                rawLabel = f.label,
+            )
         }
         audioGroups = audio
         subtitleGroups = subs
         selectedAudio = selectedAudioIdx
         selectedSubtitle = selectedSubIdx
+        restoreSavedTracksIfNeeded(audio, subs)
     }
 
     /** Resolves the current Media3 group for [choice] by stable identity, not a stale index. */
@@ -1684,6 +2187,12 @@ class Player4State(
         params.clearOverridesOfType(C.TRACK_TYPE_AUDIO)
         if (choice == null) {
             params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+            params.setPreferredAudioLanguage(null)
+            prefs.saveAudioSelection(
+                clip.key,
+                Player4MediaPolicy.SavedTrackSelection(Player4MediaPolicy.TrackSelectionMode.DISABLED),
+            )
+            audioRestoredForKey = clip.key
         } else {
             val group = resolveGroup(choice, C.TRACK_TYPE_AUDIO)
             if (group == null) {
@@ -1692,7 +2201,14 @@ class Player4State(
                 return
             }
             params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+            params.setPreferredAudioLanguage(Player4MediaPolicy.normalizeLanguage(choice.language))
             params.setOverrideForType(TrackSelectionOverride(group, choice.trackIndex))
+            val idx = audioGroups.indexOfFirst {
+                it.groupIndex == choice.groupIndex && it.trackIndex == choice.trackIndex
+            }.takeIf { it >= 0 } ?: 0
+            val saved = Player4MediaPolicy.buildSavedSelection(toCandidates(audioGroups), idx)
+            prefs.saveAudioSelection(clip.key, saved)
+            audioRestoredForKey = clip.key
         }
         exo.trackSelectionParameters = params.build()
         showToast(choice?.let { "Audio: ${it.label}" } ?: "Audio disabled")
@@ -1704,6 +2220,12 @@ class Player4State(
         params.clearOverridesOfType(C.TRACK_TYPE_TEXT)
         if (choice == null) {
             params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            params.setPreferredTextLanguage(null)
+            prefs.saveSubtitleSelection(
+                clip.key,
+                Player4MediaPolicy.SavedTrackSelection(Player4MediaPolicy.TrackSelectionMode.DISABLED),
+            )
+            subtitleRestoredForKey = clip.key
         } else {
             val group = resolveGroup(choice, C.TRACK_TYPE_TEXT)
             if (group == null) {
@@ -1712,7 +2234,14 @@ class Player4State(
                 return
             }
             params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            params.setPreferredTextLanguage(Player4MediaPolicy.normalizeLanguage(choice.language))
             params.setOverrideForType(TrackSelectionOverride(group, choice.trackIndex))
+            val idx = subtitleGroups.indexOfFirst {
+                it.groupIndex == choice.groupIndex && it.trackIndex == choice.trackIndex
+            }.takeIf { it >= 0 } ?: 0
+            val saved = Player4MediaPolicy.buildSavedSelection(toCandidates(subtitleGroups), idx)
+            prefs.saveSubtitleSelection(clip.key, saved)
+            subtitleRestoredForKey = clip.key
         }
         exo.trackSelectionParameters = params.build()
         showToast(choice?.let { "Subtitle: ${it.label}" } ?: "Subtitles off")
@@ -1737,6 +2266,7 @@ class Player4State(
         // screen. Playback continues in background-audio mode, but the A-B loop is screen-scoped
         // and stops with it (G23-07: removed the contradictory G7-04 comment).
         ticker?.cancel()
+        decoderObserverJob?.cancel()
         sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
         // The sleep timer itself stays armed: with no attached screen it pauses the process engine.
         SleepTimer.detach(sleepOwner)
@@ -1747,7 +2277,8 @@ class Player4State(
     }
 
     fun release() {
-        ticker?.cancel(); sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
+        ticker?.cancel(); decoderObserverJob?.cancel()
+        sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
         SleepTimer.detach(sleepOwner)
         if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         // G4-14: a screen's loudness/equalizer effects must not outlive the screen that owns them.

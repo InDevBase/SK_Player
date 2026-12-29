@@ -1,13 +1,15 @@
 name: android-verify
 
-# CI is how the runtime-only checks become real: an emulator runs the instrumentation
-# tests and the debug APK installs/plays. Until this job passes, the corresponding
-# rows in docs/SK_PLAYER_4.0_CHECKLIST.md stay BLOCKED rather than PASS.
+# CI verifies SK Player 4.2 on free x86_64 Ubuntu runners:
+# 1. unit-and-lint: Preview & Release unit tests, Release lint, manifest check,
+#    Preview & Release APKs, 16 KB alignment checks, and x86_64 Robolectric native renders.
+# 2. emulator-qa: KVM Android API 34 x86_64 emulator installing the 4.2 preview APK,
+#    playing real synthetic media + sidecar subtitles, and capturing screenshots.
 
 on:
   workflow_dispatch:
   push:
-    branches: [develop/4.0, develop/4.1, 'feat/**']
+    branches: [develop/4.2]
   pull_request:
 
 jobs:
@@ -19,97 +21,113 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # Without a dependency cache every run re-downloads the whole AGP tree and Maven
-      # Central rate-limits it (run 47029982096 failed on HTTP 429 alone).
       - uses: gradle/actions/setup-gradle@v4
-      - name: Accept SDK licences and install platform 34
+      - name: Accept SDK licences and install platform 36
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-34" "build-tools;34.0.0" >/dev/null
-      - name: Unit tests, lint and debug APK
-        # A 429 from Maven Central is an upstream outage, not a defect: retry with backoff
-        # instead of reporting a false red build.
+            "platforms;android-36" "build-tools;35.0.0" >/dev/null
+      - name: Preview & Release unit tests, Release lint, and APKs
         run: |
-          # Four attempts with a longer backoff: a 429 from Maven Central clears in a minute or
-          # two, and a build that gives up after three fast retries reports an upstream outage as if
-          # it were a real result.
-          for attempt in 1 2 3 4; do
+          for attempt in 1 2 3; do
             echo "::group::Gradle attempt $attempt"
-            if ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug; then
+            if ./gradlew --no-daemon :app:testPreviewUnitTest :app:testReleaseUnitTest :app:lintRelease :app:assemblePreview :app:assembleRelease; then
               echo "::endgroup::"
               exit 0
             fi
             echo "::endgroup::"
-            if [ "$attempt" = 4 ]; then
-              echo "Gradle failed four times; last run is the real result."
+            if [ "$attempt" = 3 ]; then
+              echo "Gradle failed three times; last run is the real result."
               exit 1
             fi
-            sleep $((attempt * 60))
+            sleep $((attempt * 45))
           done
-
+      - name: Verify merged manifests (launcher aliases & Media3 service)
+        run: |
+          python3 tools/check_42_manifest.py \
+            app/src/main/AndroidManifest.xml \
+            app/build/intermediates/merged_manifests/preview/processPreviewManifest/AndroidManifest.xml \
+            app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
+      - name: Preserve full Preview unit-test report before renderQa filter
+        run: |
+          rm -rf app/build/reports/tests/testPreviewUnitTest-full
+          cp -r app/build/reports/tests/testPreviewUnitTest app/build/reports/tests/testPreviewUnitTest-full
+      - name: Run x86_64 Robolectric native renders & offline host startup test
+        run: |
+          for attempt in 1 2 3; do
+            echo "::group::renderQa attempt $attempt"
+            if ./gradlew --no-daemon -PrenderQa :app:testPreviewUnitTest \
+              --tests '*PremiumRenderTest' --tests '*PremiumHostTest'; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            echo "::endgroup::"
+            if [ "$attempt" = 3 ]; then
+              echo "renderQa failed three times; last run is the real result."
+              exit 1
+            fi
+            sleep $((attempt * 20))
+          done
       - name: Verify 16 KB ELF segments and APK packaging alignment
         run: |
-          APK=app/build/outputs/apk/debug/app-debug.apk
+          APK=app/build/outputs/apk/release/app-release-unsigned.apk
           python3 tools/check_16kb.py "$APK"
           python3 tools/check_no_experimental_native.py "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -3
-      - name: Upload reports
+      - name: Upload reports, APKs, and 18 native host screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-lint-reports
+          name: sk42-unit-lint-renders
           path: |
             app/build/reports/tests/**
-            app/build/reports/lint-results-debug.*
-            app/build/outputs/apk/debug/*.apk
+            app/build/reports/lint-results-release.*
+            app/build/qa-screens/**
+            app/build/outputs/apk/preview/app-preview.apk
+            app/build/outputs/apk/release/app-release-unsigned.apk
 
-  instrumentation:
+  emulator-qa:
     runs-on: ubuntu-24.04
     needs: unit-and-lint
-    # A hung emulator must fail the job, not occupy it for hours (the first attempt sat in
-    # progress indefinitely with no budget).
-    timeout-minutes: 70
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Setup Gradle cache (the emulator job starts from a cold cache)
-        uses: gradle/actions/setup-gradle@v4
-      - name: Accept SDK licences
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Download built preview APK
+        uses: actions/download-artifact@v4
+        with:
+          name: sk42-unit-lint-renders
+          path: downloaded
+      - name: Place preview APK in expected output path
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"             "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          mkdir -p app/build/outputs/apk/preview
+          FOUND="$(find downloaded -name 'app-preview.apk' -print -quit)"
+          test -n "$FOUND"
+          cp "$FOUND" app/build/outputs/apk/preview/app-preview.apk
+          test -f app/build/outputs/apk/preview/app-preview.apk
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: "Emulator QA - fixtures, runtime tests and screenshot capture"
+      - name: "Emulator QA 4.2 - playback, UI/UX controls, dialogs, PiP and screenshots"
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
-          # One script file, not an inline block: the action runs each line in its own shell.
-          script: bash "$GITHUB_WORKSPACE/tools/emulator_qa.sh"
-
-      - name: Upload the screenshot evidence
+          script: bash "$GITHUB_WORKSPACE/tools/emulator_qa_42.sh"
+      - name: Upload 4.2 emulator screenshots and report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots-4.1
+          name: sk42-emulator-qa
           path: qa/
           if-no-files-found: warn
-
-      - name: Upload instrumentation results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: instrumentation-results
-          path: app/build/reports/androidTests/**

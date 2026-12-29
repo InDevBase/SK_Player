@@ -4,6 +4,7 @@ package com.skplayer.app.ui.player4
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,13 +65,16 @@ fun SoundBoostDialog(state: Player4State) {
                     val selected = kotlin.math.abs(state.boostDb - db) < 0.01f
                     Box(
                         Modifier
-                            .background(if (selected) BrandCyan else BrandPanel2, RoundedCornerShape(8.dp))
-                            .clickable { state.setBoostDb(db) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) BrandCyan else BrandPanel2)
+                            .selectable(selected = selected, role = Role.RadioButton) { state.setBoostDb(db) }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             if (db == 0f) "Off" else "+${db.toInt()} dB",
-                            color = if (selected) BrandNavy else BrandText, fontSize = 13.sp,
+                            color = if (selected) Player4Palette.onCyan else BrandText, fontSize = 13.sp,
                         )
                     }
                 }
@@ -183,11 +190,14 @@ fun SubtitleStyleDialog(state: Player4State) {
                     val selected = state.subtitleColorIndex == index
                     Box(
                         Modifier
-                            .background(if (selected) BrandCyan else BrandPanel2, RoundedCornerShape(8.dp))
-                            .clickable { state.chooseSubtitleColor(index) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) BrandCyan else BrandPanel2)
+                            .selectable(selected = selected, role = Role.RadioButton) { state.chooseSubtitleColor(index) }
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(label, color = if (selected) BrandNavy else BrandText, fontSize = 13.sp)
+                        Text(label, color = if (selected) Player4Palette.onCyan else BrandText, fontSize = 13.sp)
                     }
                 }
             }
@@ -197,11 +207,14 @@ fun SubtitleStyleDialog(state: Player4State) {
                     val selected = state.subtitleBackgroundIndex == index
                     Box(
                         Modifier
-                            .background(if (selected) BrandCyan else BrandPanel2, RoundedCornerShape(8.dp))
-                            .clickable { state.chooseSubtitleBackground(index) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) BrandCyan else BrandPanel2)
+                            .selectable(selected = selected, role = Role.RadioButton) { state.chooseSubtitleBackground(index) }
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(label, color = if (selected) BrandNavy else BrandText, fontSize = 13.sp)
+                        Text(label, color = if (selected) Player4Palette.onCyan else BrandText, fontSize = 13.sp)
                     }
                 }
             }

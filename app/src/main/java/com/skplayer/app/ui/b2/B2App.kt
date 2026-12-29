@@ -133,7 +133,12 @@ fun B2App(
     var light by remember { mutableStateOf(prefs.themeLight) }
     var selectedPalette by remember { mutableStateOf(prefs.paletteId) }
     val premiumActive = PremiumEntitlement.isActive(context)
-    val paletteId = accessiblePalette(selectedPalette, premiumActive).id
+    var previewPaletteId by remember { mutableStateOf<String?>(null) }
+    val previewPalette = previewPaletteId?.let { id ->
+        b2Palette(id).takeIf { it.requiresPremium() && !premiumActive }
+    }
+    val paletteId = previewPalette?.id ?: accessiblePalette(selectedPalette, premiumActive).id
+    val effectiveLight = if (previewPalette?.id == "amoled") false else light
     var viewMode by remember { mutableStateOf(prefs.viewMode) }
     var sort by remember { mutableStateOf(loadSortMode(context)) }
     var tab by rememberSaveable { mutableStateOf(B2Tab.HOME) }
@@ -259,6 +264,13 @@ fun B2App(
     LaunchedEffect(Unit) {
         streamEntries = withContext(Dispatchers.IO) { streamStore.load() }
         nowMs = System.currentTimeMillis()
+    }
+
+    // Transient theme preview lives only on Appearance and never survives entitlement changes.
+    LaunchedEffect(tab, settingsPage, premiumActive) {
+        if (tab != B2Tab.SETTINGS || settingsPage != B2SettingsPage.APPEARANCE || premiumActive) {
+            previewPaletteId = null
+        }
     }
 
     LaunchedEffect(tab, refreshTick, lifecycleResumed) {
@@ -560,12 +572,14 @@ fun B2App(
         }
     }
 
-    val canNavigateBack = searchOpen ||
+    val canNavigateBack = previewPaletteId != null ||
+        searchOpen ||
         (tab == B2Tab.HOME && currentFolder != null) ||
         tab != B2Tab.HOME ||
         (tab == B2Tab.SETTINGS && settingsPage != B2SettingsPage.ROOT)
     BackHandler(enabled = sheet == null && !showLegal && !proSheet && canNavigateBack) {
         when {
+            previewPaletteId != null -> previewPaletteId = null
             tab == B2Tab.SETTINGS && settingsPage != B2SettingsPage.ROOT -> settingsPage = B2SettingsPage.ROOT
             tab != B2Tab.HOME -> tab = B2Tab.HOME
             searchOpen -> {
@@ -576,8 +590,8 @@ fun B2App(
         }
     }
 
-    B2Theme(light = light, paletteId = paletteId) {
-        B2SystemBars(light = light)
+    B2Theme(light = effectiveLight, paletteId = paletteId) {
+        B2SystemBars(light = effectiveLight)
         B2Shell(
             active = tab,
             onSelectTab = { selectTab(it) },
@@ -763,15 +777,24 @@ fun B2App(
                             onOpen = { settingsPage = it },
                         )
                         B2SettingsPage.APPEARANCE -> B2AppearanceContent(
-                            light = light,
+                            light = effectiveLight,
                             paletteId = paletteId,
-                            onThemeChange = {
-                                light = it
-                                prefs.themeLight = it
+                            premiumActive = premiumActive,
+                            previewId = previewPaletteId,
+                            onThemeChange = { wantedLight ->
+                                // Switching to Light while previewing Midnight AMOLED exits the
+                                // dark-only preview so the user sees immediate visual feedback
+                                // instead of mutating a hidden preference.
+                                if (wantedLight && previewPalette?.id == "amoled") {
+                                    previewPaletteId = null
+                                }
+                                light = wantedLight
+                                prefs.themeLight = wantedLight
                             },
                             onPaletteChange = {
+                                previewPaletteId = null
                                 if (b2Palette(it).requiresPremium() && !premiumActive) {
-                                    proSheet = true
+                                    previewPaletteId = it
                                 } else {
                                     selectedPalette = it
                                     prefs.paletteId = it
@@ -781,6 +804,9 @@ fun B2App(
                                     }
                                 }
                             },
+                            onPreviewPalette = { id -> previewPaletteId = id },
+                            onEndPreview = { previewPaletteId = null },
+                            onUnlockPremium = { proSheet = true },
                         )
                         B2SettingsPage.PLAYBACK -> B2PlaybackSettingsContent(
                             resumeEnabled = resumeEnabled,
@@ -1001,6 +1027,7 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
             var emerald by remember { mutableStateOf(LauncherIcon.emerald(app)) }
             var feedback by remember { mutableStateOf("") }
             var clearing by remember { mutableStateOf(false) }
+            var applyingLimit by remember { mutableStateOf(false) }
             Text("Player → Tools → Premium tools opens gestures, video profiles and diagnostics. Save presets in Audio → Equalizer.",
                 color = c.text2, fontSize = 13.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(12.dp))
@@ -1012,15 +1039,21 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
             }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost)
             Spacer(Modifier.height(12.dp))
             Text("StreamBoost Pro", color = c.text, fontWeight = FontWeight.Bold)
-            Text("Enable disk caching in Network. Tap to cycle limits. Restart the app to apply a new limit.",
+            Text("Enable disk caching in Network. Tap to cycle limits; lowering the limit evicts oldest cached files immediately.",
                 color = c.text2, fontSize = 13.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(8.dp))
             B2Button("Cache limit · $cap MiB", {
                 if (PremiumEntitlement.isActive(app)) {
                     cap = when (cap) { 16 -> 32; 32 -> 64; else -> 16 }
                     prefs.cacheMiB = cap
+                    applyingLimit = true
+                    scope.launch {
+                        val result = com.skplayer.app.playback.applyStreamCacheLimit(app)
+                        feedback = com.skplayer.app.playback.StreamBoostPolicy.formatCacheLimitFeedback(result)
+                        applyingLimit = false
+                    }
                 }
-            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost)
+            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost, enabled = !applyingLimit && !clearing)
             Spacer(Modifier.height(8.dp))
             B2Button("Clear stream cache", {
                 clearing = true
@@ -1029,7 +1062,7 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
                         else "Unable to empty cache. Stop streaming and try again."
                     clearing = false
                 }
-            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost, enabled = !clearing)
+            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost, enabled = !clearing && !applyingLimit)
             Text(feedback, color = c.text2, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
         }

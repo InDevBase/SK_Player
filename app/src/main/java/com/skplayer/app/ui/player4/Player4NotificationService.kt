@@ -26,7 +26,7 @@ import androidx.core.content.ContextCompat
  */
 class Player4NotificationService : Service() {
 
-    private val holder by lazy { com.skplayer.app.playback.PlaybackEngineHolder.get(this) }
+    private var attachedHolder: com.skplayer.app.playback.PlaybackEngineHolder? = null
 
     /**
      * G13-05: the notification follows the engine, not only the buttons. This listener refreshes it
@@ -41,15 +41,29 @@ class Player4NotificationService : Service() {
         ) = refresh()
     }
 
+    private fun ensureListenerAttached(live: com.skplayer.app.playback.PlaybackEngineHolder) {
+        if (attachedHolder === live) return
+        attachedHolder?.let { prev ->
+            runCatching { prev.backend.exoPlayer.removeListener(engineListener) }
+        }
+        attachedHolder = live
+        runCatching { live.backend.exoPlayer.addListener(engineListener) }
+    }
+
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        runCatching { holder.backend.exoPlayer.addListener(engineListener) }
+        // Never call PlaybackEngineHolder.get() in onCreate(): a service restart with no live
+        // engine must stop cleanly in onStartCommand() without creating an ownerless ExoPlayer.
+        com.skplayer.app.playback.PlaybackEngineHolder.peek()?.let { ensureListenerAttached(it) }
     }
 
     override fun onDestroy() {
         running = false
-        runCatching { com.skplayer.app.playback.PlaybackEngineHolder.peek()?.backend?.exoPlayer?.removeListener(engineListener) }
+        attachedHolder?.let { prev ->
+            runCatching { prev.backend.exoPlayer.removeListener(engineListener) }
+        }
+        attachedHolder = null
         super.onDestroy()
     }
 
@@ -58,44 +72,58 @@ class Player4NotificationService : Service() {
         // A sticky restart with no intent and no live holder must stop without leaving an
         // ownerless ExoPlayer behind.
         val peek = com.skplayer.app.playback.PlaybackEngineHolder.peek()
-        if (peek == null || (intent == null &&
-                runCatching { peek.backend.exoPlayer.mediaItemCount == 0 }.getOrDefault(true))
+        val hasMedia = peek != null &&
+            runCatching { peek.backend.exoPlayer.mediaItemCount > 0 }.getOrDefault(false)
+        if (NotificationServicePolicy.shouldStopWithoutWork(
+                hasLiveEngine = peek != null,
+                hasIntent = intent != null,
+                hasMedia = hasMedia,
+            )
         ) {
+            // Android 8+ contract: if this service was started via startForegroundService() right
+            // before the engine was released, calling stopSelf() without startForeground() throws
+            // ForegroundServiceDidNotStartInTimeException. Satisfy the contract and exit cleanly.
+            runCatching {
+                startForeground(NOTIFICATION_ID, buildNotification("SK Player", false))
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }
             stopSelf()
             return START_NOT_STICKY
         }
+        val live = peek!!
+        ensureListenerAttached(live)
         running = true
         // Take the foreground on the very first call, before any player work, so the platform
         // deadline can never be missed.
-        val playing = runCatching { peek.isPlaying() }.getOrDefault(false)
+        val playing = runCatching { live.isPlaying() }.getOrDefault(false)
         startForeground(NOTIFICATION_ID, buildNotification(title(), playing))
 
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
-                val playingNow = runCatching { holder.backend.exoPlayer.isPlaying }.getOrDefault(false)
-                if (playingNow) holder.backend.exoPlayer.pause() else holder.backend.exoPlayer.play()
+                val playingNow = runCatching { live.backend.exoPlayer.isPlaying }.getOrDefault(false)
+                if (playingNow) live.backend.exoPlayer.pause() else live.backend.exoPlayer.play()
                 refresh()
             }
 
             ACTION_NEXT -> {
-                runCatching { holder.queue.next() }
+                runCatching { live.queue.next() }
                 refresh()
             }
 
             ACTION_PREVIOUS -> {
-                runCatching { holder.queue.previous() }
+                runCatching { live.queue.previous() }
                 refresh()
             }
 
             ACTION_STOP -> {
-                runCatching { holder.backend.exoPlayer.pause() }
-                holder.queue.saveNow()
+                runCatching { live.backend.exoPlayer.pause() }
+                live.queue.saveNow()
                 stopSelf()
                 // G11-04: only release the engine when no player screen is attached. Releasing a
                 // holder that a visible activity is still driving left that screen pointing at a
                 // released player.
-                if (runCatching { holder.ownerCount() == 0 }.getOrDefault(false)) {
-                    runCatching { holder.release() }
+                if (runCatching { live.ownerCount() == 0 }.getOrDefault(false)) {
+                    runCatching { live.release() }
                 }
             }
         }
@@ -114,7 +142,8 @@ class Player4NotificationService : Service() {
 
     /** Re-renders the notification after an action (the next ticker update also does this). */
     private fun refresh() {
-        val playing = runCatching { holder.backend.exoPlayer.isPlaying }.getOrDefault(false)
+        val peek = com.skplayer.app.playback.PlaybackEngineHolder.peek() ?: return
+        val playing = runCatching { peek.backend.exoPlayer.isPlaying }.getOrDefault(false)
         runCatching {
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                 .notify(NOTIFICATION_ID, buildNotification(title(), playing))
@@ -184,7 +213,6 @@ class Player4NotificationService : Service() {
     }
 
     private fun createChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         manager.createNotificationChannel(
@@ -211,6 +239,8 @@ class Player4NotificationService : Service() {
         /** Starts (or refreshes) the foreground notification. Safe to call repeatedly. */
         fun show(context: Context) {
             if (!canPost(context)) return
+            // Do not start a foreground service when no live engine exists.
+            if (com.skplayer.app.playback.PlaybackEngineHolder.peek() == null) return
             // G16-01: a rejected start must not look like success; report it instead of
             // pretending background audio is running.
             runCatching {
@@ -236,4 +266,13 @@ class Player4NotificationService : Service() {
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         }
     }
+}
+
+/** Pure lifecycle decision for [Player4NotificationService], unit tested on the JVM. */
+object NotificationServicePolicy {
+    fun shouldStopWithoutWork(
+        hasLiveEngine: Boolean,
+        hasIntent: Boolean,
+        hasMedia: Boolean,
+    ): Boolean = !hasLiveEngine || (!hasIntent && !hasMedia)
 }

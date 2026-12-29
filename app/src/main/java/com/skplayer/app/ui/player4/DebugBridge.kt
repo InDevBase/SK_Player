@@ -52,8 +52,8 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "release" -> { holdChrome = false; showChrome() }
         "chrome" -> showChrome()
         "hide" -> hideChrome()
-        "play" -> if (!exo.isPlaying) togglePlay()
-        "pause" -> if (exo.isPlaying) togglePlay()
+        "play" -> play()
+        "pause" -> pause()
         "lock" -> if (!locked) toggleLock()
         "unlock" -> if (locked) toggleLock()
         "seek" -> seekTo(arg.toLongOrNull() ?: 0L)
@@ -77,6 +77,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             "videoinfo" -> showDialog(PlayerDialog.VideoInfo)
             "soundboost" -> showDialog(PlayerDialog.SoundBoost)
             "equalizer" -> showDialog(PlayerDialog.Equalizer)
+            "stereo" -> showDialog(PlayerDialog.Stereo)
             "substyle" -> showDialog(PlayerDialog.SubtitleStyle)
             "subsync" -> showDialog(PlayerDialog.SubtitleSync)
             "avsync" -> showDialog(PlayerDialog.AvSync)
@@ -94,6 +95,8 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "release2x" -> endHold()
         "aspect" -> AspectOption.entries.firstOrNull { it.name.equals(arg, true) || it.label == arg }?.let { chooseAspect(it) }
         "zoom" -> chooseZoomMode(ZoomMode.entries.firstOrNull { it.name.equals(arg, true) } ?: ZoomMode.FIT)
+        "fitfill" -> cycleFitFillZoom()
+        "rotate" -> toggleManualOrientation(arg.equals("port", true))
         "seekbtns" -> landscapeSeekButtons = arg.equals("on", true)
         "boost" -> setBoostDb(arg.toFloatOrNull() ?: 0f)
         "eqpreset" -> chooseEqPreset(arg.toIntOrNull() ?: 0)
@@ -111,6 +114,28 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "sleep" -> setSleepTimer(arg.toIntOrNull() ?: 0)
         "sleepsec" -> setSleepTimerSeconds(arg.toLongOrNull() ?: 0L)
         "bg" -> setBackgroundAudio(arg.equals("on", true))
+        "swdec" -> setPreferSoftwareDecoder(arg.equals("on", true))
+        "resume" -> debugSetResumeEnabled(arg.equals("on", true))
+        "seekstep" -> arg.toIntOrNull()?.takeIf { it in listOf(5, 10, 15, 30) }?.let { seekStepS = it }
+        "suboff" -> selectSubtitle(null)
+        "audio" -> when {
+            arg.equals("off", true) -> selectAudio(null)
+            arg.toIntOrNull() != null -> audioGroups.getOrNull(arg.toInt())?.let { selectAudio(it) }
+            else -> audioGroups.firstOrNull {
+                Player4MediaPolicy.normalizeLanguage(it.language) == Player4MediaPolicy.normalizeLanguage(arg) ||
+                    it.label.contains(arg, ignoreCase = true)
+            }?.let { selectAudio(it) }
+        }
+        "sub" -> when {
+            arg.equals("off", true) -> selectSubtitle(null)
+            arg.toIntOrNull() != null -> subtitleGroups.getOrNull(arg.toInt())?.let { selectSubtitle(it) }
+            else -> subtitleGroups.firstOrNull {
+                Player4MediaPolicy.normalizeLanguage(it.language) == Player4MediaPolicy.normalizeLanguage(arg) ||
+                    it.label.contains(arg, ignoreCase = true)
+            }?.let { selectSubtitle(it) }
+        }
+        "cachelimit" -> arg.toIntOrNull()?.let { debugApplyCacheLimit(it) }
+        "cacheclear" -> debugClearStreamCache()
         "rename" -> renameCurrent(arg)
         "delete" -> deleteCurrent()
         // Debug-only queue surgery hook for the G20-05 device check (no provider delete).
@@ -124,15 +149,19 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "report" -> android.util.Log.i(
             "SKSTATE",
             "playing=$isPlaying locked=$locked chrome=$chromeVisible drawer=$drawerOpen " +
-                "pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} " +
-                "orientation=${orientationLock} scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons " +
+                "pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} zoomMode=${zoomMode.name} " +
+                "orientation=${orientationLock} video=${videoWidth}x${videoHeight} bright=${(brightness * 100).toInt()} vol=${(volume * 100).toInt()} " +
+                "scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons seekStep=$seekStepS " +
+                "resume=${debugIsResumeEnabled()} subOff=${debugSubtitlesDisabled()} " +
+                "audIdx=${selectedAudio ?: -1} audLang=${selectedAudio?.let { audioGroups.getOrNull(it)?.language } ?: "none"} " +
+                "subIdx=${selectedSubtitle ?: -1} pipSup=$pipSupported " +
                 "pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
-                "decoder=${decoderName ?: "none"} kind=${decoderKind.label} session=$audioSessionId " +
+                "decoder=${decoderName ?: "none"} kind=${decoderKind.label} audDec=${audioDecoderName ?: "none"} session=$audioSessionId " +
                 "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
                 "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
                 "livePos=${livePosition()} sleepRemainMs=${sleepRemainingMs()} " +
                 "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.key} q=${queueIndex}/${entries.size} err=${(lastError ?: "-").replace(' ', '_')} loop=${loopMode.name} shuffle=$shuffle " +
-                streamBoostDiagnostics(),
+                "${debugCacheReport()} ${streamBoostDiagnostics()}",
         )
         else -> return false
     }

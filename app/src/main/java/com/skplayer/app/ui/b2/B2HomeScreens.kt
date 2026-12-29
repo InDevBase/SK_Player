@@ -213,8 +213,9 @@ private fun FolderGridCard(folder: B2Folder, onOpen: () -> Unit, onMenu: () -> U
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(c.surface2),
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(c.surface2)
+                    .border(1.dp, c.line, RoundedCornerShape(12.dp)),
             ) {
                 folder.cover?.let { cover ->
                     VideoThumbnail(
@@ -229,19 +230,28 @@ private fun FolderGridCard(folder: B2Folder, onOpen: () -> Unit, onMenu: () -> U
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0.55f to Color.Transparent,
-                                1f to Color(0x73000000),
+                                0.45f to Color.Transparent,
+                                1f to Color(0x9905080F),
                             )
                         ),
                 )
-                Box(
+                Row(
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xD1060A10))
+                        .padding(7.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xD9070C14))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    Icon(
+                        Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = c.accent,
+                        modifier = Modifier.size(11.dp),
+                    )
                     Text("${folder.count}", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -313,10 +323,11 @@ private fun FolderListRow(folder: B2Folder, onOpen: () -> Unit, onMenu: () -> Un
         ) {
             Box(
                 Modifier
-                    .width(64.dp)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(c.surface2),
+                    .width(68.dp)
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(c.surface2)
+                    .border(1.dp, c.line, RoundedCornerShape(8.dp)),
             ) {
                 folder.cover?.let { cover ->
                     VideoThumbnail(cover.uri, Modifier.fillMaxSize(), null, ThumbnailSize.Small)

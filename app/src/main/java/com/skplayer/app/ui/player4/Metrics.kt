@@ -61,10 +61,13 @@ object MX {
     val HudInset = 18.3f.dp
     val HudBar = 4.6f.dp
 
-    const val AUTO_HIDE_MS = 2000L      // measured 1.35 - 2.16 s over five runs
+    const val AUTO_HIDE_MS = 3500L      // comfortable default for reading & tapping player controls
     const val SEEK_WINDOW_S = 60         // one full screen width == 60 s, duration independent
-    const val DOUBLE_TAP_MS = 280L
-    const val HOLD_MS = 400L
+    const val DOUBLE_TAP_MS = 240L
+    const val MULTI_TAP_WINDOW_MS = 650L
+    const val HOLD_MS = 420L
+    const val SLOP_DP = 12f
+    const val EDGE_EXCLUSION_DP = 24f
     const val SLOP_PX = 16
     const val HUD_FADE_MS = 220
 

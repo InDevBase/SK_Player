@@ -33,7 +33,6 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
 import com.skplayer.app.BuildConfig
 import com.skplayer.app.playback.Media3Backend
-import com.skplayer.app.ui.theme.SKPlayerTheme
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -84,6 +83,9 @@ class Player4Activity : ComponentActivity() {
         const val EXTRA_BUCKETS = "buckets"
         const val EXTRA_INDEX = "index"
         const val EXTRA_START_MS = "startMs"
+        const val EXTRA_REBUILD = "rebuild"
+        const val EXTRA_PLAY_WHEN_READY = "playWhenReady"
+        const val EXTRA_SUBTITLES_DISABLED = "subtitlesDisabled"
 
         /** Test/debug switch: play the bundled demo set instead of the device library. */
         const val EXTRA_DEMO = "demo"
@@ -119,17 +121,26 @@ class Player4Activity : ComponentActivity() {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        // A video player owns the whole screen: draw behind the system bars and hide them, so the
-        // measured chrome geometry is expressed in screen coordinates (no 63 px status offset) and
-        // the video is not letterboxed by the status bar colour.
+    private fun applyImmersiveFullscreen() {
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior =
                 androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // A video player owns the whole screen: draw behind the system bars and display cutout
+        // in immersive sticky fullscreen so landscape playback is truly edge-to-edge.
+        applyImmersiveFullscreen()
 
         // G23-06: an adopt-only launch has no explicit queue. If the process died and no live
         // process-owned engine holds an item, there is nothing to adopt - return to the library
@@ -151,6 +162,9 @@ class Player4Activity : ComponentActivity() {
         val entries = requested.first
         val startIndex = requested.second.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
         // Missing EXTRA_START_MS means "resume" (-1); an explicit 0 means play from the beginning.
+        val isRebuild = intent.getBooleanExtra(EXTRA_REBUILD, false)
+        val initialPlayWhenReady = intent.getBooleanExtra(EXTRA_PLAY_WHEN_READY, true)
+        val initialSubtitlesDisabled = intent.getBooleanExtra(EXTRA_SUBTITLES_DISABLED, false)
         val startMs = if (intent.hasExtra(EXTRA_START_MS)) {
             intent.getLongExtra(EXTRA_START_MS, 0L)
         } else {
@@ -187,8 +201,10 @@ class Player4Activity : ComponentActivity() {
         }
         if (holder != null) holder.attach(ownerKey)
 
+        // Keep player chrome and dialogs on the same effective palette as the B2 shell.
+        Player4Palette.apply(applicationContext)
         setContent {
-            SKPlayerTheme {
+            SkDemoTheme {
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
                 // G13-02: composition stays side-effect free. The state object is just built here;
                 // the engine bring-up (prefs, service, queue, PiP flag) runs once in a
@@ -205,6 +221,9 @@ class Player4Activity : ComponentActivity() {
                         startIndex = startIndex,
                         startPositionMs = startMs,
                         explicitSelection = hasExplicitSelection(),
+                        engineRebuild = isRebuild,
+                        initialPlayWhenReady = initialPlayWhenReady,
+                        initialSubtitlesDisabled = initialSubtitlesDisabled,
                     )
                 }
                 state = playerState
@@ -237,13 +256,25 @@ class Player4Activity : ComponentActivity() {
                         // G5-02: the holder owns the session's effects in this mode.
                         playerState.externalAudioFx = true
                     }
-                    // G4-06: the sheet's orientation chips move the real window.
-                    playerState.orientationWriter = { lock ->
-                        requestedOrientation = when (lock) {
-                            1 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                            2 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                            else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    // Video-aware auto-orientation + manual rotation + Settings orientation lock.
+                    playerState.pipSupported =
+                        packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+                    playerState.onEnterPip = { enterPipNow() }
+                    playerState.orientationDecisionWriter = { decision ->
+                        val target = when (decision) {
+                            Player4MediaPolicy.OrientationDecision.SENSOR_PORTRAIT ->
+                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                            Player4MediaPolicy.OrientationDecision.SENSOR_LANDSCAPE ->
+                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                            Player4MediaPolicy.OrientationDecision.SENSOR_AUTO ->
+                                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                         }
+                        if (requestedOrientation != target) {
+                            requestedOrientation = target
+                        }
+                    }
+                    playerState.orientationWriter = { lock ->
+                        playerState.applyEffectiveOrientation()
                     }
                     playerState.applyPreferences()
                     if (holder != null) {
@@ -268,6 +299,13 @@ class Player4Activity : ComponentActivity() {
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
+                    // On Android 11 (API 30), mutating window flags via PhoneWindow can reset
+                    // insetsFlags.behavior back to BEHAVIOR_SHOW_BARS_BY_TOUCH (spawning
+                    // nav_input_consumer and swallowing the next touch). Keep transient swipe
+                    // behavior pinned.
+                    androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+                        .systemBarsBehavior =
+                        androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 }
 
                 // G4-08: surface a decoder/source failure instead of a silent black screen.
@@ -314,6 +352,32 @@ class Player4Activity : ComponentActivity() {
                 androidx.compose.runtime.LaunchedEffect(playerState.recreateForPrefs) {
                     if (playerState.recreateForPrefs) {
                         playerState.clearRecreateFlag()
+                        // Preserve exact playback position, play/pause state, queue, index, and
+                        // subtitle configuration across engine-rebuild recreations (background audio
+                        // / decoder toggle) — including when Resume Playback is disabled — without
+                        // carrying EXTRA_ADOPT.
+                        val snap = playerState.consumeRebuildSnapshot()
+                        if (snap.entries.isNotEmpty()) {
+                            val rebuild = intentFor(
+                                context = this@Player4Activity,
+                                entries = snap.entries,
+                                index = snap.queueIndex,
+                                startMs = snap.positionMs,
+                            ).apply {
+                                putExtra(EXTRA_REBUILD, true)
+                                putExtra(EXTRA_PLAY_WHEN_READY, snap.playWhenReady)
+                                putExtra(EXTRA_SUBTITLES_DISABLED, snap.subtitlesDisabled)
+                            }
+                            intent?.let { cur ->
+                                if (cur.data != null &&
+                                    (cur.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
+                                ) {
+                                    rebuild.data = cur.data
+                                    rebuild.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                            }
+                            setIntent(rebuild)
+                        }
                         recreate()
                     }
                 }
@@ -323,11 +387,27 @@ class Player4Activity : ComponentActivity() {
                 // recreate it. Keying the measured insets on the configuration makes them follow
                 // the rotation instead of keeping the portrait values.
                 val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-                val insetsDp = remember(configuration.orientation, configuration.screenWidthDp) {
+                val insetsDp = remember(configuration.orientation, configuration.screenWidthDp, configuration.screenHeightDp) {
                     if (Build.VERSION.SDK_INT >= 30) {
-                        val i = windowManager.currentWindowMetrics.windowInsets
-                            .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars())
-                        floatArrayOf(i.left / density, i.top / density, i.right / density, i.bottom / density)
+                        val wi = windowManager.currentWindowMetrics.windowInsets
+                        // Protect display cutouts on all 4 edges in immersive fullscreen without
+                        // reserving hidden navigation-bar height as dead bottom margin.
+                        val cut = wi.getInsets(android.view.WindowInsets.Type.displayCutout())
+                        val vis = wi.getInsets(android.view.WindowInsets.Type.systemBars())
+                        floatArrayOf(
+                            maxOf(cut.left, vis.left) / density,
+                            maxOf(cut.top, vis.top) / density,
+                            maxOf(cut.right, vis.right) / density,
+                            maxOf(cut.bottom, vis.bottom) / density,
+                        )
+                    } else if (Build.VERSION.SDK_INT >= 28) {
+                        val cut = window.decorView.rootWindowInsets?.displayCutout
+                        floatArrayOf(
+                            (cut?.safeInsetLeft ?: 0) / density,
+                            (cut?.safeInsetTop ?: 0) / density,
+                            (cut?.safeInsetRight ?: 0) / density,
+                            (cut?.safeInsetBottom ?: 0) / density,
+                        )
                     } else floatArrayOf(0f, 0f, 0f, 0f)
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -362,14 +442,18 @@ class Player4Activity : ComponentActivity() {
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        val st = state ?: return
+        val st = state
+        val adoptRequested = intent.getBooleanExtra(EXTRA_ADOPT, false)
         // G17-02: the notification body reopens the player; that means "show me what is playing",
-        // not "reload the library from item 0".
-        if (intent.getBooleanExtra(EXTRA_ADOPT, false) && st.adoptIfPlaying()) {
-            refreshAutoEnterPip(st)
+        // not "reload the library from item 0". Keep the existing intent when adopting live
+        // playback so a subsequent recreate() still knows the active media queue.
+        val adopted = st != null && adoptRequested && st.adoptIfPlaying()
+        if (!Player4MediaPolicy.shouldReplaceIntentOnNewIntent(adoptRequested, adopted)) {
+            refreshAutoEnterPip(st!!)
             return
         }
+        setIntent(intent)
+        if (st == null) return
         val (newEntries, newIndex) = requestedEntries()
         if (newEntries.isEmpty()) return
         val startExtra = if (intent.hasExtra(EXTRA_START_MS)) {
@@ -491,30 +575,28 @@ class Player4Activity : ComponentActivity() {
         // the older onUserLeaveHint path uses, so a paused player never opens an empty window.
         .apply { if (autoEnter != null && Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(autoEnter) }
         .apply {
-            if (Build.VERSION.SDK_INT >= 26) {
-                val playing = state?.isPlaying == true
-                val toggle = PendingIntent.getBroadcast(
-                    this@Player4Activity,
-                    0,
-                    Intent(ACTION_PIP_TOGGLE).setPackage(packageName),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-                setActions(
-                    listOf(
-                        RemoteAction(
-                            // G4-15: the glyph must match the action, not always show play.
-                            Icon.createWithResource(
-                                this@Player4Activity,
-                                if (playing) android.R.drawable.ic_media_pause
-                                else android.R.drawable.ic_media_play,
-                            ),
-                            if (playing) "Pause" else "Play",
-                            if (playing) "Pause playback" else "Resume playback",
-                            toggle,
+            val playing = state?.isPlaying == true
+            val toggle = PendingIntent.getBroadcast(
+                this@Player4Activity,
+                0,
+                Intent(ACTION_PIP_TOGGLE).setPackage(packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            setActions(
+                listOf(
+                    RemoteAction(
+                        // G4-15: the glyph must match the action, not always show play.
+                        Icon.createWithResource(
+                            this@Player4Activity,
+                            if (playing) android.R.drawable.ic_media_pause
+                            else android.R.drawable.ic_media_play,
                         ),
+                        if (playing) "Pause" else "Play",
+                        if (playing) "Pause playback" else "Resume playback",
+                        toggle,
                     ),
-                )
-            }
+                ),
+            )
         }
         .build()
 
@@ -523,13 +605,15 @@ class Player4Activity : ComponentActivity() {
      * hard-coded 16:9, with 16:9 as the fallback when the dimensions are unknown.
      */
     private fun pipAspectRatio(): Rational {
-        val entry = state?.clip
-        val ratio = com.skplayer.app.ui.pipRatio(entry?.width ?: 0, entry?.height ?: 0)
+        val st = state
+        val entry = st?.clip
+        val w = st?.videoWidth?.takeIf { it > 0 } ?: entry?.width ?: 0
+        val h = st?.videoHeight?.takeIf { it > 0 } ?: entry?.height ?: 0
+        val ratio = com.skplayer.app.ui.pipRatio(w, h)
         return if (ratio != null) Rational(ratio.first, ratio.second) else Rational(16, 9)
     }
 
     private fun enterPipNow() {
-        if (Build.VERSION.SDK_INT < 26) return
         runCatching { enterPictureInPictureMode(pipParams()) }
     }
 
@@ -567,10 +651,32 @@ class Player4Activity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
         pipActive.value = isInPip
+        if (isInPip) {
+            state?.closeDrawer()
+            state?.dismissDialog()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyImmersiveFullscreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveFullscreen()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyImmersiveFullscreen()
     }
 
     override fun onStart() {
         super.onStart()
+        // Re-apply the effective palette in case the theme or Premium entitlement changed while
+        // the player was in the background or PiP.
+        Player4Palette.apply(applicationContext)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 if (intent.action != ACTION_PIP_TOGGLE) return

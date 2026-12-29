@@ -21,10 +21,15 @@ object ResumeMigration {
     const val LEGACY_DUR_PREFIX = "dur:"
     const val LEGACY_HISTORY_KEY = "history"
 
-    /** `pos:<uri>` entries that are not yet present in the unified hashed store. */
+    /**
+     * `pos:<uri>` entries that are not yet durably present in the unified hashed store.
+     * Keys listed in [unpersistedUnifiedKeys] (dirty in-memory entries from a prior failed
+     * SharedPreferences `commit()`) are ignored so retries always rewrite them durably.
+     */
     fun pendingPositions(
         legacyEntries: Map<String, *>,
         historyEntries: Map<String, *>,
+        unpersistedUnifiedKeys: Set<String> = emptySet(),
     ): List<Pair<String, Long>> {
         val out = LinkedHashMap<String, Long>()
         legacyEntries.forEach { (key, raw) ->
@@ -33,17 +38,23 @@ object ResumeMigration {
             if (position <= 0L) return@forEach
             val uri = key.removePrefix(LEGACY_POS_PREFIX)
             if (uri.isBlank()) return@forEach
-            val existing = (historyEntries[HistoryKeys.key(uri)] as? Long) ?: 0L
+            val unifiedKey = HistoryKeys.key(uri)
+            val existing = if (unifiedKey in unpersistedUnifiedKeys) 0L
+            else (historyEntries[unifiedKey] as? Long) ?: 0L
             if (existing > 0L) return@forEach
             out.putIfAbsent(uri, position)
         }
         return out.entries.map { it.key to it.value }
     }
 
-    /** `dur:<uri>` entries that are not yet present in the unified hashed store. */
+    /**
+     * `dur:<uri>` entries that are not yet durably present in the unified hashed store.
+     * Keys listed in [unpersistedUnifiedKeys] are ignored so retries always rewrite them durably.
+     */
     fun pendingDurations(
         legacyEntries: Map<String, *>,
         historyEntries: Map<String, *>,
+        unpersistedUnifiedKeys: Set<String> = emptySet(),
     ): List<Pair<String, Long>> {
         val out = LinkedHashMap<String, Long>()
         legacyEntries.forEach { (key, raw) ->
@@ -52,7 +63,9 @@ object ResumeMigration {
             if (duration <= 0L) return@forEach
             val uri = key.removePrefix(LEGACY_DUR_PREFIX)
             if (uri.isBlank()) return@forEach
-            val existing = (historyEntries[HistoryKeys.durationKey(uri)] as? Long) ?: 0L
+            val unifiedDurKey = HistoryKeys.durationKey(uri)
+            val existing = if (unifiedDurKey in unpersistedUnifiedKeys) 0L
+            else (historyEntries[unifiedDurKey] as? Long) ?: 0L
             if (existing > 0L) return@forEach
             out.putIfAbsent(uri, duration)
         }
@@ -64,4 +77,21 @@ object ResumeMigration {
         legacyEntries.keys.filter {
             it.startsWith(LEGACY_POS_PREFIX) || it.startsWith(LEGACY_DUR_PREFIX)
         }
+
+    /**
+     * Commit-safe migration sequence: when pending records exist, [commitUnified] MUST return true
+     * before [commitLegacyCleanup] is ever invoked. Returns true only when both the unified write
+     * (if any) and the legacy cleanup commit succeeded, so a disk-full or I/O failure never deletes
+     * the only surviving copy of a user's resume history.
+     */
+    fun runSafeMigration(
+        hasPendingWrites: Boolean,
+        commitUnified: () -> Boolean,
+        commitLegacyCleanup: () -> Boolean,
+    ): Boolean {
+        if (hasPendingWrites && !commitUnified()) {
+            return false
+        }
+        return commitLegacyCleanup()
+    }
 }

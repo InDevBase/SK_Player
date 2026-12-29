@@ -1,0 +1,283 @@
+version: 2.1
+
+# CircleCI Free-Tier CI for SK Player 4.2 (alternative to GitHub Actions).
+# Credit-optimized 2-job gated workflow:
+#   1. build-and-unit-test (cheap Docker cimg/android medium executor):
+#      - Preview & Release JVM unit tests (JUnit XML stored in CircleCI Tests tab)
+#      - Release lint, merged manifest checks, 16 KB ELF & zipalign verification
+#      - Preview & Release unsigned APK builds + x86_64 Robolectric native renders
+#      - Persists only app-preview.apk to workspace for Job 2
+#   2. emulator-qa (Android machine executor with KVM, gated on Job 1 passing):
+#      - Reuses the prebuilt Preview APK (zero Gradle compilation on machine VM)
+#      - Boots headless API 34 x86_64 emulator and runs tools/emulator_qa_42.sh
+#      - Stores portrait/landscape screenshots, QA report, and complete full-run logcat
+#
+# Safety: NO paid services, NO automatic releases, NO production signing, NO auto-merge.
+
+jobs:
+  build-and-unit-test:
+    docker:
+      - image: cimg/android:2025.02
+    resource_class: medium+
+    environment:
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=768m"
+    steps:
+      - checkout
+
+      - restore_cache:
+          keys:
+            - sk42-gradle-v1-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}
+            - sk42-gradle-v1-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-
+            - sk42-gradle-v1-
+
+      - run:
+          name: Accept Android SDK licences and install platform 36 & build-tools 35
+          command: |
+            export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+            export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+            run_sdkmanager() {
+              local rc=0
+              set +o pipefail
+              yes | sdkmanager "$@" >/dev/null || rc="${PIPESTATUS[1]}"
+              set -o pipefail
+              return "$rc"
+            }
+            run_sdkmanager --licenses
+            run_sdkmanager "platforms;android-36" "build-tools;35.0.0"
+            test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+            test -x "$ANDROID_HOME/build-tools/35.0.0/zipalign"
+            echo "Validated SDK: platforms;android-36 and build-tools;35.0.0"
+
+      - run:
+          name: Preview & Release unit tests, Release lint, and unsigned APKs
+          no_output_timeout: 20m
+          command: |
+            for attempt in 1 2; do
+              echo "=== Gradle build & test attempt $attempt ==="
+              if ./gradlew --no-daemon \
+                :app:testPreviewUnitTest \
+                :app:testReleaseUnitTest \
+                :app:lintRelease \
+                :app:assemblePreview \
+                :app:assembleRelease; then
+                exit 0
+              fi
+              if [ "$attempt" = 2 ]; then
+                echo "Gradle failed twice; reporting real failure."
+                exit 1
+              fi
+              sleep 30
+            done
+
+      - run:
+          name: Verify merged manifests (launcher aliases & Media3 service)
+          command: |
+            python3 tools/check_42_manifest.py \
+              app/src/main/AndroidManifest.xml \
+              app/build/intermediates/merged_manifests/preview/processPreviewManifest/AndroidManifest.xml \
+              app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
+
+      - run:
+          name: Collect JUnit XML test results before renderQa filter
+          command: |
+            mkdir -p test-results/preview test-results/release
+            cp app/build/test-results/testPreviewUnitTest/TEST-*.xml test-results/preview/
+            cp app/build/test-results/testReleaseUnitTest/TEST-*.xml test-results/release/
+            rm -rf app/build/reports/tests/testPreviewUnitTest-full
+            cp -r app/build/reports/tests/testPreviewUnitTest app/build/reports/tests/testPreviewUnitTest-full
+
+      - run:
+          name: Run x86_64 Robolectric native renders & offline host startup test
+          no_output_timeout: 15m
+          command: |
+            for attempt in 1 2; do
+              echo "=== renderQa attempt $attempt ==="
+              if ./gradlew --no-daemon -PrenderQa :app:testPreviewUnitTest \
+                --tests '*PremiumRenderTest' --tests '*PremiumHostTest'; then
+                exit 0
+              fi
+              if [ "$attempt" = 2 ]; then
+                exit 1
+              fi
+              sleep 20
+            done
+
+      - run:
+          name: Verify 16 KB ELF segments, native allow-list, and zipalign
+          command: |
+            export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+            APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+            python3 tools/check_16kb.py "$APK"
+            python3 tools/check_no_experimental_native.py "$APK"
+            BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+            "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -3
+            sha256sum app/build/outputs/apk/preview/app-preview.apk "$APK"
+
+      - save_cache:
+          key: sk42-gradle-v1-{{ checksum "gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "build.gradle.kts" }}-{{ checksum "app/build.gradle.kts" }}
+          paths:
+            - ~/.gradle/caches
+            - ~/.gradle/wrapper
+
+      - store_test_results:
+          path: test-results
+
+      - store_artifacts:
+          path: app/build/outputs/apk/preview/app-preview.apk
+          destination: apks/app-preview.apk
+      - store_artifacts:
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          destination: apks/app-release-unsigned.apk
+      - store_artifacts:
+          path: app/build/reports/tests
+          destination: reports/tests
+      - store_artifacts:
+          path: app/build/reports/lint-results-release.html
+          destination: reports/lint-results-release.html
+      - store_artifacts:
+          path: app/build/reports/lint-results-release.txt
+          destination: reports/lint-results-release.txt
+      - store_artifacts:
+          path: app/build/qa-screens
+          destination: native-renders
+
+      - persist_to_workspace:
+          root: .
+          paths:
+            - app/build/outputs/apk/preview/app-preview.apk
+
+  emulator-qa:
+    machine:
+      image: android:default
+    resource_class: large
+    steps:
+      - checkout
+
+      - attach_workspace:
+          at: .
+
+      - run:
+          name: Verify prebuilt Preview APK and install ffmpeg for synthetic media fixtures
+          command: |
+            test -f app/build/outputs/apk/preview/app-preview.apk
+            sha256sum app/build/outputs/apk/preview/app-preview.apk
+            if ! command -v ffmpeg >/dev/null 2>&1; then
+              sudo apt-get update -qq
+              sudo apt-get install -y --no-install-recommends ffmpeg
+            fi
+            ffmpeg -version | awk 'NR==1'
+
+      - run:
+          name: Install Android 14 (API 34) x86_64 system image & create AVD
+          no_output_timeout: 15m
+          command: |
+            export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android/sdk}}"
+            export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+            run_sdkmanager() {
+              local rc=0
+              set +o pipefail
+              yes | sdkmanager "$@" >/dev/null || rc="${PIPESTATUS[1]}"
+              set -o pipefail
+              return "$rc"
+            }
+            run_sdkmanager --licenses
+            run_sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"
+            test -x "$ANDROID_HOME/platform-tools/adb"
+            test -x "$ANDROID_HOME/emulator/emulator"
+            test -d "$ANDROID_HOME/system-images/android-34/google_apis/x86_64"
+            echo "Validated SDK: platform-tools, emulator, and system-images;android-34;google_apis;x86_64"
+            printf 'no\n' > /tmp/sk42-avd-answer.txt
+            avdmanager create avd --force \
+              -n sk42_api34 \
+              -k "system-images;android-34;google_apis;x86_64" \
+              --device "pixel" < /tmp/sk42-avd-answer.txt
+            AVD_CFG="$HOME/.android/avd/sk42_api34.avd/config.ini"
+            sed -i \
+              -e '/^hw\.lcd\.width=/d' \
+              -e '/^hw\.lcd\.height=/d' \
+              -e '/^hw\.lcd\.density=/d' \
+              -e '/^hw\.ramSize=/d' \
+              -e '/^hw\.cpu\.ncore=/d' \
+              -e '/^disk\.dataPartition\.size=/d' \
+              "$AVD_CFG"
+            printf 'hw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\nhw.ramSize=3072\nhw.cpu.ncore=4\ndisk.dataPartition.size=4096M\n' >> "$AVD_CFG"
+
+      - run:
+          name: Start headless KVM Android 14 emulator
+          background: true
+          command: |
+            export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android/sdk}}"
+            "$ANDROID_HOME/emulator/emulator" \
+              -avd sk42_api34 \
+              -no-window \
+              -no-audio \
+              -no-boot-anim \
+              -gpu swiftshader_indirect \
+              -memory 3072 \
+              -cores 4 \
+              -no-snapshot-save
+
+      - run:
+          name: Wait for emulator boot & run SK Player 4.2 Emulator QA
+          no_output_timeout: 25m
+          command: |
+            export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android/sdk}}"
+            export PATH="$ANDROID_HOME/platform-tools:$PATH"
+            adb wait-for-device
+            for i in $(seq 1 90); do
+              BOOT="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              if [ "$BOOT" = "1" ]; then
+                echo "Emulator booted after $((i * 2))s"
+                break
+              fi
+              sleep 2
+            done
+            test "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1"
+            for i in $(seq 1 30); do
+              if adb shell pm path android >/dev/null 2>&1 && adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus="; then
+                echo "SystemUI & WindowManager ready after $((i * 2))s"
+                break
+              fi
+              sleep 2
+            done
+            adb shell settings put global window_animation_scale 0
+            adb shell settings put global transition_animation_scale 0
+            adb shell settings put global animator_duration_scale 0
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell settings put global show_first_crash_dialog 0
+            adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+            adb shell input keyevent 82 || true
+            sleep 3
+            ADB="$(command -v adb)" bash tools/emulator_qa_42.sh
+
+      - store_artifacts:
+          path: qa/screenshots-4.2
+          destination: emulator-qa/screenshots
+      - store_artifacts:
+          path: qa/emulator-4.2-report.txt
+          destination: emulator-qa/emulator-4.2-report.txt
+      - store_artifacts:
+          path: qa/full-logcat.txt
+          destination: emulator-qa/full-logcat.txt
+      - store_artifacts:
+          path: qa/final-logcat-tail.txt
+          destination: emulator-qa/final-logcat-tail.txt
+
+workflows:
+  sk42-verify:
+    jobs:
+      - build-and-unit-test:
+          filters:
+            branches:
+              only:
+                - reconcile/4.2-ta-fixes
+                - develop/4.2
+      - emulator-qa:
+          requires:
+            - build-and-unit-test
+          filters:
+            branches:
+              only:
+                - reconcile/4.2-ta-fixes
+                - develop/4.2

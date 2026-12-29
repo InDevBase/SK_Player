@@ -57,6 +57,42 @@ class Player4Prefs(context: Context) {
             .apply()
     }
 
+    // ---- per-media audio & subtitle track persistence --------------------------------
+
+    private fun audioTrackKey(itemKey: String): String =
+        "aud_sel:" + Player4MediaPolicy.stableMediaKey(itemKey)
+
+    private fun subtitleTrackKey(itemKey: String): String =
+        "sub_sel:" + Player4MediaPolicy.stableMediaKey(itemKey)
+
+    fun audioSelection(itemKey: String): Player4MediaPolicy.SavedTrackSelection? =
+        Player4MediaPolicy.SavedTrackSelection.decode(prefs.getString(audioTrackKey(itemKey), null))
+
+    fun saveAudioSelection(itemKey: String, selection: Player4MediaPolicy.SavedTrackSelection?) {
+        val editor = prefs.edit()
+        val key = audioTrackKey(itemKey)
+        if (selection == null || selection.mode == Player4MediaPolicy.TrackSelectionMode.DEFAULT) {
+            editor.remove(key)
+        } else {
+            editor.putString(key, selection.encode())
+        }
+        editor.apply()
+    }
+
+    fun subtitleSelection(itemKey: String): Player4MediaPolicy.SavedTrackSelection? =
+        Player4MediaPolicy.SavedTrackSelection.decode(prefs.getString(subtitleTrackKey(itemKey), null))
+
+    fun saveSubtitleSelection(itemKey: String, selection: Player4MediaPolicy.SavedTrackSelection?) {
+        val editor = prefs.edit()
+        val key = subtitleTrackKey(itemKey)
+        if (selection == null || selection.mode == Player4MediaPolicy.TrackSelectionMode.DEFAULT) {
+            editor.remove(key)
+        } else {
+            editor.putString(key, selection.encode())
+        }
+        editor.apply()
+    }
+
     /**
      * Where playback should start.
      *
@@ -113,8 +149,15 @@ class Player4Prefs(context: Context) {
         set(value) = prefs.edit().putBoolean("prefer_sw", value).apply()
 
     var autoHideMs: Long
-        get() = prefs.getLong("auto_hide_ms", MX.AUTO_HIDE_MS)
-        set(value) = prefs.edit().putLong("auto_hide_ms", value).apply()
+        get() = if (prefs.getBoolean("auto_hide_ms_explicit", false)) {
+            prefs.getLong("auto_hide_ms", MX.AUTO_HIDE_MS)
+        } else {
+            MX.AUTO_HIDE_MS
+        }
+        set(value) = prefs.edit()
+            .putLong("auto_hide_ms", value)
+            .putBoolean("auto_hide_ms_explicit", true)
+            .apply()
 
     var seekStepS: Int
         get() = prefs.getInt("seek_step_s", Behaviour.SEEK_STEP_S)

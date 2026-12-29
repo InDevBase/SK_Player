@@ -7,6 +7,20 @@ enum class StreamHealth { HEALTHY, DEGRADED, WEAK }
 
 enum class StreamBoostMode { STANDARD, BOOST, PRO }
 
+enum class CacheLimitStatus {
+    APPLIED,
+    PARTIAL_EVICTION,
+    DEFERRED_ACTIVE,
+    FAILED,
+}
+
+data class CacheLimitResult(
+    val status: CacheLimitStatus,
+    val limitMiB: Int,
+    val freedBytes: Long = 0L,
+    val remainingBytes: Long = 0L,
+)
+
 data class BufferWindow(
     val minBufferMs: Int,
     val maxBufferMs: Int,
@@ -49,6 +63,9 @@ object StreamBoostPolicy {
         afterRebufferMs = 5_000,
     )
 
+    /** Lowest selectable Pro cache limit (matches StreamBoostPrefs.cacheMiB options: 16/32/64 MiB). */
+    const val CACHE_MIN_BYTES: Long = 16L * 1024L * 1024L
+
     /** Pro cache ceiling (benchmark-tunable in one place). */
     const val CACHE_MAX_BYTES: Long = 64L * 1024L * 1024L
 
@@ -90,6 +107,99 @@ object StreamBoostPolicy {
             reconnect = true,
             maxReconnectAttempts = attempts,
         )
+    }
+
+    /**
+     * SimpleCache metadata files that must not be deleted by manual eviction while leaving
+     * cached span files (`.exo` inside bucket subdirectories `0/`..`9/`) eligible for eviction.
+     */
+    fun isCacheMetadataFile(fileName: String): Boolean =
+        fileName == "uid" || fileName.endsWith(".exi") || fileName.endsWith(".db") ||
+            fileName.endsWith(".db-journal") || fileName.endsWith(".db-wal") || fileName.endsWith(".db-shm")
+
+    /**
+     * Pure eviction order for the bounded Pro disk cache: oldest non-metadata files first until
+     * the directory fits [limitBytes]. Used by the runtime and unit-tested on the JVM.
+     */
+    fun evictionOrder(files: List<java.io.File>, totalBytes: Long, limitBytes: Long): List<java.io.File> {
+        if (totalBytes <= limitBytes) return emptyList()
+        var remaining = totalBytes
+        val oldestFirst = files
+            .filterNot { isCacheMetadataFile(it.name) }
+            .sortedWith(compareBy({ it.lastModified() }, { it.absolutePath }))
+        val out = ArrayList<java.io.File>()
+        for (file in oldestFirst) {
+            if (remaining <= limitBytes) break
+            out += file
+            remaining -= file.length()
+        }
+        return out
+    }
+
+    /**
+     * Evicts oldest non-metadata span files under [root] until total size fits within [limitBytes],
+     * distinguishing clean success, partial eviction (e.g. locked/undeletable spans leaving size
+     * above [limitBytes]), and hard I/O failures.
+     */
+    fun evictDirectoryToLimit(
+        root: java.io.File,
+        limitBytes: Long,
+        limitMiB: Int,
+        deleteFile: (java.io.File) -> Boolean = { it.delete() },
+    ): CacheLimitResult {
+        if (!root.exists()) {
+            return CacheLimitResult(CacheLimitStatus.APPLIED, limitMiB, freedBytes = 0L, remainingBytes = 0L)
+        }
+        if (!root.isDirectory) {
+            return CacheLimitResult(CacheLimitStatus.FAILED, limitMiB)
+        }
+        val allFiles = runCatching {
+            root.walkTopDown().filter { it.isFile }.toList()
+        }.getOrElse {
+            return CacheLimitResult(CacheLimitStatus.FAILED, limitMiB)
+        }
+        val total = allFiles.sumOf { it.length() }
+        if (total <= limitBytes) {
+            return CacheLimitResult(CacheLimitStatus.APPLIED, limitMiB, freedBytes = 0L, remainingBytes = total)
+        }
+        val evictable = allFiles.filterNot { isCacheMetadataFile(it.name) }
+        val doomed = evictionOrder(evictable, total, limitBytes)
+        var freed = 0L
+        var failedDeletes = 0
+        for (file in doomed) {
+            val length = file.length()
+            if (runCatching { deleteFile(file) }.getOrDefault(false)) {
+                freed += length
+            } else {
+                failedDeletes++
+            }
+        }
+        val remaining = (total - freed).coerceAtLeast(0L)
+        val status = when {
+            remaining <= limitBytes -> CacheLimitStatus.APPLIED
+            freed > 0L -> CacheLimitStatus.PARTIAL_EVICTION
+            failedDeletes > 0 || doomed.isEmpty() -> CacheLimitStatus.PARTIAL_EVICTION
+            else -> CacheLimitStatus.FAILED
+        }
+        return CacheLimitResult(status, limitMiB, freedBytes = freed, remainingBytes = remaining)
+    }
+
+    /** Formats a user-facing status line distinguishing success, partial eviction, deferral, and failure. */
+    fun formatCacheLimitFeedback(result: CacheLimitResult): String = when (result.status) {
+        CacheLimitStatus.APPLIED -> if (result.freedBytes > 0L) {
+            "Cache limit set to ${result.limitMiB} MiB · evicted ${"%.1f".format(result.freedBytes / 1048576.0)} MiB."
+        } else {
+            "Cache limit set to ${result.limitMiB} MiB."
+        }
+        CacheLimitStatus.PARTIAL_EVICTION -> if (result.freedBytes > 0L) {
+            "Cache limit set to ${result.limitMiB} MiB · partially evicted ${"%.1f".format(result.freedBytes / 1048576.0)} MiB (${"%.1f".format(result.remainingBytes / 1048576.0)} MiB still in use)."
+        } else {
+            "Cache limit saved (${result.limitMiB} MiB), but ${"%.1f".format(result.remainingBytes / 1048576.0)} MiB could not be evicted yet."
+        }
+        CacheLimitStatus.DEFERRED_ACTIVE ->
+            "Cache limit saved (${result.limitMiB} MiB). Eviction will run once active streaming stops."
+        CacheLimitStatus.FAILED ->
+            "Unable to apply ${result.limitMiB} MiB cache limit. Stop streaming and try again."
     }
 
     private fun adaptiveWindow(

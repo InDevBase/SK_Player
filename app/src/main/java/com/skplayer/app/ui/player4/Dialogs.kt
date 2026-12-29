@@ -15,15 +15,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -70,9 +73,8 @@ fun DrawerOverlay(state: Player4State) {
             Column(
                 Modifier
                     .align(Alignment.TopEnd)
-                    // anchored like the reference: first row at 63 px (24 dp) and the panel
-                    // 10 px (4 dp) from the right edge, instead of an 8 dp margin on both
-                    .padding(top = 24.dp, end = 4.dp, bottom = 8.dp)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(top = 8.dp, end = 6.dp, bottom = 8.dp)
                     .width(MX.DrawerWidth)
                     .heightIn(max = 640.dp)
                     .verticalScroll(rememberScrollState())
@@ -88,12 +90,20 @@ fun DrawerOverlay(state: Player4State) {
                     if (!landscape) {
                         DrawerRowItem("Select subtitle", false) { state.showDialog(PlayerDialog.SubtitleTrack) }
                     }
+                    if (state.pipSupported) {
+                        DrawerRowItem("Picture-in-Picture", false) { state.enterPip() }
+                    }
                     DrawerSection.entries.forEach { s ->
                         DrawerRowItem(s.title, true) { state.openDrawer(s) }
                     }
                     DrawerRowItem("Help", false) {
                         state.closeDrawer()
-                        state.showDialog(PlayerDialog.SpecOnly("Help", "SK Player 4.2 prototype. Playback behaviour follows the measured MX Player 3.7.1 reference; the settings sheet lists what is wired and what is specified only."))
+                        state.showDialog(
+                            PlayerDialog.SpecOnly(
+                                "Help",
+                                "SK Player 4.2 — Swipe left for brightness, swipe right for volume, drag horizontally to seek, double-tap edges to skip, press and hold to speed up, and pinch to zoom.",
+                            ),
+                        )
                     }
                 } else {
                     Row(
@@ -153,7 +163,12 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
         "Sound Boost" -> state.showDialog(PlayerDialog.SoundBoost)
         "Equalizer" -> state.showDialog(PlayerDialog.Equalizer)
         "Style" -> state.showDialog(PlayerDialog.SubtitleStyle)
-        "Open" -> state.showDialog(PlayerDialog.SpecOnly("Open", "Picks a subtitle or audio file from storage. The prototype ships its subtitle tracks inside the media, so the picker is specified but not wired."))
+        "Open" -> state.showDialog(
+            PlayerDialog.SpecOnly(
+                "Open",
+                "Sidecar subtitle files placed next to a video (.srt, .vtt, .ass, .ssa) are loaded automatically. Manual file picking is not available in this version.",
+            ),
+        )
         "Stereo mode" -> state.showDialog(PlayerDialog.Stereo)
         "Premium tools" -> state.showDialog(PlayerDialog.PremiumTools)
         "AV sync" -> state.showDialog(PlayerDialog.AvSync)
@@ -161,9 +176,10 @@ private fun onDrawerRow(state: Player4State, section: DrawerSection, row: String
             if (section == DrawerSection.AUDIO) PlayerDialog.AvSync else PlayerDialog.SubtitleSync
         )
         "Panel" -> state.showDialog(PlayerDialog.SubtitlePanel)
-        "Online subtitles" -> state.showDialog(PlayerDialog.SpecOnly("Online subtitles", "Downloads a subtitle by file hash. Out of scope for the prototype: it needs a network service."))
+        "Online subtitles" -> state.showDialog(PlayerDialog.SpecOnly("Online subtitles", "Online subtitle download is not available in this version."))
         "Sleep Timer" -> state.showDialog(PlayerDialog.SleepTimer)
         "Properties" -> state.showDialog(PlayerDialog.Properties)
+        "Picture-in-Picture" -> state.enterPip()
         "Settings" -> state.showDialog(PlayerDialog.Settings)
         "Share" -> state.shareCurrent()
         "Delete" -> state.deleteCurrent()
@@ -228,26 +244,60 @@ fun PlayerDialogs(state: Player4State) {
 }
 
 /**
- * Decoder choice, from the toolbar slot the reference uses. The prototype has one real
- * decode path (Media3 hardware); the software row is listed as unavailable rather than
- * pretending to switch.
+ * Truthful Decoder dialog: shows the actual running Media3 video & audio decoders and exposes
+ * the real Hardware-first / Software-first preference (which rebuilds the engine while preserving
+ * playback position, play/pause state, queue, audio track, and subtitles).
  */
 @Composable
 private fun DecoderDialog(state: Player4State) {
+    val preferSw = state.prefs.preferSoftwareDecoder
     DialogShell("Decoder", onClose = { state.dismissDialog() }) {
         Column {
-            val name = state.decoderName ?: "not started yet"
-            val kind = state.decoderKind
-            OptionRow("Active decoder", true, trailing = kind.label, info = true)
-            Text(
-                name,
-                color = BrandText,
-                fontSize = Tokens.DialogRowLabelSp.sp,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+            val videoName = state.decoderName ?: "Initializing…"
+            val audioName = state.audioDecoderName ?: "—"
+            val audioFmt = state.exo.audioFormat
+            val audioSummary = Player4MediaPolicy.audioSummary(
+                audioFmt?.sampleMimeType,
+                audioFmt?.channelCount ?: 0,
+                audioFmt?.sampleRate ?: 0,
             )
+            OptionRow("Video decoder", false, trailing = state.decoderKind.label, info = true)
             Text(
-                "This is the component Media3/ExoPlayer selected for the running video, read from the " +
-                    "codec selector - not a label. The prototype does not switch decoders at runtime.",
+                videoName,
+                color = BrandCyan,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+            )
+            OptionRow("Audio decoder", false, info = true)
+            Text(
+                audioName,
+                color = BrandCyan,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+            )
+            OptionRow("Audio output", false, trailing = audioSummary, info = true)
+            OptionRow("Auto (Hardware first)", !preferSw) {
+                if (preferSw) {
+                    state.dismissDialog()
+                    state.setPreferSoftwareDecoder(false)
+                } else {
+                    state.dismissDialog()
+                }
+            }
+            OptionRow("Software first", preferSw) {
+                if (!preferSw) {
+                    state.dismissDialog()
+                    state.setPreferSoftwareDecoder(true)
+                } else {
+                    state.dismissDialog()
+                }
+            }
+            Text(
+                "Switching decoder priority rebuilds the player at the exact current position, keeping your audio track and subtitles.",
                 color = TextSecondary, fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
             )
@@ -288,8 +338,24 @@ internal fun OptionRow(label: String, selected: Boolean, trailing: String? = nul
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = BrandText, fontSize = Tokens.DialogRowLabelSp.sp, modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, color = TextSecondary, fontSize = 13.sp)
+        Text(
+            label,
+            color = BrandText,
+            fontSize = Tokens.DialogRowLabelSp.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) {
+            Text(
+                trailing,
+                color = TextSecondary,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
         if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = BrandCyan, modifier = Modifier.padding(start = 8.dp).size(20.dp))
     }
 }
@@ -399,18 +465,15 @@ private fun TrackDialog(
         tracks.forEachIndexed { index, track ->
             OptionRow(track.label, selected == index) { onPick(track) }
         }
-        OptionRow("Disable", false) { onOff() }
+        OptionRow("Disable", selected == null) { onOff() }
         if (footer != null) {
-            // G4-12: this used to be a greyed checkbox that did nothing. A disabled control with no
-            // explanation reads as unfinished, so the row now states the limitation like the
-            // drawer's SPEC-only rows do.
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
                 Text(
                     if (footer == "Use SW audio decoder")
-                        "Software decoding: Settings → Decoder → Prefer software decoder (rebuilds the engine)."
-                    else "$footer",
+                        "Tap HW/SW in the top bar or Settings → Decoder to switch hardware/software decoding."
+                    else footer,
                     color = TextSecondary,
-                    fontSize = Tokens.DialogRowLabelSp.sp,
+                    fontSize = 12.sp,
                 )
             }
         }
@@ -517,10 +580,6 @@ private fun QueueDialog(state: Player4State) {
 private fun SpecDialog(title: String, detail: String, onClose: () -> Unit) {
     DialogShell(title, onClose) {
         Text(detail, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
-        Text(
-            "Specified in PLAYBACK_ARCHITECTURE_SPEC.md · not wired in this prototype.",
-            color = BrandCyan, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-        )
     }
 }
 
@@ -611,7 +670,7 @@ private fun SettingsScreen(state: Player4State) {
                 SettingsGroup("Player")
                 OptionRow("Auto-hide controls", false, trailing = "${state.autoHideMs / 1000f} s", info = true)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1500L, 2000L, 3000L).forEach { ms ->
+                    listOf(2000L, 3500L, 5000L).forEach { ms ->
                         Chip("${ms / 1000f} s", state.autoHideMs == ms) { state.autoHideMs = ms }
                     }
                 }
@@ -622,10 +681,6 @@ private fun SettingsScreen(state: Player4State) {
                     }
                 }
                 SettingsGroup("Playback")
-                OptionRow(
-                    "Landscape seek buttons", state.landscapeSeekButtons,
-                    trailing = if (state.landscapeSeekButtons) "shown" else "hidden",
-                ) { state.landscapeSeekButtons = !state.landscapeSeekButtons }
                 OptionRow("Keep the screen on", state.keepScreenOn) { state.keepScreenOn = !state.keepScreenOn }
                 Text("Orientation", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -645,8 +700,16 @@ private fun SettingsScreen(state: Player4State) {
                 OptionRow(
                     "Active decoder", false,
                     trailing = state.decoderKind.label + " · " + (state.decoderName ?: "—"),
-                ) {}
-                OptionRow("Audio output", false, trailing = "PCM stereo", info = true)
+                ) { state.showDialog(PlayerDialog.Decoder) }
+                OptionRow(
+                    "Audio output", false,
+                    trailing = Player4MediaPolicy.audioSummary(
+                        state.exo.audioFormat?.sampleMimeType,
+                        state.exo.audioFormat?.channelCount ?: 0,
+                        state.exo.audioFormat?.sampleRate ?: 0,
+                    ),
+                    info = true,
+                )
                 OptionRow(
                     "Subtitle timing", false,
                     trailing = if (state.subtitleOffsetMs == 0L) "0.0 s" else
@@ -681,9 +744,8 @@ private fun SettingsScreen(state: Player4State) {
                     state.showToast(if (state.prefs.resumeEnabled) "Resume on" else "Resume off")
                     state.refreshDialog()
                 }
-                SettingsGroup("Development")
-                OptionRow("Prototype build", false, trailing = "4.2-demo", info = true)
-                OptionRow("Geometry source", false, trailing = "MX 3.7.1 dump", info = true)
+                SettingsGroup("About")
+                OptionRow("SK Player", false, trailing = com.skplayer.app.BuildConfig.VERSION_NAME, info = true)
                 Spacer(Modifier.height(24.dp))
             }
         }
