@@ -1,5 +1,34 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 36 (`design/4.2-ux-sprint`) — Multi-Style Player Implementation & Full Emulator QA (Complete, Awaiting Owner Approval)
+
+Implemented all three owner-approved SK Player 4.2 design concepts on `design/4.2-ux-sprint` over one shared playback engine (`Media3Backend`), state owner (`Player4State`), gesture engine (`PlayerGestures`), hit registry (`ChromeHitRegistry`), and existing Premium entitlement (`monetization.Premium` / `skplayer_ad_free_lifetime`):
+
+1. **Cinematic Minimal (`cinematic_minimal`)** — Free & default.
+2. **Premium Modern (`premium_modern`)** — Premium exclusive (with free live preview).
+3. **Professional Power Player (`power_player`)** — Premium exclusive (with free live preview & Split-Ergonomic Portrait Deck).
+
+### Commits on `design/4.2-ux-sprint`
+- `09484c2`: Shared multi-style architecture (`PlayerStyle.kt`, `PlayerChromeShared.kt`, `PlayerStyleMinimal.kt`, `PlayerStyleModern.kt`, `PlayerStylePower.kt`, unified `PlayerScreen.kt`), responsive translucent side/bottom sheets (`Dialogs.kt`, `PlayerDialogsExtra.kt`), palette-aware dark/light themes (`B2Theme.kt`, `Theme.kt`), safety/accessibility fixes (`UX-01..UX-28`), and `docs/4.2/PLAYER_STYLES_ARCHITECTURE_PLAN.md`.
+- `fdf09a1`: Settings → Appearance Player Style selector & live previews, App Icon picker, Home Continue Watching strip, unified Playback settings, Network StreamBoost Pro disk cache meter (`16/32/64 MiB` + Clear Cache), upgraded Premium 2×2 benefit sheet, expanded Robolectric render suite & 3-style emulator QA.
+- `d5d2237`: Fixed composition-time `ChromeHitRegistry` clear on style switch, applied visual QA polish (friendly codec/subtitle labels `AAC`/`Dolby`/`SRT`, capitalized `Hardware`, tighter 4-tab layout), and verified full 3-style entitlement & expiry fallback on CircleCI Android 14 KVM emulator.
+
+### Verified Results (`d5d2237` — CircleCI Pipeline #8)
+- `:app:testReleaseUnitTest`: **488 tests, 0 failures, 0 ignored** (PASS).
+- `:app:testPreviewUnitTest`: **488 tests, 0 failures, 0 ignored** + 3 Robolectric render/host tests producing 21 PNGs (PASS).
+- `:app:lintRelease`: **0 errors** (31 pre-existing warnings) (PASS).
+- `tools/check_42_manifest.py` + 16 KB ELF + native allow-list + `zipalign -P 16`: **PASS**.
+- **CircleCI Job #14 `emulator-qa` (Android 14 / API 34 KVM):** **135/135 PASS, 0 FAIL**, **0 FATAL/FGS/CacheException** across 55,157 logcat lines — covering all 3 styles independently (real touch Play/Pause, free preview vs. Premium active, live expiry fallback preserving Tamil audio/subtitles/resume), gestures, rotation, PiP, `bg:on/off`, `swdec:on/off`, and HTTP/HLS StreamBoost Pro >16 MiB cache eviction & `SimpleCache gen=2` replacement.
+- **Deliverables:** `docs/4.2/MULTI_STYLE_FINAL_VERIFICATION_REPORT.md` and `artifacts/4.2/preview-3styles/sk-player-4.2-3styles-preview.apk` (`sha256: 545793c3ea3f53f2c357b389b24f011d70f71eabc35e061a647fc3f2ca0d7bb3`).
+
+### Pending Physical-Device / Release Gates (Not Claimed Verified)
+- Physical device hardware decode (4K/HEVC/HDR), Bluetooth/audio-focus interruptions, TalkBack/200% font/RTL/cutout inspection, and low-end ARM device thermal/frame profiling.
+- Google Play Billing Sandbox live purchase/restore/refund of `skplayer_ad_free_lifetime`.
+- Production-signed `3.5.2 → 4.2.0` in-place upgrade test.
+- **Nothing merged or released**; PR #12 and `develop/4.2` remain untouched awaiting owner approval.
+
+---
+
 ## Session 35 (develop/4.2) — independent audit round: evidence re-verified, prototype fixed
 
 Audit of the 4.2 research at baseline `145297e`. Two independent review cycles
