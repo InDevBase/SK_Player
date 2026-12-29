@@ -255,10 +255,13 @@ fun PlayerScreen(
         }
 
         // ---- 2. Single shared hit registry across all three presentation styles ----
+        // Clear synchronously during composition BEFORE layout/onGloballyPositioned runs so
+        // switching style/orientation/lock never wipes newly registered bounds post-layout.
         val hitRegistry = state.hitRegistry
-        LaunchedEffect(landscape, state.pipSupported, state.locked, activeStyle) {
+        remember(landscape, state.pipSupported, state.locked, activeStyle) {
             hitRegistry.clear()
             state.chromeTopPx = 0f
+            true
         }
         val chromeTapResolver: (androidx.compose.ui.geometry.Offset, Float, Float) -> Boolean =
             { offset, _, _ ->

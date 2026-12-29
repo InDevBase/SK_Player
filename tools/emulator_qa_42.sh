@@ -249,16 +249,16 @@ ffmpeg -y -loglevel error \
   -loop 1 -framerate 25 -i "$TMP/scene_port.png" \
   -f lavfi -i "sine=frequency=500:duration=20" \
   -vf "scale=720:1280" -c:v libx264 -preset ultrafast -tune stillimage -pix_fmt yuv420p -c:a aac -t 20 -shortest "$TMP/SK42_Portrait.mp4"
-# Multilingual fixture: English (eng) + Tamil (tam) audio tracks for real per-media audio persistence QA
+# Multilingual fixture: English (eng) + Tamil (tam) audio tracks (180s so multi-style QA never hits EOF)
 ffmpeg -y -loglevel error \
   -loop 1 -framerate 25 -i "$TMP/scene_teal.png" \
-  -f lavfi -i "sine=frequency=440:duration=60" \
-  -f lavfi -i "sine=frequency=660:duration=60" \
+  -f lavfi -i "sine=frequency=440:duration=180" \
+  -f lavfi -i "sine=frequency=660:duration=180" \
   -map 0:v -map 1:a -map 2:a \
   -vf "scale=1280:720" -c:v libx264 -preset ultrafast -tune stillimage -pix_fmt yuv420p -c:a aac \
   -metadata:s:a:0 language=eng -metadata:s:a:0 title="English" \
   -metadata:s:a:1 language=tam -metadata:s:a:1 title="Tamil" \
-  -t 60 -shortest "$TMP/SK42_MultiAudio.mp4"
+  -t 180 -shortest "$TMP/SK42_MultiAudio.mp4"
 ffmpeg -y -loglevel error \
   -i "$TMP/SK42_Clip2.mp4" \
   -c copy -f hls -hls_time 4 -hls_list_size 0 -hls_playlist_type vod \
@@ -651,25 +651,40 @@ assert_eq "$(field "$S_FREE_PREV" style)" "premium_modern" "free user can previe
 assert_eq "$(field "$S_FREE_PREV" stylePreview)" "true" "free user preview is marked transient (not entitled)"
 shot "04f-style2-modern-free-preview"
 
-# 2) Grant Premium test entitlement -> select & persist Style 2 (Premium Modern)
+# 2) Grant Premium test entitlement cleanly across process restart -> select & persist Style 2 (Premium Modern)
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+"$ADB" shell am force-stop "$PKG"
 cat > "$TMP/sk_test_entitlement_styles.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
 <map><boolean name="active" value="true" /></map>
 XML
 "$ADB" push "$TMP/sk_test_entitlement_styles.xml" /data/local/tmp/sk_test_entitlement.xml >/dev/null
 "$ADB" shell "run-as $PKG mkdir -p shared_prefs && run-as $PKG cp /data/local/tmp/sk_test_entitlement.xml shared_prefs/sk_test_entitlement.xml && rm -f /data/local/tmp/sk_test_entitlement.xml"
+sleep 1
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --esa uris "${URI_MULTI}" \
+  --esa titles "SK42_MultiAudio" \
+  --esa subtitles "${SRT_URI}" \
+  --esa subtitleMimes "application/x-subrip" \
+  --ei index 0 \
+  --el startMs -1
+sleep 4
 
 send_dbg "style:premium_modern"
 send_dbg "hold"
+sleep 0.5
 S_MOD_LAND=$(read_state)
 assert_eq "$(field "$S_MOD_LAND" style)" "premium_modern" "Premium user activates Premium Modern"
 assert_eq "$(field "$S_MOD_LAND" stylePreview)" "false" "Premium Modern active (not preview)"
+assert_eq "$(field "$S_MOD_LAND" playing)" "true" "Style 2 actively playing before touch check"
 assert_eq "$(field "$S_MOD_LAND" audLang)" "ta" "Tamil audio preserved in Style 2"
 shot "04g-style2-modern-landscape"
 # Real touch Play/Pause test on Style 2 (Premium Modern)
 MOD_PB=$(field "$S_MOD_LAND" playBtn)
 MOD_PX=$(echo "$MOD_PB" | cut -d',' -f1)
 MOD_PY=$(echo "$MOD_PB" | cut -d',' -f2)
+[ -n "$MOD_PX" ] && [ -n "$MOD_PY" ] && [ "$MOD_PB" != "none" ] || fail "Style 2 playBtn coordinates unavailable ($MOD_PB)"
 "$ADB" shell input tap "$MOD_PX" "$MOD_PY"
 sleep 0.5
 assert_eq "$(field "$(read_state)" playing)" "false" "real touch Pause works in Style 2 (Premium Modern)"
@@ -688,15 +703,18 @@ send_dbg "closedialog"
 # 3) Select & persist Style 3 (Professional Power Player) + test Split-Ergonomic Portrait Deck
 send_dbg "style:power_player"
 send_dbg "hold"
+sleep 0.5
 S_PWR_LAND=$(read_state)
 assert_eq "$(field "$S_PWR_LAND" style)" "power_player" "Premium user activates Professional Power Player"
 assert_eq "$(field "$S_PWR_LAND" stylePreview)" "false" "Power Player active (not preview)"
+assert_eq "$(field "$S_PWR_LAND" playing)" "true" "Style 3 actively playing before touch check"
 assert_eq "$(field "$S_PWR_LAND" audLang)" "ta" "Tamil audio preserved in Style 3"
 shot "04j-style3-power-landscape"
 # Real touch Play/Pause test on Style 3 (Power Player)
 PWR_PB=$(field "$S_PWR_LAND" playBtn)
 PWR_PX=$(echo "$PWR_PB" | cut -d',' -f1)
 PWR_PY=$(echo "$PWR_PB" | cut -d',' -f2)
+[ -n "$PWR_PX" ] && [ -n "$PWR_PY" ] && [ "$PWR_PB" != "none" ] || fail "Style 3 playBtn coordinates unavailable ($PWR_PB)"
 "$ADB" shell input tap "$PWR_PX" "$PWR_PY"
 sleep 0.5
 assert_eq "$(field "$(read_state)" playing)" "false" "real touch Pause works in Style 3 (Power Player)"
@@ -711,6 +729,8 @@ sleep 1.5
 send_dbg "dialog:decoder"
 shot "04l-style3-power-sheet-decoder"
 send_dbg "closedialog"
+send_dbg "seek:30000"
+sleep 2
 send_dbg "release"
 
 # 4) Simulate Premium entitlement expiry/revocation -> MUST safely fall back to Cinematic Minimal

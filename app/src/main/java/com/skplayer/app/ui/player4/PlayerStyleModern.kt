@@ -175,7 +175,7 @@ private fun ModernLandscapeTopIslands(
                 onClick = onExit,
                 iconSize = 22.dp,
             )
-            Column(Modifier.weight(1f, fill = false)) {
+            Column(Modifier.weight(1f, fill = false).padding(vertical = 6.dp)) {
                 Text(
                     text = state.clip.title,
                     color = BrandText,
@@ -187,6 +187,7 @@ private fun ModernLandscapeTopIslands(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                 ) {
                     if (state.entries.size > 1) {
                         Text(

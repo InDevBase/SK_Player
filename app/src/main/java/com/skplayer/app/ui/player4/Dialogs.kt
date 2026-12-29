@@ -584,7 +584,7 @@ private fun SheetTabBar(
                 Text(
                     text = label,
                     color = if (selected) BrandCyan else TextSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -681,7 +681,7 @@ private fun AudioTrackTabContent(state: Player4State) {
                     }
                 )
             }
-            track.mimeType?.substringAfter('/')?.uppercase()?.let { add(it) }
+            friendlyMimeLabel(track.mimeType)?.let { add(it) }
         }.joinToString(" · ").takeIf { it.isNotEmpty() }
         SelectableTrackRow(
             label = track.label,
@@ -753,7 +753,7 @@ private fun SubtitleTabContent(state: Player4State) {
             val selected = !subDisabled && state.selectedSubtitle == index
             SelectableTrackRow(
                 label = track.label,
-                subtitle = track.mimeType?.substringAfter('/')?.uppercase(),
+                subtitle = friendlyMimeLabel(track.mimeType),
                 selected = selected,
                 cardStyle = style == PlayerStyle.PREMIUM_MODERN,
                 onClick = { state.selectSubtitle(track) },
@@ -825,7 +825,11 @@ private fun DecoderTabContent(state: Player4State) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        DecoderSpecLine("Video Engine", state.decoderKind.label, videoName)
+        DecoderSpecLine(
+            "Video Engine",
+            state.decoderKind.label.replaceFirstChar { it.uppercase() },
+            videoName,
+        )
         Box(Modifier.fillMaxWidth().height(1.dp).background(Player4Palette.glassBorder))
         DecoderSpecLine("Audio Engine", audioSummary, audioName)
     }
@@ -833,7 +837,7 @@ private fun DecoderTabContent(state: Player4State) {
     SettingsGroup("Priority Selector")
     SelectableTrackRow(
         label = "Auto (Hardware first)",
-        subtitle = "Recommended for battery & 4K HEVC/H.264",
+        subtitle = "Recommended for battery & 4K",
         selected = !preferSw,
         cardStyle = Player4Palette.activeStyle == PlayerStyle.PREMIUM_MODERN,
         onClick = {
@@ -843,7 +847,7 @@ private fun DecoderTabContent(state: Player4State) {
     )
     SelectableTrackRow(
         label = "Software first",
-        subtitle = "Compatibility fallback for problematic streams",
+        subtitle = "Compatibility fallback mode",
         selected = preferSw,
         cardStyle = Player4Palette.activeStyle == PlayerStyle.PREMIUM_MODERN,
         onClick = {
@@ -1492,6 +1496,23 @@ private fun PremiumPlayerDialog(state: Player4State) {
             val value = if (key == "sbSyncAvgMs" && fields["sbSyncN"] == "0") null else fields[key]
             OptionRow(title, false, value ?: "—", info = true)
         }
+    }
+}
+
+private fun friendlyMimeLabel(mime: String?): String? {
+    val sub = mime?.substringAfter('/')?.lowercase() ?: return null
+    return when {
+        sub.contains("mp4a") || sub == "aac" -> "AAC"
+        sub == "ac3" -> "Dolby"
+        sub == "eac3" || sub == "eac3-joc" -> "Dolby+"
+        sub == "opus" -> "Opus"
+        sub == "mpeg" -> "MP3"
+        sub == "flac" -> "FLAC"
+        sub == "vorbis" -> "Vorbis"
+        sub.contains("subrip") || sub.contains("media3-cues") -> "SRT"
+        sub == "vtt" -> "VTT"
+        sub.contains("ssa") || sub.contains("ass") -> "ASS"
+        else -> sub.uppercase()
     }
 }
 
