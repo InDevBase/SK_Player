@@ -123,6 +123,7 @@ private data class B2LibraryData(
 fun B2App(
     onPlayLocal: (VideoItem, List<VideoItem>, Boolean, Map<Long, SubtitleSidecar>) -> Unit,
     onPlayStream: (String, String) -> Unit,
+    onPreviewPlayerStyle: (com.skplayer.app.ui.player4.PlayerStyle) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

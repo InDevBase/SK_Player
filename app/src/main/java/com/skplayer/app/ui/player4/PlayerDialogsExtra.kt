@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -117,13 +117,14 @@ fun EqualizerDialog(state: Player4State) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .background(if (selected) BrandPanel2 else Color.Transparent, RoundedCornerShape(8.dp))
-                                .clickable { state.chooseEqPreset(index) }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .selectable(selected = selected, role = Role.RadioButton) { state.chooseEqPreset(index) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(name, color = BrandText, fontSize = Tokens.DialogRowLabelSp.sp, modifier = Modifier.weight(1f))
-                            if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = BrandCyan, modifier = Modifier.size(18.dp))
+                            if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = BrandCyan, modifier = Modifier.size(18.dp))
                         }
                     }
                 }

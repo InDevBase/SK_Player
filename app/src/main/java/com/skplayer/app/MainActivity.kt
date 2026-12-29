@@ -368,6 +368,14 @@ class MainActivity : ComponentActivity() {
                                         0,
                                     )
                                 },
+                                onPreviewPlayerStyle = { style ->
+                                    startActivity(
+                                        com.skplayer.app.ui.player4.Player4Activity.intentForPreview(
+                                            this@MainActivity,
+                                            style,
+                                        )
+                                    )
+                                },
                             )
                         } else {
                         val current = selectedVideo
@@ -912,100 +920,113 @@ private fun PermissionScreen(
     onSettings: () -> Unit,
     onPlayLink: () -> Unit
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF060D18), Color(0xFF0B1B2E))
-                )
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val b2Prefs = remember { com.skplayer.app.ui.b2.B2Prefs(context) }
+    val premiumActive = com.skplayer.app.playback.PremiumEntitlement.isActive(context)
+    val effectivePalette = com.skplayer.app.ui.b2.accessiblePalette(b2Prefs.paletteId, premiumActive).id
+    val light = b2Prefs.themeLight
+    com.skplayer.app.ui.b2.B2Theme(light = light, paletteId = effectivePalette) {
+        val c = com.skplayer.app.ui.b2.LocalB2Colors.current
+        Box(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .background(c.bg),
+            contentAlignment = Alignment.Center,
         ) {
-            SKLogo(size = 92.dp)
-            Spacer(Modifier.height(18.dp))
-            Text(
-                "SK Player",
-                color = Color(0xFFF7FBFF),
-                fontSize = 30.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            // G19-06: decorative caption is not announced by TalkBack.
-            Text(
-                "PREMIUM OFFLINE PLAYBACK",
-                color = Color(0xFF43B5FF),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp,
-                modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics {},
-            )
-            Spacer(Modifier.height(28.dp))
             Column(
                 Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFF0D1A2B))
-                    .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(24.dp))
-                    .padding(22.dp),
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
+                SKLogo(size = 88.dp)
+                Spacer(Modifier.height(16.dp))
                 Text(
-                    "Storage access",
-                    color = Color(0xFFF7FBFF),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics { heading() },
+                    "SK Player",
+                    color = c.text,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
                 )
-                Spacer(Modifier.height(8.dp))
+                // G19-06: decorative caption is not announced by TalkBack.
                 Text(
-                    "Storage access is needed to list the videos on this phone. You can also open a single video below with 'Choose video'.",
-                    color = Color(0xB3C9D8EC),
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                    textAlign = TextAlign.Center,
+                    "OFFLINE LOCAL VIDEO PLAYER",
+                    color = c.accent,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.8.sp,
+                    modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics {},
                 )
-                Spacer(Modifier.height(20.dp))
-                Button(
-                    onClick = onGrant,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Grant access") }
-                if (denied) {
+                Spacer(Modifier.height(24.dp))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(c.surface)
+                        .border(1.dp, c.line, RoundedCornerShape(20.dp))
+                        .padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        "Storage access",
+                        color = c.text,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() },
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "If the permission prompt no longer appears, allow video access from the app settings below.",
-                        color = Color(0xB3C9D8EC),
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
+                        "Storage access is needed to list the videos on this phone. You can also open a single video below with 'Choose video'.",
+                        color = c.text2,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
                         textAlign = TextAlign.Center,
                     )
+                    Spacer(Modifier.height(20.dp))
+                    com.skplayer.app.ui.b2.B2Button(
+                        text = "Grant access",
+                        onClick = onGrant,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (denied) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "If the permission prompt no longer appears, allow video access from the app settings below.",
+                            color = c.muted,
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    com.skplayer.app.ui.b2.B2Button(
+                        text = "Choose video",
+                        onClick = onChooseFile,
+                        kind = com.skplayer.app.ui.b2.B2ButtonKind.Ghost,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    com.skplayer.app.ui.b2.B2TextButton(
+                        text = "Play a network link",
+                        onClick = onPlayLink,
+                    )
+                    com.skplayer.app.ui.b2.B2TextButton(
+                        text = "Open app settings",
+                        onClick = onSettings,
+                        color = c.muted,
+                    )
                 }
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = onChooseFile,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Choose video") }
-                Spacer(Modifier.height(2.dp))
-                TextButton(onClick = onPlayLink) { Text("Play a network link") }
-                Spacer(Modifier.height(2.dp))
-                TextButton(onClick = onSettings) { Text("Open app settings") }
+                Spacer(Modifier.height(16.dp))
+                // G19-06: decorative footer is not announced by TalkBack.
+                Text(
+                    "Local video · Subtitles · Picture-in-picture",
+                    color = c.muted,
+                    fontSize = 10.5.sp,
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
             }
-            Spacer(Modifier.height(16.dp))
-            // G19-06: decorative footer is not announced by TalkBack.
-            Text(
-                "Local video · Subtitles · Picture-in-picture",
-                color = Color(0x66C9D8EC),
-                fontSize = 10.sp,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
         }
     }
 }

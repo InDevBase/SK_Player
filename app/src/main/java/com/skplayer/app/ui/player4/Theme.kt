@@ -23,21 +23,29 @@ import androidx.compose.ui.unit.sp
  * Material3 [ColorScheme], keeping layout and contrast unchanged.
  */
 object Player4Palette {
-    var navy: Color by mutableStateOf(Color(0xFF060D18))
-    var panel: Color by mutableStateOf(Color(0xFF0D1A2B))
-    var panel2: Color by mutableStateOf(Color(0xFF12233A))
+    var navy: Color by mutableStateOf(Color(0xFF0B0F14))
+    var panel: Color by mutableStateOf(Color(0xFF131920))
+    var panel2: Color by mutableStateOf(Color(0xFF1C242E))
     var blue: Color by mutableStateOf(Color(0xFF1768F5))
-    var cyan: Color by mutableStateOf(Color(0xFF43B5FF))
+    var cyan: Color by mutableStateOf(Color(0xFF38BDF8))
     var onCyan: Color by mutableStateOf(Color(0xFF04131F))
-    var text: Color by mutableStateOf(Color(0xFFF7FBFF))
-    var secondary: Color by mutableStateOf(Color(0xFF9FB3C8))
-    var trackRest: Color by mutableStateOf(Color(0xFF3A4A5C))
+    var text: Color by mutableStateOf(Color(0xFFF4F7FB))
+    var secondary: Color by mutableStateOf(Color(0xFF97A6B8))
+    var trackRest: Color by mutableStateOf(Color(0xFF293442))
+    var glassFill: Color by mutableStateOf(Color(0x780B0F14))
+    var glassFillStrong: Color by mutableStateOf(Color(0xBA131920))
+    var glassBorder: Color by mutableStateOf(Color(0x2EFFFFFF))
+    var scrimEdge: Color by mutableStateOf(Color(0xE60B0F14))
+    var scrimMid: Color by mutableStateOf(Color(0x7A0B0F14))
+    var activeStyle: PlayerStyle by mutableStateOf(PlayerStyle.DEFAULT)
+    var isPreviewStyle: Boolean by mutableStateOf(false)
 
-    fun apply(context: android.content.Context) {
+    fun apply(context: android.content.Context, previewStyleId: String? = null) {
         val app = context.applicationContext
-        val paletteId = com.skplayer.app.ui.b2.B2Prefs(app).paletteId
+        val b2Prefs = com.skplayer.app.ui.b2.B2Prefs(app)
         val premium = com.skplayer.app.playback.PremiumEntitlement.isActive(app)
-        applyPalette(paletteId, premium)
+        applyPalette(b2Prefs.paletteId, premium)
+        applyStyle(b2Prefs.playerStyleId, premium, previewStyleId)
     }
 
     fun applyPalette(paletteId: String?, premiumActive: Boolean) {
@@ -52,6 +60,17 @@ object Player4Palette {
         text = colors.text
         secondary = colors.muted
         trackRest = colors.surface3
+        glassFill = colors.surface.copy(alpha = 0.68f)
+        glassFillStrong = colors.surface.copy(alpha = 0.88f)
+        glassBorder = colors.lineStrong.copy(alpha = 0.26f)
+        scrimEdge = colors.bg.copy(alpha = 0.90f)
+        scrimMid = colors.bg.copy(alpha = 0.48f)
+    }
+
+    fun applyStyle(savedStyleId: String?, premiumActive: Boolean, previewStyleId: String? = null) {
+        val resolved = resolvePlayerStyle(savedStyleId, previewStyleId, premiumActive)
+        activeStyle = resolved.style
+        isPreviewStyle = resolved.isPreview
     }
 
     /** Material3 dark color scheme matching the currently active player palette. */

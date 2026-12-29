@@ -37,14 +37,14 @@ fun accessiblePalette(id: String?, premium: Boolean): B2Palette =
     b2Palette(id).takeIf { premium || !it.requiresPremium() } ?: B2Palettes.first()
 
 val B2Palettes: List<B2Palette> = listOf(
-    B2Palette("b2", "B2 Blue", "Approved default", 0xFF1768F5, 0xFFFFFFFF, 0xFF0B57C2, 0xFF43B5FF, 0xFF04131F, 0xFF7FB8FF),
-    B2Palette("emerald", "Emerald", "Calm green accent", 0xFF0F766E, 0xFFFFFFFF, 0xFF0B5F59, 0xFF5EEAD4, 0xFF03211F, 0xFF2DD4BF),
-    B2Palette("violet", "Violet", "Indigo accent", 0xFF4F46E5, 0xFFFFFFFF, 0xFF3F38B8, 0xFFA99BFF, 0xFF120A33, 0xFF8C7BFF),
-    B2Palette("amber", "Amber", "Warm accent", 0xFF9A5B00, 0xFFFFFFFF, 0xFF7A4700, 0xFFFBBF24, 0xFF2A1A00, 0xFFF59E0B),
+    B2Palette("b2", "Ocean Blue", "Default", 0xFF1768F5, 0xFFFFFFFF, 0xFF0B57C2, 0xFF38BDF8, 0xFF04131F, 0xFF7FB8FF),
+    B2Palette("emerald", "Emerald", "Calm green", 0xFF0F766E, 0xFFFFFFFF, 0xFF0B5F59, 0xFF5EEAD4, 0xFF03211F, 0xFF2DD4BF),
+    B2Palette("violet", "Violet", "Indigo", 0xFF4F46E5, 0xFFFFFFFF, 0xFF3F38B8, 0xFFA99BFF, 0xFF120A33, 0xFF8C7BFF),
+    B2Palette("amber", "Amber", "Warm amber", 0xFF9A5B00, 0xFFFFFFFF, 0xFF7A4700, 0xFFFBBF24, 0xFF2A1A00, 0xFFF59E0B),
     B2Palette("signature", "Emerald Signature", "Premium · Jade", 0xFF006348, 0xFFFFFFFF, 0xFF004C36, 0xFF38EDAC, 0xFF002A1D, 0xFF89F8CD),
-    B2Palette("amoled", "Midnight AMOLED", "Premium · True black", 0xFF334188, 0xFFFFFFFF, 0xFF212C68, 0xFFD1CEFF, 0xFF17143D, 0xFFA9ACFF),
+    B2Palette("amoled", "Midnight AMOLED", "Premium · Black", 0xFF334188, 0xFFFFFFFF, 0xFF212C68, 0xFFD1CEFF, 0xFF17143D, 0xFFA9ACFF),
     B2Palette("sapphire", "Royal Sapphire", "Premium · Cobalt", 0xFF2144B0, 0xFFFFFFFF, 0xFF122F91, 0xFF92ACFF, 0xFF061641, 0xFFB6CAFF),
-    B2Palette("gold", "Obsidian Gold", "Premium · Champagne", 0xFF735100, 0xFFFFFFFF, 0xFF594000, 0xFFFFD578, 0xFF2D2000, 0xFFFFE4A5),
+    B2Palette("gold", "Obsidian Gold", "Premium · Gold", 0xFF735100, 0xFFFFFFFF, 0xFF594000, 0xFFFFD578, 0xFF2D2000, 0xFFFFE4A5),
 )
 
 fun b2Palette(id: String?): B2Palette =
@@ -77,15 +77,15 @@ fun b2Colors(light: Boolean, paletteId: String?): B2Colors {
     return if (light) {
         B2Colors(
             light = true,
-            bg = Color(0xFFFFFFFF),
+            bg = Color(0xFFF8FAFC),
             surface = Color(0xFFFFFFFF),
-            surface2 = Color(0xFFF2F5F9),
-            surface3 = Color(0xFFD9E2EC),
+            surface2 = Color(0xFFF1F5F9),
+            surface3 = Color(0xFFE2E8F0),
             line = Color(0x1F0F172A),
             lineStrong = Color(0x3D0F172A),
-            text = Color(0xFF101828),
-            text2 = Color(0xFF344054),
-            muted = Color(0xFF5A6878),
+            text = Color(0xFF0F172A),
+            text2 = Color(0xFF334155),
+            muted = Color(0xFF475569),
             danger = Color(0xFFC62828),
             ok = Color(0xFF16794E),
             scrim = Color(0x850C121C),
@@ -96,29 +96,53 @@ fun b2Colors(light: Boolean, paletteId: String?): B2Colors {
             onAccentDeep = Color(0xFFFFFFFF),
         )
     } else {
+        // Palette-aware dark surface ladder (fixes UX-08: AMOLED stays true black/neutral charcoal,
+        // Obsidian Gold uses warm charcoal, Emerald Signature uses deep forest, Sapphire uses cobalt).
+        val bg = when (pal.id) {
+            "amoled" -> Color.Black
+            "gold" -> Color(0xFF100E0C)
+            "sapphire" -> Color(0xFF080F23)
+            "signature" -> Color(0xFF061911)
+            else -> Color(0xFF0B0F14)
+        }
+        val surface = when (pal.id) {
+            "amoled" -> Color(0xFF0C0E12)
+            "gold" -> Color(0xFF1A1714)
+            "sapphire" -> Color(0xFF101A34)
+            "signature" -> Color(0xFF0C2319)
+            else -> Color(0xFF131920)
+        }
+        val surface2 = when (pal.id) {
+            "amoled" -> Color(0xFF151921)
+            "gold" -> Color(0xFF25211C)
+            "sapphire" -> Color(0xFF182548)
+            "signature" -> Color(0xFF132F23)
+            else -> Color(0xFF1C242E)
+        }
+        val surface3 = when (pal.id) {
+            "amoled" -> Color(0xFF222834)
+            "gold" -> Color(0xFF352F28)
+            "sapphire" -> Color(0xFF243561)
+            "signature" -> Color(0xFF1D4031)
+            else -> Color(0xFF293442)
+        }
         B2Colors(
             light = false,
-            bg = when (pal.id) {
-                "amoled" -> Color.Black
-                "gold" -> Color(0xFF12100E)
-                "sapphire" -> Color(0xFF080F23)
-                "signature" -> Color(0xFF061911)
-                else -> Color(0xFF101418)
-            },
-            surface = Color(0xFF171C21),
-            surface2 = Color(0xFF1F262D),
-            surface3 = Color(0xFF2D3640),
-            line = Color(0x17FFFFFF),
-            lineStrong = Color(0x33FFFFFF),
-            text = Color(0xFFF2F6FA),
-            text2 = Color(0xFFC3CED9),
-            muted = Color(0xFF93A3B4),
+            bg = bg,
+            surface = surface,
+            surface2 = surface2,
+            surface3 = surface3,
+            line = Color(0x1AFFFFFF),
+            lineStrong = Color(0x36FFFFFF),
+            text = Color(0xFFF4F7FB),
+            text2 = Color(0xFFC7D2DE),
+            muted = Color(0xFF97A6B8),
             danger = Color(0xFFFF6B6B),
             ok = Color(0xFF57D9A3),
             scrim = Color(0xAD04080C),
             accent = Color(pal.darkAccent),
             onAccent = Color(pal.darkOnAccent),
-            accentSoft = Color(pal.darkAccent).copy(alpha = 0.15f),
+            accentSoft = Color(pal.darkAccent).copy(alpha = 0.16f),
             accentDeep = Color(pal.darkAccentDeep),
             onAccentDeep = Color(0xFF041428),
         )

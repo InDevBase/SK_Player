@@ -70,6 +70,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             "settings" -> showDialog(PlayerDialog.Settings)
             "abrepeat" -> showDialog(PlayerDialog.AbRepeat)
             "rename" -> showDialog(PlayerDialog.Rename)
+            "confirmdelete" -> showDialog(PlayerDialog.ConfirmDelete)
             "sleeptimer" -> showDialog(PlayerDialog.SleepTimer)
             "queue" -> showDialog(PlayerDialog.Queue)
             "zoom" -> showDialog(PlayerDialog.VideoZoom)
@@ -83,6 +84,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             "avsync" -> showDialog(PlayerDialog.AvSync)
             else -> Unit
         }
+        "style" -> debugApplyPlayerStyle(arg)
         "closedialog" -> dismissDialog()
         "hud" -> when (arg) {
             "volume" -> { onGestureBegin(); onVolume(0.35f) }
@@ -146,23 +148,28 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "pip" -> pip?.invoke()
         "fault" -> debugInjectFailure(arg)
         "subcfg" -> debugAttachSubtitle(arg)
-        "report" -> android.util.Log.i(
-            "SKSTATE",
-            "playing=$isPlaying locked=$locked chrome=$chromeVisible drawer=$drawerOpen " +
-                "pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} zoomMode=${zoomMode.name} " +
-                "orientation=${orientationLock} video=${videoWidth}x${videoHeight} bright=${(brightness * 100).toInt()} vol=${(volume * 100).toInt()} " +
-                "scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons seekStep=$seekStepS " +
-                "resume=${debugIsResumeEnabled()} subOff=${debugSubtitlesDisabled()} " +
-                "audIdx=${selectedAudio ?: -1} audLang=${selectedAudio?.let { audioGroups.getOrNull(it)?.language } ?: "none"} " +
-                "subIdx=${selectedSubtitle ?: -1} pipSup=$pipSupported " +
-                "pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
-                "decoder=${decoderName ?: "none"} kind=${decoderKind.label} audDec=${audioDecoderName ?: "none"} session=$audioSessionId " +
-                "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
-                "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
-                "livePos=${livePosition()} sleepRemainMs=${sleepRemainingMs()} " +
-                "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.key} q=${queueIndex}/${entries.size} err=${(lastError ?: "-").replace(' ', '_')} loop=${loopMode.name} shuffle=$shuffle " +
-                "${debugCacheReport()} ${streamBoostDiagnostics()}",
-        )
+        "report" -> {
+            val pb = hitRegistry.boundsOf(ChromeActionId.PLAY_PAUSE)
+            val playBtnStr = if (pb != null) "${((pb.left + pb.right) / 2f).toInt()},${((pb.top + pb.bottom) / 2f).toInt()}" else "none"
+            android.util.Log.i(
+                "SKSTATE",
+                "playing=$isPlaying locked=$locked chrome=$chromeVisible drawer=$drawerOpen " +
+                    "style=${Player4Palette.activeStyle.id} stylePreview=${Player4Palette.isPreviewStyle} playBtn=$playBtnStr " +
+                    "pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} zoomMode=${zoomMode.name} " +
+                    "orientation=${orientationLock} video=${videoWidth}x${videoHeight} bright=${(brightness * 100).toInt()} vol=${(volume * 100).toInt()} " +
+                    "scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons seekStep=$seekStepS " +
+                    "resume=${debugIsResumeEnabled()} subOff=${debugSubtitlesDisabled()} " +
+                    "audIdx=${selectedAudio ?: -1} audLang=${selectedAudio?.let { audioGroups.getOrNull(it)?.language } ?: "none"} " +
+                    "subIdx=${selectedSubtitle ?: -1} pipSup=$pipSupported " +
+                    "pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
+                    "decoder=${decoderName ?: "none"} kind=${decoderKind.label} audDec=${audioDecoderName ?: "none"} session=$audioSessionId " +
+                    "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
+                    "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
+                    "livePos=${livePosition()} sleepRemainMs=${sleepRemainingMs()} " +
+                    "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.key} q=${queueIndex}/${entries.size} err=${(lastError ?: "-").replace(' ', '_')} loop=${loopMode.name} shuffle=$shuffle " +
+                    "${debugCacheReport()} ${streamBoostDiagnostics()}",
+            )
+        }
         else -> return false
     }
     return true

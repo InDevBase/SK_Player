@@ -175,6 +175,24 @@ class Player4Prefs(context: Context) {
         get() = prefs.getBoolean("landscape_seek_buttons", false)
         set(value) = prefs.edit().putBoolean("landscape_seek_buttons", value).apply()
 
+    // ---- persisted subtitle styling (UX-06) ---------------------------------------------
+
+    var subtitleSize: Float
+        get() = prefs.getFloat("subtitle_size", 1f).coerceIn(0.6f, 2f)
+        set(value) = prefs.edit().putFloat("subtitle_size", value.coerceIn(0.6f, 2f)).apply()
+
+    var subtitleColorIndex: Int
+        get() = prefs.getInt("subtitle_color_idx", 0).coerceIn(0, 2)
+        set(value) = prefs.edit().putInt("subtitle_color_idx", value.coerceIn(0, 2)).apply()
+
+    var subtitleBackgroundIndex: Int
+        get() = prefs.getInt("subtitle_bg_idx", 0).coerceIn(0, 1)
+        set(value) = prefs.edit().putInt("subtitle_bg_idx", value.coerceIn(0, 1)).apply()
+
+    var subtitleRaised: Boolean
+        get() = prefs.getBoolean("subtitle_raised", false)
+        set(value) = prefs.edit().putBoolean("subtitle_raised", value).apply()
+
     // ---- sleep timer (process-scoped) ----------------------------------------------------
 
     /** Wall-clock deadline of the pending pause, or 0 when off. */

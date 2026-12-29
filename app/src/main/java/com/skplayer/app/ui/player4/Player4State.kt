@@ -69,6 +69,7 @@ sealed interface PlayerDialog {
     data object Queue : PlayerDialog
     data object AbRepeat : PlayerDialog
     data object Rename : PlayerDialog
+    data object ConfirmDelete : PlayerDialog
 }
 
 enum class AspectOption(val label: String) {
@@ -141,6 +142,9 @@ class Player4State(
     /** Top edge of the bottom chrome band in root coordinates, measured at layout. */
     var chromeTopPx by mutableFloatStateOf(0f)
 
+    /** Single measured hit registry shared across all three player styles. */
+    val hitRegistry = ChromeHitRegistry()
+
     /** Bottom edge and height of the video surface in root coordinates. */
     var videoBottomPx by mutableFloatStateOf(0f)
     var videoHeightPx by mutableFloatStateOf(0f)
@@ -192,6 +196,59 @@ class Player4State(
     fun activeAudioLangShort(): String? =
         selectedAudio?.let { audioGroups.getOrNull(it)?.language }
             ?.let { Player4MediaPolicy.normalizeLanguage(it)?.uppercase() }
+
+    /** Concise active audio chip text for Concept 1/2/3 (e.g. "Tamil", "TA · 5.1", "Audio"). */
+    fun activeAudioDisplayName(): String {
+        val choice = selectedAudio?.let { audioGroups.getOrNull(it) } ?: return "Off"
+        return choice.label
+    }
+
+    /** Technical audio telemetry badge for Concept 3 Power Player (e.g. "TA · 5.1" or "EN · 2.0"). */
+    fun activeAudioTelemetry(): String {
+        val choice = selectedAudio?.let { audioGroups.getOrNull(it) } ?: return "AUD · OFF"
+        val code = Player4MediaPolicy.normalizeLanguage(choice.language)?.uppercase() ?: "AUD"
+        val ch = when (choice.channelCount) {
+            1 -> "1.0"
+            2 -> "2.0"
+            6 -> "5.1"
+            8 -> "7.1"
+            else -> if (choice.channelCount > 0) "${choice.channelCount}ch" else null
+        }
+        return if (ch != null) "$code · $ch" else code
+    }
+
+    /** Concise video metadata subtitle (e.g. "1080p · H.264 · HW") for Concept 1 & 3 top bars. */
+    fun videoMetadataSubtitle(): String {
+        val parts = buildList {
+            val h = minOf(videoWidth, videoHeight).takeIf { it > 0 }
+                ?: exo.videoFormat?.let { minOf(it.width, it.height) }?.takeIf { it > 0 }
+            if (h != null) {
+                add(
+                    when {
+                        h >= 2160 -> "4K"
+                        h >= 1440 -> "1440p"
+                        h >= 1080 -> "1080p"
+                        h >= 720 -> "720p"
+                        else -> "${h}p"
+                    }
+                )
+            }
+            val mime = exo.videoFormat?.sampleMimeType?.lowercase()
+            when {
+                mime == null -> Unit
+                mime.contains("hevc") || mime.contains("h265") -> add("HEVC")
+                mime.contains("avc") || mime.contains("h264") -> add("H.264")
+                mime.contains("vp9") -> add("VP9")
+                mime.contains("av01") -> add("AV1")
+            }
+            add(decoderBadgeText())
+        }
+        return parts.joinToString(" · ")
+    }
+
+    /** True when the current clip has a persisted user-selected audio track in [Player4Prefs]. */
+    fun isAudioTrackSavedForClip(): Boolean =
+        prefs.audioSelection(clip.key)?.mode == Player4MediaPolicy.TrackSelectionMode.TRACK
 
     private fun refreshDecoder() {
         val status = backend.activeDecoder()
@@ -289,6 +346,10 @@ class Player4State(
         // explicit non-zero choice pins the orientation (G4-06 follow-up).
         orientationLockState = prefs.orientationLock
         landscapeSeekButtonsState = prefs.landscapeSeekButtons
+        subtitleSize = prefs.subtitleSize
+        subtitleColorIndex = prefs.subtitleColorIndex
+        subtitleBackgroundIndex = prefs.subtitleBackgroundIndex
+        subtitleRaisedState = prefs.subtitleRaised
         if (prefs.orientationLock != 0) orientationWriter?.invoke(prefs.orientationLock)
         // Restore a sleep timer that was armed before a screen/process recreation.
         sleepTimerMinutes = SleepTimer.restore(context)
@@ -328,15 +389,29 @@ class Player4State(
     fun chooseEqPreset(index: Int) = audioFx.choosePreset(index)
     fun setEqBand(band: Int, level: Short) = audioFx.setBandLevel(band, level)
 
-    // subtitle appearance chosen in the style dialog, applied by PlayerScreen
+    // subtitle appearance chosen in the style sheet, persisted in Player4Prefs (UX-06) and applied by PlayerScreen
     var subtitleColorIndex by mutableIntStateOf(0)
         private set
     var subtitleBackgroundIndex by mutableIntStateOf(0)
         private set
-    var subtitleRaised by mutableStateOf(false)
+    private var subtitleRaisedState by mutableStateOf(false)
+    var subtitleRaised: Boolean
+        get() = subtitleRaisedState
+        set(value) {
+            subtitleRaisedState = value
+            prefs.subtitleRaised = value
+        }
 
-    fun chooseSubtitleColor(index: Int) { subtitleColorIndex = index.coerceIn(0, 2) }
-    fun chooseSubtitleBackground(index: Int) { subtitleBackgroundIndex = index.coerceIn(0, 1) }
+    fun chooseSubtitleColor(index: Int) {
+        val clamped = index.coerceIn(0, 2)
+        subtitleColorIndex = clamped
+        prefs.subtitleColorIndex = clamped
+    }
+    fun chooseSubtitleBackground(index: Int) {
+        val clamped = index.coerceIn(0, 1)
+        subtitleBackgroundIndex = clamped
+        prefs.subtitleBackgroundIndex = clamped
+    }
 
     /** Playlist the queue dialog and next/previous act on. */
     // G14-01: seeded from the intent, otherwise every library tap played the first item while the
@@ -995,7 +1070,11 @@ class Player4State(
     private var landscapeSeekButtonsState by mutableStateOf(false)
 
     fun chooseAspect(option: AspectOption) { aspect = option }
-    fun chooseSubtitleSize(size: Float) { subtitleSize = size.coerceIn(0.6f, 2f) }
+    fun chooseSubtitleSize(size: Float) {
+        val clamped = size.coerceIn(0.6f, 2f)
+        subtitleSize = clamped
+        prefs.subtitleSize = clamped
+    }
     fun chooseZoomMode(mode: ZoomMode) {
         zoomMode = mode
         if (mode != ZoomMode.CUSTOM) {
@@ -1433,6 +1512,24 @@ class Player4State(
 
     fun debugCacheReport(): String =
         "sbCacheBytes=${com.skplayer.app.playback.currentStreamCacheBytes(context)} sbCacheGen=${com.skplayer.app.playback.currentStreamCacheGeneration()}"
+
+    /** Debug-only QA helper to switch/preview a PlayerStyle cleanly without granting Premium. */
+    fun debugApplyPlayerStyle(arg: String) {
+        val clean = arg.trim()
+        if (clean.isEmpty() || clean.equals("reset", ignoreCase = true)) {
+            Player4Palette.apply(context, previewStyleId = null)
+        } else {
+            val target = playerStyleById(clean)
+            val premium = com.skplayer.app.playback.PremiumEntitlement.isActive(context)
+            if (premium) {
+                com.skplayer.app.ui.b2.B2Prefs(context).savePlayerStyleIfAllowed(target, premiumActive = true)
+                Player4Palette.apply(context, previewStyleId = null)
+            } else {
+                // Free user: transient preview only, never persisted and never granting Premium.
+                Player4Palette.apply(context, previewStyleId = target.id)
+            }
+        }
+    }
 
     /** Called when the play state changes, so the activity can keep PiP auto-enter honest. */
     var onPlayStateChanged: ((Boolean) -> Unit)? = null

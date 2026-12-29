@@ -56,8 +56,6 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:resizeableActivity="true"
-            android:screenOrientation="portrait"
-            tools:ignore="LockedOrientationActivity,DiscouragedApi"
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.SKPlayer">
 

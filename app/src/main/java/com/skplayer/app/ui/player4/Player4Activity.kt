@@ -92,6 +92,21 @@ class Player4Activity : ComponentActivity() {
         const val EXTRA_DEMO_CLIP = "demoClip"
 
         /**
+         * Transient non-persisted PlayerStyle preview launched from Settings → Appearance.
+         * Never persists the style or grants Premium entitlement.
+         */
+        const val EXTRA_PREVIEW_STYLE = "previewStyle"
+
+        fun intentForPreview(
+            context: android.content.Context,
+            style: PlayerStyle,
+        ): Intent = Intent(context, Player4Activity::class.java).apply {
+            putExtra(EXTRA_DEMO, true)
+            putExtra(EXTRA_DEMO_CLIP, 0)
+            putExtra(EXTRA_PREVIEW_STYLE, style.id)
+        }
+
+        /**
          * Builds the intent the library (or an external open) uses to start the 4.2 player.
          *
          * The whole queue travels with the intent so the screen opens the same list the library
@@ -201,8 +216,8 @@ class Player4Activity : ComponentActivity() {
         }
         if (holder != null) holder.attach(ownerKey)
 
-        // Keep player chrome and dialogs on the same effective palette as the B2 shell.
-        Player4Palette.apply(applicationContext)
+        // Keep player chrome, style, and sheets on the same effective palette & entitlement as B2.
+        Player4Palette.apply(applicationContext, intent?.getStringExtra(EXTRA_PREVIEW_STYLE))
         setContent {
             SkDemoTheme {
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -674,9 +689,9 @@ class Player4Activity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Re-apply the effective palette in case the theme or Premium entitlement changed while
-        // the player was in the background or PiP.
-        Player4Palette.apply(applicationContext)
+        // Re-apply the effective palette and style in case the theme or Premium entitlement changed
+        // while the player was in the background or PiP.
+        Player4Palette.apply(applicationContext, intent?.getStringExtra(EXTRA_PREVIEW_STYLE))
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 if (intent.action != ACTION_PIP_TOGGLE) return

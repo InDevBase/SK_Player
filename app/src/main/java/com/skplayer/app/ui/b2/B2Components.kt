@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,8 +39,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Public
@@ -340,7 +342,7 @@ fun B2Button(
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = modifier
-            .heightIn(min = if (small) 36.dp else 44.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(bg)
             .then(
@@ -529,10 +531,10 @@ fun B2ActionRow(
             }
         }
         Icon(
-            Icons.Rounded.ChevronRight,
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
             tint = c.muted,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -541,13 +543,13 @@ fun B2ActionRow(
 fun B2TextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = LocalB2Colors.current.accent) {
     Box(
         modifier = modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = color, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -682,6 +684,12 @@ fun B2Sheet(
                 )
                 .background(c.surface)
                 .border(1.dp, c.line, RoundedCornerShape(18.dp))
+                // UX-03: consume taps inside the sheet surface so empty space/headers never fall through to dismiss scrim.
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
                 .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 16.dp),
         ) {
             Box(

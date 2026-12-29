@@ -62,6 +62,7 @@ enum class ChromeActionId {
     ASPECT_RATIO,
     PIP,
     MORE,
+    SETTINGS,
     PREV,
     REWIND,
     PLAY_PAUSE,
@@ -85,30 +86,38 @@ class ChromeHitRegistry {
             x >= left && x <= right && y >= top && y <= bottom
     }
 
-    private val rects = LinkedHashMap<ChromeActionId, HitRect>()
+    private val entries = LinkedHashMap<String, Pair<ChromeActionId, HitRect>>()
 
-    fun register(id: ChromeActionId, left: Float, top: Float, right: Float, bottom: Float) {
+    fun register(
+        id: ChromeActionId,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        slotKey: String = id.name,
+    ) {
         if (right > left && bottom > top) {
-            rects[id] = HitRect(left, top, right, bottom)
+            entries[slotKey] = id to HitRect(left, top, right, bottom)
         }
     }
 
-    fun unregister(id: ChromeActionId) {
-        rects.remove(id)
+    fun unregister(id: ChromeActionId, slotKey: String = id.name) {
+        entries.remove(slotKey)
     }
 
     fun clear() {
-        rects.clear()
+        entries.clear()
     }
 
     fun hitTest(x: Float, y: Float): ChromeActionId? {
-        for ((id, rect) in rects) {
-            if (rect.contains(x, y)) return id
+        for ((_, pair) in entries) {
+            if (pair.second.contains(x, y)) return pair.first
         }
         return null
     }
 
-    fun boundsOf(id: ChromeActionId): HitRect? = rects[id]
+    fun boundsOf(id: ChromeActionId, slotKey: String = id.name): HitRect? =
+        entries[slotKey]?.second ?: entries.values.firstOrNull { it.first == id }?.second
 }
 
 /** Pure policy describing the redesigned top bar and bottom utility bar controls. */
@@ -170,6 +179,7 @@ fun resolveChromeTap(
             ChromeActionId.ASPECT_RATIO -> state.showDialog(PlayerDialog.AspectRatio)
             ChromeActionId.PIP -> state.enterPip()
             ChromeActionId.MORE -> state.openDrawer(null)
+            ChromeActionId.SETTINGS -> state.showDialog(PlayerDialog.Settings)
             ChromeActionId.PREV -> state.previousClip()
             ChromeActionId.REWIND -> state.seekBy(-state.seekStepS)
             ChromeActionId.PLAY_PAUSE -> state.togglePlay()
