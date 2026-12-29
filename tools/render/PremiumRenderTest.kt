@@ -78,12 +78,44 @@ class PremiumRenderTest {
         for (active in listOf(false, true)) {
             val id = if (active) "signature" else "b2"
             render("settings-$id", id, false) {
-                B2SettingsRootContent({}, active, b2Palette(id).name, false, true, false, false, 0) {}
+                B2SettingsRootContent({}, active, b2Palette(id).name, false, true, false, false, 0, {})
             }
             render("premium-$id", id, false) { ProInfoSheet(active) {} }
         }
         for (id in listOf("b2", "signature", "amoled", "sapphire", "gold")) {
             render("appearance-$id", id, id == "b2") { B2AppearanceContent(id == "b2", id, {}, {}) }
+        }
+        // Render Appearance showing all three PlayerStyle previews (free preview & premium active)
+        render("appearance-style-minimal", "b2", false) {
+            B2AppearanceContent(
+                light = false,
+                paletteId = "b2",
+                onThemeChange = {},
+                onPaletteChange = {},
+                premiumActive = false,
+                playerStyleId = com.skplayer.app.ui.player4.PlayerStyle.CINEMATIC_MINIMAL.id,
+            )
+        }
+        render("appearance-style-modern-preview", "b2", false) {
+            B2AppearanceContent(
+                light = false,
+                paletteId = "b2",
+                onThemeChange = {},
+                onPaletteChange = {},
+                premiumActive = false,
+                playerStyleId = com.skplayer.app.ui.player4.PlayerStyle.CINEMATIC_MINIMAL.id,
+                previewStyleId = com.skplayer.app.ui.player4.PlayerStyle.PREMIUM_MODERN.id,
+            )
+        }
+        render("appearance-style-power-active", "gold", false) {
+            B2AppearanceContent(
+                light = false,
+                paletteId = "gold",
+                onThemeChange = {},
+                onPaletteChange = {},
+                premiumActive = true,
+                playerStyleId = com.skplayer.app.ui.player4.PlayerStyle.POWER_PLAYER.id,
+            )
         }
     }
 }

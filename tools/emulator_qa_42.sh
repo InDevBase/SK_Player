@@ -161,8 +161,8 @@ done
 
 log "== Installing $PKG"
 "$ADB" install -r -g app/build/outputs/apk/preview/app-preview.apk
-# Start from clean player prefs on reused devices/containers so default track & resume checks are deterministic.
-"$ADB" shell run-as "$PKG" rm -f shared_prefs/sk_player_p4.xml 2>/dev/null || true
+# Start from clean player & UI prefs on reused devices/containers so default style, track & resume checks are deterministic.
+"$ADB" shell run-as "$PKG" rm -f shared_prefs/sk_player_p4.xml shared_prefs/sk_b2_ui.xml shared_prefs/sk_test_entitlement.xml 2>/dev/null || true
 "$ADB" shell pm grant "$PKG" android.permission.READ_MEDIA_VIDEO 2>/dev/null || true
 "$ADB" shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 
@@ -171,30 +171,94 @@ log "== Installing $PKG"
 "$ADB" logcat -v threadtime > "$FULL_LOGCAT" &
 LOGCAT_PID=$!
 
-log "== Generating synthetic MP4, sidecar SRT, and HLS VOD fixtures"
+log "== Generating realistic cinema-scene MP4, sidecar SRT, and HLS VOD fixtures"
 TMP="$(mktemp -d)"
+python3 - "$TMP" <<'PY'
+import math, os, struct, sys, zlib
+
+out_dir = sys.argv[1]
+
+def write_cinema_png(path, w, h, palette):
+    rows = bytearray()
+    for y in range(h):
+        rows.append(0)
+        fy = y / max(1, h - 1)
+        horizon = 0.58 if w >= h else 0.54
+        for x in range(w):
+            fx = x / max(1, w - 1)
+            dist = math.hypot((fx - 0.52) * 1.15, (fy - horizon) * 1.75)
+            glow = max(0.0, 1.0 - dist * 1.45) ** 2.1
+            vig = max(0.32, 1.0 - 0.58 * math.hypot(fx - 0.5, fy - 0.5) ** 2)
+            # Soft cinema ridge silhouette near horizon
+            ridge = horizon - 0.05 * math.sin(fx * 6.5 + 0.8) - 0.025 * math.cos(fx * 15.0)
+            if fy < ridge:
+                if palette == "dusk":
+                    r = 18 + 46 * fy + 220 * glow
+                    g = 24 + 44 * fy + 132 * glow
+                    b = 52 + 38 * (1 - fy) + 64 * glow
+                elif palette == "teal":
+                    r = 12 + 26 * fy + 70 * glow
+                    g = 32 + 64 * fy + 168 * glow
+                    b = 56 + 78 * (1 - fy) + 195 * glow
+                else:
+                    r = 34 + 54 * fy + 190 * glow
+                    g = 26 + 40 * fy + 115 * glow
+                    b = 22 + 28 * (1 - fy) + 52 * glow
+            elif fy < horizon:
+                r, g, b = 12, 16, 22
+            else:
+                shimmer = 0.55 + 0.45 * math.sin((fy - horizon) * 85.0 + fx * 11.0)
+                if palette == "dusk":
+                    r = 14 + 135 * glow * shimmer
+                    g = 20 + 78 * glow * shimmer
+                    b = 34 + 46 * glow
+                elif palette == "teal":
+                    r = 10 + 42 * glow * shimmer
+                    g = 26 + 115 * glow * shimmer
+                    b = 44 + 138 * glow * shimmer
+                else:
+                    r = 22 + 125 * glow * shimmer
+                    g = 18 + 75 * glow * shimmer
+                    b = 16 + 38 * glow
+            rows.extend((
+                int(min(255, max(0, r * vig))),
+                int(min(255, max(0, g * vig))),
+                int(min(255, max(0, b * vig))),
+            ))
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(rows), 2)) + chunk(b"IEND", b""))
+
+write_cinema_png(os.path.join(out_dir, "scene_dusk.png"), 640, 360, "dusk")
+write_cinema_png(os.path.join(out_dir, "scene_teal.png"), 640, 360, "teal")
+write_cinema_png(os.path.join(out_dir, "scene_amber.png"), 640, 360, "amber")
+write_cinema_png(os.path.join(out_dir, "scene_port.png"), 360, 640, "teal")
+PY
+
 ffmpeg -y -loglevel error \
-  -f lavfi -i "testsrc=size=1280x720:rate=30:duration=120" \
+  -loop 1 -framerate 25 -i "$TMP/scene_dusk.png" \
   -f lavfi -i "sine=frequency=440:duration=120" \
-  -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$TMP/SK42_Clip1.mp4"
+  -vf "scale=1280:720" -c:v libx264 -preset ultrafast -tune stillimage -pix_fmt yuv420p -c:a aac -t 120 -shortest "$TMP/SK42_Clip1.mp4"
 ffmpeg -y -loglevel error \
-  -f lavfi -i "testsrc=size=640x360:rate=25:duration=40" \
+  -loop 1 -framerate 25 -i "$TMP/scene_amber.png" \
   -f lavfi -i "sine=frequency=660:duration=40" \
-  -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$TMP/SK42_Clip2.mp4"
+  -c:v libx264 -preset ultrafast -tune stillimage -pix_fmt yuv420p -c:a aac -t 40 -shortest "$TMP/SK42_Clip2.mp4"
 ffmpeg -y -loglevel error \
-  -f lavfi -i "testsrc=size=720x1280:rate=25:duration=20" \
+  -loop 1 -framerate 25 -i "$TMP/scene_port.png" \
   -f lavfi -i "sine=frequency=500:duration=20" \
-  -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$TMP/SK42_Portrait.mp4"
+  -vf "scale=720:1280" -c:v libx264 -preset ultrafast -tune stillimage -pix_fmt yuv420p -c:a aac -t 20 -shortest "$TMP/SK42_Portrait.mp4"
 # Multilingual fixture: English (eng) + Tamil (tam) audio tracks for real per-media audio persistence QA
 ffmpeg -y -loglevel error \
-  -f lavfi -i "testsrc2=size=1280x720:rate=25:duration=60" \
+  -loop 1 -framerate 25 -i "$TMP/scene_teal.png" \
   -f lavfi -i "sine=frequency=440:duration=60" \
   -f lavfi -i "sine=frequency=660:duration=60" \
   -map 0:v -map 1:a -map 2:a \
-  -c:v libx264 -pix_fmt yuv420p -c:a aac \
+  -vf "scale=1280:720" -c:v libx264 -preset ultrafast -tune stillimage -pix_fmt yuv420p -c:a aac \
   -metadata:s:a:0 language=eng -metadata:s:a:0 title="English" \
   -metadata:s:a:1 language=tam -metadata:s:a:1 title="Tamil" \
-  -shortest "$TMP/SK42_MultiAudio.mp4"
+  -t 60 -shortest "$TMP/SK42_MultiAudio.mp4"
 ffmpeg -y -loglevel error \
   -i "$TMP/SK42_Clip2.mp4" \
   -c copy -f hls -hls_time 4 -hls_list_size 0 -hls_playlist_type vod \
@@ -409,29 +473,33 @@ send_dbg "hide"
 S_HIDE=$(read_state)
 assert_eq "$(field "$S_HIDE" chrome)" "false" "chrome hidden before real tap"
 
-# Real tap at screen center toggles chrome ON
-"$ADB" shell input tap $((SCREEN_W / 2)) $((SCREEN_H / 2))
-sleep 0.35
+# Real tap on upper video stage toggles chrome ON
+"$ADB" shell input tap $((SCREEN_W / 2)) $((SCREEN_H / 3))
+sleep 0.4
 S_TAP_CHROME=$(read_state)
-assert_eq "$(field "$S_TAP_CHROME" chrome)" "true" "real center tap shows chrome"
+assert_eq "$(field "$S_TAP_CHROME" chrome)" "true" "real video tap shows chrome"
+assert_eq "$(field "$S_TAP_CHROME" style)" "cinematic_minimal" "default free player style is cinematic_minimal"
+assert_eq "$(field "$S_TAP_CHROME" stylePreview)" "false" "cinematic_minimal is not a locked preview"
 
-# In the redesigned SK Player UI, the elevated Play/Pause hero button sits at exact screen center.
-PLAY_X=$((SCREEN_W / 2))
-PLAY_Y=$((SCREEN_H / 2))
-log "Center Play/Pause hero tap target: (${PLAY_X}, ${PLAY_Y})"
+# Read exact measured Play/Pause coordinates from the shared ChromeHitRegistry via SKSTATE
+PLAY_BTN=$(field "$S_TAP_CHROME" playBtn)
+PLAY_X=$(echo "$PLAY_BTN" | cut -d',' -f1)
+PLAY_Y=$(echo "$PLAY_BTN" | cut -d',' -f2)
+[ -n "$PLAY_X" ] && [ -n "$PLAY_Y" ] && [ "$PLAY_BTN" != "none" ] || fail "Measured playBtn coordinates unavailable ($PLAY_BTN)"
+log "Measured Style 1 Play/Pause tap target: (${PLAY_X}, ${PLAY_Y})"
 
-# Pure real touch: hide chrome, tap screen center to reveal chrome, then tap center Play/Pause to pause
+# Pure real touch: hide chrome, tap upper video stage to reveal chrome, then tap measured Play/Pause to pause
 send_dbg "hide"
-"$ADB" shell "input tap ${PLAY_X} ${PLAY_Y} && sleep 0.5 && input tap ${PLAY_X} ${PLAY_Y}"
+"$ADB" shell "input tap $((SCREEN_W / 2)) $((SCREEN_H / 3)) && sleep 0.5 && input tap ${PLAY_X} ${PLAY_Y}"
 sleep 0.5
 S_TAP_PAUSE=$(read_state)
-assert_eq "$(field "$S_TAP_PAUSE" playing)" "false" "real touch tap on center Pause pauses playback"
+assert_eq "$(field "$S_TAP_PAUSE" playing)" "false" "real touch tap on Play/Pause pauses playback (Style 1)"
 
-# Chrome never auto-hides while paused; tap center Play/Pause again to resume playback
+# Chrome never auto-hides while paused; tap measured Play/Pause again to resume playback
 "$ADB" shell input tap "$PLAY_X" "$PLAY_Y"
 sleep 1
 S_TAP_PLAY=$(read_state)
-assert_eq "$(field "$S_TAP_PLAY" playing)" "true" "real touch tap on center Play resumes playback"
+assert_eq "$(field "$S_TAP_PLAY" playing)" "true" "real touch tap on Play/Pause resumes playback (Style 1)"
 
 # Hide chrome before surface swipe gestures
 send_dbg "hide"
@@ -551,22 +619,121 @@ assert_eq "$(field "$S_MULTI_REOPEN" subOff)" "true" "disabled subtitles persist
 assert_ge "$(field "$S_MULTI_REOPEN" livePos)" 18000 "playback position resumed alongside Tamil audio"
 assert_eq "$(field "$S_MULTI_REOPEN" pipSup)" "true" "PiP discoverability enabled on PiP-capable device"
 
-# Capture visual proof of reopened multilingual Tamil landscape chrome + Audio / Subtitle / Decoder dialogs
-send_dbg "chrome"
-shot "04b-multilingual-tamil-landscape"
+# Capture visual proof of reopened multilingual Tamil landscape chrome (Style 1: Cinematic Minimal) + side sheets
+send_dbg "hold"
+shot "04b-style1-minimal-landscape-tamil"
+send_dbg "rotate:port"
+sleep 1.5
+shot "04b2-style1-minimal-portrait-16x9"
+send_dbg "rotate:land"
+sleep 1.5
 send_dbg "dialog:audio"
 S_DLG_AUD=$(read_state)
-assert_eq "$(field "$S_DLG_AUD" dialog)" "AudioTrack" "Audio track dialog opened on multilingual clip"
+assert_eq "$(field "$S_DLG_AUD" dialog)" "AudioTrack" "Audio track sheet opened on multilingual clip"
 shot "04c-dialog-audio-tamil"
 send_dbg "dialog:subtitle"
 S_DLG_SUB=$(read_state)
-assert_eq "$(field "$S_DLG_SUB" dialog)" "SubtitleTrack" "Subtitle track dialog opened (showing Disable selected)"
+assert_eq "$(field "$S_DLG_SUB" dialog)" "SubtitleTrack" "Subtitle track sheet opened (showing Off selected)"
 shot "04e-dialog-subtitle-off"
 send_dbg "dialog:decoder"
 S_DLG_DEC=$(read_state)
-assert_eq "$(field "$S_DLG_DEC" dialog)" "Decoder" "Decoder dialog opened showing truthful HW/audio decoders"
+assert_eq "$(field "$S_DLG_DEC" dialog)" "Decoder" "Decoder sheet opened showing truthful HW/audio decoders"
 shot "04d-dialog-decoder"
 send_dbg "closedialog"
+send_dbg "release"
+
+log "== 4.6. Independent QA for Style 2 (Premium Modern), Style 3 (Professional Power Player) & Entitlement Expiry Fallback"
+# 1) Free user previewing Premium Modern -> transient preview=true without granting Premium
+send_dbg "style:premium_modern"
+send_dbg "hold"
+S_FREE_PREV=$(read_state)
+assert_eq "$(field "$S_FREE_PREV" style)" "premium_modern" "free user can preview Premium Modern"
+assert_eq "$(field "$S_FREE_PREV" stylePreview)" "true" "free user preview is marked transient (not entitled)"
+shot "04f-style2-modern-free-preview"
+
+# 2) Grant Premium test entitlement -> select & persist Style 2 (Premium Modern)
+cat > "$TMP/sk_test_entitlement_styles.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map><boolean name="active" value="true" /></map>
+XML
+"$ADB" push "$TMP/sk_test_entitlement_styles.xml" /data/local/tmp/sk_test_entitlement.xml >/dev/null
+"$ADB" shell "run-as $PKG mkdir -p shared_prefs && run-as $PKG cp /data/local/tmp/sk_test_entitlement.xml shared_prefs/sk_test_entitlement.xml && rm -f /data/local/tmp/sk_test_entitlement.xml"
+
+send_dbg "style:premium_modern"
+send_dbg "hold"
+S_MOD_LAND=$(read_state)
+assert_eq "$(field "$S_MOD_LAND" style)" "premium_modern" "Premium user activates Premium Modern"
+assert_eq "$(field "$S_MOD_LAND" stylePreview)" "false" "Premium Modern active (not preview)"
+assert_eq "$(field "$S_MOD_LAND" audLang)" "ta" "Tamil audio preserved in Style 2"
+shot "04g-style2-modern-landscape"
+# Real touch Play/Pause test on Style 2 (Premium Modern)
+MOD_PB=$(field "$S_MOD_LAND" playBtn)
+MOD_PX=$(echo "$MOD_PB" | cut -d',' -f1)
+MOD_PY=$(echo "$MOD_PB" | cut -d',' -f2)
+"$ADB" shell input tap "$MOD_PX" "$MOD_PY"
+sleep 0.5
+assert_eq "$(field "$(read_state)" playing)" "false" "real touch Pause works in Style 2 (Premium Modern)"
+"$ADB" shell input tap "$MOD_PX" "$MOD_PY"
+sleep 0.8
+assert_eq "$(field "$(read_state)" playing)" "true" "real touch Play works in Style 2 (Premium Modern)"
+send_dbg "rotate:port"
+sleep 1.5
+shot "04h-style2-modern-portrait"
+send_dbg "rotate:land"
+sleep 1.5
+send_dbg "dialog:audio"
+shot "04i-style2-modern-sheet-audio"
+send_dbg "closedialog"
+
+# 3) Select & persist Style 3 (Professional Power Player) + test Split-Ergonomic Portrait Deck
+send_dbg "style:power_player"
+send_dbg "hold"
+S_PWR_LAND=$(read_state)
+assert_eq "$(field "$S_PWR_LAND" style)" "power_player" "Premium user activates Professional Power Player"
+assert_eq "$(field "$S_PWR_LAND" stylePreview)" "false" "Power Player active (not preview)"
+assert_eq "$(field "$S_PWR_LAND" audLang)" "ta" "Tamil audio preserved in Style 3"
+shot "04j-style3-power-landscape"
+# Real touch Play/Pause test on Style 3 (Power Player)
+PWR_PB=$(field "$S_PWR_LAND" playBtn)
+PWR_PX=$(echo "$PWR_PB" | cut -d',' -f1)
+PWR_PY=$(echo "$PWR_PB" | cut -d',' -f2)
+"$ADB" shell input tap "$PWR_PX" "$PWR_PY"
+sleep 0.5
+assert_eq "$(field "$(read_state)" playing)" "false" "real touch Pause works in Style 3 (Power Player)"
+"$ADB" shell input tap "$PWR_PX" "$PWR_PY"
+sleep 0.8
+assert_eq "$(field "$(read_state)" playing)" "true" "real touch Play works in Style 3 (Power Player)"
+send_dbg "rotate:port"
+sleep 1.5
+shot "04k-style3-power-portrait-deck"
+send_dbg "rotate:land"
+sleep 1.5
+send_dbg "dialog:decoder"
+shot "04l-style3-power-sheet-decoder"
+send_dbg "closedialog"
+send_dbg "release"
+
+# 4) Simulate Premium entitlement expiry/revocation -> MUST safely fall back to Cinematic Minimal
+#    while preserving Tamil audio, subtitle-off, and playback history!
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+"$ADB" shell am force-stop "$PKG"
+"$ADB" shell run-as "$PKG" rm -f shared_prefs/sk_test_entitlement.xml
+sleep 1
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --esa uris "${URI_MULTI}" \
+  --esa titles "SK42_MultiAudio" \
+  --esa subtitles "${SRT_URI}" \
+  --esa subtitleMimes "application/x-subrip" \
+  --ei index 0 \
+  --el startMs -1
+sleep 4
+S_EXPIRY=$(read_state)
+assert_eq "$(field "$S_EXPIRY" style)" "cinematic_minimal" "expired Premium safely falls back to Cinematic Minimal"
+assert_eq "$(field "$S_EXPIRY" stylePreview)" "false" "expired fallback is clean default (not preview)"
+assert_eq "$(field "$S_EXPIRY" audLang)" "ta" "Tamil audio preserved after entitlement expiry fallback"
+assert_eq "$(field "$S_EXPIRY" subOff)" "true" "subtitle-off preserved after entitlement expiry fallback"
+assert_ge "$(field "$S_EXPIRY" livePos)" 18000 "playback resume history preserved after entitlement expiry fallback"
 
 # Re-open the 2-item landscape queue + sidecar SRT for Steps 5-7
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \

@@ -271,6 +271,7 @@ workflows:
           filters:
             branches:
               only:
+                - design/4.2-ux-sprint
                 - reconcile/4.2-ta-fixes
                 - develop/4.2
       - emulator-qa:
@@ -279,5 +280,6 @@ workflows:
           filters:
             branches:
               only:
+                - design/4.2-ux-sprint
                 - reconcile/4.2-ta-fixes
                 - develop/4.2

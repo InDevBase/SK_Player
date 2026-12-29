@@ -168,4 +168,38 @@ class PlayerStylePolicyTest {
         val gold = b2Colors(light = false, paletteId = "gold")
         assertTrue("Gold surface must be warm (red >= blue)", gold.surface.red > gold.surface.blue)
     }
+
+    @Test
+    fun chromeHitRegistrySupportsMultiSlotActionsAndCleanClear() {
+        val reg = ChromeHitRegistry()
+        reg.register(ChromeActionId.AUDIO, 20f, 40f, 140f, 88f, slotKey = "POWER_TOP_AUDIO")
+        reg.register(ChromeActionId.AUDIO, 800f, 620f, 920f, 700f, slotKey = "POWER_RAIL_AUDIO")
+        reg.register(ChromeActionId.SETTINGS, 1080f, 16f, 1140f, 76f)
+
+        assertEquals(ChromeActionId.AUDIO, reg.hitTest(80f, 60f))
+        assertEquals(ChromeActionId.AUDIO, reg.hitTest(850f, 660f))
+        assertEquals(ChromeActionId.SETTINGS, reg.hitTest(1100f, 40f))
+        assertTrue(reg.boundsOf(ChromeActionId.AUDIO) != null)
+
+        reg.clear()
+        assertEquals(null, reg.hitTest(80f, 60f))
+        assertEquals(null, reg.hitTest(850f, 660f))
+    }
+
+    @Test
+    fun continueWatchingExcludesHiddenCompletedAndUnderThresholdItems() {
+        val candidates = listOf(
+            com.skplayer.app.ui.b2.B2LibraryPolicy.ContinueCandidate(1L, "b:1", 30_000L, 120_000L, 1_000L), // valid older
+            com.skplayer.app.ui.b2.B2LibraryPolicy.ContinueCandidate(2L, "b:2", 45_000L, 120_000L, 5_000L), // hidden folder -> excluded
+            com.skplayer.app.ui.b2.B2LibraryPolicy.ContinueCandidate(3L, "b:1", 2_000L, 120_000L, 4_000L),  // < 5s -> excluded
+            com.skplayer.app.ui.b2.B2LibraryPolicy.ContinueCandidate(4L, "b:1", 119_000L, 120_000L, 6_000L), // completed -> excluded
+            com.skplayer.app.ui.b2.B2LibraryPolicy.ContinueCandidate(5L, "b:1", 60_000L, 120_000L, 3_000L), // valid newer
+        )
+        val ids = com.skplayer.app.ui.b2.B2LibraryPolicy.selectContinueWatchingIds(
+            candidates = candidates,
+            hiddenKeys = setOf("b:2"),
+            limit = 5,
+        )
+        assertEquals(listOf(5L, 1L), ids)
+    }
 }

@@ -3,15 +3,13 @@ package com.skplayer.app.ui.b2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,22 +17,28 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -42,25 +46,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skplayer.app.BuildConfig
 import com.skplayer.app.ui.ThumbnailSize
 import com.skplayer.app.ui.VideoThumbnail
+import com.skplayer.app.ui.player4.PlayerStyle
+import com.skplayer.app.ui.player4.accessiblePlayerStyle
+import com.skplayer.app.ui.player4.playerStyleById
 
 enum class B2SettingsPage(val title: String, val subtitle: String) {
     ROOT("Settings", "SK Player library · local only"),
-    APPEARANCE("Appearance", "Theme & colour"),
-    PLAYBACK("Playback", "Player behaviour"),
+    APPEARANCE("Appearance", "Player style, theme & colour"),
+    PLAYBACK("Playback", "Player defaults & behaviour"),
     LIBRARY("Library", "Maintenance"),
     HIDDEN("Hidden folders", "Restore folders"),
     ABOUT("About", "SK Player 4.2"),
@@ -68,13 +76,16 @@ enum class B2SettingsPage(val title: String, val subtitle: String) {
 
 @Composable
 private fun SettingsScroll(content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 24.dp),
-    ) {
-        content()
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 24.dp),
+        ) {
+            content()
+        }
     }
 }
 
@@ -102,21 +113,21 @@ fun B2SettingsRootContent(
     backgroundAudio: Boolean,
     hiddenCount: Int,
     onOpen: (B2SettingsPage) -> Unit,
+    playerStyleName: String = PlayerStyle.DEFAULT.displayName,
 ) {
-    val c = LocalB2Colors.current
     SettingsScroll {
         B2GroupTitle("Preferences", Modifier.padding(top = 2.dp))
         B2Card {
             B2ActionRow(
                 title = "SK Player Premium",
-                description = if (premiumActive) "Lifetime · Manage features" else "One-time purchase · Restore purchases",
+                description = if (premiumActive) "Lifetime · Active on this device" else "All 3 player styles, themes & StreamBoost Pro",
                 leading = Icons.Rounded.Star,
                 onClick = onPremium,
             )
             B2RowDivider()
             B2ActionRow(
                 title = "Appearance",
-                description = "$paletteName · ${if (light) "Light" else "Dark"}",
+                description = "$playerStyleName · $paletteName · ${if (light) "Light" else "Dark"}",
                 leading = Icons.Rounded.Palette,
                 onClick = { onOpen(B2SettingsPage.APPEARANCE) },
             )
@@ -164,16 +175,28 @@ fun B2AppearanceContent(
     onPreviewPalette: (String?) -> Unit = {},
     onEndPreview: () -> Unit = {},
     onUnlockPremium: () -> Unit = {},
+    playerStyleId: String = PlayerStyle.DEFAULT.id,
+    previewStyleId: String? = null,
+    onPlayerStyleChange: (PlayerStyle) -> Unit = {},
+    onPreviewStyle: (PlayerStyle?) -> Unit = {},
+    onTryStyleInPlayer: (PlayerStyle) -> Unit = {},
+    emeraldIconEnabled: Boolean = false,
+    onAppIconChange: (Boolean) -> Unit = {},
+    iconFeedback: String = "",
 ) {
     val c = LocalB2Colors.current
     val previewPalette = previewId?.let { id ->
         b2Palette(id).takeIf { it.requiresPremium() && !premiumActive }
     }
-    val active = previewPalette ?: b2Palette(paletteId)
+    val activePalette = previewPalette ?: b2Palette(paletteId)
+    val effectiveSavedStyle = accessiblePlayerStyle(playerStyleId, premiumActive)
+    val previewStyle = previewStyleId?.let { id ->
+        playerStyleById(id).takeIf { it.requiresPremium && !premiumActive }
+    }
+    val shownStyle = previewStyle ?: effectiveSavedStyle
+
     SettingsScroll {
         if (previewPalette != null) {
-            // Full transient theme preview: the whole shell already renders in this palette
-            // while this banner is visible; nothing is saved and no entitlement is granted.
             B2Card {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -181,7 +204,7 @@ fun B2AppearanceContent(
                         Text(previewPalette.name, color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "Previewing across the app. Unlock Premium to keep this theme.",
+                        "Previewing theme across the app. Unlock Premium to keep it.",
                         color = c.text2, fontSize = 12.sp, lineHeight = 17.sp,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,11 +215,111 @@ fun B2AppearanceContent(
             }
             Spacer(Modifier.height(8.dp))
         }
-        B2GroupTitle("Theme mode", Modifier.padding(top = 2.dp))
+
+        // ---- 1. Player Style Selector (All 3 approved designs, free previewable!) ----
+        B2GroupTitle("Player style", Modifier.padding(top = 2.dp))
+        if (previewStyle != null) {
+            B2Card {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        B2Pill("Style Preview", accent = true)
+                        Text(previewStyle.displayName, color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "Previewing ${previewStyle.displayName}. Free users keep Cinematic Minimal for playback; unlock Premium to save this style.",
+                        color = c.text2,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        B2Button(
+                            text = "Try in Player",
+                            onClick = { onTryStyleInPlayer(previewStyle) },
+                            modifier = Modifier.weight(1f),
+                            leadingIcon = Icons.Rounded.Visibility,
+                        )
+                        B2Button(
+                            text = "Unlock",
+                            onClick = onUnlockPremium,
+                            modifier = Modifier.weight(1f),
+                            kind = B2ButtonKind.Ghost,
+                        )
+                    }
+                    B2TextButton(
+                        text = "Exit style preview",
+                        onClick = { onPreviewStyle(null) },
+                        color = c.muted,
+                        modifier = Modifier.align(Alignment.End),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+
+        // Live miniature preview of the currently selected/previewed PlayerStyle & active palette
+        B2Card {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Player preview · ${shownStyle.displayName}",
+                        color = c.text,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (previewStyle != null) {
+                        B2Pill("Preview", accent = true)
+                    } else if (!shownStyle.requiresPremium) {
+                        B2Pill("Free", accent = false)
+                    } else {
+                        B2Pill("Active", accent = true)
+                    }
+                }
+                PlayerStyleMiniaturePreview(
+                    style = shownStyle,
+                    paletteId = activePalette.id,
+                )
+                if (previewStyle == null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        B2TextButton(
+                            text = "Preview live in player",
+                            onClick = { onTryStyleInPlayer(shownStyle) },
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlayerStyle.entries.forEach { style ->
+                val locked = style.requiresPremium && !premiumActive
+                val isPreviewing = previewStyle == style
+                val isSelected = shownStyle == style
+                PlayerStyleSelectorCard(
+                    style = style,
+                    selected = isSelected,
+                    locked = locked,
+                    previewing = isPreviewing,
+                    onClick = {
+                        if (locked) {
+                            onPreviewStyle(style)
+                        } else {
+                            onPreviewStyle(null)
+                            onPlayerStyleChange(style)
+                        }
+                    },
+                )
+            }
+        }
+
+        // ---- 2. Theme Mode (Light / Dark) ----
+        B2GroupTitle("Theme mode")
         B2Card {
             B2SettingRow(
-                title = "Theme",
-                description = "Choose light or dark",
+                title = "Appearance mode",
+                description = "Choose light or dark across the app",
                 leading = Icons.Rounded.Brightness6,
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -206,89 +329,340 @@ fun B2AppearanceContent(
                 },
             )
         }
+
+        // ---- 3. Colour Theme Grid (uniform heights, clean labels, Preview badge) ----
         B2GroupTitle("Colour theme")
-        Box(Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                B2Palettes.chunked(2).forEach { row ->
-                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { palette ->
-                            val locked = palette.requiresPremium() && !premiumActive
-                            PaletteCard(
-                                palette = palette,
-                                selected = palette.id == active.id,
-                                locked = locked,
-                                previewing = previewId == palette.id && locked,
-                                onClick = {
-                                    if (locked) onPreviewPalette(palette.id)
-                                    else onPaletteChange(palette.id)
-                                },
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                        }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            B2Palettes.chunked(2).forEach { row ->
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { palette ->
+                        val locked = palette.requiresPremium() && !premiumActive
+                        PaletteCard(
+                            palette = palette,
+                            selected = palette.id == activePalette.id,
+                            locked = locked,
+                            previewing = previewId == palette.id && locked,
+                            onClick = {
+                                if (locked) onPreviewPalette(palette.id)
+                                else onPaletteChange(palette.id)
+                            },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
                     }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
         val statusVerb = if (previewPalette != null) "Previewing" else "Selected"
         Text(
-            "Premium includes all current and future Premium themes. $statusVerb · ${active.name} · ${if (light) "Light" else "Dark"}.",
+            "Premium includes all player styles and studio themes. $statusVerb · ${activePalette.name} · ${if (light) "Light" else "Dark"}.",
             color = c.muted,
             fontSize = 11.5.sp,
             lineHeight = 17.sp,
             modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp),
         )
-        Spacer(Modifier.height(14.dp))
+
+        // ---- 4. App Icon Picker (UX-10: moved from ProInfoSheet into Appearance) ----
+        B2GroupTitle("App icon")
         B2Card {
-            val preview = active
-            B2SettingRow(
-                title = "Accent preview",
-                description = "Primary and secondary action colours",
-                trailing = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            Modifier.size(22.dp).clip(RoundedCornerShape(11.dp))
-                                .background(if (light) Color(preview.lightAccent) else Color(preview.darkAccent))
-                                .border(1.dp, c.line, RoundedCornerShape(11.dp)),
-                        )
-                        Box(
-                            Modifier.size(22.dp).clip(RoundedCornerShape(11.dp))
-                                .background(if (light) Color(preview.lightAccentDeep) else Color(preview.darkAccentDeep))
-                                .border(1.dp, c.line, RoundedCornerShape(11.dp)),
-                        )
-                        Box(
-                            Modifier.size(22.dp).clip(RoundedCornerShape(11.dp))
-                                .background(c.surface2)
-                                .border(1.dp, c.line, RoundedCornerShape(11.dp)),
-                        )
-                    }
-                },
-            )
-            B2RowDivider()
-            // Miniature of the 4.2 player chrome and dialogs using the real dark player tokens.
-            val playerPreviewColors = b2Colors(false, preview.id)
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Player controls preview", color = c.muted, fontSize = 10.5.sp)
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(playerPreviewColors.bg)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(Modifier.size(30.dp).clip(RoundedCornerShape(15.dp)).background(playerPreviewColors.accent))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Player controls", color = playerPreviewColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Box(
-                            Modifier.fillMaxWidth().height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(playerPreviewColors.accent),
-                        )
-                    }
-                    Text("Dialog", color = playerPreviewColors.accent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AppIconOptionCard(
+                        title = "Classic",
+                        subtitle = "Free default",
+                        accentStart = Color(0xFF1768F5),
+                        accentEnd = Color(0xFF38BDF8),
+                        selected = !emeraldIconEnabled,
+                        locked = false,
+                        onClick = { onAppIconChange(false) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    AppIconOptionCard(
+                        title = "Emerald",
+                        subtitle = if (premiumActive) "Premium icon" else "Premium",
+                        accentStart = Color(0xFF006348),
+                        accentEnd = Color(0xFF38EDAC),
+                        selected = emeraldIconEnabled && premiumActive,
+                        locked = !premiumActive,
+                        onClick = {
+                            if (premiumActive) onAppIconChange(true)
+                            else onUnlockPremium()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (iconFeedback.isNotBlank()) {
+                    Text(iconFeedback, color = c.text2, fontSize = 12.sp)
                 }
             }
+        }
+    }
+}
+
+/** Accurate miniature preview of each approved PlayerStyle rendered in the active palette. */
+@Composable
+private fun PlayerStyleMiniaturePreview(
+    style: PlayerStyle,
+    paletteId: String,
+) {
+    val p = b2Colors(false, paletteId)
+    val stageShape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(126.dp)
+            .clip(stageShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(p.bg, p.surface2, p.bg),
+                ),
+            )
+            .border(1.dp, p.lineStrong, stageShape)
+            .padding(10.dp),
+    ) {
+        when (style) {
+            PlayerStyle.CINEMATIC_MINIMAL -> {
+                // Top borderless metadata + HW pill
+                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Vikram (2022)", color = p.text, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text("1080p · HEVC · HW", color = p.muted, fontSize = 8.5.sp, maxLines = 1)
+                    }
+                    MiniPill("HW", p.accent, p.surface)
+                }
+                // Weightless center Play circle
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(p.bg.copy(alpha = 0.45f))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = p.text, modifier = Modifier.size(18.dp))
+                }
+                // Bottom borderless timeline + 5 minimal actions
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    MiniTimeline(p.accent, p.surface3)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Text("Audio · Tamil", color = p.accent, fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Subs · Off", color = p.text2, fontSize = 8.5.sp)
+                        Text("1.0×", color = p.text2, fontSize = 8.5.sp)
+                        Text("Fit", color = p.text2, fontSize = 8.5.sp)
+                        Text("Rotate", color = p.text2, fontSize = 8.5.sp)
+                    }
+                }
+            }
+            PlayerStyle.PREMIUM_MODERN -> {
+                // Two floating top glass islands
+                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(p.surface.copy(alpha = 0.85f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) { Text("Interstellar · 4K", color = p.text, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold) }
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(p.surface.copy(alpha = 0.85f))
+                            .border(0.75.dp, p.accent.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) { Text("HW · PiP", color = p.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                }
+                // Luminous halo Play circle
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(p.accent.copy(alpha = 0.26f))
+                        .border(1.5.dp, p.accent, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+                // Floating 3-cluster bottom glass dock
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(p.surface.copy(alpha = 0.88f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    MiniTimeline(p.accent, p.surface3)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lock · 1×", color = p.text2, fontSize = 8.sp)
+                        MiniPill("Tamil", p.accent, p.accent.copy(alpha = 0.2f))
+                        Text("Queue · Fit · Rot", color = p.text2, fontSize = 8.sp)
+                    }
+                }
+            }
+            PlayerStyle.POWER_PLAYER -> {
+                // Editorial top header with tappable TA · 5.1 & HW · 1080p telemetry chips
+                Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Ponniyin Selvan: I", color = p.text, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MiniPill("TA · 5.1", p.accent, p.accent.copy(alpha = 0.20f))
+                        MiniPill("HW · 1080p", p.text, p.surface2)
+                    }
+                }
+                // Matte circular transport
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(p.bg.copy(alpha = 0.80f))
+                        .border(1.dp, p.lineStrong, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = p.text, modifier = Modifier.size(18.dp))
+                }
+                // Wide split bottom rail (left cluster | open center | right cluster)
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    MiniTimeline(p.accent, p.surface3)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Lock · 1.0× · Fit", color = p.text2, fontSize = 8.5.sp, fontWeight = FontWeight.Medium)
+                        Text("Audio · Subs · Rotate", color = p.accent, fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniPill(text: String, fg: Color, bg: Color) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(bg)
+            .padding(horizontal = 6.dp, vertical = 1.5.dp),
+    ) {
+        Text(text, color = fg, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun MiniTimeline(accent: Color, rest: Color) {
+    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(rest)) {
+        Box(Modifier.fillMaxWidth(0.45f).height(3.dp).background(accent))
+    }
+}
+
+@Composable
+private fun PlayerStyleSelectorCard(
+    style: PlayerStyle,
+    selected: Boolean,
+    locked: Boolean,
+    previewing: Boolean,
+    onClick: () -> Unit,
+) {
+    val c = LocalB2Colors.current
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .clip(shape)
+            .background(if (selected) c.accentSoft else c.surface)
+            .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.line, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .semantics {
+                contentDescription = if (locked) "${style.displayName}, premium player style, tap to preview"
+                else "${style.displayName} player style"
+                stateDescription = when {
+                    previewing -> "Previewing"
+                    selected -> "Selected"
+                    locked -> "Locked"
+                    else -> "Not selected"
+                }
+            }
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    style.displayName,
+                    color = c.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                when {
+                    previewing -> B2Pill("Preview", accent = true)
+                    !style.requiresPremium -> B2Pill("Free", accent = false)
+                    locked -> B2Pill("Premium", accent = true)
+                    else -> B2Pill("Pro", accent = true)
+                }
+            }
+            Text(
+                style.summary,
+                color = c.muted,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        when {
+            previewing -> Icon(Icons.Rounded.Visibility, contentDescription = "Previewing", tint = c.accent, modifier = Modifier.size(20.dp))
+            locked -> Icon(Icons.Rounded.Lock, contentDescription = "Premium, tap to preview", tint = c.muted, modifier = Modifier.size(18.dp))
+            selected -> Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = c.accent, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun AppIconOptionCard(
+    title: String,
+    subtitle: String,
+    accentStart: Color,
+    accentEnd: Color,
+    selected: Boolean,
+    locked: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalB2Colors.current
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .background(if (selected) c.accentSoft else c.surface2)
+            .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.line, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(listOf(accentStart, accentEnd))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("SK", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(subtitle, color = c.muted, fontSize = 10.5.sp, maxLines = 1)
+        }
+        if (locked) {
+            Icon(Icons.Rounded.Lock, contentDescription = "Premium icon", tint = c.muted, modifier = Modifier.size(16.dp))
+        } else if (selected) {
+            Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = c.accent, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -304,13 +678,13 @@ private fun ThemeModeButton(label: String, active: Boolean, onClick: () -> Unit)
             .border(1.dp, if (active) c.accent else c.line, RoundedCornerShape(8.dp))
             .selectable(selected = active, role = Role.RadioButton, onClick = onClick)
             .semantics { stateDescription = if (active) "Selected" else "Not selected" }
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             color = if (active) c.onAccent else c.text2,
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
         )
     }
@@ -329,7 +703,7 @@ private fun PaletteCard(
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = modifier
-            .heightIn(min = 64.dp)
+            .heightIn(min = 70.dp)
             .clip(shape)
             .background(c.surface)
             .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.line, shape)
@@ -344,37 +718,46 @@ private fun PaletteCard(
                     else -> "Not selected"
                 }
             }
-            .padding(horizontal = if (selected) 11.dp else 12.dp, vertical = 10.dp),
+            .padding(horizontal = if (selected) 10.dp else 11.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Box(
-                Modifier.width(14.dp).height(28.dp).clip(RoundedCornerShape(4.dp))
+                Modifier.width(12.dp).height(28.dp).clip(RoundedCornerShape(4.dp))
                     .background(Color(palette.lightAccent)),
             )
             Box(
-                Modifier.width(14.dp).height(28.dp).clip(RoundedCornerShape(4.dp))
+                Modifier.width(12.dp).height(28.dp).clip(RoundedCornerShape(4.dp))
                     .background(Color(palette.darkAccent)),
             )
         }
         Column(Modifier.weight(1f)) {
-            Text(palette.name, color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-            Text(palette.description, color = c.muted, fontSize = 10.5.sp, maxLines = 2)
-        }
-        if (locked) {
-            Icon(
-                Icons.Rounded.Lock,
-                contentDescription = if (previewing) "Previewing" else "Premium theme, tap to preview",
-                tint = if (previewing) c.accent else c.muted,
-                modifier = Modifier.size(16.dp),
+            Text(
+                palette.name,
+                color = c.text,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        } else if (selected) {
-            Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = c.accent, modifier = Modifier.size(18.dp))
+            Text(
+                if (previewing) "Previewing" else palette.description,
+                color = if (previewing) c.accent else c.muted,
+                fontSize = 10.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        when {
+            previewing -> Icon(Icons.Rounded.Visibility, contentDescription = "Previewing", tint = c.accent, modifier = Modifier.size(16.dp))
+            locked -> Icon(Icons.Rounded.Lock, contentDescription = "Premium theme, tap to preview", tint = c.muted, modifier = Modifier.size(16.dp))
+            selected -> Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = c.accent, modifier = Modifier.size(18.dp))
         }
     }
 }
 
+/** Unified Settings → Playback (UX-05): exposes all persisted playback defaults cleanly. */
 @Composable
 fun B2PlaybackSettingsContent(
     resumeEnabled: Boolean,
@@ -383,52 +766,126 @@ fun B2PlaybackSettingsContent(
     onResumeChange: (Boolean) -> Unit,
     onAutoPlayNextChange: (Boolean) -> Unit,
     onBackgroundChange: (Boolean) -> Unit,
+    keepScreenOn: Boolean = true,
+    onKeepScreenOnChange: (Boolean) -> Unit = {},
+    seekStepS: Int = 10,
+    onSeekStepChange: (Int) -> Unit = {},
+    autoHideMs: Long = 3500L,
+    onAutoHideChange: (Long) -> Unit = {},
+    orientationLock: Int = 0,
+    onOrientationLockChange: (Int) -> Unit = {},
+    preferSoftwareDecoder: Boolean = false,
+    onPreferSoftwareDecoderChange: (Boolean) -> Unit = {},
 ) {
     val c = LocalB2Colors.current
     SettingsScroll {
-        B2GroupTitle("Playback", Modifier.padding(top = 2.dp))
+        B2GroupTitle("Playback behaviour", Modifier.padding(top = 2.dp))
         B2Card {
             B2SettingRow(
-                title = "Resume Playback",
-                description = "Start from the saved position in the player",
+                title = "Resume playback",
+                description = "Continue from where you stopped",
                 leading = Icons.Rounded.PlayArrow,
-                trailing = {
-                    B2Switch(resumeEnabled, onResumeChange, "Resume Playback")
-                },
+                trailing = { B2Switch(resumeEnabled, onResumeChange, "Resume playback") },
             )
             B2RowDivider()
             B2SettingRow(
-                title = "Auto Play Next",
-                description = "Continue to the next video in the queue",
+                title = "Auto play next",
+                description = "Advance automatically to the next video in the queue",
                 leading = Icons.Rounded.SkipNext,
-                trailing = {
-                    B2Switch(autoPlayNext, onAutoPlayNextChange, "Auto Play Next")
-                },
+                trailing = { B2Switch(autoPlayNext, onAutoPlayNextChange, "Auto play next") },
             )
             B2RowDivider()
             B2SettingRow(
                 title = "Background audio",
-                description = "Keep playing with the screen off",
+                description = "Keep playing with screen off & media notification",
                 leading = Icons.Rounded.Headphones,
-                trailing = {
-                    B2Switch(backgroundAudio, onBackgroundChange, "Background audio")
-                },
+                trailing = { B2Switch(backgroundAudio, onBackgroundChange, "Background audio") },
+            )
+            B2RowDivider()
+            B2SettingRow(
+                title = "Keep screen on",
+                description = "Prevent display sleep during active playback",
+                leading = Icons.Rounded.ScreenLockPortrait,
+                trailing = { B2Switch(keepScreenOn, onKeepScreenOnChange, "Keep screen on") },
             )
         }
-        B2GroupTitle("In the player")
+
+        B2GroupTitle("Controls & Orientation")
+        B2Card {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Seek skip step", color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(5, 10, 15, 30).forEach { s ->
+                            SettingChoiceChip("${s}s", seekStepS == s, Modifier.weight(1f)) { onSeekStepChange(s) }
+                        }
+                    }
+                }
+                B2RowDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Auto-hide controls", color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(2000L to "2 s", 3500L to "3.5 s", 5000L to "5 s").forEach { (ms, label) ->
+                            SettingChoiceChip(label, autoHideMs == ms, Modifier.weight(1f)) { onAutoHideChange(ms) }
+                        }
+                    }
+                }
+                B2RowDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Default orientation", color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingChoiceChip("Auto", orientationLock == 0, Modifier.weight(1f)) { onOrientationLockChange(0) }
+                        SettingChoiceChip("Portrait", orientationLock == 1, Modifier.weight(1f)) { onOrientationLockChange(1) }
+                        SettingChoiceChip("Landscape", orientationLock == 2, Modifier.weight(1f)) { onOrientationLockChange(2) }
+                    }
+                }
+            }
+        }
+
+        B2GroupTitle("Decoder engine")
         B2Card {
             B2SettingRow(
-                title = "Player controls",
-                description = "Adjust speed, aspect ratio, subtitles, audio, sync and sleep timer in the player menu. Find profiles and custom gestures under Tools → Premium tools.",
-                leading = Icons.Rounded.PlayArrow,
+                title = "Prefer software decoder",
+                description = if (preferSoftwareDecoder) "Software first (compatibility mode)" else "Auto · Hardware first (recommended)",
+                leading = Icons.Rounded.Memory,
+                trailing = { B2Switch(preferSoftwareDecoder, onPreferSoftwareDecoderChange, "Prefer software decoder") },
             )
         }
         Text(
-            "Resume Playback and Auto Play Next apply to local and network queues. Background audio keeps the existing media notification and lock-screen controls.",
+            "Audio language (such as Tamil) and subtitle preferences are automatically remembered per video.",
             color = c.muted,
             fontSize = 11.5.sp,
             lineHeight = 17.sp,
             modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun SettingChoiceChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val c = LocalB2Colors.current
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) c.accent else c.surface2)
+            .border(1.dp, if (selected) c.accent else c.line, RoundedCornerShape(10.dp))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { stateDescription = if (selected) "Selected" else "Not selected" }
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (selected) c.onAccent else c.text2,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
         )
     }
 }
@@ -526,6 +983,7 @@ fun B2HiddenFoldersContent(
                             onClick = { onUnhide(folder.key) },
                             kind = B2ButtonKind.Ghost,
                             small = true,
+                            modifier = Modifier.semantics { contentDescription = "Show ${folder.name}" },
                         )
                     }
                 }
@@ -545,7 +1003,6 @@ fun B2HiddenFoldersContent(
 
 @Composable
 fun B2AboutContent(onOpenLegal: () -> Unit) {
-    val c = LocalB2Colors.current
     SettingsScroll {
         B2Card {
             B2SettingRow(

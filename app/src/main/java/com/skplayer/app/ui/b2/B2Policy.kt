@@ -1,9 +1,12 @@
 package com.skplayer.app.ui.b2
 
 import com.skplayer.app.data.FolderIdentity
+import com.skplayer.app.data.PlaybackHistory
+import com.skplayer.app.data.ResumePoint
 import com.skplayer.app.data.VideoItem
 import com.skplayer.app.ui.LibrarySort
 import com.skplayer.app.ui.sortVideos
+import com.skplayer.app.ui.player4.Player4Prefs
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -86,6 +89,61 @@ object B2LibraryPolicy {
 
     fun videosInFolder(videos: List<VideoItem>, key: String, sort: LibrarySort): List<VideoItem> =
         sortVideos(videos.filter { folderKey(it) == key }, sort)
+
+    /** Pure eligibility & ordering rule for Continue Watching (JVM-testable without android.net.Uri). */
+    data class ContinueCandidate(
+        val id: Long,
+        val folderKey: String,
+        val positionMs: Long,
+        val durationMs: Long,
+        val updatedAtMs: Long,
+    )
+
+    fun isContinueWatchingEligible(positionMs: Long, durationMs: Long): Boolean =
+        positionMs >= Player4Prefs.RESUME_MIN_MS &&
+            (durationMs <= 0L || PlaybackHistory.shouldResume(positionMs, durationMs))
+
+    fun selectContinueWatchingIds(
+        candidates: List<ContinueCandidate>,
+        hiddenKeys: Set<String>,
+        limit: Int = 5,
+    ): List<Long> {
+        if (candidates.isEmpty() || limit <= 0) return emptyList()
+        return candidates
+            .filter { it.folderKey !in hiddenKeys && isContinueWatchingEligible(it.positionMs, it.durationMs) }
+            .sortedByDescending { it.updatedAtMs }
+            .take(limit)
+            .map { it.id }
+    }
+
+    /**
+     * Visible, unfinished videos with a meaningful saved position (>= 5s), ordered most recently
+     * watched first for the Home Continue Watching strip (UX-13). Never leaks hidden folders.
+     */
+    fun continueWatching(
+        videos: List<VideoItem>,
+        hiddenKeys: Set<String>,
+        resumes: Map<Long, ResumePoint>,
+        limit: Int = 5,
+    ): List<Pair<VideoItem, ResumePoint>> {
+        if (videos.isEmpty() || resumes.isEmpty() || limit <= 0) return emptyList()
+        val byId = videos.associateBy { it.id }
+        val candidates = videos.mapNotNull { video ->
+            val point = resumes[video.id] ?: return@mapNotNull null
+            ContinueCandidate(
+                id = video.id,
+                folderKey = folderKey(video),
+                positionMs = point.positionMs,
+                durationMs = video.durationMs,
+                updatedAtMs = point.updatedAtMs,
+            )
+        }
+        return selectContinueWatchingIds(candidates, hiddenKeys, limit).mapNotNull { id ->
+            val video = byId[id] ?: return@mapNotNull null
+            val point = resumes[id] ?: return@mapNotNull null
+            video to point
+        }
+    }
 
     /** Offline library search that never leaks videos from hidden folders. */
     fun search(

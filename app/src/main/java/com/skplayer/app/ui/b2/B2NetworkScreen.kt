@@ -1,6 +1,7 @@
 package com.skplayer.app.ui.b2
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,12 +38,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -51,12 +55,8 @@ import com.skplayer.app.data.StreamEntry
 import com.skplayer.app.playback.StreamBoostDiagnostics
 
 /**
- * Flagship Network page from the approved B2 design: URL input, Paste, validation,
- * real persisted recent streams and favourites, and playback through the existing 4.2 player.
- *
- * StreamBoost is optional (default standard streaming), StreamBoost Pro is gated by the existing
- * premium entitlement seam, and the diagnostics card shows the last real session snapshot from
- * the engine. Preference changes apply to the next playback session.
+ * Network & StreamBoost Pro tab: URL input, Paste, validation, persisted recents & favourites,
+ * StreamBoost + StreamBoost Pro visual disk cache meter & limit chips (UX-10), and diagnostics.
  */
 @Composable
 fun B2NetworkContent(
@@ -82,138 +82,170 @@ fun B2NetworkContent(
     onProExtendedChange: (Boolean) -> Unit,
     onProDiskCacheChange: (Boolean) -> Unit,
     onOpenPro: () -> Unit,
+    cacheLimitMiB: Int = 64,
+    cacheUsedBytes: Long = 0L,
+    cacheBusy: Boolean = false,
+    cacheFeedback: String = "",
+    onCacheLimitChange: (Int) -> Unit = {},
+    onClearCache: () -> Unit = {},
 ) {
     val c = LocalB2Colors.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 22.dp),
-    ) {
-        Text(
-            "Stream HLS, DASH, RTSP or direct video links.",
-            color = c.muted,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 10.dp),
-        )
-        B2Card {
-          Column(Modifier.padding(12.dp)) {
-            B2Field(
-                value = urlInput,
-                onValueChange = onUrlChange,
-                placeholder = "https://example.com/stream.m3u8",
-                label = "Stream URL",
-                leadingIcon = Icons.Rounded.Link,
-                keyboardType = KeyboardType.Uri,
-                imeAction = ImeAction.Go,
-                onImeAction = onPlayUrl,
-                trailing = {
-                    if (urlInput.isNotEmpty()) {
-                        B2IconButton(
-                            icon = Icons.Rounded.Close,
-                            contentDescription = "Clear URL",
-                            onClick = onClearUrl,
-                            size = 48,
-                            tint = c.muted,
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 22.dp),
+        ) {
+            Text(
+                "Stream HLS, DASH, RTSP or direct video links.",
+                color = c.muted,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 10.dp),
+            )
+            B2Card {
+                Column(Modifier.padding(12.dp)) {
+                    B2Field(
+                        value = urlInput,
+                        onValueChange = onUrlChange,
+                        placeholder = "https://example.com/stream.m3u8",
+                        label = "Stream URL",
+                        leadingIcon = Icons.Rounded.Link,
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Go,
+                        onImeAction = onPlayUrl,
+                        trailing = {
+                            if (urlInput.isNotEmpty()) {
+                                B2IconButton(
+                                    icon = Icons.Rounded.Close,
+                                    contentDescription = "Clear URL",
+                                    onClick = onClearUrl,
+                                    size = 48,
+                                    tint = c.muted,
+                                )
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        B2Button(
+                            text = "Play",
+                            onClick = onPlayUrl,
+                            modifier = Modifier.weight(1f),
+                            leadingIcon = Icons.Rounded.PlayArrow,
+                        )
+                        B2Button(
+                            text = "Paste",
+                            onClick = onPaste,
+                            kind = B2ButtonKind.Ghost,
+                            leadingIcon = Icons.Rounded.ContentPaste,
                         )
                     }
-                },
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                B2Button(
-                    text = "Play",
-                    onClick = onPlayUrl,
-                    modifier = Modifier.weight(1f),
-                    leadingIcon = Icons.Rounded.PlayArrow,
-                )
-                B2Button(
-                    text = "Paste",
-                    onClick = onPaste,
-                    kind = B2ButtonKind.Ghost,
-                    leadingIcon = Icons.Rounded.ContentPaste,
-                )
+                    // UX-17: Do not override screen-reader text with "URL hint"
+                    Text(
+                        urlError ?: "Type or paste a video or stream URL.",
+                        color = if (urlError != null) c.danger else c.muted,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
+
+            Spacer(Modifier.height(14.dp))
+            StreamBoostPanel(
+                enabled = streamBoostEnabled,
+                proExtended = proExtended,
+                proDiskCache = proDiskCache,
+                premiumActive = premiumActive,
+                cacheLimitMiB = cacheLimitMiB,
+                cacheUsedBytes = cacheUsedBytes,
+                cacheBusy = cacheBusy,
+                cacheFeedback = cacheFeedback,
+                onEnabledChange = onStreamBoostChange,
+                onProExtendedChange = onProExtendedChange,
+                onProDiskCacheChange = onProDiskCacheChange,
+                onCacheLimitChange = onCacheLimitChange,
+                onClearCache = onClearCache,
+                onOpenPro = onOpenPro,
+            )
             Text(
-                urlError ?: "Type or paste a video or stream URL.",
-                color = if (urlError != null) c.danger else c.muted,
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .semantics {
-                        liveRegion = LiveRegionMode.Polite
-                        contentDescription = urlError ?: "URL hint"
-                    },
+                "Runs only while playing; stops when closed. Respects battery saver, mobile data & free storage.",
+                color = c.muted,
+                fontSize = 10.5.sp,
+                lineHeight = 15.sp,
+                modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
             )
-          }
+
+            // UX-19: Compact empty states so Recents & Favourites both remain cleanly visible
+            NetworkSectionHeader("Recent streams", if (recentStreams.isNotEmpty()) "Clear" else null, onClearRecents)
+            if (recentStreams.isEmpty()) {
+                CompactNetworkEmptyRow(Icons.Rounded.History, "No recent streams", "Streams you play appear here.")
+            } else {
+                recentStreams.forEach { entry ->
+                    StreamRow(
+                        entry = entry,
+                        favourite = entry.favourite,
+                        nowMs = nowMs,
+                        showTime = true,
+                        onPlay = { onPlayStream(entry) },
+                        onToggleFavourite = { onToggleFavourite(entry) },
+                        onRemove = { onRemoveRecent(entry) },
+                    )
+                }
+            }
+
+            NetworkSectionHeader("Favourites", null, null)
+            if (favourites.isEmpty()) {
+                CompactNetworkEmptyRow(Icons.Rounded.StarBorder, "No favourites yet", "Tap the star next to a stream to save it.")
+            } else {
+                favourites.forEach { entry ->
+                    StreamRow(
+                        entry = entry,
+                        favourite = true,
+                        nowMs = nowMs,
+                        showTime = entry.lastPlayedAt > 0L,
+                        onPlay = { onPlayStream(entry) },
+                        onToggleFavourite = { onToggleFavourite(entry) },
+                        onRemove = null,
+                    )
+                }
+            }
+
+            NetworkSectionHeader("Playback diagnostics", null, null)
+            DiagnosticsPanel(diagnostics)
         }
+    }
+}
 
-        Spacer(Modifier.height(14.dp))
-        StreamBoostPanel(
-            enabled = streamBoostEnabled,
-            proExtended = proExtended,
-            proDiskCache = proDiskCache,
-            premiumActive = premiumActive,
-            onEnabledChange = onStreamBoostChange,
-            onProExtendedChange = onProExtendedChange,
-            onProDiskCacheChange = onProDiskCacheChange,
-            onOpenPro = onOpenPro,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Runs while the player is open; stops buffering and reconnect work when playback stops or the player closes. Changes apply to the next playback session (or after restarting a live background engine). Respects battery saver, mobile data, RAM and storage — free streaming is never degraded.",
-            color = c.muted,
-            fontSize = 10.5.sp,
-            lineHeight = 15.sp,
-            modifier = Modifier.padding(horizontal = 2.dp),
-        )
-
-        NetworkSectionHeader("Recent streams", if (recentStreams.isNotEmpty()) "Clear" else null, onClearRecents)
-        if (recentStreams.isEmpty()) {
-            B2EmptyState(
-                icon = Icons.Rounded.History,
-                title = "No recent streams",
-                body = "Streams you play appear here.",
-            )
-        } else {
-            recentStreams.forEach { entry ->
-                StreamRow(
-                    entry = entry,
-                    favourite = entry.favourite,
-                    nowMs = nowMs,
-                    showTime = true,
-                    onPlay = { onPlayStream(entry) },
-                    onToggleFavourite = { onToggleFavourite(entry) },
-                    onRemove = { onRemoveRecent(entry) },
-                )
+@Composable
+private fun CompactNetworkEmptyRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    body: String,
+) {
+    val c = LocalB2Colors.current
+    B2Card {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.surface2),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = c.muted, modifier = Modifier.size(19.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(body, color = c.muted, fontSize = 11.5.sp, modifier = Modifier.padding(top = 1.dp))
             }
         }
-
-        NetworkSectionHeader("Favourites", null, null)
-        if (favourites.isEmpty()) {
-            B2EmptyState(
-                icon = Icons.Rounded.StarBorder,
-                title = "No favourites yet",
-                body = "Tap the star next to a stream to keep it here.",
-            )
-        } else {
-            favourites.forEach { entry ->
-                StreamRow(
-                    entry = entry,
-                    favourite = true,
-                    nowMs = nowMs,
-                    showTime = entry.lastPlayedAt > 0L,
-                    onPlay = { onPlayStream(entry) },
-                    onToggleFavourite = { onToggleFavourite(entry) },
-                    onRemove = null,
-                )
-            }
-        }
-
-        NetworkSectionHeader("Playback diagnostics", null, null)
-        DiagnosticsPanel(diagnostics)
     }
 }
 
@@ -223,9 +255,15 @@ private fun StreamBoostPanel(
     proExtended: Boolean,
     proDiskCache: Boolean,
     premiumActive: Boolean,
+    cacheLimitMiB: Int,
+    cacheUsedBytes: Long,
+    cacheBusy: Boolean,
+    cacheFeedback: String,
     onEnabledChange: (Boolean) -> Unit,
     onProExtendedChange: (Boolean) -> Unit,
     onProDiskCacheChange: (Boolean) -> Unit,
+    onCacheLimitChange: (Int) -> Unit,
+    onClearCache: () -> Unit,
     onOpenPro: () -> Unit,
 ) {
     val c = LocalB2Colors.current
@@ -243,18 +281,12 @@ private fun StreamBoostPanel(
                         B2Pill("Optional", accent = true)
                     }
                     Text(
-                        "Smart adaptive buffering · Auto reconnect",
-                        color = c.muted,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                    Text(
-                        if (enabled) "On — adapts buffering to the network and reconnects automatically."
-                        else "Standard streaming by default — efficient, never artificially slowed.",
+                        if (enabled) "Adaptive buffering & auto-reconnect enabled."
+                        else "Standard streaming active — never artificially slowed.",
                         color = c.text2,
                         fontSize = 11.sp,
                         lineHeight = 15.sp,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 3.dp),
                     )
                 }
                 B2Switch(
@@ -263,6 +295,7 @@ private fun StreamBoostPanel(
                     label = "StreamBoost",
                 )
             }
+            Spacer(Modifier.height(8.dp))
             B2RowDivider()
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -276,28 +309,22 @@ private fun StreamBoostPanel(
                         B2Pill("Pro", accent = true)
                     }
                     Text(
-                        "Extended buffering · Disk caching",
-                        color = c.muted,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                    Text(
-                        if (premiumActive) "Premium entitlement active — advanced options unlocked."
-                        else "Unlock with lifetime Premium.",
+                        if (premiumActive) "Extended buffering & bounded disk cache active."
+                        else "Unlock extended buffering & disk caching with Lifetime Premium.",
                         color = c.text2,
                         fontSize = 11.sp,
                         lineHeight = 15.sp,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 3.dp),
                     )
                 }
                 if (premiumActive) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = "Pro active", tint = c.ok, modifier = Modifier.size(22.dp))
                 } else {
-                    Icon(Icons.Rounded.Lock, contentDescription = "Pro locked", tint = c.muted, modifier = Modifier.size(20.dp))
-                    B2Button("Details", onOpenPro, kind = B2ButtonKind.Ghost, small = true)
+                    B2Button("Unlock", onOpenPro, kind = B2ButtonKind.Ghost, small = true, leadingIcon = Icons.Rounded.Lock)
                 }
             }
             if (premiumActive) {
+                Spacer(Modifier.height(8.dp))
                 B2RowDivider()
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -310,7 +337,7 @@ private fun StreamBoostPanel(
                     }
                     B2Switch(proExtended, onProExtendedChange, "Extended buffering")
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -321,6 +348,64 @@ private fun StreamBoostPanel(
                         Text("Bounded cache for seeks and reconnects", color = c.muted, fontSize = 10.5.sp)
                     }
                     B2Switch(proDiskCache, onProDiskCacheChange, "Disk cache")
+                }
+
+                // UX-10: Visual StreamBoost Pro Disk Cache Meter + Segmented 16/32/64 MiB Chips + Clear
+                Spacer(Modifier.height(8.dp))
+                B2RowDivider()
+                Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val limitBytes = cacheLimitMiB.toLong() * 1024L * 1024L
+                    val ratio = if (limitBytes > 0L) (cacheUsedBytes.toFloat() / limitBytes.toFloat()).coerceIn(0f, 1f) else 0f
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Disk cache usage", color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${B2LibraryPolicy.formatBytes(cacheUsedBytes)} / $cacheLimitMiB MiB",
+                            color = c.accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    B2ProgressBar(ratio, Modifier.fillMaxWidth().height(5.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(16, 32, 64).forEach { mib ->
+                            val sel = cacheLimitMiB == mib
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (sel) c.accent else c.surface2)
+                                    .border(1.dp, if (sel) c.accent else c.line, RoundedCornerShape(10.dp))
+                                    .selectable(selected = sel, enabled = !cacheBusy, role = Role.RadioButton) {
+                                        onCacheLimitChange(mib)
+                                    }
+                                    .semantics { stateDescription = if (sel) "Selected" else "Not selected" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "$mib MiB",
+                                    color = if (sel) c.onAccent else c.text2,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                    B2Button(
+                        text = if (cacheBusy) "Updating cache…" else "Clear stream cache",
+                        onClick = onClearCache,
+                        kind = B2ButtonKind.Ghost,
+                        enabled = !cacheBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (cacheFeedback.isNotBlank()) {
+                        Text(
+                            cacheFeedback,
+                            color = c.text2,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
                 }
             }
         }
@@ -387,7 +472,13 @@ private fun NetworkSectionHeader(title: String, action: String?, onAction: (() -
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(title, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(
+            title,
+            color = c.text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() },
+        )
         if (action != null && onAction != null) {
             B2TextButton(text = action, onClick = onAction)
         }

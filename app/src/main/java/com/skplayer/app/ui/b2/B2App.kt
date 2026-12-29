@@ -14,21 +14,33 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sort
-import androidx.compose.material.icons.rounded.ViewList
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -140,6 +152,13 @@ fun B2App(
     }
     val paletteId = previewPalette?.id ?: accessiblePalette(selectedPalette, premiumActive).id
     val effectiveLight = if (previewPalette?.id == "amoled") false else light
+
+    var selectedPlayerStyleId by remember { mutableStateOf(prefs.playerStyleId) }
+    var previewPlayerStyleId by remember { mutableStateOf<String?>(null) }
+    val effectivePlayerStyle = com.skplayer.app.ui.player4.accessiblePlayerStyle(selectedPlayerStyleId, premiumActive)
+    var emeraldIcon by remember { mutableStateOf(LauncherIcon.emerald(context.applicationContext)) }
+    var iconFeedback by remember { mutableStateOf("") }
+
     var viewMode by remember { mutableStateOf(prefs.viewMode) }
     var sort by remember { mutableStateOf(loadSortMode(context)) }
     var tab by rememberSaveable { mutableStateOf(B2Tab.HOME) }
@@ -165,6 +184,11 @@ fun B2App(
     var resumeEnabled by remember { mutableStateOf(playerPrefs.resumeEnabled) }
     var autoPlayNext by remember { mutableStateOf(playerPrefs.autoPlayNext) }
     var backgroundAudio by remember { mutableStateOf(BackgroundPlayback.isEnabled(context)) }
+    var keepScreenOn by remember { mutableStateOf(playerPrefs.keepScreenOn) }
+    var seekStepS by remember { mutableIntStateOf(playerPrefs.seekStepS) }
+    var autoHideMs by remember { mutableLongStateOf(playerPrefs.autoHideMs) }
+    var orientationLock by remember { mutableIntStateOf(playerPrefs.orientationLock) }
+    var preferSoftwareDecoder by remember { mutableStateOf(playerPrefs.preferSoftwareDecoder) }
     var pendingBackgroundEnable by remember { mutableStateOf(false) }
 
     var streamEntries by remember { mutableStateOf<List<StreamEntry>>(emptyList()) }
@@ -174,6 +198,10 @@ fun B2App(
     var streamBoostEnabled by remember { mutableStateOf(streamBoostPrefs.enabled) }
     var proExtended by remember { mutableStateOf(streamBoostPrefs.proExtended) }
     var proDiskCache by remember { mutableStateOf(streamBoostPrefs.proDiskCache) }
+    var cacheLimitMiB by remember { mutableIntStateOf(streamBoostPrefs.cacheMiB) }
+    var cacheUsedBytes by remember { mutableLongStateOf(0L) }
+    var cacheBusy by remember { mutableStateOf(false) }
+    var cacheFeedback by remember { mutableStateOf("") }
     var diagnostics by remember { mutableStateOf<StreamBoostDiagnostics?>(null) }
     var proSheet by remember { mutableStateOf(false) }
 
@@ -267,10 +295,11 @@ fun B2App(
         nowMs = System.currentTimeMillis()
     }
 
-    // Transient theme preview lives only on Appearance and never survives entitlement changes.
+    // Transient theme & style previews live only on Appearance and never survive entitlement changes.
     LaunchedEffect(tab, settingsPage, premiumActive) {
         if (tab != B2Tab.SETTINGS || settingsPage != B2SettingsPage.APPEARANCE || premiumActive) {
             previewPaletteId = null
+            previewPlayerStyleId = null
         }
     }
 
@@ -279,12 +308,16 @@ fun B2App(
             // G24-11: keep the card live while the Network tab is open (live engine when
             // available, otherwise the persisted last-session snapshot) and refresh relative times.
             while (true) {
-                diagnostics = withContext(Dispatchers.IO) {
+                val (diag, bytes) = withContext(Dispatchers.IO) {
                     val live = com.skplayer.app.playback.PlaybackEngineHolder.peek()
                         ?.takeIf { holder -> !holder.isClosed() }
                         ?.backend?.diagnosticsState?.value
-                    live ?: StreamBoostDiagnosticsStore(context).load()
+                    val d = live ?: StreamBoostDiagnosticsStore(context).load()
+                    val b = com.skplayer.app.playback.currentStreamCacheBytes(context.applicationContext)
+                    d to b
                 }
+                diagnostics = diag
+                cacheUsedBytes = bytes
                 nowMs = System.currentTimeMillis()
                 delay(2_000L)
             }
@@ -366,6 +399,9 @@ fun B2App(
     val currentFolder = visibleFolders.firstOrNull { it.key == folderKey }
     val searchResults = remember(videos, hiddenKeys, query, sort, subtitleLabels) {
         B2LibraryPolicy.search(videos, hiddenKeys, query, sort, subtitleLabels)
+    }
+    val continueWatching = remember(videos, hiddenKeys, resumes, resumeEnabled) {
+        if (resumeEnabled) B2LibraryPolicy.continueWatching(videos, hiddenKeys, resumes) else emptyList()
     }
     val recentStreams = remember(streamEntries) { StreamLibrary.recents(streamEntries) }
     val favourites = remember(streamEntries) { StreamLibrary.favourites(streamEntries) }
@@ -574,6 +610,7 @@ fun B2App(
     }
 
     val canNavigateBack = previewPaletteId != null ||
+        previewPlayerStyleId != null ||
         searchOpen ||
         (tab == B2Tab.HOME && currentFolder != null) ||
         tab != B2Tab.HOME ||
@@ -581,6 +618,7 @@ fun B2App(
     BackHandler(enabled = sheet == null && !showLegal && !proSheet && canNavigateBack) {
         when {
             previewPaletteId != null -> previewPaletteId = null
+            previewPlayerStyleId != null -> previewPlayerStyleId = null
             tab == B2Tab.SETTINGS && settingsPage != B2SettingsPage.ROOT -> settingsPage = B2SettingsPage.ROOT
             tab != B2Tab.HOME -> tab = B2Tab.HOME
             searchOpen -> {
@@ -614,7 +652,7 @@ fun B2App(
                         backLabel = "Back to folders",
                         actions = {
                             B2IconButton(
-                                icon = Icons.Rounded.Sort,
+                                icon = Icons.AutoMirrored.Rounded.Sort,
                                 contentDescription = "Sort videos: $sortLabel",
                                 onClick = { sheet = B2SheetState.Sort },
                             )
@@ -630,7 +668,7 @@ fun B2App(
                     )
                     tab == B2Tab.HOME -> B2TopBar(
                         title = "SK Player",
-                        subtitle = "${visibleFolders.size} folder${if (visibleFolders.size == 1) "" else "s"} · sorted by $sortLabel",
+                        subtitle = "${visibleFolders.size} folder${if (visibleFolders.size == 1) "" else "s"} · $sortLabel",
                         brand = true,
                         actions = {
                             B2IconButton(
@@ -643,12 +681,12 @@ fun B2App(
                                 },
                             )
                             B2IconButton(
-                                icon = Icons.Rounded.Sort,
+                                icon = Icons.AutoMirrored.Rounded.Sort,
                                 contentDescription = "Sort folders: $sortLabel",
                                 onClick = { sheet = B2SheetState.Sort },
                             )
                             B2IconButton(
-                                icon = if (viewMode == B2ViewMode.GRID) Icons.Rounded.ViewList else Icons.Rounded.GridView,
+                                icon = if (viewMode == B2ViewMode.GRID) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
                                 contentDescription = if (viewMode == B2ViewMode.GRID) "Switch to list view" else "Switch to grid view",
                                 onClick = {
                                     viewMode = if (viewMode == B2ViewMode.GRID) B2ViewMode.LIST else B2ViewMode.GRID
@@ -661,7 +699,8 @@ fun B2App(
                     else -> {
                         val subtitle = when (settingsPage) {
                             B2SettingsPage.HIDDEN -> if (hiddenFolders.isEmpty()) "None hidden" else "${hiddenFolders.size} hidden"
-                            B2SettingsPage.APPEARANCE -> "${b2Palette(paletteId).name} · ${if (light) "Light" else "Dark"}"
+                            // UX-28: use effectiveLight (not raw light) when previewing dark-only AMOLED
+                            B2SettingsPage.APPEARANCE -> "${b2Palette(paletteId).name} · ${if (effectiveLight) "Light" else "Dark"}"
                             else -> settingsPage.subtitle
                         }
                         B2TopBar(
@@ -713,7 +752,7 @@ fun B2App(
                             }
                         }
                         loadError != null && videos.isEmpty() -> B2EmptyState(
-                            icon = Icons.Rounded.Search,
+                            icon = Icons.Rounded.ErrorOutline,
                             title = "Library unavailable",
                             body = loadError.orEmpty(),
                             actionText = "Try again",
@@ -724,6 +763,8 @@ fun B2App(
                             viewMode = viewMode,
                             onOpenFolder = { openFolder(it) },
                             onFolderMenu = { sheet = B2SheetState.FolderOptions(it) },
+                            continueWatching = continueWatching,
+                            onResumeVideo = { video -> playVideo(video, fromStart = false) },
                         )
                     }
                     tab == B2Tab.NETWORK -> B2NetworkContent(
@@ -764,6 +805,41 @@ fun B2App(
                             streamBoostPrefs.proDiskCache = it
                         },
                         onOpenPro = { proSheet = true },
+                        cacheLimitMiB = cacheLimitMiB,
+                        cacheUsedBytes = cacheUsedBytes,
+                        cacheBusy = cacheBusy,
+                        cacheFeedback = cacheFeedback,
+                        onCacheLimitChange = { targetMiB ->
+                            val app = context.applicationContext
+                            if (PremiumEntitlement.isActive(app) && !cacheBusy) {
+                                cacheLimitMiB = targetMiB
+                                streamBoostPrefs.cacheMiB = targetMiB
+                                cacheBusy = true
+                                scope.launch {
+                                    val result = com.skplayer.app.playback.applyStreamCacheLimit(app)
+                                    cacheFeedback = com.skplayer.app.playback.StreamBoostPolicy.formatCacheLimitFeedback(result)
+                                    cacheUsedBytes = withContext(Dispatchers.IO) {
+                                        com.skplayer.app.playback.currentStreamCacheBytes(app)
+                                    }
+                                    cacheBusy = false
+                                }
+                            }
+                        },
+                        onClearCache = {
+                            val app = context.applicationContext
+                            if (!cacheBusy) {
+                                cacheBusy = true
+                                scope.launch {
+                                    val ok = com.skplayer.app.playback.clearStreamCache(app)
+                                    cacheFeedback = if (ok) "Stream cache cleared."
+                                    else "Unable to empty cache. Stop streaming and try again."
+                                    cacheUsedBytes = withContext(Dispatchers.IO) {
+                                        com.skplayer.app.playback.currentStreamCacheBytes(app)
+                                    }
+                                    cacheBusy = false
+                                }
+                            }
+                        },
                     )
                     else -> when (settingsPage) {
                         B2SettingsPage.ROOT -> B2SettingsRootContent(
@@ -776,6 +852,7 @@ fun B2App(
                             backgroundAudio = backgroundAudio,
                             hiddenCount = hiddenFolders.size,
                             onOpen = { settingsPage = it },
+                            playerStyleName = effectivePlayerStyle.displayName,
                         )
                         B2SettingsPage.APPEARANCE -> B2AppearanceContent(
                             light = effectiveLight,
@@ -783,9 +860,6 @@ fun B2App(
                             premiumActive = premiumActive,
                             previewId = previewPaletteId,
                             onThemeChange = { wantedLight ->
-                                // Switching to Light while previewing Midnight AMOLED exits the
-                                // dark-only preview so the user sees immediate visual feedback
-                                // instead of mutating a hidden preference.
                                 if (wantedLight && previewPalette?.id == "amoled") {
                                     previewPaletteId = null
                                 }
@@ -808,6 +882,35 @@ fun B2App(
                             onPreviewPalette = { id -> previewPaletteId = id },
                             onEndPreview = { previewPaletteId = null },
                             onUnlockPremium = { proSheet = true },
+                            playerStyleId = selectedPlayerStyleId,
+                            previewStyleId = previewPlayerStyleId,
+                            onPlayerStyleChange = { style ->
+                                if (prefs.savePlayerStyleIfAllowed(style, premiumActive)) {
+                                    selectedPlayerStyleId = style.id
+                                    previewPlayerStyleId = null
+                                    showSnack("Player style: ${style.displayName}")
+                                } else {
+                                    previewPlayerStyleId = style.id
+                                }
+                            },
+                            onPreviewStyle = { style ->
+                                previewPlayerStyleId = style?.id
+                            },
+                            onTryStyleInPlayer = { style ->
+                                onPreviewPlayerStyle(style)
+                            },
+                            emeraldIconEnabled = emeraldIcon,
+                            onAppIconChange = { wantEmerald ->
+                                val app = context.applicationContext
+                                if (LauncherIcon.select(app, wantEmerald)) {
+                                    emeraldIcon = wantEmerald
+                                    iconFeedback = "App icon updated. Your launcher may take a moment to refresh."
+                                } else {
+                                    iconFeedback = if (wantEmerald && !premiumActive) "Emerald icon requires SK Player Premium."
+                                    else "Unable to switch app icon."
+                                }
+                            },
+                            iconFeedback = iconFeedback,
                         )
                         B2SettingsPage.PLAYBACK -> B2PlaybackSettingsContent(
                             resumeEnabled = resumeEnabled,
@@ -833,9 +936,6 @@ fun B2App(
                                 } else {
                                     backgroundAudio = false
                                     BackgroundPlayback.setEnabled(context, false)
-                                    // Same teardown as the player's background-audio switch: hide the
-                                    // notification and release a live process engine so audio cannot
-                                    // continue with the setting off.
                                     runCatching {
                                         com.skplayer.app.ui.player4.Player4NotificationService.hide(context)
                                     }
@@ -845,6 +945,31 @@ fun B2App(
                                             ?.release()
                                     }
                                 }
+                            },
+                            keepScreenOn = keepScreenOn,
+                            onKeepScreenOnChange = {
+                                keepScreenOn = it
+                                playerPrefs.keepScreenOn = it
+                            },
+                            seekStepS = seekStepS,
+                            onSeekStepChange = {
+                                seekStepS = it
+                                playerPrefs.seekStepS = it
+                            },
+                            autoHideMs = autoHideMs,
+                            onAutoHideChange = {
+                                autoHideMs = it
+                                playerPrefs.autoHideMs = it
+                            },
+                            orientationLock = orientationLock,
+                            onOrientationLockChange = {
+                                orientationLock = it
+                                playerPrefs.orientationLock = it
+                            },
+                            preferSoftwareDecoder = preferSoftwareDecoder,
+                            onPreferSoftwareDecoderChange = {
+                                preferSoftwareDecoder = it
+                                playerPrefs.preferSoftwareDecoder = it
                             },
                         )
                         B2SettingsPage.LIBRARY -> B2LibrarySettingsContent(
@@ -999,75 +1124,101 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
     val c = LocalB2Colors.current
     val activity = findActivity(LocalContext.current)
     B2Sheet(onDismiss = onDismiss, title = "SK Player Premium") {
-        Text("One purchase for life", color = c.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("One purchase for life", color = c.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            B2Pill(if (premiumActive) "Active" else "Lifetime", accent = true)
+        }
+        Spacer(Modifier.height(6.dp))
         Text(
-            "Ad-free playback, StreamBoost Pro, all current and future Premium themes, and advanced playback tools. No subscription.",
-            color = c.text2, fontSize = 14.sp, lineHeight = 20.sp,
+            "Unlock every player style, studio theme, StreamBoost Pro caching, and advanced audio/video tools with a single Google Play purchase. No subscription.",
+            color = c.text2,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
         )
         Spacer(Modifier.height(12.dp))
-        Text(if (premiumActive) "Premium active" else Premium.message, color = c.text, fontSize = 14.sp)
-        if (premiumActive && Premium.ownerNotice.isNotBlank()) {
-            Text(Premium.ownerNotice, color = c.text2, fontSize = 13.sp)
+        // UX-10: Clear 2×2 visual benefit showcase
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PremiumBenefitTile(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = "All 3 Player Styles",
+                    subtitle = "Minimal, Modern & Power",
+                    modifier = Modifier.weight(1f),
+                )
+                PremiumBenefitTile(
+                    icon = Icons.Rounded.Bolt,
+                    title = "StreamBoost Pro",
+                    subtitle = "Disk cache & buffer control",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PremiumBenefitTile(
+                    icon = Icons.Rounded.Palette,
+                    title = "Studio Themes",
+                    subtitle = "AMOLED, Gold, Jade & more",
+                    modifier = Modifier.weight(1f),
+                )
+                PremiumBenefitTile(
+                    icon = Icons.Rounded.Tune,
+                    title = "Pro Tools & Icons",
+                    subtitle = "Profiles, EQ slots & icon",
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(
+            if (premiumActive) "Lifetime Premium is active on this device." else Premium.message,
+            color = if (premiumActive) c.ok else c.text2,
+            fontSize = 13.sp,
+            fontWeight = if (premiumActive) FontWeight.SemiBold else FontWeight.Normal,
+        )
+        if (premiumActive && Premium.ownerNotice.isNotBlank()) {
+            Text(Premium.ownerNotice, color = c.text2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+        Spacer(Modifier.height(12.dp))
         if (!premiumActive) {
             B2Button(
-                text = Premium.price?.let { "Unlock Premium · $it" } ?: "Price unavailable",
+                text = Premium.price?.let { "Unlock Lifetime · $it" } ?: "Price unavailable",
                 enabled = activity != null && Premium.available,
                 onClick = { activity?.let { Premium.buy(it) } },
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-        }
-        if (premiumActive) {
-            val app = LocalContext.current.applicationContext
-            val prefs = remember { StreamBoostPrefs(app) }
-            val scope = androidx.compose.runtime.rememberCoroutineScope()
-            var cap by remember { mutableIntStateOf(prefs.cacheMiB) }
-            var emerald by remember { mutableStateOf(LauncherIcon.emerald(app)) }
-            var feedback by remember { mutableStateOf("") }
-            var clearing by remember { mutableStateOf(false) }
-            var applyingLimit by remember { mutableStateOf(false) }
-            Text("Player → Tools → Premium tools opens gestures, video profiles and diagnostics. Save presets in Audio → Equalizer.",
-                color = c.text2, fontSize = 13.sp, lineHeight = 18.sp)
-            Spacer(Modifier.height(12.dp))
-            B2Button(if (emerald) "Use classic icon" else "Use emerald icon", {
-                if (LauncherIcon.select(app, !emerald)) {
-                    emerald = !emerald
-                    feedback = "Your launcher may take a moment to update."
-                } else feedback = "Unable to switch icon."
-            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost)
-            Spacer(Modifier.height(12.dp))
-            Text("StreamBoost Pro", color = c.text, fontWeight = FontWeight.Bold)
-            Text("Enable disk caching in Network. Tap to cycle limits; lowering the limit evicts oldest cached files immediately.",
-                color = c.text2, fontSize = 13.sp, lineHeight = 18.sp)
-            Spacer(Modifier.height(8.dp))
-            B2Button("Cache limit · $cap MiB", {
-                if (PremiumEntitlement.isActive(app)) {
-                    cap = when (cap) { 16 -> 32; 32 -> 64; else -> 16 }
-                    prefs.cacheMiB = cap
-                    applyingLimit = true
-                    scope.launch {
-                        val result = com.skplayer.app.playback.applyStreamCacheLimit(app)
-                        feedback = com.skplayer.app.playback.StreamBoostPolicy.formatCacheLimitFeedback(result)
-                        applyingLimit = false
-                    }
-                }
-            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost, enabled = !applyingLimit && !clearing)
-            Spacer(Modifier.height(8.dp))
-            B2Button("Clear stream cache", {
-                clearing = true
-                scope.launch {
-                    feedback = if (com.skplayer.app.playback.clearStreamCache(app)) "Stream cache cleared."
-                        else "Unable to empty cache. Stop streaming and try again."
-                    clearing = false
-                }
-            }, Modifier.fillMaxWidth(), B2ButtonKind.Ghost, enabled = !clearing && !applyingLimit)
-            Text(feedback, color = c.text2, fontSize = 13.sp)
-            Spacer(Modifier.height(8.dp))
+        } else {
+            Text(
+                "Choose Player Styles and App Icons in Settings → Appearance, manage StreamBoost Pro disk cache in Network, and open video profiles in Player → Tools → Premium tools.",
+                color = c.muted,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+            )
+            Spacer(Modifier.height(10.dp))
         }
         B2Button("Restore purchases", Premium::refresh, Modifier.fillMaxWidth(), B2ButtonKind.Ghost)
+    }
+}
+
+@Composable
+private fun PremiumBenefitTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalB2Colors.current
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(c.surface2)
+            .border(1.dp, c.line, shape)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.size(19.dp))
+        Text(title, color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(subtitle, color = c.muted, fontSize = 10.5.sp, lineHeight = 14.sp, maxLines = 2)
     }
 }
 
