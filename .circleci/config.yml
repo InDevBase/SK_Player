@@ -168,7 +168,7 @@ jobs:
             ffmpeg -version | awk 'NR==1'
 
       - run:
-          name: Install Android 14 (API 34) x86_64 system image & boot headless KVM emulator
+          name: Install Android 14 (API 34) x86_64 system image & create AVD
           no_output_timeout: 15m
           command: |
             export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android/sdk}}"
@@ -191,15 +191,27 @@ jobs:
               -n sk42_api34 \
               -k "system-images;android-34;google_apis;x86_64" \
               --device "pixel_6" < /tmp/sk42-avd-answer.txt
-            nohup "$ANDROID_HOME/emulator/emulator" \
+
+      - run:
+          name: Start headless KVM Android 14 emulator
+          background: true
+          command: |
+            export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android/sdk}}"
+            "$ANDROID_HOME/emulator/emulator" \
               -avd sk42_api34 \
               -no-window \
               -no-audio \
               -no-boot-anim \
               -gpu swiftshader_indirect \
               -memory 2048 \
-              -no-snapshot-save \
-              >/tmp/sk42-emulator.log 2>&1 &
+              -no-snapshot-save
+
+      - run:
+          name: Wait for emulator boot & run SK Player 4.2 Emulator QA
+          no_output_timeout: 25m
+          command: |
+            export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android/sdk}}"
+            export PATH="$ANDROID_HOME/platform-tools:$PATH"
             adb wait-for-device
             for i in $(seq 1 90); do
               BOOT="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
@@ -214,13 +226,6 @@ jobs:
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
             adb shell input keyevent 82 || true
-
-      - run:
-          name: Run SK Player 4.2 Emulator QA (UI, playback, gestures, multilingual audio, PiP, cache)
-          no_output_timeout: 25m
-          command: |
-            export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android/sdk}}"
-            export PATH="$ANDROID_HOME/platform-tools:$PATH"
             ADB="$(command -v adb)" bash tools/emulator_qa_42.sh
 
       - store_artifacts:
