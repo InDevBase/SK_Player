@@ -190,7 +190,17 @@ jobs:
             avdmanager create avd --force \
               -n sk42_api34 \
               -k "system-images;android-34;google_apis;x86_64" \
-              --device "pixel_6" < /tmp/sk42-avd-answer.txt
+              --device "pixel" < /tmp/sk42-avd-answer.txt
+            AVD_CFG="$HOME/.android/avd/sk42_api34.avd/config.ini"
+            sed -i \
+              -e '/^hw\.lcd\.width=/d' \
+              -e '/^hw\.lcd\.height=/d' \
+              -e '/^hw\.lcd\.density=/d' \
+              -e '/^hw\.ramSize=/d' \
+              -e '/^hw\.cpu\.ncore=/d' \
+              -e '/^disk\.dataPartition\.size=/d' \
+              "$AVD_CFG"
+            printf 'hw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\nhw.ramSize=3072\nhw.cpu.ncore=4\ndisk.dataPartition.size=4096M\n' >> "$AVD_CFG"
 
       - run:
           name: Start headless KVM Android 14 emulator
@@ -203,7 +213,8 @@ jobs:
               -no-audio \
               -no-boot-anim \
               -gpu swiftshader_indirect \
-              -memory 2048 \
+              -memory 3072 \
+              -cores 4 \
               -no-snapshot-save
 
       - run:
@@ -222,10 +233,22 @@ jobs:
               sleep 2
             done
             test "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1"
+            for i in $(seq 1 30); do
+              if adb shell pm path android >/dev/null 2>&1 && adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus="; then
+                echo "SystemUI & WindowManager ready after $((i * 2))s"
+                break
+              fi
+              sleep 2
+            done
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell settings put global show_first_crash_dialog 0
+            adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
             adb shell input keyevent 82 || true
+            sleep 3
             ADB="$(command -v adb)" bash tools/emulator_qa_42.sh
 
       - store_artifacts:

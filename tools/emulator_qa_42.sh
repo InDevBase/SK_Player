@@ -151,6 +151,10 @@ done
 "$ADB" shell settings put global window_animation_scale 0 || true
 "$ADB" shell settings put global transition_animation_scale 0 || true
 "$ADB" shell settings put global animator_duration_scale 0 || true
+"$ADB" shell settings put secure immersive_mode_confirmations confirmed || true
+"$ADB" shell settings put global show_first_crash_dialog 0 || true
+"$ADB" shell wm dismiss-keyguard >/dev/null 2>&1 || true
+"$ADB" shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
 "$ADB" shell svc wifi enable >/dev/null 2>&1 || true
 
 [ -f app/build/outputs/apk/preview/app-preview.apk ] || fail "Expected app-preview.apk from unit-and-lint artifact"
@@ -405,7 +409,7 @@ log "Center Play/Pause hero tap target: (${PLAY_X}, ${PLAY_Y})"
 
 # Pure real touch: hide chrome, tap screen center to reveal chrome, then tap center Play/Pause to pause
 send_dbg "hide"
-"$ADB" shell "input tap ${PLAY_X} ${PLAY_Y} && sleep 0.4 && input tap ${PLAY_X} ${PLAY_Y}"
+"$ADB" shell "input tap ${PLAY_X} ${PLAY_Y} && sleep 0.5 && input tap ${PLAY_X} ${PLAY_Y}"
 sleep 0.5
 S_TAP_PAUSE=$(read_state)
 assert_eq "$(field "$S_TAP_PAUSE" playing)" "false" "real touch tap on center Pause pauses playback"
