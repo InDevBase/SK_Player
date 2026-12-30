@@ -127,6 +127,16 @@ object PremiumEntitlement {
         }
         notifyChanged(app)
     }
+
+    /** True only in debug/preview builds when the preview-only test override is switched on. */
+    fun isDebugOverrideActive(context: Context): Boolean {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return false
+        return runCatching {
+            context.applicationContext
+                .getSharedPreferences("sk_test_entitlement", Context.MODE_PRIVATE)
+                .getBoolean("active", false)
+        }.getOrDefault(false)
+    }
 }
 
 /** Sanitised numeric snapshot of the last stream session (no URLs, titles or tokens). */

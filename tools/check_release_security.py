@@ -9,6 +9,8 @@ FORBIDDEN_DEX_STRINGS = [
     b"registerDebugBridge",
     b"Debug bridge is disabled in release builds",
     b"com.skplayer.app.DEBUG",
+    b"Premium Feature Tester",
+    b"PREVIEW BUILD ONLY",
 ]
 
 

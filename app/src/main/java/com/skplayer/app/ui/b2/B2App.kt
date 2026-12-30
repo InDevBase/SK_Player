@@ -1188,11 +1188,25 @@ fun B2App(
 @Composable
 internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
     val c = LocalB2Colors.current
-    val activity = findActivity(LocalContext.current)
+    val context = LocalContext.current
+    val activity = findActivity(context)
+    val previewOverrideOn = if (com.skplayer.app.BuildConfig.DEBUG && com.skplayer.app.BuildConfig.BUILD_TYPE == "preview") {
+        val rev by PremiumEntitlement.revisionFlow.collectAsState()
+        remember(rev) { PremiumEntitlement.isDebugOverrideActive(context) }
+    } else {
+        false
+    }
     B2Sheet(onDismiss = onDismiss, title = "SK Player Premium") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("One purchase for life", color = c.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            B2Pill(if (premiumActive) "Active" else "Lifetime", accent = true)
+            B2Pill(
+                when {
+                    previewOverrideOn -> "Preview Test"
+                    premiumActive -> "Active"
+                    else -> "Lifetime"
+                },
+                accent = true,
+            )
         }
         Spacer(Modifier.height(6.dp))
         Text(
@@ -1235,12 +1249,16 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            if (premiumActive) "Lifetime Premium is active on this device." else Premium.message,
+            when {
+                previewOverrideOn -> "Preview test mode active (not a Google Play purchase). Turn off below to test free fallback."
+                premiumActive -> "Lifetime Premium is active on this device."
+                else -> Premium.message
+            },
             color = if (premiumActive) c.ok else c.text2,
             fontSize = 13.sp,
             fontWeight = if (premiumActive) FontWeight.SemiBold else FontWeight.Normal,
         )
-        if (premiumActive && Premium.ownerNotice.isNotBlank()) {
+        if (premiumActive && !previewOverrideOn && Premium.ownerNotice.isNotBlank()) {
             Text(Premium.ownerNotice, color = c.text2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp))
         }
         Spacer(Modifier.height(12.dp))
@@ -1262,6 +1280,46 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
             Spacer(Modifier.height(10.dp))
         }
         B2Button("Restore purchases", Premium::refresh, Modifier.fillMaxWidth(), B2ButtonKind.Ghost)
+        // Preview-build-only tester toggle: strictly compiled out of release builds (BuildConfig.DEBUG=false).
+        if (com.skplayer.app.BuildConfig.DEBUG && com.skplayer.app.BuildConfig.BUILD_TYPE == "preview") {
+            Spacer(Modifier.height(12.dp))
+            val testerShape = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(testerShape)
+                    .background(c.surface2)
+                    .border(1.dp, c.accent.copy(alpha = 0.45f), testerShape)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "Premium Feature Tester",
+                            color = c.text,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        B2Pill("PREVIEW BUILD ONLY", accent = true)
+                    }
+                    Text(
+                        "Toggle local Premium entitlement to test all 3 Player Styles, themes, StreamBoost Pro & live fallback. Excluded from release builds.",
+                        color = c.muted,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                    )
+                }
+                B2Switch(
+                    checked = previewOverrideOn,
+                    onCheckedChange = { enabled ->
+                        PremiumEntitlement.setDebugOverride(context, if (enabled) true else null)
+                    },
+                    label = "Preview Build Premium Feature Tester",
+                )
+            }
+        }
     }
 }
 
