@@ -873,18 +873,16 @@ class Player4Activity : ComponentActivity() {
         applyImmersiveFullscreen()
     }
 
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        if (event.action == android.view.KeyEvent.ACTION_DOWN) {
-            when (event.keyCode) {
-                android.view.KeyEvent.KEYCODE_VOLUME_UP -> {
-                    if (state?.onHardwareVolumeKey(isVolumeUp = true) == true) return true
-                }
-                android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                    if (state?.onHardwareVolumeKey(isVolumeUp = false) == true) return true
-                }
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        when (keyCode) {
+            android.view.KeyEvent.KEYCODE_VOLUME_UP -> {
+                if (state?.onHardwareVolumeKey(isVolumeUp = true) == true) return true
+            }
+            android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                if (state?.onHardwareVolumeKey(isVolumeUp = false) == true) return true
             }
         }
-        return super.dispatchKeyEvent(event)
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onStart() {
