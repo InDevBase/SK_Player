@@ -1,5 +1,26 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 38 (`design/4.2-ux-sprint`) — Final Professional UI/UX & Playback Polish (Complete, Awaiting Owner Physical-Device Review)
+
+Completed the final UI/UX & playback polish mission on `design/4.2-ux-sprint` (verified code commit `6d93304`, CircleCI Pipeline #12 100% PASS; PR #12 and `develop/4.2` untouched; nothing merged or released):
+
+1. **Player Styles Free Default Swap & Safe Migration:** Swapped **Professional Power (`power_player`)** to **Free & Default** (`requiresPremium = false`), and made **Premium Modern** and **Cinematic Minimal** Premium (free-previewable via Appearance). Live mid-playback and cold-restart revocation now fall back safely to `Professional Power` without interrupting playback, preserving position, Tamil/multilingual audio, subtitles, speed, and queue.
+2. **Approved Controls Arrangement Across All 3 Styles:** Implemented the exact approved landscape & responsive portrait controls layout (Top: Back, Title, compact Audio & Decoder indicators, Audio, Subtitles, Playlist, Settings; Bottom: aligned Seek Bar + Left Lock/Speed, centered prominent Play/Pause transport, Right Rotate/Fit/PiP) with zero duplicate controls, zero overlaps, and removed dynamic `PlayerView` padding so toggling chrome never resizes or crops the video frame.
+3. **Customizable Player Controls (`Settings → Player Customization`):** Added synced Main Settings & in-player Player Customization supporting Bottom vs Center playback control position, individual toggles for Rotate, Fit, PiP, Speed, Previous/Next, Seek buttons, and Status indicators, plus Reset to default, persisting across restarts while guaranteeing Lock/Play/Pause/essential controls remain reachable.
+4. **Simplified Focused Playback Dialogs:** Removed cluttered `TabbedInspectorSheet` and `TabbedPlaybackSheet`. Built independent, lightweight dialogs for Audio (+ separate Advanced Audio), Subtitles (+ separate Advanced Subtitles), Decoder (`Auto / Hardware / Software` + truthful active readout + Technical codec info), and 4-section Player Settings (`Playback`, `Gestures`, `Player customization`, `Advanced settings`).
+5. **Volume Boost (0–200%) & Audio Safety:** Reused existing `AudioEnhance` (`LoudnessEnhancer` capped at `+6 dB` ≈ `2.0×`) with default OFF, vertical volume gesture integration, amber `BOOST` HUD readout, physical volume key sync (`Activity.onKeyDown`), and automatic wired headphone / Bluetooth exclusion (`VolumeBoostPolicy` + `AudioDeviceCallback`).
+6. **PiP & Thumbnail Memory Tuning:** Upgraded PiP `RemoteAction`s to `[Rewind, Play/Pause (centered), Forward]` with live icon sync, `setSourceRectHint`, and `setSeamlessResizeEnabled(true)`. Replaced hardcoded `16 MiB` `ThumbnailCache` with heap-aware `8..24 MiB` budget + `PlayerApplication.onTrimMemory(level)`.
+
+### Verified Results (`6d93304` — CircleCI Pipeline #12)
+- `:app:testPreviewUnitTest` & `:app:testReleaseUnitTest`: **499 / 499 tests PASS, 0 failures, 0 skipped**.
+- `:app:lintRelease`: **0 errors**; `tools/check_release_security.py`: **PASS** (zero debug hooks/overrides in Release DEX).
+- Robolectric `PremiumRenderTest` + `PremiumHostTest`: **PASS** (22 native PNGs including `player-customization.png` and `appearance-style-power-default.png`).
+- CircleCI Job #22 Android 14 (API 34) KVM `emulator-qa`: **215 / 215 PASS, 0 FAIL**, **32 real screenshots visually inspected**, **0 FATAL/FGS/CacheException** across `60,639` logcat lines.
+- **Deliverables:** `docs/4.2/FINAL_POLISH_QA_REPORT.md` and `artifacts/4.2/preview-3styles/SK-Player-4.2.0-preview.apk` (`24,836,135 bytes`, `sha256: 2cc91d18e213227448b74f079f76dbf5865150b3480ad59596764281df7efb62`, verified in-place side-by-side upgrade on `localhost:5555` alongside untouched `com.skplayer.app`).
+- **Remaining Owner-Gated Blockers (BLOCKED):** Physical Bluetooth/headphone acoustic test, Play Billing sandbox purchase/refund, production-signed `3.5.2 → 4.2.0` upgrade, and multi-OEM thermal/battery soak.
+
+---
+
 ## Session 37 (`design/4.2-ux-sprint`) — Independent Audit Remediation (Complete, Awaiting Owner Physical-Device & Release Sign-Off)
 
 Completed full remediation of all independent audit findings on `design/4.2-ux-sprint` (commit `200a000`; PR #12 and `develop/4.2` untouched; nothing merged or released):
