@@ -103,12 +103,13 @@ jobs:
             done
 
       - run:
-          name: Verify 16 KB ELF segments, native allow-list, and zipalign
+          name: Verify 16 KB ELF segments, native allow-list, release security, and zipalign
           command: |
             export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
             APK="app/build/outputs/apk/release/app-release-unsigned.apk"
             python3 tools/check_16kb.py "$APK"
             python3 tools/check_no_experimental_native.py "$APK"
+            python3 tools/check_release_security.py "$APK"
             BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
             "$BT/zipalign" -c -P 16 -v 4 "$APK" | tail -3
             sha256sum app/build/outputs/apk/preview/app-preview.apk "$APK"

@@ -1,8 +1,16 @@
 package com.skplayer.app.monetization
 
+import android.content.Context
 import android.os.Looper
+import com.skplayer.app.playback.BackgroundPlayback
 import com.skplayer.app.playback.PremiumEntitlement
+import com.skplayer.app.ui.player4.LegacySettingsMigration
+import com.skplayer.app.ui.player4.Player4Activity
+import com.skplayer.app.ui.player4.Player4Prefs
+import com.skplayer.app.ui.player4.PlayerStyle
 import com.skplayer.app.ui.player4.PremiumTools
+import com.skplayer.app.ui.player4.PreviewSessionPolicy
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,7 +19,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** Real application initialization in a host environment without Google Play or a purchase. */
+/** Real application initialization & SharedPreferences integration checks without Play or hardware. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = PlayerApplication::class)
 class PremiumHostTest {
@@ -36,5 +44,79 @@ class PremiumHostTest {
         assertEquals(2f, tools.hold, 0f)
         assertEquals(60, tools.drag)
         assertNull(tools.bands(1, 1, -100, 100))
+    }
+
+    @Test fun legacy352SettingsMigrateNonDestructivelyAndSharedSettingsSyncLive() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences(Player4Prefs.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        app.getSharedPreferences(LegacySettingsMigration.LEGACY_SETTINGS_PREFS, Context.MODE_PRIVATE)
+            .edit().putString("orientation_mode", "LANDSCAPE").commit()
+        app.getSharedPreferences(LegacySettingsMigration.LEGACY_SUBTITLE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat("size", 27f)
+            .putInt("color", 0xFFFFE082.toInt())
+            .putBoolean("background", true)
+            .putFloat("bottom", 0.30f)
+            .commit()
+
+        val prefs = Player4Prefs(app)
+        assertEquals(2, prefs.orientationLock)
+        assertEquals(1.5f, prefs.subtitleSize, 0.01f)
+        assertEquals(1, prefs.subtitleColorIndex)
+        assertEquals(1, prefs.subtitleBackgroundIndex)
+        assertTrue(prefs.subtitleRaised)
+
+        // Legacy files are NEVER deleted (non-destructive migration safety)
+        assertEquals(
+            "LANDSCAPE",
+            app.getSharedPreferences(LegacySettingsMigration.LEGACY_SETTINGS_PREFS, Context.MODE_PRIVATE)
+                .getString("orientation_mode", null),
+        )
+
+        // Live observer fires for both sk_player_p4 and sk_player_background changes
+        val callbacks = AtomicInteger(0)
+        val unsub = prefs.observeSharedSettings { callbacks.incrementAndGet() }
+        try {
+            prefs.seekStepS = 30
+            BackgroundPlayback.setEnabled(app, true)
+            assertTrue("Expected live settings callbacks >= 2, got ${callbacks.get()}", callbacks.get() >= 2)
+            val snap = prefs.snapshot()
+            assertEquals(30, snap.seekStepS)
+            assertTrue(snap.backgroundAudio)
+        } finally {
+            unsub()
+            BackgroundPlayback.setEnabled(app, false)
+        }
+    }
+
+    @Test fun liveDebugEntitlementAndPreviewIntentIsolationWorkEndToEnd() {
+        val app = RuntimeEnvironment.getApplication()
+        val revBefore = PremiumEntitlement.revisionFlow.value
+        try {
+            PremiumEntitlement.setDebugOverride(app, true)
+            assertTrue(PremiumEntitlement.isActive(app))
+            assertTrue(PremiumEntitlement.activeFlow.value)
+            assertTrue(PremiumEntitlement.revisionFlow.value > revBefore)
+
+            PremiumEntitlement.setDebugOverride(app, false)
+            assertFalse(PremiumEntitlement.isActive(app))
+            assertFalse(PremiumEntitlement.activeFlow.value)
+        } finally {
+            PremiumEntitlement.setDebugOverride(app, null)
+        }
+
+        // intentForPreview carries explicit isolation flags
+        val previewIntent = Player4Activity.intentForPreview(app, PlayerStyle.POWER_PLAYER)
+        assertTrue(previewIntent.getBooleanExtra(Player4Activity.EXTRA_PREVIEW_SESSION, false))
+        assertTrue(previewIntent.getBooleanExtra(Player4Activity.EXTRA_DEMO, false))
+        assertEquals(
+            PlayerStyle.POWER_PLAYER.id,
+            PreviewSessionPolicy.authorizePreviewStyleId(
+                requestedPreviewStyleId = previewIntent.getStringExtra(Player4Activity.EXTRA_PREVIEW_STYLE),
+                previewSessionFlag = previewIntent.getBooleanExtra(Player4Activity.EXTRA_PREVIEW_SESSION, false),
+                demoMediaFlag = previewIntent.getBooleanExtra(Player4Activity.EXTRA_DEMO, false),
+                restoredFromSavedState = false,
+            ),
+        )
     }
 }

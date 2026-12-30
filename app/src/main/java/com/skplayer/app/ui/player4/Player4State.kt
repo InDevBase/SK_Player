@@ -117,6 +117,11 @@ class Player4State(
     private val engineRebuild: Boolean = false,
     private val initialPlayWhenReady: Boolean = true,
     private val initialSubtitlesDisabled: Boolean = false,
+    /**
+     * True during an isolated Settings → Appearance demo style preview.
+     * Guarantees zero mutations to real playback queues, history, resume points, or global prefs.
+     */
+    val ephemeralSession: Boolean = false,
 ) {
     /**
      * The queue this screen plays.
@@ -127,10 +132,14 @@ class Player4State(
      * behaviour instead of a second bookkeeping layer over a one-item timeline.
      */
     private val queue: com.skplayer.app.playback.PlaybackQueueManager =
-        if (processOwned) {
+        if (processOwned && !ephemeralSession) {
             com.skplayer.app.playback.PlaybackEngineHolder.get(context).queue
         } else {
-            com.skplayer.app.playback.PlaybackQueueManager(context, backend.exoPlayer)
+            com.skplayer.app.playback.PlaybackQueueManager(
+                context = context,
+                player = backend.exoPlayer,
+                persistQueue = !ephemeralSession,
+            )
         }
 
     /** Everything this screen can play, in queue order. */
@@ -291,6 +300,10 @@ class Player4State(
     private fun snapshotProfile() = VideoProfile(speed, aspect, stereoMode)
 
     internal fun saveProfile(save: Boolean) {
+        if (ephemeralSession) {
+            showToast("Preview mode — video profiles are not saved")
+            return
+        }
         if (!premiumTools.active) return
         premiumTools.save(clip.key, if (save) snapshotProfile() else null)
         if (save && priorSettings == null) {
@@ -302,6 +315,7 @@ class Player4State(
     }
 
     private fun applyVideoProfile() {
+        if (ephemeralSession) return
         if (profiledItem == clip.key) return
         profiledItem = clip.key
         val profile = premiumTools.profile(clip.key)
@@ -336,24 +350,77 @@ class Player4State(
      * back on the next visit instead of being claimed and forgotten (audit G1-08/G1-09).
      */
     fun applyPreferences() {
-        prefs.aspectForAll?.let { name ->
+        val snap = prefs.snapshot()
+        snap.aspectForAll?.let { name ->
             AspectOption.entries.firstOrNull { it.name == name }?.let { aspect = it }
         }
-        autoHideMsState = prefs.autoHideMs
-        seekStepState = prefs.seekStepS
-        keepScreenOnState = prefs.keepScreenOn
+        resumeEnabledState = snap.resumeEnabled
+        autoPlayNextState = snap.autoPlayNext
+        preferSoftwareDecoderState = snap.preferSoftwareDecoder
+        autoHideMsState = snap.autoHideMs
+        seekStepState = snap.seekStepS
+        keepScreenOnState = snap.keepScreenOn
         // Restore the chip state without asking the window to rotate on every open: only an
         // explicit non-zero choice pins the orientation (G4-06 follow-up).
-        orientationLockState = prefs.orientationLock
-        landscapeSeekButtonsState = prefs.landscapeSeekButtons
-        subtitleSize = prefs.subtitleSize
-        subtitleColorIndex = prefs.subtitleColorIndex
-        subtitleBackgroundIndex = prefs.subtitleBackgroundIndex
-        subtitleRaisedState = prefs.subtitleRaised
-        if (prefs.orientationLock != 0) orientationWriter?.invoke(prefs.orientationLock)
+        orientationLockState = snap.orientationLock
+        landscapeSeekButtonsState = snap.landscapeSeekButtons
+        subtitleSize = snap.subtitleSize
+        subtitleColorIndex = snap.subtitleColorIndex
+        subtitleBackgroundIndex = snap.subtitleBackgroundIndex
+        subtitleRaisedState = snap.subtitleRaised
+        if (snap.orientationLock != 0) orientationWriter?.invoke(snap.orientationLock)
         // Restore a sleep timer that was armed before a screen/process recreation.
-        sleepTimerMinutes = SleepTimer.restore(context)
+        sleepTimerMinutes = if (ephemeralSession) 0 else SleepTimer.restore(context)
         applyAutoPlayNextPolicy()
+    }
+
+    /**
+     * Synchronizes reactive player state with [Player4Prefs] when Main Settings modifies shared
+     * preferences while the player is alive. No-op during isolated preview sessions.
+     */
+    fun syncPreferencesFromStore() {
+        if (ephemeralSession) return
+        val snap = prefs.snapshot()
+        val orientationChanged = orientationLockState != snap.orientationLock
+        resumeEnabledState = snap.resumeEnabled
+        autoPlayNextState = snap.autoPlayNext
+        preferSoftwareDecoderState = snap.preferSoftwareDecoder
+        autoHideMsState = snap.autoHideMs
+        seekStepState = snap.seekStepS
+        keepScreenOnState = snap.keepScreenOn
+        orientationLockState = snap.orientationLock
+        landscapeSeekButtonsState = snap.landscapeSeekButtons
+        subtitleSize = snap.subtitleSize
+        subtitleColorIndex = snap.subtitleColorIndex
+        subtitleBackgroundIndex = snap.subtitleBackgroundIndex
+        subtitleRaisedState = snap.subtitleRaised
+        applyAutoPlayNextPolicy()
+        if (orientationChanged) {
+            manualOrientationLandscape = null
+            applyEffectiveOrientation()
+            orientationWriter?.invoke(snap.orientationLock)
+        }
+        refreshDialog()
+    }
+
+    /**
+     * Responds live to Premium entitlement changes (initialization, purchase, restore, refund,
+     * revocation) during active playback WITHOUT interrupting video, position, tracks, speed, or queue.
+     */
+    fun onEntitlementChanged(premiumActive: Boolean, fellBackToMinimal: Boolean) {
+        if (!premiumActive) {
+            if (holdSpeed) {
+                runCatching { exo.setPlaybackSpeed(Behaviour.SPEED_HOLD) }
+            }
+            if (dialog == PlayerDialog.PremiumTools || dialog == PlayerDialog.Equalizer) {
+                refreshDialog()
+            }
+            if (fellBackToMinimal) {
+                showToast("Premium inactive — switched to Cinematic Minimal")
+            }
+        } else if (dialog == PlayerDialog.PremiumTools || dialog == PlayerDialog.Equalizer) {
+            refreshDialog()
+        }
     }
 
     /** Last applied Media3 pause-at-end setting, so polling never repeats the setter. */
@@ -365,7 +432,7 @@ class Player4State(
      */
     private fun applyAutoPlayNextPolicy() {
         val pause = Player4MediaPolicy.pauseAtEndOfMediaItems(
-            autoPlayNext = prefs.autoPlayNext,
+            autoPlayNext = autoPlayNextState,
             loopOff = loopMode == LoopMode.OFF,
         )
         if (appliedPauseAtEnd == pause) return
@@ -399,18 +466,18 @@ class Player4State(
         get() = subtitleRaisedState
         set(value) {
             subtitleRaisedState = value
-            prefs.subtitleRaised = value
+            if (!ephemeralSession) prefs.subtitleRaised = value
         }
 
     fun chooseSubtitleColor(index: Int) {
         val clamped = index.coerceIn(0, 2)
         subtitleColorIndex = clamped
-        prefs.subtitleColorIndex = clamped
+        if (!ephemeralSession) prefs.subtitleColorIndex = clamped
     }
     fun chooseSubtitleBackground(index: Int) {
         val clamped = index.coerceIn(0, 1)
         subtitleBackgroundIndex = clamped
-        prefs.subtitleBackgroundIndex = clamped
+        if (!ephemeralSession) prefs.subtitleBackgroundIndex = clamped
     }
 
     /** Playlist the queue dialog and next/previous act on. */
@@ -822,7 +889,7 @@ class Player4State(
         val selected = newEntries.getOrNull(safeIndex)
         // "Play from beginning" / Replay must discard the old resume record immediately: if the
         // user exits before the first 2 s checkpoint, the previous position must not return.
-        if (plan.shouldClearResume && selected != null) {
+        if (!ephemeralSession && plan.shouldClearResume && selected != null) {
             prefs.clearPosition(selected.key)
         }
         setQueue(newEntries, index, plan.startAtMs, startPlaying = plan.startPlaying)
@@ -830,7 +897,7 @@ class Player4State(
             isPlaying = false
             positionMs = plan.startAtMs
         }
-        if (plan.shouldSeekSavedResume && selected != null) {
+        if (!ephemeralSession && plan.shouldSeekSavedResume && selected != null) {
             val resume = prefs.resumeAt(selected.key)
             if (resume > 0L) exo.seekTo(resume)
         }
@@ -917,7 +984,7 @@ class Player4State(
         syncWriter?.invoke(subtitleOffsetMs, audioOffsetMs)
         // Persist per item as well: the process engine already stores its own copy, but a
         // screen-owned engine had no memory of the choice after leaving the player.
-        if (!processOwned) prefs.subtitleOffsetMs(clip.key, subtitleOffsetMs)
+        if (!processOwned && !ephemeralSession) prefs.subtitleOffsetMs(clip.key, subtitleOffsetMs)
         showToast("Subtitle " + (if (subtitleOffsetMs >= 0) "+" else "") + subtitleOffsetMs / 1000.0 + "s")
     }
 
@@ -926,7 +993,7 @@ class Player4State(
         audioOffsetMs = Player4MediaPolicy.clampOffset(SyncKind.AUDIO, requested).coerceAtLeast(0L)
         offsets.audioMs = audioOffsetMs
         syncWriter?.invoke(subtitleOffsetMs, audioOffsetMs)
-        if (!processOwned) prefs.audioOffsetMs(clip.key, audioOffsetMs)
+        if (!processOwned && !ephemeralSession) prefs.audioOffsetMs(clip.key, audioOffsetMs)
         showToast(
             if (requested < 0L) "Audio delay can't be negative — using 0 ms"
             else "Audio +${audioOffsetMs}ms"
@@ -935,6 +1002,13 @@ class Player4State(
 
     /** Restores this item's saved offsets when it is opened. */
     private fun loadOffsets(key: String) {
+        if (ephemeralSession) {
+            subtitleOffsetMs = 0L
+            audioOffsetMs = 0L
+            offsets.subtitleMs = 0L
+            offsets.audioMs = 0L
+            return
+        }
         // G12-03: the process engine keeps its own copy of the offsets (same SHA-256 keys, its own
         // file). Reading it when it owns the engine keeps the two stores from disagreeing after a
         // mode switch.
@@ -980,12 +1054,42 @@ class Player4State(
 
     // Settings that change behaviour (Settings screen). G4-06: each write is persisted here, so the
     // sheet and Player4Prefs cannot drift apart, and the activity applies what it must enforce.
+    private var resumeEnabledState by mutableStateOf(true)
+    var resumeEnabled: Boolean
+        get() = resumeEnabledState
+        set(value) {
+            resumeEnabledState = value
+            if (!ephemeralSession) prefs.resumeEnabled = value
+        }
+
+    private var autoPlayNextState by mutableStateOf(true)
+    var autoPlayNext: Boolean
+        get() = autoPlayNextState
+        set(value) {
+            autoPlayNextState = value
+            if (!ephemeralSession) prefs.autoPlayNext = value
+            applyAutoPlayNextPolicy()
+        }
+
+    private var preferSoftwareDecoderState by mutableStateOf(false)
+    val preferSoftwareDecoder: Boolean
+        get() = preferSoftwareDecoderState
+
+    fun setAspectForAll(option: AspectOption?) {
+        if (ephemeralSession) {
+            showToast("Preview mode — global settings are not modified")
+            return
+        }
+        prefs.aspectForAll = option?.name
+        refreshDialog()
+    }
+
     private var autoHideMsState by mutableLongStateOf(MX.AUTO_HIDE_MS)
     var autoHideMs: Long
         get() = autoHideMsState
         set(value) {
             autoHideMsState = value
-            prefs.autoHideMs = value
+            if (!ephemeralSession) prefs.autoHideMs = value
             showChrome(keep = true)
         }
 
@@ -994,7 +1098,7 @@ class Player4State(
         get() = seekStepState
         set(value) {
             seekStepState = value
-            prefs.seekStepS = value
+            if (!ephemeralSession) prefs.seekStepS = value
         }
 
     private var keepScreenOnState by mutableStateOf(true)
@@ -1002,7 +1106,7 @@ class Player4State(
         get() = keepScreenOnState
         set(value) {
             keepScreenOnState = value
-            prefs.keepScreenOn = value
+            if (!ephemeralSession) prefs.keepScreenOn = value
         }
 
     private var orientationLockState by mutableIntStateOf(0)   // 0 auto, 1 portrait, 2 landscape
@@ -1011,7 +1115,7 @@ class Player4State(
         set(value) {
             orientationLockState = value
             manualOrientationLandscape = null
-            prefs.orientationLock = value
+            if (!ephemeralSession) prefs.orientationLock = value
             applyEffectiveOrientation()
             orientationWriter?.invoke(value)
         }
@@ -1038,7 +1142,7 @@ class Player4State(
         val targetLandscape = !currentlyLandscape
         if (orientationLockState != 0) {
             orientationLockState = 0
-            prefs.orientationLock = 0
+            if (!ephemeralSession) prefs.orientationLock = 0
         }
         manualOrientationLandscape = targetLandscape
         applyEffectiveOrientation()
@@ -1065,7 +1169,7 @@ class Player4State(
         get() = landscapeSeekButtonsState
         set(value) {
             landscapeSeekButtonsState = value
-            prefs.landscapeSeekButtons = value
+            if (!ephemeralSession) prefs.landscapeSeekButtons = value
         }
     private var landscapeSeekButtonsState by mutableStateOf(false)
 
@@ -1073,7 +1177,7 @@ class Player4State(
     fun chooseSubtitleSize(size: Float) {
         val clamped = size.coerceIn(0.6f, 2f)
         subtitleSize = clamped
-        prefs.subtitleSize = clamped
+        if (!ephemeralSession) prefs.subtitleSize = clamped
     }
     fun chooseZoomMode(mode: ZoomMode) {
         zoomMode = mode
@@ -1183,8 +1287,8 @@ class Player4State(
                 if (state == Player.STATE_ENDED) {
                     isPlaying = false
                     // R03: keep a durable watched record in the unified history store so the
-                    // Library shows Watched after the player closes.
-                    if (durationMs > 0L) prefs.markCompleted(clip.key, durationMs)
+                    // Library shows Watched after the player closes (never during demo previews).
+                    if (!ephemeralSession && durationMs > 0L) prefs.markCompleted(clip.key, durationMs)
                     showChrome(keep = true)
                     // The engine timeline is the real queue, so REPEAT_MODE_ALL advances by
                     // itself; only the OFF case needs the end message.
@@ -1270,8 +1374,8 @@ class Player4State(
                     runCatching { exo.seekTo(abStartMs) }
                 }
                 // G9-01: the resume position must follow the engine even when the chrome is
-                // hidden (that is when a viewer watches for minutes).
-                if (p - lastSavedMs > 2_000L || lastSavedMs - p > 2_000L) {
+                // hidden (never write demo preview playback to real user history).
+                if (!ephemeralSession && (p - lastSavedMs > 2_000L || lastSavedMs - p > 2_000L)) {
                     lastSavedMs = p
                     prefs.savePosition(clip.key, p, durationMs)
                 }
@@ -1462,11 +1566,13 @@ class Player4State(
 
     /** Debug-only QA fault injection for recovery tests (no-op in release). */
     fun debugInjectFailure(kind: String) {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
         runCatching { backend.debugInjectFailure(kind) }
     }
 
     /** Debug-only QA helper attaches a real SRT configuration for subtitle rescue tests. */
     fun debugAttachSubtitle(uri: String) {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
         if (queueIndex in entries.indices) {
             val updated = entries[queueIndex].copy(
                 subtitleUri = uri,
@@ -1480,16 +1586,18 @@ class Player4State(
 
     /** Debug-only QA helpers for emulator verification (never invoked in release builds). */
     fun debugSetResumeEnabled(enabled: Boolean) {
-        prefs.resumeEnabled = enabled
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
+        resumeEnabled = enabled
     }
 
-    fun debugIsResumeEnabled(): Boolean = prefs.resumeEnabled
+    fun debugIsResumeEnabled(): Boolean = resumeEnabled
 
     fun debugSubtitlesDisabled(): Boolean = runCatching {
         exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
     }.getOrDefault(false)
 
     fun debugApplyCacheLimit(mib: Int) {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
         com.skplayer.app.playback.StreamBoostPrefs(context).cacheMiB = mib
         scope.launch {
             val res = com.skplayer.app.playback.applyStreamCacheLimit(context)
@@ -1501,6 +1609,7 @@ class Player4State(
     }
 
     fun debugClearStreamCache() {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
         scope.launch {
             val ok = com.skplayer.app.playback.clearStreamCache(context)
             android.util.Log.i(
@@ -1513,20 +1622,36 @@ class Player4State(
     fun debugCacheReport(): String =
         "sbCacheBytes=${com.skplayer.app.playback.currentStreamCacheBytes(context)} sbCacheGen=${com.skplayer.app.playback.currentStreamCacheGeneration()}"
 
+    /** Debug-only QA helper to toggle live Premium entitlement without restarting the process. */
+    fun debugSetLiveEntitlement(arg: String) {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
+        when (arg.trim().lowercase()) {
+            "on", "true", "grant" ->
+                com.skplayer.app.playback.PremiumEntitlement.setDebugOverride(context, true)
+            "off", "false", "revoke" ->
+                com.skplayer.app.playback.PremiumEntitlement.setDebugOverride(context, false)
+            "clear", "reset" ->
+                com.skplayer.app.playback.PremiumEntitlement.setDebugOverride(context, null)
+        }
+    }
+
     /** Debug-only QA helper to switch/preview a PlayerStyle cleanly without granting Premium. */
     fun debugApplyPlayerStyle(arg: String) {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
         val clean = arg.trim()
         if (clean.isEmpty() || clean.equals("reset", ignoreCase = true)) {
-            Player4Palette.apply(context, previewStyleId = null)
+            Player4Palette.apply(context, previewStyleId = null, allowPreview = false)
         } else {
             val target = playerStyleById(clean)
             val premium = com.skplayer.app.playback.PremiumEntitlement.isActive(context)
             if (premium) {
-                com.skplayer.app.ui.b2.B2Prefs(context).savePlayerStyleIfAllowed(target, premiumActive = true)
-                Player4Palette.apply(context, previewStyleId = null)
+                if (!ephemeralSession) {
+                    com.skplayer.app.ui.b2.B2Prefs(context).savePlayerStyleIfAllowed(target, premiumActive = true)
+                }
+                Player4Palette.apply(context, previewStyleId = null, allowPreview = false)
             } else {
                 // Free user: transient preview only, never persisted and never granting Premium.
-                Player4Palette.apply(context, previewStyleId = target.id)
+                Player4Palette.apply(context, previewStyleId = target.id, allowPreview = true)
             }
         }
     }
@@ -1587,8 +1712,13 @@ class Player4State(
      * before detaching/releasing the engine so the rebuild restores them even when resume is off.
      */
     fun setPreferSoftwareDecoder(enabled: Boolean) {
+        if (ephemeralSession) {
+            showToast("Preview mode — global decoder setting is not modified")
+            return
+        }
         pendingRebuildSnapshot = captureRebuildSnapshotNow()
         if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
+        preferSoftwareDecoderState = enabled
         prefs.preferSoftwareDecoder = enabled
         if (processOwned) {
             // The process engine's renderers are fixed too; drop it so the next build reads the
@@ -1620,6 +1750,10 @@ class Player4State(
     var onNotificationPermissionResult: ((Boolean) -> Unit)? = null
 
     fun setBackgroundAudio(enabled: Boolean) {
+        if (ephemeralSession) {
+            showToast("Preview mode — background audio is disabled")
+            return
+        }
         if (enabled && !Player4NotificationService.canPost(context)) {
             val ask = onRequestNotificationPermission
             if (ask == null) {
@@ -1763,6 +1897,10 @@ class Player4State(
      * is attached.
      */
     fun setSleepTimer(minutes: Int) {
+        if (ephemeralSession) {
+            showToast("Preview mode — sleep timer is disabled")
+            return
+        }
         sleepJob?.cancel()
         sleepJob = null
         if (minutes <= 0) {
@@ -1899,7 +2037,11 @@ class Player4State(
     fun toggleRemaining() { showRemaining = !showRemaining }
 
     /** Debug-only: move the pan offset so the harness can prove pan handling. */
-    fun debugPan(x: Float, y: Float) { panX = x; panY = y }
+    fun debugPan(x: Float, y: Float) {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
+        panX = x
+        panY = y
+    }
 
     // ---------------------------------------------------------------- gestures
     fun onSeekStart() {
@@ -2071,6 +2213,11 @@ class Player4State(
 
     // ---------------------------------------------------------------- tracks
     private fun prepareTrackRestoreForClip(itemKey: String) {
+        if (ephemeralSession) {
+            audioRestoredForKey = itemKey
+            subtitleRestoredForKey = itemKey
+            return
+        }
         val savedAudio = prefs.audioSelection(itemKey)
         val savedSub = prefs.subtitleSelection(itemKey)
         audioRestoredForKey = if (savedAudio == null || savedAudio.mode == Player4MediaPolicy.TrackSelectionMode.DISABLED) itemKey else null
@@ -2130,6 +2277,7 @@ class Player4State(
         audio: List<TrackChoice>,
         subs: List<TrackChoice>,
     ) {
+        if (ephemeralSession) return
         val key = clip.key
         var paramsBuilder: androidx.media3.common.TrackSelectionParameters.Builder? = null
         fun builder() = paramsBuilder ?: exo.trackSelectionParameters.buildUpon().also { paramsBuilder = it }
@@ -2285,10 +2433,12 @@ class Player4State(
         if (choice == null) {
             params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
             params.setPreferredAudioLanguage(null)
-            prefs.saveAudioSelection(
-                clip.key,
-                Player4MediaPolicy.SavedTrackSelection(Player4MediaPolicy.TrackSelectionMode.DISABLED),
-            )
+            if (!ephemeralSession) {
+                prefs.saveAudioSelection(
+                    clip.key,
+                    Player4MediaPolicy.SavedTrackSelection(Player4MediaPolicy.TrackSelectionMode.DISABLED),
+                )
+            }
             audioRestoredForKey = clip.key
         } else {
             val group = resolveGroup(choice, C.TRACK_TYPE_AUDIO)
@@ -2304,7 +2454,7 @@ class Player4State(
                 it.groupIndex == choice.groupIndex && it.trackIndex == choice.trackIndex
             }.takeIf { it >= 0 } ?: 0
             val saved = Player4MediaPolicy.buildSavedSelection(toCandidates(audioGroups), idx)
-            prefs.saveAudioSelection(clip.key, saved)
+            if (!ephemeralSession) prefs.saveAudioSelection(clip.key, saved)
             audioRestoredForKey = clip.key
         }
         exo.trackSelectionParameters = params.build()
@@ -2318,10 +2468,12 @@ class Player4State(
         if (choice == null) {
             params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             params.setPreferredTextLanguage(null)
-            prefs.saveSubtitleSelection(
-                clip.key,
-                Player4MediaPolicy.SavedTrackSelection(Player4MediaPolicy.TrackSelectionMode.DISABLED),
-            )
+            if (!ephemeralSession) {
+                prefs.saveSubtitleSelection(
+                    clip.key,
+                    Player4MediaPolicy.SavedTrackSelection(Player4MediaPolicy.TrackSelectionMode.DISABLED),
+                )
+            }
             subtitleRestoredForKey = clip.key
         } else {
             val group = resolveGroup(choice, C.TRACK_TYPE_TEXT)
@@ -2337,7 +2489,7 @@ class Player4State(
                 it.groupIndex == choice.groupIndex && it.trackIndex == choice.trackIndex
             }.takeIf { it >= 0 } ?: 0
             val saved = Player4MediaPolicy.buildSavedSelection(toCandidates(subtitleGroups), idx)
-            prefs.saveSubtitleSelection(clip.key, saved)
+            if (!ephemeralSession) prefs.saveSubtitleSelection(clip.key, saved)
             subtitleRestoredForKey = clip.key
         }
         exo.trackSelectionParameters = params.build()
@@ -2370,14 +2522,14 @@ class Player4State(
         if (this::playerListener.isInitialized) runCatching { exo.removeListener(playerListener) }
         // G5-02: a screen's effects must not be left to the finaliser (or fight the engine's).
         audioFx.release()
-        if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
+        if (!ephemeralSession && durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
     }
 
     fun release() {
         ticker?.cancel(); decoderObserverJob?.cancel()
         sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
         SleepTimer.detach(sleepOwner)
-        if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
+        if (!ephemeralSession && durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         // G4-14: a screen's loudness/equalizer effects must not outlive the screen that owns them.
         audioFx.release()
         // G24-03: release through the backend so its sampler/rescue handler/diagnostics also stop.

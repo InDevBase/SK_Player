@@ -19,4 +19,6 @@
     <exclude domain="sharedpref" path="sk_b2_streams.xml" />
     <exclude domain="sharedpref" path="sk_player_entitlement.xml" />
     <exclude domain="sharedpref" path="sk_premium_tools.xml" />
+    <exclude domain="sharedpref" path="sk_test_entitlement.xml" />
+    <exclude domain="sharedpref" path="sk_stream_boost_diag.xml" />
 </full-backup-content>

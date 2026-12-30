@@ -776,6 +776,14 @@ fun B2PlaybackSettingsContent(
     onOrientationLockChange: (Int) -> Unit = {},
     preferSoftwareDecoder: Boolean = false,
     onPreferSoftwareDecoderChange: (Boolean) -> Unit = {},
+    subtitleSize: Float = 1f,
+    onSubtitleSizeChange: (Float) -> Unit = {},
+    subtitleColorIndex: Int = 0,
+    onSubtitleColorChange: (Int) -> Unit = {},
+    subtitleBackgroundIndex: Int = 0,
+    onSubtitleBackgroundChange: (Int) -> Unit = {},
+    subtitleRaised: Boolean = false,
+    onSubtitleRaisedChange: (Boolean) -> Unit = {},
 ) {
     val c = LocalB2Colors.current
     SettingsScroll {
@@ -840,6 +848,44 @@ fun B2PlaybackSettingsContent(
                     }
                 }
             }
+        }
+
+        B2GroupTitle("Subtitle defaults")
+        B2Card {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Text size", color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0.85f to "Small", 1.0f to "Normal", 1.3f to "Large").forEach { (scale, label) ->
+                            val sel = kotlin.math.abs(subtitleSize - scale) < 0.12f
+                            SettingChoiceChip(label, sel, Modifier.weight(1f)) { onSubtitleSizeChange(scale) }
+                        }
+                    }
+                }
+                B2RowDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Subtitle colour", color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("White" to 0, "Yellow" to 1, "Cyan" to 2).forEach { (label, idx) ->
+                            SettingChoiceChip(label, subtitleColorIndex == idx, Modifier.weight(1f)) { onSubtitleColorChange(idx) }
+                        }
+                    }
+                }
+                B2RowDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Subtitle background", color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingChoiceChip("No Box", subtitleBackgroundIndex == 0, Modifier.weight(1f)) { onSubtitleBackgroundChange(0) }
+                        SettingChoiceChip("Dark Box", subtitleBackgroundIndex == 1, Modifier.weight(1f)) { onSubtitleBackgroundChange(1) }
+                    }
+                }
+            }
+            B2RowDivider()
+            B2SettingRow(
+                title = "Lift subtitles above controls",
+                description = "Adds extra bottom clearance above the player bar",
+                trailing = { B2Switch(subtitleRaised, onSubtitleRaisedChange, "Lift subtitles above controls") },
+            )
         }
 
         B2GroupTitle("Decoder engine")

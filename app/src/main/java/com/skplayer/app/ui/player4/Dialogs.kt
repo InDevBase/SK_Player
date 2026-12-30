@@ -804,7 +804,7 @@ private fun SubtitleTabContent(state: Player4State) {
 
 @Composable
 private fun DecoderTabContent(state: Player4State) {
-    val preferSw = state.prefs.preferSoftwareDecoder
+    val preferSw = state.preferSoftwareDecoder
     val videoName = state.decoderName ?: "Initializing…"
     val audioName = state.audioDecoderName ?: "—"
     val audioFmt = state.exo.audioFormat
@@ -906,14 +906,21 @@ private fun SettingsTabContent(state: Player4State) {
 
     SettingsGroup("Playback")
     ToggleOptionRow("Keep screen on", state.keepScreenOn) { state.keepScreenOn = !state.keepScreenOn }
+    ToggleOptionRow("Auto play next", state.autoPlayNext) {
+        state.autoPlayNext = !state.autoPlayNext
+        state.showToast(if (state.autoPlayNext) "Auto play next on" else "Auto play next off")
+    }
     ToggleOptionRow("Background audio", state.backgroundAudioEnabled()) {
         state.setBackgroundAudio(!state.backgroundAudioEnabled())
     }
-    ToggleOptionRow("Resume playback", state.prefs.resumeEnabled) {
-        state.prefs.resumeEnabled = !state.prefs.resumeEnabled
-        state.showToast(if (state.prefs.resumeEnabled) "Resume on" else "Resume off")
-        state.refreshDialog()
+    ToggleOptionRow("Resume playback", state.resumeEnabled) {
+        state.resumeEnabled = !state.resumeEnabled
+        state.showToast(if (state.resumeEnabled) "Resume on" else "Resume off")
     }
+    OptionRow("Decoder engine", false, trailing = if (state.preferSoftwareDecoder) "Software ›" else "Auto ›") {
+        state.showDialog(PlayerDialog.Decoder)
+    }
+    OptionRow("Subtitles & styling", false, trailing = "›") { state.showDialog(PlayerDialog.SubtitleTrack) }
     OptionRow("Reset pinch zoom", false) { state.resetZoom() }
     OptionRow("Premium tools", false, trailing = "›") { state.showDialog(PlayerDialog.PremiumTools) }
     OptionRow("Media information", false, trailing = "›") { state.showDialog(PlayerDialog.VideoInfo) }
@@ -1001,14 +1008,15 @@ private fun AspectTabContent(state: Player4State) {
             state.showToast("Aspect: ${option.label}")
         }
     }
-    val applyAll = state.prefs.aspectForAll == state.aspect.name
+    val applyAll = !state.ephemeralSession && state.prefs.aspectForAll == state.aspect.name
     ToggleOptionRow("Apply to all videos", applyAll) {
         val next = !applyAll
-        state.prefs.aspectForAll = if (next) state.aspect.name else null
-        state.showToast(
-            if (next) "Applying ${state.aspect.label} to all videos" else "Aspect applies to this video only",
-        )
-        state.refreshDialog()
+        state.setAspectForAll(if (next) state.aspect else null)
+        if (!state.ephemeralSession) {
+            state.showToast(
+                if (next) "Applying ${state.aspect.label} to all videos" else "Aspect applies to this video only",
+            )
+        }
     }
 }
 

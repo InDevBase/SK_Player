@@ -1,7 +1,70 @@
 package com.skplayer.app.ui.player4
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.skplayer.app.data.PlaybackHistory
+import com.skplayer.app.playback.BackgroundPlayback
+
+/**
+ * Immutable snapshot of every setting shared between Main Settings → Playback and in-player
+ * Settings / Decoder / Subtitle sheets so both screens always display the exact same source of truth.
+ */
+data class PlayerSettingsSnapshot(
+    val resumeEnabled: Boolean,
+    val autoPlayNext: Boolean,
+    val backgroundAudio: Boolean,
+    val keepScreenOn: Boolean,
+    val seekStepS: Int,
+    val autoHideMs: Long,
+    val orientationLock: Int,
+    val preferSoftwareDecoder: Boolean,
+    val landscapeSeekButtons: Boolean,
+    val subtitleSize: Float,
+    val subtitleColorIndex: Int,
+    val subtitleBackgroundIndex: Int,
+    val subtitleRaised: Boolean,
+    val aspectForAll: String?,
+)
+
+/**
+ * Pure, non-destructive one-time migration mapping 3.5.2 / 4.1 settings stored in
+ * `sk_player_settings.xml` (orientation) and `sk_player_subtitle_style.xml` (subtitle typography)
+ * into 4.2's unified `sk_player_p4.xml` when 4.2 has no explicit values yet.
+ *
+ * Legacy files are never deleted or modified so downgrades and legacy paths remain intact.
+ */
+object LegacySettingsMigration {
+
+    const val LEGACY_SETTINGS_PREFS = "sk_player_settings"
+    const val LEGACY_SUBTITLE_PREFS = "sk_player_subtitle_style"
+    const val MIGRATED_SETTINGS_FLAG = "legacy_settings_migrated_v1"
+
+    fun mapOrientationMode(raw: String?): Int? = when (raw?.trim()?.uppercase()) {
+        "AUTO" -> 0
+        "PORTRAIT" -> 1
+        "LANDSCAPE" -> 2
+        else -> null
+    }
+
+    /** Maps 3.5.2/4.1 sp text size (12..32 sp, default 18 sp) to 4.2 fractional scale (0.6..2.0). */
+    fun mapSubtitleSizeScale(sizeSp: Float): Float =
+        (sizeSp / 18f).coerceIn(0.6f, 2.0f)
+
+    /** Maps 3.5.2/4.1 ARGB subtitle colour to 4.2 colour index (0=White, 1=Yellow, 2=Cyan). */
+    fun mapSubtitleColorIndex(argb: Int): Int {
+        val r = (argb ushr 16) and 0xFF
+        val g = (argb ushr 8) and 0xFF
+        val b = argb and 0xFF
+        return when {
+            r >= 220 && g >= 200 && b <= 160 -> 1 // Yellow / warm yellow
+            r <= 180 && g >= 210 && b >= 220 -> 2 // Cyan / ice blue
+            else -> 0 // White default
+        }
+    }
+
+    /** Maps 3.5.2/4.1 bottom padding fraction (>0.22 means raised above chrome). */
+    fun mapSubtitleRaised(bottomFraction: Float): Boolean = bottomFraction > 0.22f
+}
 
 /**
  * Small persistent store for the integrated player.
@@ -10,7 +73,7 @@ import com.skplayer.app.data.PlaybackHistory
  * (`sk_positions.xml`, hashed keys) so the 4.2 player and the Library read and write the exact
  * same history. The old `pos:<uri>` / `dur:<uri>` records are migrated once by
  * [PlaybackHistory.ensureMigrated]. Player-only preferences (resume enabled, aspect, offsets,
- * decoder, sleep timer) stay in `sk_player_p4.xml`.
+ * decoder, sleep timer, subtitle style) stay in `sk_player_p4.xml`.
  *
  * Values are written on a throttle (every 2 s while playing and once on release) so playback does
  * not hammer the disk.
@@ -18,10 +81,89 @@ import com.skplayer.app.data.PlaybackHistory
 class Player4Prefs(context: Context) {
 
     private val appContext = context.applicationContext
-    private val prefs = appContext.getSharedPreferences("sk_player_p4", Context.MODE_PRIVATE)
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     init {
         PlaybackHistory.ensureMigrated(appContext)
+        migrateLegacySettingsOnce()
+    }
+
+    private fun migrateLegacySettingsOnce() {
+        if (prefs.getBoolean(LegacySettingsMigration.MIGRATED_SETTINGS_FLAG, false)) return
+        val editor = prefs.edit()
+        // 1. 3.5.2 / 4.1 orientation_mode from sk_player_settings.xml
+        if (!prefs.contains("orientation_lock")) {
+            val legacySettings = appContext.getSharedPreferences(
+                LegacySettingsMigration.LEGACY_SETTINGS_PREFS,
+                Context.MODE_PRIVATE,
+            )
+            LegacySettingsMigration.mapOrientationMode(legacySettings.getString("orientation_mode", null))
+                ?.let { editor.putInt("orientation_lock", it) }
+        }
+        // 2. 3.5.2 / 4.1 subtitle styling from sk_player_subtitle_style.xml
+        val legacySub = appContext.getSharedPreferences(
+            LegacySettingsMigration.LEGACY_SUBTITLE_PREFS,
+            Context.MODE_PRIVATE,
+        )
+        if (!prefs.contains("subtitle_size") && legacySub.contains("size")) {
+            editor.putFloat(
+                "subtitle_size",
+                LegacySettingsMigration.mapSubtitleSizeScale(legacySub.getFloat("size", 18f)),
+            )
+        }
+        if (!prefs.contains("subtitle_color_idx") && legacySub.contains("color")) {
+            editor.putInt(
+                "subtitle_color_idx",
+                LegacySettingsMigration.mapSubtitleColorIndex(legacySub.getInt("color", -1)),
+            )
+        }
+        if (!prefs.contains("subtitle_bg_idx") && legacySub.contains("background")) {
+            editor.putInt(
+                "subtitle_bg_idx",
+                if (legacySub.getBoolean("background", false)) 1 else 0,
+            )
+        }
+        if (!prefs.contains("subtitle_raised") && legacySub.contains("bottom")) {
+            editor.putBoolean(
+                "subtitle_raised",
+                LegacySettingsMigration.mapSubtitleRaised(legacySub.getFloat("bottom", 0.16f)),
+            )
+        }
+        editor.putBoolean(LegacySettingsMigration.MIGRATED_SETTINGS_FLAG, true)
+        editor.apply()
+    }
+
+    /** Reads a consistent point-in-time snapshot of all shared Main/Player settings. */
+    fun snapshot(): PlayerSettingsSnapshot = PlayerSettingsSnapshot(
+        resumeEnabled = resumeEnabled,
+        autoPlayNext = autoPlayNext,
+        backgroundAudio = BackgroundPlayback.isEnabled(appContext),
+        keepScreenOn = keepScreenOn,
+        seekStepS = seekStepS,
+        autoHideMs = autoHideMs,
+        orientationLock = orientationLock,
+        preferSoftwareDecoder = preferSoftwareDecoder,
+        landscapeSeekButtons = landscapeSeekButtons,
+        subtitleSize = subtitleSize,
+        subtitleColorIndex = subtitleColorIndex,
+        subtitleBackgroundIndex = subtitleBackgroundIndex,
+        subtitleRaised = subtitleRaised,
+        aspectForAll = aspectForAll,
+    )
+
+    /**
+     * Subscribes to live changes across both `sk_player_p4` and `sk_player_background` so Main
+     * Settings and Player Settings stay synchronized automatically. Returns an unregister callback.
+     */
+    fun observeSharedSettings(onChange: () -> Unit): () -> Unit {
+        val bgPrefs = appContext.getSharedPreferences(BACKGROUND_PREFS_NAME, Context.MODE_PRIVATE)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> onChange() }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        bgPrefs.registerOnSharedPreferenceChangeListener(listener)
+        return {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+            bgPrefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
     }
 
     // ---- resume / history -------------------------------------------------------------
@@ -215,6 +357,8 @@ class Player4Prefs(context: Context) {
     }
 
     companion object {
+        const val PREFS_NAME = "sk_player_p4"
+        const val BACKGROUND_PREFS_NAME = "sk_player_background"
         const val RESUME_MIN_MS = 5_000L
         const val END_GUARD_MS = 5_000L
         const val MAX_HISTORY = 20

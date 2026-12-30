@@ -33,6 +33,9 @@ import androidx.media3.exoplayer.upstream.DefaultAllocator
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Local StreamBoost preferences (all opt-in, standard streaming stays the default). */
 class StreamBoostPrefs(context: Context) {
@@ -67,26 +70,62 @@ object PremiumEntitlement {
     @Volatile
     private var source: PremiumEntitlementSource = PremiumEntitlementSource { false }
 
+    private val _revision = MutableStateFlow(0L)
+    /** Monotonic revision counter emitted whenever entitlement initializes, grants, restores, or revokes. */
+    val revisionFlow: StateFlow<Long> = _revision.asStateFlow()
+
+    private val _active = MutableStateFlow(false)
+    /** Reactive live mirror of the last resolved Premium state for active playback & UI observers. */
+    val activeFlow: StateFlow<Boolean> = _active.asStateFlow()
+
     fun isActive(context: Context): Boolean {
         val app = context.applicationContext
-        if (runCatching { source.isActive(app) }.getOrDefault(false)) return true
-        // Authorized QA test entitlement: debug/preview builds only, toggled from an adb test
-        // harness via app-private prefs before the player/engine is built. The value is read
-        // once per engine (construction-time snapshot, like every StreamBoost preference).
-        // Release builds have BuildConfig.DEBUG=false and this branch is compiled out by R8;
-        // there is no user-facing bypass.
-        if (com.skplayer.app.BuildConfig.DEBUG) {
-            return runCatching {
+        val result = if (runCatching { source.isActive(app) }.getOrDefault(false)) {
+            true
+        } else if (com.skplayer.app.BuildConfig.DEBUG) {
+            // Authorized QA test entitlement: debug/preview builds only, toggled from an adb test
+            // harness via app-private prefs. Release builds have BuildConfig.DEBUG=false and this
+            // branch is compiled out by R8; there is no user-facing bypass.
+            runCatching {
                 app.getSharedPreferences("sk_test_entitlement", Context.MODE_PRIVATE)
                     .getBoolean("active", false)
             }.getOrDefault(false)
+        } else {
+            false
         }
-        return false
+        if (_active.value != result) _active.value = result
+        return result
     }
 
     /** Single integration point for the existing entitlement architecture. */
     fun installSource(source: PremiumEntitlementSource) {
         this.source = source
+        _revision.value = _revision.value + 1L
+    }
+
+    /**
+     * Notifies all live observers (active player, B2 settings, Appearance) that Premium ownership
+     * initialized or changed (purchase, restore, refund, revocation). Safe to call from any thread.
+     */
+    fun notifyChanged(context: Context? = null) {
+        if (context != null) {
+            _active.value = isActive(context)
+        }
+        _revision.value = _revision.value + 1L
+    }
+
+    /**
+     * Debug/preview-only live test entitlement override for verifying mid-playback revocation and
+     * grant without restarting the process. Strictly compiled out in release builds.
+     */
+    fun setDebugOverride(context: Context, active: Boolean?) {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences("sk_test_entitlement", Context.MODE_PRIVATE)
+        prefs.edit {
+            if (active == null) remove("active") else putBoolean("active", active)
+        }
+        notifyChanged(app)
     }
 }
 

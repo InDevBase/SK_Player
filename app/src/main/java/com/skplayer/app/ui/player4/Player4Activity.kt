@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,8 +61,15 @@ class Player4Activity : ComponentActivity() {
     /** Mirror of the PiP state for the composition (the chrome hides inside PiP). */
     private val pipActive = mutableStateOf(false)
 
+    /** True ONLY while running an authorized transient demo preview launched from Appearance. */
+    private val previewSessionActive = mutableStateOf(false)
+
+    /** Authorized transient style ID for the current preview session, or null for normal playback. */
+    private val activePreviewStyleId = mutableStateOf<String?>(null)
+
     private var pipReceiver: BroadcastReceiver? = null
     private var debugReceiver: BroadcastReceiver? = null
+    private var prefsUnsubscribe: (() -> Unit)? = null
 
     companion object {
         /** Set by the media notification: reopen on whatever is playing instead of a new queue. */
@@ -93,14 +101,21 @@ class Player4Activity : ComponentActivity() {
 
         /**
          * Transient non-persisted PlayerStyle preview launched from Settings → Appearance.
-         * Never persists the style or grants Premium entitlement.
+         * Never persists the style, never modifies real queues/history/prefs, and never grants
+         * Premium entitlement.
          */
         const val EXTRA_PREVIEW_STYLE = "previewStyle"
+        const val EXTRA_PREVIEW_SESSION = "previewSession"
+
+        /** One-shot in-process marker set ONLY by onNewIntent when crossing real -> preview. */
+        @Volatile
+        private var pendingIntentPreviewTransition: Boolean = false
 
         fun intentForPreview(
             context: android.content.Context,
             style: PlayerStyle,
         ): Intent = Intent(context, Player4Activity::class.java).apply {
+            putExtra(EXTRA_PREVIEW_SESSION, true)
             putExtra(EXTRA_DEMO, true)
             putExtra(EXTRA_DEMO_CLIP, 0)
             putExtra(EXTRA_PREVIEW_STYLE, style.id)
@@ -157,10 +172,35 @@ class Player4Activity : ComponentActivity() {
         // in immersive sticky fullscreen so landscape playback is truly edge-to-edge.
         applyImmersiveFullscreen()
 
+        // Preview isolation: a process-death or unexpected activity recreation (savedInstanceState != null)
+        // must NEVER resurrect a stale free preview session. Only an explicit in-process onNewIntent
+        // transition into a fresh preview session consumes the one-shot transition marker.
+        val isIntentPreviewTransition = pendingIntentPreviewTransition.also {
+            pendingIntentPreviewTransition = false
+        }
+        val restoredFromSavedState = savedInstanceState != null && !isIntentPreviewTransition
+        val rawPreviewFlag = intent.getBooleanExtra(EXTRA_PREVIEW_SESSION, false)
+        val rawDemoFlag = intent.getBooleanExtra(EXTRA_DEMO, false)
+        val rawPreviewStyle = intent.getStringExtra(EXTRA_PREVIEW_STYLE)
+        if (restoredFromSavedState && rawPreviewFlag) {
+            Player4Palette.apply(applicationContext, previewStyleId = null, allowPreview = false)
+            finish()
+            return
+        }
+        val authorizedPreviewStyle = PreviewSessionPolicy.authorizePreviewStyleId(
+            requestedPreviewStyleId = rawPreviewStyle,
+            previewSessionFlag = rawPreviewFlag,
+            demoMediaFlag = rawDemoFlag,
+            restoredFromSavedState = restoredFromSavedState,
+        )
+        val isPreviewSession = authorizedPreviewStyle != null
+        previewSessionActive.value = isPreviewSession
+        activePreviewStyleId.value = authorizedPreviewStyle
+
         // G23-06: an adopt-only launch has no explicit queue. If the process died and no live
         // process-owned engine holds an item, there is nothing to adopt - return to the library
         // instead of silently playing library item 0 from a fresh scan.
-        val adoptOnly = intent.getBooleanExtra(EXTRA_ADOPT, false) && !hasExplicitSelection()
+        val adoptOnly = !isPreviewSession && intent.getBooleanExtra(EXTRA_ADOPT, false) && !hasExplicitSelection()
         if (adoptOnly) {
             val live = com.skplayer.app.playback.PlaybackEngineHolder.peek()
             val hasItem = live != null && !live.isClosed() &&
@@ -177,21 +217,23 @@ class Player4Activity : ComponentActivity() {
         val entries = requested.first
         val startIndex = requested.second.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
         // Missing EXTRA_START_MS means "resume" (-1); an explicit 0 means play from the beginning.
-        val isRebuild = intent.getBooleanExtra(EXTRA_REBUILD, false)
+        val isRebuild = !isPreviewSession && intent.getBooleanExtra(EXTRA_REBUILD, false)
         val initialPlayWhenReady = intent.getBooleanExtra(EXTRA_PLAY_WHEN_READY, true)
         val initialSubtitlesDisabled = intent.getBooleanExtra(EXTRA_SUBTITLES_DISABLED, false)
-        val startMs = if (intent.hasExtra(EXTRA_START_MS)) {
+        val startMs = if (isPreviewSession) {
+            0L
+        } else if (intent.hasExtra(EXTRA_START_MS)) {
             intent.getLongExtra(EXTRA_START_MS, 0L)
         } else {
             -1L
         }
 
         // Engine selection follows the production rule: with background audio enabled the engine
-        // belongs to the process (PlaybackEngineHolder + PlaybackService, which shows the media
-        // notification and keeps decoding alive with the screen off). With it disabled this screen
-        // owns a plain Media3Backend and releasing it stops playback, exactly like the 4.1 player.
+        // belongs to the process (PlaybackEngineHolder + PlaybackService). Isolated demo preview
+        // sessions NEVER touch PlaybackEngineHolder or overwrite the user's real background queue.
         val prefs = Player4Prefs(applicationContext)
-        val useBackground = com.skplayer.app.playback.BackgroundPlayback.isEnabled(applicationContext)
+        val useBackground = !isPreviewSession &&
+            com.skplayer.app.playback.BackgroundPlayback.isEnabled(applicationContext)
         val holder = if (useBackground) com.skplayer.app.playback.PlaybackEngineHolder.get(applicationContext) else null
         engineHolder = holder
         // G4-08: a broken clip used to fail into a no-op. The screen now says what went wrong.
@@ -217,10 +259,17 @@ class Player4Activity : ComponentActivity() {
         if (holder != null) holder.attach(ownerKey)
 
         // Keep player chrome, style, and sheets on the same effective palette & entitlement as B2.
-        Player4Palette.apply(applicationContext, intent?.getStringExtra(EXTRA_PREVIEW_STYLE))
+        Player4Palette.apply(
+            context = applicationContext,
+            previewStyleId = authorizedPreviewStyle,
+            allowPreview = isPreviewSession,
+        )
         setContent {
             SkDemoTheme {
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
+                // Live Premium entitlement observation during active playback: handles delayed
+                // init, live purchase, restore, refund, and revocation without interrupting video.
+                val entitlementRev by com.skplayer.app.playback.PremiumEntitlement.revisionFlow.collectAsState()
                 // G13-02: composition stays side-effect free. The state object is just built here;
                 // the engine bring-up (prefs, service, queue, PiP flag) runs once in a
                 // LaunchedEffect, so a discarded composition cannot start playback or attach a
@@ -239,9 +288,36 @@ class Player4Activity : ComponentActivity() {
                         engineRebuild = isRebuild,
                         initialPlayWhenReady = initialPlayWhenReady,
                         initialSubtitlesDisabled = initialSubtitlesDisabled,
+                        ephemeralSession = isPreviewSession,
                     )
                 }
                 state = playerState
+
+                // React immediately to live entitlement changes (init, purchase, restore, refund,
+                // revocation) without recreating the activity or interrupting active playback.
+                androidx.compose.runtime.LaunchedEffect(
+                    entitlementRev,
+                    activePreviewStyleId.value,
+                    previewSessionActive.value,
+                ) {
+                    val beforeStyle = Player4Palette.activeStyle
+                    val beforePreview = Player4Palette.isPreviewStyle
+                    val premiumNow = com.skplayer.app.playback.PremiumEntitlement.isActive(applicationContext)
+                    val resolved = Player4Palette.apply(
+                        context = applicationContext,
+                        previewStyleId = activePreviewStyleId.value,
+                        allowPreview = previewSessionActive.value,
+                    )
+                    val fellBack = !premiumNow &&
+                        !previewSessionActive.value &&
+                        !beforePreview &&
+                        beforeStyle.requiresPremium &&
+                        resolved.style == PlayerStyle.CINEMATIC_MINIMAL
+                    playerState.onEntitlementChanged(
+                        premiumActive = premiumNow,
+                        fellBackToMinimal = fellBack,
+                    )
+                }
 
                 // G16-01: background audio needs POST_NOTIFICATIONS on Android 13+. The launcher has
                 // to be created during composition, so it lives here and the state calls it when the
@@ -272,7 +348,7 @@ class Player4Activity : ComponentActivity() {
                         playerState.externalAudioFx = true
                     }
                     // Video-aware auto-orientation + manual rotation + Settings orientation lock.
-                    playerState.pipSupported =
+                    playerState.pipSupported = !isPreviewSession &&
                         packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
                     playerState.onEnterPip = { enterPipNow() }
                     playerState.orientationDecisionWriter = { decision ->
@@ -458,20 +534,60 @@ class Player4Activity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val st = state
-        val adoptRequested = intent.getBooleanExtra(EXTRA_ADOPT, false)
+        val wasPreview = previewSessionActive.value
+        val nextAuthorizedPreview = PreviewSessionPolicy.authorizePreviewStyleId(
+            requestedPreviewStyleId = intent.getStringExtra(EXTRA_PREVIEW_STYLE),
+            previewSessionFlag = intent.getBooleanExtra(EXTRA_PREVIEW_SESSION, false),
+            demoMediaFlag = intent.getBooleanExtra(EXTRA_DEMO, false),
+            restoredFromSavedState = false,
+        )
+        val nextIsPreview = nextAuthorizedPreview != null
+
+        // Crossing between a demo preview session and real playback must cleanly isolate engine
+        // ownership, persistence, and chrome style by recreating with the new intent.
+        if (PreviewSessionPolicy.shouldRecreateOnIntentTransition(wasPreview, nextIsPreview)) {
+            previewSessionActive.value = nextIsPreview
+            activePreviewStyleId.value = nextAuthorizedPreview
+            Player4Palette.apply(
+                context = applicationContext,
+                previewStyleId = nextAuthorizedPreview,
+                allowPreview = nextIsPreview,
+            )
+            pendingIntentPreviewTransition = nextIsPreview
+            setIntent(intent)
+            recreate()
+            return
+        }
+
+        val adoptRequested = !nextIsPreview && intent.getBooleanExtra(EXTRA_ADOPT, false)
         // G17-02: the notification body reopens the player; that means "show me what is playing",
         // not "reload the library from item 0". Keep the existing intent when adopting live
         // playback so a subsequent recreate() still knows the active media queue.
         val adopted = st != null && adoptRequested && st.adoptIfPlaying()
         if (!Player4MediaPolicy.shouldReplaceIntentOnNewIntent(adoptRequested, adopted)) {
+            // Still re-evaluate palette/entitlement and shared settings on adopt.
+            activePreviewStyleId.value = null
+            previewSessionActive.value = false
+            Player4Palette.apply(applicationContext, previewStyleId = null, allowPreview = false)
+            st?.syncPreferencesFromStore()
             refreshAutoEnterPip(st!!)
             return
         }
         setIntent(intent)
+        previewSessionActive.value = nextIsPreview
+        activePreviewStyleId.value = nextAuthorizedPreview
+        Player4Palette.apply(
+            context = applicationContext,
+            previewStyleId = nextAuthorizedPreview,
+            allowPreview = nextIsPreview,
+        )
         if (st == null) return
+        st.syncPreferencesFromStore()
         val (newEntries, newIndex) = requestedEntries()
         if (newEntries.isEmpty()) return
-        val startExtra = if (intent.hasExtra(EXTRA_START_MS)) {
+        val startExtra = if (nextIsPreview) {
+            0L
+        } else if (intent.hasExtra(EXTRA_START_MS)) {
             intent.getLongExtra(EXTRA_START_MS, 0L)
         } else {
             -1L
@@ -546,10 +662,17 @@ class Player4Activity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        prefsUnsubscribe?.invoke()
+        prefsUnsubscribe = null
         pipReceiver?.let { runCatching { unregisterReceiver(it) } }
         pipReceiver = null
         debugReceiver?.let { runCatching { unregisterReceiver(it) } }
         debugReceiver = null
+        if (previewSessionActive.value) {
+            previewSessionActive.value = false
+            activePreviewStyleId.value = null
+            Player4Palette.apply(applicationContext, previewStyleId = null, allowPreview = false)
+        }
         val holder = engineHolder
         // Detach always; release only when this screen owns the engine. With background audio on,
         // releasing would stop the playback the service is keeping alive.
@@ -629,6 +752,10 @@ class Player4Activity : ComponentActivity() {
     }
 
     private fun enterPipNow() {
+        if (previewSessionActive.value) {
+            state?.showToast("Picture-in-Picture is disabled during style preview")
+            return
+        }
         runCatching { enterPictureInPictureMode(pipParams()) }
     }
 
@@ -638,14 +765,20 @@ class Player4Activity : ComponentActivity() {
         // Android 12+ enters PiP through setAutoEnterEnabled (refreshed below); calling
         // enterPictureInPictureMode here as well would race that transition.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
-        if (PipPolicy.shouldEnter(inPlayer = true, isPlaying = st.isPlaying, locked = st.locked)) {
+        if (PipPolicy.shouldEnter(
+                inPlayer = true,
+                isPlaying = st.isPlaying,
+                locked = st.locked,
+                isPreviewSession = previewSessionActive.value,
+            )
+        ) {
             enterPipNow()
         }
     }
 
     /**
      * Keeps PiP auto-enter in step with the real playback state on Android 12+, so leaving the app
-     * while paused does not open an empty PiP window.
+     * while paused or during a style preview does not open an empty/unauthorized PiP window.
      */
     private fun refreshAutoEnterPip(stateOverride: Player4State? = null) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
@@ -656,7 +789,10 @@ class Player4Activity : ComponentActivity() {
             setPictureInPictureParams(
                 pipParams(
                     autoEnter = PipPolicy.shouldEnter(
-                        inPlayer = true, isPlaying = st.isPlaying, locked = st.locked,
+                        inPlayer = true,
+                        isPlaying = st.isPlaying,
+                        locked = st.locked,
+                        isPreviewSession = previewSessionActive.value,
                     ),
                 ),
             )
@@ -669,12 +805,20 @@ class Player4Activity : ComponentActivity() {
         if (isInPip) {
             state?.closeDrawer()
             state?.dismissDialog()
+            // Never retain an unentitled free preview style inside PiP.
+            if (previewSessionActive.value) {
+                previewSessionActive.value = false
+                activePreviewStyleId.value = null
+                Player4Palette.apply(applicationContext, previewStyleId = null, allowPreview = false)
+            }
         }
     }
 
     override fun onResume() {
         super.onResume()
         applyImmersiveFullscreen()
+        // Re-verify Play Billing entitlement whenever returning to an active player session.
+        com.skplayer.app.monetization.Premium.refresh()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -689,9 +833,22 @@ class Player4Activity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Re-apply the effective palette and style in case the theme or Premium entitlement changed
-        // while the player was in the background or PiP.
-        Player4Palette.apply(applicationContext, intent?.getStringExtra(EXTRA_PREVIEW_STYLE))
+        // Re-apply the effective palette, style, and shared settings in case theme, settings, or
+        // Premium entitlement changed while the player was in the background or PiP.
+        Player4Palette.apply(
+            context = applicationContext,
+            previewStyleId = activePreviewStyleId.value,
+            allowPreview = previewSessionActive.value,
+        )
+        state?.syncPreferencesFromStore()
+        prefsUnsubscribe?.invoke()
+        prefsUnsubscribe = if (!previewSessionActive.value) {
+            Player4Prefs(applicationContext).observeSharedSettings {
+                runOnUiThread { state?.syncPreferencesFromStore() }
+            }
+        } else {
+            null
+        }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 if (intent.action != ACTION_PIP_TOGGLE) return
@@ -709,8 +866,22 @@ class Player4Activity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        prefsUnsubscribe?.invoke()
+        prefsUnsubscribe = null
         pipReceiver?.let { runCatching { unregisterReceiver(it) } }
         pipReceiver = null
+        // Preview isolation: leaving to background closes any transient demo style preview cleanly
+        // so a free user never retains a Premium style across background/recents transitions.
+        if (PreviewSessionPolicy.shouldClosePreviewOnStop(
+                isPreviewSession = previewSessionActive.value,
+                isChangingConfigurations = isChangingConfigurations,
+            )
+        ) {
+            previewSessionActive.value = false
+            activePreviewStyleId.value = null
+            Player4Palette.apply(applicationContext, previewStyleId = null, allowPreview = false)
+            finish()
+        }
         // Local review L-01: the old line released the engine whenever the screen stopped and
         // was not in PiP — that also killed playback while the user was only on the launcher.
         // The engine goes only when this screen owns it; a process-owned engine (background

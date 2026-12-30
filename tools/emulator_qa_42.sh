@@ -642,43 +642,76 @@ shot "04d-dialog-decoder"
 send_dbg "closedialog"
 send_dbg "release"
 
-log "== 4.6. Independent QA for Style 2 (Premium Modern), Style 3 (Professional Power Player) & Entitlement Expiry Fallback"
-# 1) Free user previewing Premium Modern -> transient preview=true without granting Premium
-send_dbg "style:premium_modern"
-send_dbg "hold"
-S_FREE_PREV=$(read_state)
-assert_eq "$(field "$S_FREE_PREV" style)" "premium_modern" "free user can preview Premium Modern"
-assert_eq "$(field "$S_FREE_PREV" stylePreview)" "true" "free user preview is marked transient (not entitled)"
-shot "04f-style2-modern-free-preview"
-
-# 2) Grant Premium test entitlement cleanly across process restart -> select & persist Style 2 (Premium Modern)
-"$ADB" shell input keyevent KEYCODE_BACK
-sleep 1
-"$ADB" shell am force-stop "$PKG"
-cat > "$TMP/sk_test_entitlement_styles.xml" <<'XML'
-<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
-<map><boolean name="active" value="true" /></map>
-XML
-"$ADB" push "$TMP/sk_test_entitlement_styles.xml" /data/local/tmp/sk_test_entitlement.xml >/dev/null
-"$ADB" shell "run-as $PKG mkdir -p shared_prefs && run-as $PKG cp /data/local/tmp/sk_test_entitlement.xml shared_prefs/sk_test_entitlement.xml && rm -f /data/local/tmp/sk_test_entitlement.xml"
-sleep 1
+log "== 4.6. Independent QA for Style 2 (Premium Modern), Style 3 (Professional Power Player), LIVE Mid-Playback Entitlement Revocation, Preview Isolation & Cold-Restart Fallback"
+# A) Isolated Demo Preview Session + onNewIntent stale-preview cleanup + zero global prefs mutation
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
-  --esa uris "${URI_MULTI}" \
-  --esa titles "SK42_MultiAudio" \
-  --esa subtitles "${SRT_URI}" \
-  --esa subtitleMimes "application/x-subrip" \
+  --ez previewSession true \
+  --ez demo true \
+  --ei demoClip 0 \
+  --es previewStyle "premium_modern"
+sleep 3
+send_dbg "hold"
+S_ISO_PREV=$(read_state)
+assert_eq "$(field "$S_ISO_PREV" style)" "premium_modern" "authorized demo preview activates Premium Modern"
+assert_eq "$(field "$S_ISO_PREV" stylePreview)" "true" "authorized demo preview is marked transient (not entitled)"
+assert_eq "$(field "$S_ISO_PREV" ephemeral)" "true" "authorized demo preview runs in isolated ephemeral mode"
+assert_eq "$(field "$S_ISO_PREV" pipSup)" "false" "PiP disabled during demo preview session"
+shot "04f-style2-modern-free-preview"
+# Mutate seekStep inside ephemeral preview -> MUST NOT persist to global sk_player_p4.xml
+send_dbg "seekstep:30"
+assert_eq "$(field "$(read_state)" seekStep)" "30" "preview session allows in-memory seekStep preview"
+# Transition from demo preview to real 2-item multilingual playback via onNewIntent
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --esa uris "${URI_MULTI},${URI2}" \
+  --esa titles "SK42_MultiAudio,SK42_Clip2" \
+  --esa subtitles "${SRT_URI}," \
+  --esa subtitleMimes "application/x-subrip," \
   --ei index 0 \
   --el startMs -1
 sleep 4
+S_AFTER_PREV=$(read_state)
+assert_eq "$(field "$S_AFTER_PREV" style)" "cinematic_minimal" "onNewIntent real video clears stale preview style"
+assert_eq "$(field "$S_AFTER_PREV" stylePreview)" "false" "real video after preview is not in preview mode"
+assert_eq "$(field "$S_AFTER_PREV" ephemeral)" "false" "real video after preview is not ephemeral"
+assert_eq "$(field "$S_AFTER_PREV" seekStep)" "10" "demo preview did NOT mutate global seekStep preference"
+assert_eq "$(field "$S_AFTER_PREV" audLang)" "ta" "real video Tamil audio preserved after demo preview"
+assert_eq "$(field "$S_AFTER_PREV" subOff)" "true" "real video subtitle-off preserved after demo preview"
 
+# B) Security check: forged preview extras on REAL media (demo=false) MUST be rejected for free user
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --esa uris "${URI_MULTI},${URI2}" \
+  --esa titles "SK42_MultiAudio,SK42_Clip2" \
+  --esa subtitles "${SRT_URI}," \
+  --esa subtitleMimes "application/x-subrip," \
+  --ei index 0 \
+  --el startMs -1 \
+  --ez previewSession true \
+  --es previewStyle "power_player"
+sleep 3
+S_FORGED=$(read_state)
+assert_eq "$(field "$S_FORGED" style)" "cinematic_minimal" "forged previewStyle on real media rejected for free user"
+assert_eq "$(field "$S_FORGED" stylePreview)" "false" "forged previewStyle does not enter preview mode"
+assert_eq "$(field "$S_FORGED" ephemeral)" "false" "real media stays non-ephemeral"
+
+# C) TRUE LIVE mid-playback entitlement grant -> Style 2 & Style 3 QA -> LIVE mid-playback revocation
+#    ALL ON THE EXACT SAME RUNNING PROCESS (ZERO force-stop, ZERO activity restart)!
+PID_LIVE_BEFORE=$("$ADB" shell pidof -s "$PKG" 2>/dev/null | tr -d '\r')
+[ -n "$PID_LIVE_BEFORE" ] || fail "Could not read running PID before live entitlement test"
+send_dbg "seek:20000"
+send_dbg "speed:1.5"
+send_dbg "entitlement:on"
+sleep 1
+
+# Style 2 (Premium Modern) active live without restart
 send_dbg "style:premium_modern"
 send_dbg "hold"
 sleep 0.5
 S_MOD_LAND=$(read_state)
-assert_eq "$(field "$S_MOD_LAND" style)" "premium_modern" "Premium user activates Premium Modern"
+assert_eq "$(field "$S_MOD_LAND" style)" "premium_modern" "live entitlement grants Premium Modern without restart"
 assert_eq "$(field "$S_MOD_LAND" stylePreview)" "false" "Premium Modern active (not preview)"
 assert_eq "$(field "$S_MOD_LAND" playing)" "true" "Style 2 actively playing before touch check"
 assert_eq "$(field "$S_MOD_LAND" audLang)" "ta" "Tamil audio preserved in Style 2"
+assert_eq "$(field "$S_MOD_LAND" speed)" "1.5" "1.5x speed preserved in Style 2"
 shot "04g-style2-modern-landscape"
 # Real touch Play/Pause test on Style 2 (Premium Modern)
 MOD_PB=$(field "$S_MOD_LAND" playBtn)
@@ -700,12 +733,12 @@ send_dbg "dialog:audio"
 shot "04i-style2-modern-sheet-audio"
 send_dbg "closedialog"
 
-# 3) Select & persist Style 3 (Professional Power Player) + test Split-Ergonomic Portrait Deck
+# Style 3 (Professional Power Player) active live without restart + Split-Ergonomic Portrait Deck
 send_dbg "style:power_player"
 send_dbg "hold"
 sleep 0.5
 S_PWR_LAND=$(read_state)
-assert_eq "$(field "$S_PWR_LAND" style)" "power_player" "Premium user activates Professional Power Player"
+assert_eq "$(field "$S_PWR_LAND" style)" "power_player" "live entitlement grants Professional Power Player without restart"
 assert_eq "$(field "$S_PWR_LAND" stylePreview)" "false" "Power Player active (not preview)"
 assert_eq "$(field "$S_PWR_LAND" playing)" "true" "Style 3 actively playing before touch check"
 assert_eq "$(field "$S_PWR_LAND" audLang)" "ta" "Tamil audio preserved in Style 3"
@@ -729,12 +762,49 @@ sleep 1.5
 send_dbg "dialog:decoder"
 shot "04l-style3-power-sheet-decoder"
 send_dbg "closedialog"
+
+# Rapid style switching while actively playing (Power -> Modern -> Minimal -> Power)
+send_dbg "style:premium_modern"
+assert_eq "$(field "$(read_state)" style)" "premium_modern" "rapid switch -> Premium Modern"
+send_dbg "style:cinematic_minimal"
+assert_eq "$(field "$(read_state)" style)" "cinematic_minimal" "rapid switch -> Cinematic Minimal"
+send_dbg "style:power_player"
+S_PRE_REVOKE=$(read_state)
+assert_eq "$(field "$S_PRE_REVOKE" style)" "power_player" "rapid switch -> Power Player before live revocation"
+POS_PRE_REVOKE=$(field "$S_PRE_REVOKE" livePos)
+
+# LIVE MID-PLAYBACK ENTITLEMENT REVOCATION (NO force-stop, NO activity restart!)
+send_dbg "entitlement:off"
+sleep 1.5
+PID_LIVE_AFTER=$("$ADB" shell pidof -s "$PKG" 2>/dev/null | tr -d '\r')
+assert_eq "$PID_LIVE_AFTER" "$PID_LIVE_BEFORE" "LIVE revocation occurred in SAME process PID (no restart)"
+S_LIVE_REVOKED=$(read_state)
+assert_eq "$(field "$S_LIVE_REVOKED" style)" "cinematic_minimal" "LIVE revocation automatically fell back to Cinematic Minimal"
+assert_eq "$(field "$S_LIVE_REVOKED" stylePreview)" "false" "LIVE revocation fallback is clean default (not preview)"
+assert_eq "$(field "$S_LIVE_REVOKED" playing)" "true" "LIVE revocation did NOT interrupt playback"
+assert_ge "$(field "$S_LIVE_REVOKED" livePos)" "$POS_PRE_REVOKE" "LIVE revocation preserved monotonic playback position"
+assert_eq "$(field "$S_LIVE_REVOKED" audLang)" "ta" "LIVE revocation preserved Tamil audio track"
+assert_eq "$(field "$S_LIVE_REVOKED" subOff)" "true" "LIVE revocation preserved subtitle-off state"
+assert_eq "$(field "$S_LIVE_REVOKED" speed)" "1.5" "LIVE revocation preserved 1.5x playback speed"
+assert_eq "$(field "$S_LIVE_REVOKED" q)" "0/2" "LIVE revocation preserved 2-item queue"
+shot "04m-live-revocation-fallback"
+# Verify real touch Pause/Play STILL works immediately after live fallback to Style 1
+REV_PB=$(field "$S_LIVE_REVOKED" playBtn)
+REV_PX=$(echo "$REV_PB" | cut -d',' -f1)
+REV_PY=$(echo "$REV_PB" | cut -d',' -f2)
+[ -n "$REV_PX" ] && [ -n "$REV_PY" ] && [ "$REV_PB" != "none" ] || fail "Post-revocation Style 1 playBtn unavailable ($REV_PB)"
+"$ADB" shell input tap "$REV_PX" "$REV_PY"
+sleep 0.5
+assert_eq "$(field "$(read_state)" playing)" "false" "real touch Pause works immediately after live fallback"
+"$ADB" shell input tap "$REV_PX" "$REV_PY"
+sleep 0.8
+assert_eq "$(field "$(read_state)" playing)" "true" "real touch Play works immediately after live fallback"
+send_dbg "speed:1.0"
 send_dbg "seek:30000"
 sleep 2
 send_dbg "release"
 
-# 4) Simulate Premium entitlement expiry/revocation -> MUST safely fall back to Cinematic Minimal
-#    while preserving Tamil audio, subtitle-off, and playback history!
+# D) Cold-restart / process-death entitlement fallback check (explicitly separate from live revocation)
 "$ADB" shell input keyevent KEYCODE_BACK
 sleep 1
 "$ADB" shell am force-stop "$PKG"
@@ -749,11 +819,11 @@ sleep 1
   --el startMs -1
 sleep 4
 S_EXPIRY=$(read_state)
-assert_eq "$(field "$S_EXPIRY" style)" "cinematic_minimal" "expired Premium safely falls back to Cinematic Minimal"
-assert_eq "$(field "$S_EXPIRY" stylePreview)" "false" "expired fallback is clean default (not preview)"
-assert_eq "$(field "$S_EXPIRY" audLang)" "ta" "Tamil audio preserved after entitlement expiry fallback"
-assert_eq "$(field "$S_EXPIRY" subOff)" "true" "subtitle-off preserved after entitlement expiry fallback"
-assert_ge "$(field "$S_EXPIRY" livePos)" 18000 "playback resume history preserved after entitlement expiry fallback"
+assert_eq "$(field "$S_EXPIRY" style)" "cinematic_minimal" "cold-restart expired Premium safely stays on Cinematic Minimal"
+assert_eq "$(field "$S_EXPIRY" stylePreview)" "false" "cold-restart fallback is clean default (not preview)"
+assert_eq "$(field "$S_EXPIRY" audLang)" "ta" "Tamil audio preserved after cold-restart fallback"
+assert_eq "$(field "$S_EXPIRY" subOff)" "true" "subtitle-off preserved after cold-restart fallback"
+assert_ge "$(field "$S_EXPIRY" livePos)" 18000 "playback resume history preserved after cold-restart fallback"
 
 # Re-open the 2-item landscape queue + sidecar SRT for Steps 5-7
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
@@ -766,6 +836,25 @@ assert_ge "$(field "$S_EXPIRY" livePos)" 18000 "playback resume history preserve
 sleep 3
 send_dbg "rotate:port"
 sleep 1.5
+
+# Hold-to-2x, loop modes, shuffle, and sleep timer checks
+send_dbg "hold2x"
+sleep 0.4
+send_dbg "release2x"
+send_dbg "loop:ONE"
+assert_eq "$(field "$(read_state)" loop)" "ONE" "loop mode -> ONE"
+send_dbg "loop:ALL"
+assert_eq "$(field "$(read_state)" loop)" "ALL" "loop mode -> ALL"
+send_dbg "loop:OFF"
+assert_eq "$(field "$(read_state)" loop)" "OFF" "loop mode -> OFF"
+send_dbg "shuffle"
+assert_eq "$(field "$(read_state)" shuffle)" "true" "shuffle -> true"
+send_dbg "shuffle"
+assert_eq "$(field "$(read_state)" shuffle)" "false" "shuffle -> false"
+send_dbg "sleep:15"
+assert_ge "$(field "$(read_state)" sleepRemainMs)" 60000 "sleep timer armed"
+send_dbg "sleep:0"
+assert_eq "$(field "$(read_state)" sleepRemainMs)" "0" "sleep timer cleared"
 
 log "== 5. Asserting seek-step consistency, seek, lock/unlock, drawer, and dialogs"
 send_dbg "seekstep:30"

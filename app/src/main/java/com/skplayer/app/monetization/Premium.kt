@@ -57,9 +57,10 @@ object Premium {
         app = application
         store = EntitlementStore(app)
         PremiumEntitlement.installSource { owned }
+        PremiumEntitlement.notifyChanged(app)
         scope.launch {
             verified = withContext(Dispatchers.IO) { store.load(SKU) }
-            owned = verified?.entitlement == Entitlement.ACTIVE
+            updateOwned(verified?.entitlement == Entitlement.ACTIVE)
             client = BillingClient.newBuilder(app)
                 .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
                 .enableAutoServiceReconnection()
@@ -67,6 +68,15 @@ object Premium {
                 .build()
             initialized = true
             refresh()
+        }
+    }
+
+    private fun updateOwned(active: Boolean) {
+        owned = active
+        if (::app.isInitialized) {
+            PremiumEntitlement.notifyChanged(app)
+        } else {
+            PremiumEntitlement.notifyChanged()
         }
     }
 
@@ -119,7 +129,7 @@ object Premium {
                 }
                 if (request != generation) return@launch
                 val outcome = EntitlementPolicy.evaluate(SKU, records, verified, true, verified != null)
-                owned = outcome.isAdFree
+                updateOwned(outcome.isAdFree)
                 canBuy = key != null && records.isEmpty()
                 message = when {
                     owned -> "Lifetime Premium active"

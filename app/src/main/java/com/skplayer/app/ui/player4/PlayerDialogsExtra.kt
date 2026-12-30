@@ -234,8 +234,8 @@ fun VideoInfoDialog(state: Player4State) {
     val v = state.exo.videoFormat
     val a = state.exo.audioFormat
     val rows = listOf(
-        "Clip" to state.clip.title,
-        "Source" to state.clip.uri,
+        "Clip" to com.skplayer.app.data.UriSafety.safeLabel(state.clip.title, "Video"),
+        "Source" to com.skplayer.app.data.UriSafety.sanitizeUrl(state.clip.uri),
         "Duration" to Player4State.format(state.durationMs),
         "Video codec" to (v?.codecs ?: v?.sampleMimeType ?: "—"),
         "Resolution" to (if (v != null && v.width > 0) "${v.width} × ${v.height}" else "—"),

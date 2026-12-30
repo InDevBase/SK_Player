@@ -23,8 +23,10 @@ object DebugBridge {
 }
 
 fun registerDebugBridge(context: Context, onCommand: (String) -> Boolean): BroadcastReceiver {
+    check(com.skplayer.app.BuildConfig.DEBUG) { "Debug bridge is disabled in release builds" }
     val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
+            if (!com.skplayer.app.BuildConfig.DEBUG) return
             intent?.getStringExtra("cmd")?.let(onCommand)
         }
     }
@@ -42,6 +44,7 @@ fun registerDebugBridge(context: Context, onCommand: (String) -> Boolean): Broad
 
 /** Applies one debug command to the player state. Returns true when it was understood. */
 fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
+    if (!com.skplayer.app.BuildConfig.DEBUG) return false
     val (verb, arg) = if (cmd.contains(':')) cmd.substringBefore(':') to cmd.substringAfter(':') else cmd to ""
     when (verb) {
         "open" -> {
@@ -85,6 +88,8 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             else -> Unit
         }
         "style" -> debugApplyPlayerStyle(arg)
+        "entitlement" -> debugSetLiveEntitlement(arg)
+        "speed" -> arg.toFloatOrNull()?.let { applySpeed(it) }
         "closedialog" -> dismissDialog()
         "hud" -> when (arg) {
             "volume" -> { onGestureBegin(); onVolume(0.35f) }
@@ -154,10 +159,11 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
             android.util.Log.i(
                 "SKSTATE",
                 "playing=$isPlaying locked=$locked chrome=$chromeVisible drawer=$drawerOpen " +
-                    "style=${Player4Palette.activeStyle.id} stylePreview=${Player4Palette.isPreviewStyle} playBtn=$playBtnStr " +
-                    "pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} zoomMode=${zoomMode.name} " +
+                    "style=${Player4Palette.activeStyle.id} stylePreview=${Player4Palette.isPreviewStyle} ephemeral=$ephemeralSession playBtn=$playBtnStr " +
+                    "speed=$speed pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} zoomMode=${zoomMode.name} " +
                     "orientation=${orientationLock} video=${videoWidth}x${videoHeight} bright=${(brightness * 100).toInt()} vol=${(volume * 100).toInt()} " +
                     "scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons seekStep=$seekStepS " +
+                    "autoHide=$autoHideMs autoNext=$autoPlayNext keepOn=$keepScreenOn swPref=$preferSoftwareDecoder " +
                     "resume=${debugIsResumeEnabled()} subOff=${debugSubtitlesDisabled()} " +
                     "audIdx=${selectedAudio ?: -1} audLang=${selectedAudio?.let { audioGroups.getOrNull(it)?.language } ?: "none"} " +
                     "subIdx=${selectedSubtitle ?: -1} pipSup=$pipSupported " +

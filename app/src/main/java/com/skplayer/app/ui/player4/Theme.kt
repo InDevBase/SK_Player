@@ -40,12 +40,20 @@ object Player4Palette {
     var activeStyle: PlayerStyle by mutableStateOf(PlayerStyle.DEFAULT)
     var isPreviewStyle: Boolean by mutableStateOf(false)
 
-    fun apply(context: android.content.Context, previewStyleId: String? = null) {
+    fun apply(
+        context: android.content.Context,
+        previewStyleId: String? = null,
+        allowPreview: Boolean = true,
+    ): ResolvedPlayerStyle {
         val app = context.applicationContext
         val b2Prefs = com.skplayer.app.ui.b2.B2Prefs(app)
         val premium = com.skplayer.app.playback.PremiumEntitlement.isActive(app)
         applyPalette(b2Prefs.paletteId, premium)
-        applyStyle(b2Prefs.playerStyleId, premium, previewStyleId)
+        return applyStyle(
+            savedStyleId = b2Prefs.playerStyleId,
+            premiumActive = premium,
+            previewStyleId = if (allowPreview) previewStyleId else null,
+        )
     }
 
     fun applyPalette(paletteId: String?, premiumActive: Boolean) {
@@ -67,10 +75,15 @@ object Player4Palette {
         scrimMid = colors.bg.copy(alpha = 0.48f)
     }
 
-    fun applyStyle(savedStyleId: String?, premiumActive: Boolean, previewStyleId: String? = null) {
+    fun applyStyle(
+        savedStyleId: String?,
+        premiumActive: Boolean,
+        previewStyleId: String? = null,
+    ): ResolvedPlayerStyle {
         val resolved = resolvePlayerStyle(savedStyleId, previewStyleId, premiumActive)
         activeStyle = resolved.style
         isPreviewStyle = resolved.isPreview
+        return resolved
     }
 
     /** Material3 dark color scheme matching the currently active player palette. */

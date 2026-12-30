@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -922,7 +923,10 @@ private fun PermissionScreen(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val b2Prefs = remember { com.skplayer.app.ui.b2.B2Prefs(context) }
-    val premiumActive = com.skplayer.app.playback.PremiumEntitlement.isActive(context)
+    val entitlementRev by com.skplayer.app.playback.PremiumEntitlement.revisionFlow.collectAsState()
+    val premiumActive = remember(entitlementRev) {
+        com.skplayer.app.playback.PremiumEntitlement.isActive(context)
+    }
     val effectivePalette = com.skplayer.app.ui.b2.accessiblePalette(b2Prefs.paletteId, premiumActive).id
     val light = b2Prefs.themeLight
     com.skplayer.app.ui.b2.B2Theme(light = light, paletteId = effectivePalette) {

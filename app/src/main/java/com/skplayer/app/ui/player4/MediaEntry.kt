@@ -108,7 +108,9 @@ data class MediaEntry(
                 )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
             }.getOrNull()?.takeIf { it.isNotBlank() }
             // G19-04: one provider query is enough; the same lookup ran twice before.
-            val resolved = named ?: title ?: uri.lastPathSegment ?: "Video"
+            // Sanitize untrusted provider DISPLAY_NAME / URL path segments before showing in UI.
+            val raw = named ?: title ?: uri.lastPathSegment ?: "Video"
+            val resolved = com.skplayer.app.data.UriSafety.safeLabel(raw, "Video")
             return MediaEntry(key = uri.toString(), title = resolved, uri = uri.toString())
         }
     }

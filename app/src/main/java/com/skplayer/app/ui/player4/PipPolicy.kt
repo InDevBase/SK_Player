@@ -7,8 +7,12 @@ package com.skplayer.app.ui.player4
  * video, and never while the screen is locked (the lock is a deliberate "do not touch" mode).
  */
 object PipPolicy {
-    fun shouldEnter(inPlayer: Boolean, isPlaying: Boolean, locked: Boolean): Boolean =
-        inPlayer && isPlaying && !locked
+    fun shouldEnter(
+        inPlayer: Boolean,
+        isPlaying: Boolean,
+        locked: Boolean,
+        isPreviewSession: Boolean = false,
+    ): Boolean = inPlayer && isPlaying && !locked && !isPreviewSession
 
     /** Android 8.0 (API 26) is the floor for activity Picture-in-Picture. */
     fun canEnterPip(sdkInt: Int): Boolean = sdkInt >= 26

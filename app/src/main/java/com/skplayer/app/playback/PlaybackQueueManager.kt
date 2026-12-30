@@ -22,11 +22,13 @@ import androidx.core.content.edit
 class PlaybackQueueManager(
     context: Context,
     private val player: Player,
+    /** False for isolated demo/preview sessions so they never read or overwrite the real queue. */
+    private val persistQueue: Boolean = true,
 ) {
 
     private val store = QueueStore(context.applicationContext)
 
-    var state: QueueState = store.load()
+    var state: QueueState = if (persistQueue) store.load() else QueueState()
         private set
 
     init {
@@ -206,6 +208,7 @@ class PlaybackQueueManager(
     fun saveNow() = persist()
 
     private fun persist() {
+        if (!persistQueue) return
         store.save(state)
     }
 }

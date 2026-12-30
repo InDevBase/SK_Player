@@ -45,7 +45,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -145,7 +147,10 @@ fun B2App(
 
     var light by remember { mutableStateOf(prefs.themeLight) }
     var selectedPalette by remember { mutableStateOf(prefs.paletteId) }
-    val premiumActive = PremiumEntitlement.isActive(context)
+    val entitlementRev by PremiumEntitlement.revisionFlow.collectAsState()
+    val premiumActive = remember(entitlementRev, Premium.message) {
+        PremiumEntitlement.isActive(context)
+    }
     var previewPaletteId by remember { mutableStateOf<String?>(null) }
     val previewPalette = previewPaletteId?.let { id ->
         b2Palette(id).takeIf { it.requiresPremium() && !premiumActive }
@@ -181,15 +186,40 @@ fun B2App(
     var refreshOnResume by remember { mutableStateOf(false) }
     var lifecycleResumed by remember { mutableStateOf(true) }
 
-    var resumeEnabled by remember { mutableStateOf(playerPrefs.resumeEnabled) }
-    var autoPlayNext by remember { mutableStateOf(playerPrefs.autoPlayNext) }
-    var backgroundAudio by remember { mutableStateOf(BackgroundPlayback.isEnabled(context)) }
-    var keepScreenOn by remember { mutableStateOf(playerPrefs.keepScreenOn) }
-    var seekStepS by remember { mutableIntStateOf(playerPrefs.seekStepS) }
-    var autoHideMs by remember { mutableLongStateOf(playerPrefs.autoHideMs) }
-    var orientationLock by remember { mutableIntStateOf(playerPrefs.orientationLock) }
-    var preferSoftwareDecoder by remember { mutableStateOf(playerPrefs.preferSoftwareDecoder) }
+    val initialSnap = remember { playerPrefs.snapshot() }
+    var resumeEnabled by remember { mutableStateOf(initialSnap.resumeEnabled) }
+    var autoPlayNext by remember { mutableStateOf(initialSnap.autoPlayNext) }
+    var backgroundAudio by remember { mutableStateOf(initialSnap.backgroundAudio) }
+    var keepScreenOn by remember { mutableStateOf(initialSnap.keepScreenOn) }
+    var seekStepS by remember { mutableIntStateOf(initialSnap.seekStepS) }
+    var autoHideMs by remember { mutableLongStateOf(initialSnap.autoHideMs) }
+    var orientationLock by remember { mutableIntStateOf(initialSnap.orientationLock) }
+    var preferSoftwareDecoder by remember { mutableStateOf(initialSnap.preferSoftwareDecoder) }
+    var subtitleSize by remember { mutableFloatStateOf(initialSnap.subtitleSize) }
+    var subtitleColorIndex by remember { mutableIntStateOf(initialSnap.subtitleColorIndex) }
+    var subtitleBackgroundIndex by remember { mutableIntStateOf(initialSnap.subtitleBackgroundIndex) }
+    var subtitleRaised by remember { mutableStateOf(initialSnap.subtitleRaised) }
     var pendingBackgroundEnable by remember { mutableStateOf(false) }
+
+    fun syncSharedSettings() {
+        val snap = playerPrefs.snapshot()
+        resumeEnabled = snap.resumeEnabled
+        autoPlayNext = snap.autoPlayNext
+        backgroundAudio = snap.backgroundAudio
+        keepScreenOn = snap.keepScreenOn
+        seekStepS = snap.seekStepS
+        autoHideMs = snap.autoHideMs
+        orientationLock = snap.orientationLock
+        preferSoftwareDecoder = snap.preferSoftwareDecoder
+        subtitleSize = snap.subtitleSize
+        subtitleColorIndex = snap.subtitleColorIndex
+        subtitleBackgroundIndex = snap.subtitleBackgroundIndex
+        subtitleRaised = snap.subtitleRaised
+        selectedPlayerStyleId = prefs.playerStyleId
+        selectedPalette = prefs.paletteId
+        light = prefs.themeLight
+        emeraldIcon = LauncherIcon.emerald(context.applicationContext)
+    }
 
     var streamEntries by remember { mutableStateOf<List<StreamEntry>>(emptyList()) }
     var urlInput by rememberSaveable { mutableStateOf("") }
@@ -267,9 +297,13 @@ fun B2App(
         }
     }
 
-    // Refresh after returning from the player so resume positions and library edits are current.
+    // Refresh after returning from the player so resume positions, library edits, and any
+    // shared settings modified inside Player4Activity stay 100% synchronized.
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, playerPrefs) {
+        val unsubscribePrefs = playerPrefs.observeSharedSettings {
+            syncSharedSettings()
+        }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
@@ -278,6 +312,7 @@ fun B2App(
                 }
                 Lifecycle.Event.ON_RESUME -> {
                     lifecycleResumed = true
+                    syncSharedSettings()
                     if (refreshOnResume) {
                         refreshOnResume = false
                         refreshTick += 1
@@ -287,7 +322,10 @@ fun B2App(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            unsubscribePrefs()
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -970,6 +1008,34 @@ fun B2App(
                             onPreferSoftwareDecoderChange = {
                                 preferSoftwareDecoder = it
                                 playerPrefs.preferSoftwareDecoder = it
+                                val holder = com.skplayer.app.playback.PlaybackEngineHolder.peek()
+                                if (holder != null && !holder.isClosed()) {
+                                    if (!holder.isPlaying() && holder.ownerCount() == 0) {
+                                        runCatching { holder.release() }
+                                    } else {
+                                        showSnack("Decoder preference saved — takes effect on next playback")
+                                    }
+                                }
+                            },
+                            subtitleSize = subtitleSize,
+                            onSubtitleSizeChange = {
+                                subtitleSize = it
+                                playerPrefs.subtitleSize = it
+                            },
+                            subtitleColorIndex = subtitleColorIndex,
+                            onSubtitleColorChange = {
+                                subtitleColorIndex = it
+                                playerPrefs.subtitleColorIndex = it
+                            },
+                            subtitleBackgroundIndex = subtitleBackgroundIndex,
+                            onSubtitleBackgroundChange = {
+                                subtitleBackgroundIndex = it
+                                playerPrefs.subtitleBackgroundIndex = it
+                            },
+                            subtitleRaised = subtitleRaised,
+                            onSubtitleRaisedChange = {
+                                subtitleRaised = it
+                                playerPrefs.subtitleRaised = it
                             },
                         )
                         B2SettingsPage.LIBRARY -> B2LibrarySettingsContent(

@@ -93,6 +93,46 @@ fun resolvePlayerStyle(
     )
 }
 
+/**
+ * Pure isolation rules for transient Player Style previews launched from Settings → Appearance.
+ *
+ * Guarantees:
+ * - Real user videos can NEVER receive a free Premium preview style.
+ * - Process-death recreation (`restoredFromSavedState == true`) never resurrects a free preview.
+ * - Switching between a preview session and normal playback via `onNewIntent` never leaks preview
+ *   chrome or ephemeral state into real playback (and vice versa).
+ * - Backgrounding a free preview session ends it cleanly so free users never retain Premium styles.
+ */
+object PreviewSessionPolicy {
+
+    /**
+     * Resolves an authorized preview style ID only for an explicit demo preview session.
+     * Returns null for real media or restored process-death instances.
+     */
+    fun authorizePreviewStyleId(
+        requestedPreviewStyleId: String?,
+        previewSessionFlag: Boolean,
+        demoMediaFlag: Boolean,
+        restoredFromSavedState: Boolean,
+    ): String? {
+        if (!previewSessionFlag || !demoMediaFlag || restoredFromSavedState) return null
+        val clean = requestedPreviewStyleId?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
+        return playerStyleById(clean).id
+    }
+
+    /** True when leaving to background (`onStop` without config change) must close a preview session. */
+    fun shouldClosePreviewOnStop(
+        isPreviewSession: Boolean,
+        isChangingConfigurations: Boolean,
+    ): Boolean = isPreviewSession && !isChangingConfigurations
+
+    /** True when an incoming `onNewIntent` crosses the preview/real-playback boundary and needs a fresh activity. */
+    fun shouldRecreateOnIntentTransition(
+        wasPreviewSession: Boolean,
+        nextIsPreviewSession: Boolean,
+    ): Boolean = wasPreviewSession != nextIsPreviewSession
+}
+
 /** Responsive viewport classes shared across all three player styles and sheet hosts. */
 enum class PlayerViewportClass { COMPACT, STANDARD, TABLET }
 
