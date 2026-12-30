@@ -1,5 +1,25 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 37 (`design/4.2-ux-sprint`) — Independent Audit Remediation (Complete, Awaiting Owner Physical-Device & Release Sign-Off)
+
+Completed full remediation of all independent audit findings on `design/4.2-ux-sprint` (commit `200a000`; PR #12 and `develop/4.2` untouched; nothing merged or released):
+
+1. **Live Premium Entitlement:** Added reactive `PremiumEntitlement.revisionFlow` / `activeFlow` + `notifyChanged`, wired `Premium.updateOwned()` and `Player4Activity.onResume()` `Premium.refresh()`, and observed entitlement live during active playback (`Player4Activity` + `Player4State.onEntitlementChanged` + `B2App` + `MainActivity`). Revocation mid-playback now automatically falls back to `Cinematic Minimal` without restarting or interrupting video, preserving position, Tamil/multilingual audio, subtitles, playback speed, and queue.
+2. **Premium Preview Isolation:** Added `PreviewSessionPolicy` requiring `EXTRA_PREVIEW_SESSION && EXTRA_DEMO && !restoredFromSavedState` (rejecting forged preview extras on real media and process-death resurrection), recreated cleanly across preview ↔ real playback in `onNewIntent`, disabled PiP and background persistence for previews, and isolated demo previews in `ephemeralSession=true` + `PlaybackQueueManager(persistQueue=false)` so zero writes touch real queues, `PlaybackHistory`, `Player4Prefs`, `BackgroundPlayback`, `SleepTimer`, or `PremiumTools`.
+3. **Settings Synchronization:** Unified `Player4Prefs.snapshot()` + `observeSharedSettings()` across `B2App` and `Player4Activity`/`Player4State`, added reactive `Auto play next` / `Resume` / `Decoder` links in Player Settings, added `Subtitle defaults` card in Main Settings → Playback, and handled idle `PlaybackEngineHolder` release on decoder preference change.
+4. **Security & 3.5.2 Migration Safety:** Sanitized `VideoInfoDialog` Source (`UriSafety.sanitizeUrl`) and `MediaEntry.ofUri` display name (`UriSafety.safeLabel`); added `BuildConfig.DEBUG` guards to all `debug*` methods; excluded `sk_test_entitlement.xml` and `sk_stream_boost_diag.xml` from backup/transfer rules; added automated Release APK DEX scan (`tools/check_release_security.py`); added non-destructive `LegacySettingsMigration` for 3.5.2/4.1 `sk_player_settings.xml` (`orientation_mode`) and `sk_player_subtitle_style.xml`.
+
+### Verified Results (`200a000` — CircleCI Pipeline #9)
+- `:app:testPreviewUnitTest` & `:app:testReleaseUnitTest`: **40 suites, 494 tests, 0 failures, 0 ignored**.
+- Robolectric `PremiumRenderTest` + `PremiumHostTest`: **5 tests, 0 failures** (21 native renders + real `SharedPreferences` migration/sync/entitlement tests).
+- `:app:lintRelease`: **0 errors** (32 warnings); `check_42_manifest.py`: **3/3 PASS**; `check_16kb.py` + `check_no_experimental_native.py` + `zipalign -P 16`: **PASS**.
+- `tools/check_release_security.py`: **PASS (1 DEX scanned, 0 debug entitlement/bridge symbols in `app-release-unsigned.apk`)**.
+- CircleCI Job #16 Android 14 KVM `emulator-qa`: **169/169 PASS, 0 FAIL**, **0 FATAL/FGS/CacheException** across 62,433 logcat lines — explicitly proving **LIVE same-PID (`7779`) mid-playback revocation**, isolated demo preview + `onNewIntent` cleanup + zero global prefs mutation, forged preview rejection on real media, rapid style switching, and cold-restart fallback.
+- **Deliverables:** `docs/4.2/INDEPENDENT_AUDIT_REMEDIATION_REPORT.md` and `artifacts/4.2/preview-3styles/sk-player-4.2-3styles-preview.apk` (`sha256: c2b511adbefe5bf247fe6fd3167b55f3d67a1e1df03443ee7775bf0bac053d3f`).
+- **Remaining Owner-Gated Blockers (BLOCKED):** Production-signed `3.5.2 → 4.2.0` in-place upgrade, Google Play Billing Sandbox live purchase/restore/refund, and physical-device hardware/accessibility QA.
+
+---
+
 ## Session 36 (`design/4.2-ux-sprint`) — Multi-Style Player Implementation & Full Emulator QA (Complete, Awaiting Owner Approval)
 
 Implemented all three owner-approved SK Player 4.2 design concepts on `design/4.2-ux-sprint` over one shared playback engine (`Media3Backend`), state owner (`Player4State`), gesture engine (`PlayerGestures`), hit registry (`ChromeHitRegistry`), and existing Premium entitlement (`monetization.Premium` / `skplayer_ad_free_lifetime`):
