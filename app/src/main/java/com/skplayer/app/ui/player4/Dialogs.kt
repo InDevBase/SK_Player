@@ -813,7 +813,7 @@ private fun PlayerSettingsDialog(state: Player4State) {
     DialogShell("Player Settings", onClose = { state.dismissDialog() }) {
         SettingsNavRow(
             title = "Playback",
-            subtitle = "Speed ${formatSpeedLabel(state.speed)} · Resume · Orientation · Sleep timer",
+            subtitle = "Speed ${formatSpeedLabel(state.speed)} · Resume · Orientation · Sleep",
             onClick = { state.showDialog(PlayerDialog.SettingsPlayback) },
         )
         SettingsNavRow(
@@ -828,7 +828,7 @@ private fun PlayerSettingsDialog(state: Player4State) {
         )
         SettingsNavRow(
             title = "Advanced settings",
-            subtitle = "Decoder (${state.decoderMode.label}) · Codec info · Audio & Subs",
+            subtitle = "Decoder: ${state.decoderMode.shortLabel} · Codec info · Audio & Subs",
             onClick = { state.showDialog(PlayerDialog.SettingsAdvanced) },
         )
     }
@@ -1188,7 +1188,7 @@ internal fun SelectableTrackRow(
                     text = subtitle,
                     color = if (selected) BrandCyan.copy(alpha = 0.85f) else TextSecondary,
                     fontSize = 11.5.sp,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 1.dp),
                 )

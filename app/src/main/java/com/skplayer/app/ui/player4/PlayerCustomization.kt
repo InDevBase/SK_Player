@@ -18,21 +18,24 @@ enum class PlaybackControlsPosition(val id: String, val label: String) {
  * Media3 always retains its platform fallback when a requested hardware codec cannot initialize a
  * specific stream; [HARDWARE] never claims unsupported hardware-only decoding of arbitrary formats.
  */
-enum class DecoderMode(val id: String, val label: String, val summary: String) {
+enum class DecoderMode(val id: String, val label: String, val shortLabel: String, val summary: String) {
     AUTO(
         id = "auto",
         label = "Auto (Hardware First)",
-        summary = "Recommended · Hardware preferred with automatic fallback",
+        shortLabel = "Auto",
+        summary = "Recommended · hardware with automatic fallback",
     ),
     HARDWARE(
         id = "hardware",
         label = "Hardware",
-        summary = "Prefer device hardware decoder (falls back if unsupported)",
+        shortLabel = "Hardware",
+        summary = "Prefer hardware decoder · falls back if unsupported",
     ),
     SOFTWARE(
         id = "software",
         label = "Software",
-        summary = "Prefer platform software decoder for compatibility",
+        shortLabel = "Software",
+        summary = "Prefer software decoder for compatibility",
     ),
     ;
 

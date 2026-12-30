@@ -1251,7 +1251,7 @@ class Player4State(
         hudZoom = null
         hudClearJob?.cancel()
         hudClearJob = scope.launch {
-            delay(1100)
+            delay(1800)
             hudVolumePercent = null
             hudVolume = null
         }
