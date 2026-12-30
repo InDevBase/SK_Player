@@ -38,8 +38,10 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +63,9 @@ import androidx.compose.ui.unit.sp
 import com.skplayer.app.BuildConfig
 import com.skplayer.app.ui.ThumbnailSize
 import com.skplayer.app.ui.VideoThumbnail
+import com.skplayer.app.ui.player4.DecoderMode
+import com.skplayer.app.ui.player4.PlaybackControlsPosition
+import com.skplayer.app.ui.player4.PlayerCustomization
 import com.skplayer.app.ui.player4.PlayerStyle
 import com.skplayer.app.ui.player4.accessiblePlayerStyle
 import com.skplayer.app.ui.player4.playerStyleById
@@ -68,6 +73,7 @@ import com.skplayer.app.ui.player4.playerStyleById
 enum class B2SettingsPage(val title: String, val subtitle: String) {
     ROOT("Settings", "SK Player library · local only"),
     APPEARANCE("Appearance", "Player style, theme & colour"),
+    PLAYER_CUSTOMIZATION("Player customization", "Controls layout & buttons"),
     PLAYBACK("Playback", "Player defaults & behaviour"),
     LIBRARY("Library", "Maintenance"),
     HIDDEN("Hidden folders", "Restore folders"),
@@ -114,6 +120,7 @@ fun B2SettingsRootContent(
     hiddenCount: Int,
     onOpen: (B2SettingsPage) -> Unit,
     playerStyleName: String = PlayerStyle.DEFAULT.displayName,
+    controlsPositionLabel: String = PlaybackControlsPosition.BOTTOM.label,
 ) {
     SettingsScroll {
         B2GroupTitle("Preferences", Modifier.padding(top = 2.dp))
@@ -130,6 +137,13 @@ fun B2SettingsRootContent(
                 description = "$playerStyleName · $paletteName · ${if (light) "Light" else "Dark"}",
                 leading = Icons.Rounded.Palette,
                 onClick = { onOpen(B2SettingsPage.APPEARANCE) },
+            )
+            B2RowDivider()
+            B2ActionRow(
+                title = "Player customization",
+                description = "Controls: $controlsPositionLabel · Show or hide player buttons",
+                leading = Icons.Rounded.Tune,
+                onClick = { onOpen(B2SettingsPage.PLAYER_CUSTOMIZATION) },
             )
             B2RowDivider()
             B2ActionRow(
@@ -226,7 +240,7 @@ fun B2AppearanceContent(
                         Text(previewStyle.displayName, color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "Previewing ${previewStyle.displayName}. Free users keep Cinematic Minimal for playback; unlock Premium to save this style.",
+                        "Previewing ${previewStyle.displayName}. Free users keep Professional Power for playback; unlock Premium to save this style.",
                         color = c.text2,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
@@ -270,7 +284,7 @@ fun B2AppearanceContent(
                     if (previewStyle != null) {
                         B2Pill("Preview", accent = true)
                     } else if (!shownStyle.requiresPremium) {
-                        B2Pill("Free", accent = false)
+                        B2Pill("Free · Default", accent = false)
                     } else {
                         B2Pill("Active", accent = true)
                     }
@@ -421,70 +435,60 @@ private fun PlayerStyleMiniaturePreview(
             .padding(10.dp),
     ) {
         when (style) {
-            PlayerStyle.CINEMATIC_MINIMAL -> {
-                // Top borderless metadata + HW pill
+            PlayerStyle.POWER_PLAYER -> {
+                // Editorial top header with TA · 5.1 & HW · 1080p telemetry chips + Audio/Subs/Queue/Settings
                 Row(Modifier.align(Alignment.TopCenter).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Vikram (2022)", color = p.text, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text("1080p · HEVC · HW", color = p.muted, fontSize = 8.5.sp, maxLines = 1)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Ponniyin Selvan: I", color = p.text, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            MiniPill("TA · 5.1", p.accent, p.accent.copy(alpha = 0.20f))
+                            MiniPill("HW · 1080p", p.text, p.surface2)
+                        }
                     }
-                    MiniPill("HW", p.accent, p.surface)
+                    Text("Aud · Sub · Q · ⚙", color = p.text2, fontSize = 8.sp)
                 }
-                // Weightless center Play circle
-                Box(
+                // Matte studio graphite bottom deck with centered Play/Pause hero
+                Column(
                     Modifier
-                        .align(Alignment.Center)
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(p.bg.copy(alpha = 0.45f))
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
-                    contentAlignment = Alignment.Center,
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(p.bg.copy(alpha = 0.88f))
+                        .border(0.75.dp, p.lineStrong, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = p.text, modifier = Modifier.size(18.dp))
-                }
-                // Bottom borderless timeline + 5 minimal actions
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     MiniTimeline(p.accent, p.surface3)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Text("Audio · Tamil", color = p.accent, fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Subs · Off", color = p.text2, fontSize = 8.5.sp)
-                        Text("1.0×", color = p.text2, fontSize = 8.5.sp)
-                        Text("Fit", color = p.text2, fontSize = 8.5.sp)
-                        Text("Rotate", color = p.text2, fontSize = 8.5.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lock · 1×", color = p.text2, fontSize = 8.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("⏮ -10", color = p.text2, fontSize = 8.sp)
+                            Box(Modifier.size(20.dp).clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = p.onAccent, modifier = Modifier.size(13.dp))
+                            }
+                            Text("+10 ⏭", color = p.text2, fontSize = 8.sp)
+                        }
+                        Text("Rot · Fit · PiP", color = p.text2, fontSize = 8.sp)
                     }
                 }
             }
             PlayerStyle.PREMIUM_MODERN -> {
-                // Two floating top glass islands
-                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(p.surface.copy(alpha = 0.85f))
-                            .border(0.75.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) { Text("Interstellar · 4K", color = p.text, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold) }
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(p.surface.copy(alpha = 0.85f))
-                            .border(0.75.dp, p.accent.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) { Text("HW · PiP", color = p.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
-                }
-                // Luminous halo Play circle
-                Box(
+                // Floating translucent glass top capsule
+                Row(
                     Modifier
-                        .align(Alignment.Center)
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(p.accent.copy(alpha = 0.26f))
-                        .border(1.5.dp, p.accent, CircleShape),
-                    contentAlignment = Alignment.Center,
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(p.surface.copy(alpha = 0.85f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Text("Interstellar · HW", color = p.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Aud · Sub · Q · ⚙", color = p.accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
-                // Floating 3-cluster bottom glass dock
+                // Floating glass bottom dock with Aurora Play/Pause halo
                 Column(
                     Modifier
                         .align(Alignment.BottomCenter)
@@ -498,38 +502,42 @@ private fun PlayerStyleMiniaturePreview(
                     MiniTimeline(p.accent, p.surface3)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Lock · 1×", color = p.text2, fontSize = 8.sp)
-                        MiniPill("Tamil", p.accent, p.accent.copy(alpha = 0.2f))
-                        Text("Queue · Fit · Rot", color = p.text2, fontSize = 8.sp)
+                        Box(
+                            Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(p.accent.copy(alpha = 0.30f))
+                                .border(1.2.dp, p.accent, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                        }
+                        Text("Rot · Fit · PiP", color = p.text2, fontSize = 8.sp)
                     }
                 }
             }
-            PlayerStyle.POWER_PLAYER -> {
-                // Editorial top header with tappable TA · 5.1 & HW · 1080p telemetry chips
-                Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Ponniyin Selvan: I", color = p.text, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        MiniPill("TA · 5.1", p.accent, p.accent.copy(alpha = 0.20f))
-                        MiniPill("HW · 1080p", p.text, p.surface2)
-                    }
+            PlayerStyle.CINEMATIC_MINIMAL -> {
+                // Borderless top title + whisper-quiet HW badge
+                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Vikram (2022)", color = p.text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    MiniPill("HW", p.accent, p.surface)
                 }
-                // Matte circular transport
-                Box(
-                    Modifier
-                        .align(Alignment.Center)
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(p.bg.copy(alpha = 0.80f))
-                        .border(1.dp, p.lineStrong, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = p.text, modifier = Modifier.size(18.dp))
-                }
-                // Wide split bottom rail (left cluster | open center | right cluster)
+                // Borderless bottom timeline + centered hairline Play/Pause
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     MiniTimeline(p.accent, p.surface3)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Lock · 1.0× · Fit", color = p.text2, fontSize = 8.5.sp, fontWeight = FontWeight.Medium)
-                        Text("Audio · Subs · Rotate", color = p.accent, fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lock · 1×", color = p.text2, fontSize = 8.sp)
+                        Box(
+                            Modifier
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .background(p.bg.copy(alpha = 0.45f))
+                                .border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = p.text, modifier = Modifier.size(13.dp))
+                        }
+                        Text("Rot · Fit · PiP", color = p.text2, fontSize = 8.sp)
                     }
                 }
             }
@@ -600,7 +608,7 @@ private fun PlayerStyleSelectorCard(
                 )
                 when {
                     previewing -> B2Pill("Preview", accent = true)
-                    !style.requiresPremium -> B2Pill("Free", accent = false)
+                    !style.requiresPremium -> B2Pill("Free · Default", accent = false)
                     locked -> B2Pill("Premium", accent = true)
                     else -> B2Pill("Pro", accent = true)
                 }
@@ -757,6 +765,102 @@ private fun PaletteCard(
     }
 }
 
+/** Settings → Player Customization: layout position, button visibility toggles & reset. */
+@Composable
+fun B2PlayerCustomizationContent(
+    customization: PlayerCustomization,
+    onChange: (PlayerCustomization) -> Unit,
+    onReset: () -> Unit,
+) {
+    val c = LocalB2Colors.current
+    SettingsScroll {
+        B2GroupTitle("Playback control position", Modifier.padding(top = 2.dp))
+        B2Card {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Choose where Previous, Rewind, Play/Pause, Forward and Next sit during playback.",
+                    color = c.text2,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlaybackControlsPosition.entries.forEach { pos ->
+                        SettingChoiceChip(
+                            label = pos.label,
+                            selected = customization.controlsPosition == pos,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            onChange(customization.copy(controlsPosition = pos))
+                        }
+                    }
+                }
+            }
+        }
+
+        B2GroupTitle("Visible player controls")
+        B2Card {
+            B2SettingRow(
+                title = "Rotate button",
+                description = "Quick portrait / landscape rotation in the bottom bar",
+                trailing = { B2Switch(customization.showRotate, { onChange(customization.copy(showRotate = it)) }, "Rotate button") },
+            )
+            B2RowDivider()
+            B2SettingRow(
+                title = "Fit / Fill button",
+                description = "Cycle Fit, Fill and Stretch display modes",
+                trailing = { B2Switch(customization.showFit, { onChange(customization.copy(showFit = it)) }, "Fit button") },
+            )
+            B2RowDivider()
+            B2SettingRow(
+                title = "Picture-in-Picture button",
+                description = "Enter floating PiP window when supported",
+                trailing = { B2Switch(customization.showPip, { onChange(customization.copy(showPip = it)) }, "PiP button") },
+            )
+            B2RowDivider()
+            B2SettingRow(
+                title = "Speed button",
+                description = "Quick playback speed shortcut next to Lock",
+                trailing = { B2Switch(customization.showSpeed, { onChange(customization.copy(showSpeed = it)) }, "Speed button") },
+            )
+            B2RowDivider()
+            B2SettingRow(
+                title = "Previous / Next buttons",
+                description = "Queue navigation around Play/Pause",
+                trailing = { B2Switch(customization.showPrevNext, { onChange(customization.copy(showPrevNext = it)) }, "Previous and Next buttons") },
+            )
+            B2RowDivider()
+            B2SettingRow(
+                title = "Seek buttons (-10s / +10s)",
+                description = "Dedicated rewind and forward buttons around Play/Pause",
+                trailing = { B2Switch(customization.showSeekButtons, { onChange(customization.copy(showSeekButtons = it)) }, "Seek buttons") },
+            )
+            B2RowDivider()
+            B2SettingRow(
+                title = "Audio & Decoder indicators",
+                description = "Compact truthful status badges beneath the video title",
+                trailing = { B2Switch(customization.showStatusIndicators, { onChange(customization.copy(showStatusIndicators = it)) }, "Status indicators") },
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        B2Card {
+            B2ActionRow(
+                title = "Reset to default",
+                description = "Restore Bottom controls and all standard buttons",
+                leading = Icons.Rounded.Refresh,
+                onClick = onReset,
+            )
+        }
+        Text(
+            "Essential controls (Play/Pause, Lock, Seek bar, Audio, Subtitles, Playlist and Settings) always stay accessible so you can never be trapped.",
+            color = c.muted,
+            fontSize = 11.5.sp,
+            lineHeight = 17.sp,
+            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 10.dp),
+        )
+    }
+}
+
 /** Unified Settings → Playback (UX-05): exposes all persisted playback defaults cleanly. */
 @Composable
 fun B2PlaybackSettingsContent(
@@ -774,8 +878,12 @@ fun B2PlaybackSettingsContent(
     onAutoHideChange: (Long) -> Unit = {},
     orientationLock: Int = 0,
     onOrientationLockChange: (Int) -> Unit = {},
-    preferSoftwareDecoder: Boolean = false,
-    onPreferSoftwareDecoderChange: (Boolean) -> Unit = {},
+    decoderMode: DecoderMode = DecoderMode.AUTO,
+    onDecoderModeChange: (DecoderMode) -> Unit = {},
+    volumeBoostEnabled: Boolean = false,
+    onVolumeBoostEnabledChange: (Boolean) -> Unit = {},
+    preferredAudioLanguage: String? = null,
+    onPreferredAudioLanguageChange: (String?) -> Unit = {},
     subtitleSize: Float = 1f,
     onSubtitleSizeChange: (Float) -> Unit = {},
     subtitleColorIndex: Int = 0,
@@ -888,17 +996,63 @@ fun B2PlaybackSettingsContent(
             )
         }
 
-        B2GroupTitle("Decoder engine")
+        B2GroupTitle("Audio & Volume Boost")
         B2Card {
             B2SettingRow(
-                title = "Prefer software decoder",
-                description = if (preferSoftwareDecoder) "Software first (compatibility mode)" else "Auto · Hardware first (recommended)",
-                leading = Icons.Rounded.Memory,
-                trailing = { B2Switch(preferSoftwareDecoder, onPreferSoftwareDecoderChange, "Prefer software decoder") },
+                title = "Volume boost (up to 200%)",
+                description = "Optional software boost above 100% on device speaker only · off on headphones & Bluetooth",
+                leading = Icons.AutoMirrored.Rounded.VolumeUp,
+                trailing = { B2Switch(volumeBoostEnabled, onVolumeBoostEnabledChange, "Volume boost") },
             )
+            B2RowDivider()
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Preferred audio language", color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                val langs = listOf(
+                    null to "Default",
+                    "ta" to "Tamil",
+                    "en" to "English",
+                    "hi" to "Hindi",
+                    "te" to "Telugu",
+                    "ml" to "Malayalam",
+                )
+                langs.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (code, label) ->
+                            SettingChoiceChip(
+                                label = label,
+                                selected = preferredAudioLanguage == code,
+                                modifier = Modifier.weight(1f),
+                            ) { onPreferredAudioLanguageChange(code) }
+                        }
+                    }
+                }
+            }
+        }
+
+        B2GroupTitle("Decoder engine")
+        B2Card {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Decoder priority", color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingChoiceChip("Auto", decoderMode == DecoderMode.AUTO, Modifier.weight(1f)) {
+                        onDecoderModeChange(DecoderMode.AUTO)
+                    }
+                    SettingChoiceChip("Hardware", decoderMode == DecoderMode.HARDWARE, Modifier.weight(1f)) {
+                        onDecoderModeChange(DecoderMode.HARDWARE)
+                    }
+                    SettingChoiceChip("Software", decoderMode == DecoderMode.SOFTWARE, Modifier.weight(1f)) {
+                        onDecoderModeChange(DecoderMode.SOFTWARE)
+                    }
+                }
+                Text(
+                    decoderMode.summary,
+                    color = c.muted,
+                    fontSize = 11.5.sp,
+                )
+            }
         }
         Text(
-            "Audio language (such as Tamil) and subtitle preferences are automatically remembered per video.",
+            "Per-video audio language selections (such as Tamil) always take priority over the default language and are remembered automatically.",
             color = c.muted,
             fontSize = 11.5.sp,
             lineHeight = 17.sp,

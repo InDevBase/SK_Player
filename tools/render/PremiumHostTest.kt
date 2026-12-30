@@ -106,11 +106,11 @@ class PremiumHostTest {
         }
 
         // intentForPreview carries explicit isolation flags
-        val previewIntent = Player4Activity.intentForPreview(app, PlayerStyle.POWER_PLAYER)
+        val previewIntent = Player4Activity.intentForPreview(app, PlayerStyle.CINEMATIC_MINIMAL)
         assertTrue(previewIntent.getBooleanExtra(Player4Activity.EXTRA_PREVIEW_SESSION, false))
         assertTrue(previewIntent.getBooleanExtra(Player4Activity.EXTRA_DEMO, false))
         assertEquals(
-            PlayerStyle.POWER_PLAYER.id,
+            PlayerStyle.CINEMATIC_MINIMAL.id,
             PreviewSessionPolicy.authorizePreviewStyleId(
                 requestedPreviewStyleId = previewIntent.getStringExtra(Player4Activity.EXTRA_PREVIEW_STYLE),
                 previewSessionFlag = previewIntent.getBooleanExtra(Player4Activity.EXTRA_PREVIEW_SESSION, false),

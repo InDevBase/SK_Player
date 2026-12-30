@@ -20,7 +20,7 @@ class B2Prefs(context: Context) {
         get() = prefs.getString("palette", "b2") ?: "b2"
         set(value) = prefs.edit { putString("palette", b2Palette(value).id) }
 
-    /** Persisted player presentation style ID (defaults to free Cinematic Minimal). */
+    /** Persisted player presentation style ID (defaults to free Professional Power). */
     var playerStyleId: String
         get() = playerStyleById(prefs.getString("player_style", PlayerStyle.DEFAULT.id)).id
         set(value) = prefs.edit { putString("player_style", playerStyleById(value).id) }

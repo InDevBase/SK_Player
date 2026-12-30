@@ -22,6 +22,11 @@ class PlayerApplication : Application() {
         super.onCreate()
         Premium.init(this)
     }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        com.skplayer.app.ui.ThumbnailCache.trimForMemoryLevel(level)
+    }
 }
 
 /** One process client. Only a successful, current inventory query can replace sealed ownership. */

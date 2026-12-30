@@ -49,9 +49,9 @@ import androidx.media3.ui.PlayerView
  * Hosts ONE Media3 [PlayerView], ONE [ChromeHitRegistry], ONE [Modifier.playerGestures] surface,
  * ONE [Player4State] owner, and ONE [PlayerDialogs] / [DrawerOverlay] sheet host while switching
  * presentation chrome seamlessly across all three owner-approved styles:
- * - [PlayerStyle.CINEMATIC_MINIMAL] (Free & Default)
+ * - [PlayerStyle.POWER_PLAYER] (Free & Default)
  * - [PlayerStyle.PREMIUM_MODERN] (Premium)
- * - [PlayerStyle.POWER_PLAYER] (Premium)
+ * - [PlayerStyle.CINEMATIC_MINIMAL] (Premium)
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -129,28 +129,14 @@ fun PlayerScreen(
     val rightInset = systemBarPaddingDp[2].dp
     val navInset = systemBarPaddingDp[3].dp
 
-    // In portrait mode for 16:9 horizontal videos, reserve upper unobstructed stage above the
-    // lower control deck when chrome is shown, while keeping the exact same AndroidView node.
-    val horizontalInPortrait = PlayerResponsivePolicy.isHorizontalVideoInPortrait(
-        landscape = landscape,
-        videoWidth = state.videoWidth,
-        videoHeight = state.videoHeight,
-    )
-    val portraitDeckReserveBottom = when {
-        !chromeShowing || !horizontalInPortrait -> 0.dp
-        activeStyle == PlayerStyle.POWER_PLAYER -> 320.dp
-        activeStyle == PlayerStyle.PREMIUM_MODERN -> 210.dp
-        else -> 196.dp
-    }
-    val portraitDeckReserveTop = if (chromeShowing && horizontalInPortrait) statusInset + 56.dp else 0.dp
-
     Box(Modifier.fillMaxSize().background(Color.Black)) {
 
         // ---- 1. Single shared Media3 video surface + zoom/pan ----
+        // Keep the video surface stationary with zero dynamic chrome padding so showing or hiding
+        // playback controls never resizes, shifts, or crops the video frame.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = portraitDeckReserveTop, bottom = portraitDeckReserveBottom)
                 .clipToBounds(),
             contentAlignment = Alignment.Center,
         ) {
@@ -258,7 +244,7 @@ fun PlayerScreen(
         // Clear synchronously during composition BEFORE layout/onGloballyPositioned runs so
         // switching style/orientation/lock never wipes newly registered bounds post-layout.
         val hitRegistry = state.hitRegistry
-        remember(landscape, state.pipSupported, state.locked, activeStyle) {
+        remember(landscape, state.pipSupported, state.locked, activeStyle, state.customization) {
             hitRegistry.clear()
             state.chromeTopPx = 0f
             true

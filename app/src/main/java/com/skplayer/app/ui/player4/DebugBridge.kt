@@ -66,11 +66,16 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "dialog" -> when (arg) {
             "aspect" -> showDialog(PlayerDialog.AspectRatio)
             "audio" -> showDialog(PlayerDialog.AudioTrack)
+            "advaudio" -> showDialog(PlayerDialog.AdvancedAudio)
             "subtitle" -> showDialog(PlayerDialog.SubtitleTrack)
             "subtitlepanel" -> showDialog(PlayerDialog.SubtitlePanel)
             "speed" -> showDialog(PlayerDialog.Speed)
             "properties" -> showDialog(PlayerDialog.Properties)
             "settings" -> showDialog(PlayerDialog.Settings)
+            "setplay" -> showDialog(PlayerDialog.SettingsPlayback)
+            "setgest" -> showDialog(PlayerDialog.SettingsGestures)
+            "setcustom" -> showDialog(PlayerDialog.SettingsCustomization)
+            "setadv" -> showDialog(PlayerDialog.SettingsAdvanced)
             "abrepeat" -> showDialog(PlayerDialog.AbRepeat)
             "rename" -> showDialog(PlayerDialog.Rename)
             "confirmdelete" -> showDialog(PlayerDialog.ConfirmDelete)
@@ -89,6 +94,10 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         }
         "style" -> debugApplyPlayerStyle(arg)
         "entitlement" -> debugSetLiveEntitlement(arg)
+        "customize" -> debugSetCustomization(arg)
+        "vboost" -> debugSetVolumeBoost(arg)
+        "decmode" -> debugSetDecoderMode(arg)
+        "preflang" -> setPreferredAudioLanguage(arg.takeIf { !it.equals("default", true) && it.isNotBlank() })
         "speed" -> arg.toFloatOrNull()?.let { applySpeed(it) }
         "closedialog" -> dismissDialog()
         "hud" -> when (arg) {
@@ -156,14 +165,31 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
         "report" -> {
             val pb = hitRegistry.boundsOf(ChromeActionId.PLAY_PAUSE)
             val playBtnStr = if (pb != null) "${((pb.left + pb.right) / 2f).toInt()},${((pb.top + pb.bottom) / 2f).toInt()}" else "none"
+            val visibleHits = listOf(
+                "rot" to ChromeActionId.ROTATE,
+                "fit" to ChromeActionId.FIT_FILL,
+                "pip" to ChromeActionId.PIP,
+                "spd" to ChromeActionId.SPEED,
+                "prev" to ChromeActionId.PREV,
+                "rew" to ChromeActionId.REWIND,
+                "fwd" to ChromeActionId.FORWARD,
+                "next" to ChromeActionId.NEXT,
+                "lock" to ChromeActionId.LOCK,
+                "dec" to ChromeActionId.DECODER,
+                "aud" to ChromeActionId.AUDIO,
+                "sub" to ChromeActionId.SUBTITLE,
+                "pl" to ChromeActionId.PLAYLIST,
+                "set" to ChromeActionId.SETTINGS,
+            ).joinToString(",") { (k, id) -> "$k=${if (hitRegistry.boundsOf(id) != null) 1 else 0}" }
             android.util.Log.i(
                 "SKSTATE",
                 "playing=$isPlaying locked=$locked chrome=$chromeVisible drawer=$drawerOpen " +
                     "style=${Player4Palette.activeStyle.id} stylePreview=${Player4Palette.isPreviewStyle} ephemeral=$ephemeralSession playBtn=$playBtnStr " +
+                    "ctrlPos=${customization.controlsPosition.id} custom=${customization.summaryCode()} hitBtns=$visibleHits " +
                     "speed=$speed pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} zoomMode=${zoomMode.name} " +
-                    "orientation=${orientationLock} video=${videoWidth}x${videoHeight} bright=${(brightness * 100).toInt()} vol=${(volume * 100).toInt()} " +
+                    "orientation=${orientationLock} video=${videoWidth}x${videoHeight} bright=${(brightness * 100).toInt()} vol=${(volume * 100).toInt()} volPct=$volumePercent vboost=$volumeBoostEnabled extAudio=$externalHearingDevice " +
                     "scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons seekStep=$seekStepS " +
-                    "autoHide=$autoHideMs autoNext=$autoPlayNext keepOn=$keepScreenOn swPref=$preferSoftwareDecoder " +
+                    "autoHide=$autoHideMs autoNext=$autoPlayNext keepOn=$keepScreenOn swPref=$preferSoftwareDecoder decMode=${decoderMode.id} prefLang=${preferredAudioLanguage ?: "default"} " +
                     "resume=${debugIsResumeEnabled()} subOff=${debugSubtitlesDisabled()} " +
                     "audIdx=${selectedAudio ?: -1} audLang=${selectedAudio?.let { audioGroups.getOrNull(it)?.language } ?: "none"} " +
                     "subIdx=${selectedSubtitle ?: -1} pipSup=$pipSupported " +

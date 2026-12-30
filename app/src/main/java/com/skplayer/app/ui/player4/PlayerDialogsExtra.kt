@@ -176,9 +176,12 @@ fun EqualizerDialog(state: Player4State) {
 
 @Composable
 fun SubtitleStyleDialog(state: Player4State) {
-    DialogShell("Subtitle style", onClose = { state.dismissDialog() }) {
+    DialogShell("Advanced subtitles", onClose = { state.dismissDialog() }) {
         Column {
-            Text("Text size", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Text size", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text("${(state.subtitleSize * 100).toInt()}%", color = BrandCyan, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+            }
             Slider(
                 value = state.subtitleSize,
                 onValueChange = { state.chooseSubtitleSize(it) },
@@ -186,45 +189,47 @@ fun SubtitleStyleDialog(state: Player4State) {
                 modifier = Modifier.padding(horizontal = 18.dp),
             )
             Text("Colour", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
-            Row(Modifier.padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("White" to 0, "Yellow" to 1, "Cyan" to 2).forEach { (label, index) ->
-                    val selected = state.subtitleColorIndex == index
-                    Box(
-                        Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) BrandCyan else BrandPanel2)
-                            .selectable(selected = selected, role = Role.RadioButton) { state.chooseSubtitleColor(index) }
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(label, color = if (selected) Player4Palette.onCyan else BrandText, fontSize = 13.sp)
+                    Chip(label, state.subtitleColorIndex == index, Modifier.weight(1f)) {
+                        state.chooseSubtitleColor(index)
                     }
                 }
             }
             Text("Background", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
-            Row(Modifier.padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("None" to 0, "Box" to 1).forEach { (label, index) ->
-                    val selected = state.subtitleBackgroundIndex == index
-                    Box(
-                        Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) BrandCyan else BrandPanel2)
-                            .selectable(selected = selected, role = Role.RadioButton) { state.chooseSubtitleBackground(index) }
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(label, color = if (selected) Player4Palette.onCyan else BrandText, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("None" to 0, "Dark Box" to 1).forEach { (label, index) ->
+                    Chip(label, state.subtitleBackgroundIndex == index, Modifier.weight(1f)) {
+                        state.chooseSubtitleBackground(index)
                     }
                 }
             }
-            OptionRow("Lift above the chrome", state.subtitleRaised) { state.subtitleRaised = !state.subtitleRaised }
-            Text(
-                "The box still ends on the chrome edge; lifting it adds 24 dp so it never covers a face at the bottom of the frame.",
-                color = TextSecondary, fontSize = 12.sp,
-                modifier = Modifier.padding(18.dp),
-            )
+            ToggleOptionRow("Lift above controls", state.subtitleRaised) { state.subtitleRaised = !state.subtitleRaised }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Timing sync", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(
+                    (if (state.subtitleOffsetMs >= 0) "+" else "") + (state.subtitleOffsetMs / 1000.0) + " s",
+                    color = BrandCyan,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Chip("-0.5s", false, Modifier.weight(1f)) { state.nudgeSubtitleOffset(-500L) }
+                Chip("-0.1s", false, Modifier.weight(1f)) { state.nudgeSubtitleOffset(-100L) }
+                Chip("+0.1s", false, Modifier.weight(1f)) { state.nudgeSubtitleOffset(100L) }
+                Chip("+0.5s", false, Modifier.weight(1f)) { state.nudgeSubtitleOffset(500L) }
+            }
+            if (state.subtitleOffsetMs != 0L) {
+                OptionRow("Reset timing to 0.0 s", false) { state.nudgeSubtitleOffset(-state.subtitleOffsetMs) }
+            }
+            Spacer(Modifier.height(10.dp))
         }
     }
 }

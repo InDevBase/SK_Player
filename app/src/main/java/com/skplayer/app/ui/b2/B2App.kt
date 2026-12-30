@@ -194,7 +194,10 @@ fun B2App(
     var seekStepS by remember { mutableIntStateOf(initialSnap.seekStepS) }
     var autoHideMs by remember { mutableLongStateOf(initialSnap.autoHideMs) }
     var orientationLock by remember { mutableIntStateOf(initialSnap.orientationLock) }
-    var preferSoftwareDecoder by remember { mutableStateOf(initialSnap.preferSoftwareDecoder) }
+    var decoderMode by remember { mutableStateOf(initialSnap.decoderMode) }
+    var volumeBoostEnabled by remember { mutableStateOf(initialSnap.volumeBoostEnabled) }
+    var preferredAudioLanguage by remember { mutableStateOf(initialSnap.preferredAudioLanguage) }
+    var playerCustomization by remember { mutableStateOf(initialSnap.customization) }
     var subtitleSize by remember { mutableFloatStateOf(initialSnap.subtitleSize) }
     var subtitleColorIndex by remember { mutableIntStateOf(initialSnap.subtitleColorIndex) }
     var subtitleBackgroundIndex by remember { mutableIntStateOf(initialSnap.subtitleBackgroundIndex) }
@@ -210,7 +213,10 @@ fun B2App(
         seekStepS = snap.seekStepS
         autoHideMs = snap.autoHideMs
         orientationLock = snap.orientationLock
-        preferSoftwareDecoder = snap.preferSoftwareDecoder
+        decoderMode = snap.decoderMode
+        volumeBoostEnabled = snap.volumeBoostEnabled
+        preferredAudioLanguage = snap.preferredAudioLanguage
+        playerCustomization = snap.customization
         subtitleSize = snap.subtitleSize
         subtitleColorIndex = snap.subtitleColorIndex
         subtitleBackgroundIndex = snap.subtitleBackgroundIndex
@@ -891,6 +897,19 @@ fun B2App(
                             hiddenCount = hiddenFolders.size,
                             onOpen = { settingsPage = it },
                             playerStyleName = effectivePlayerStyle.displayName,
+                            controlsPositionLabel = playerCustomization.controlsPosition.label,
+                        )
+                        B2SettingsPage.PLAYER_CUSTOMIZATION -> B2PlayerCustomizationContent(
+                            customization = playerCustomization,
+                            onChange = { next ->
+                                playerCustomization = next
+                                playerPrefs.playerCustomization = next
+                            },
+                            onReset = {
+                                playerCustomization = com.skplayer.app.ui.player4.PlayerCustomization.DEFAULT
+                                playerPrefs.resetPlayerCustomization()
+                                showSnack("Player controls reset to default")
+                            },
                         )
                         B2SettingsPage.APPEARANCE -> B2AppearanceContent(
                             light = effectiveLight,
@@ -1004,10 +1023,10 @@ fun B2App(
                                 orientationLock = it
                                 playerPrefs.orientationLock = it
                             },
-                            preferSoftwareDecoder = preferSoftwareDecoder,
-                            onPreferSoftwareDecoderChange = {
-                                preferSoftwareDecoder = it
-                                playerPrefs.preferSoftwareDecoder = it
+                            decoderMode = decoderMode,
+                            onDecoderModeChange = { next ->
+                                decoderMode = next
+                                playerPrefs.decoderMode = next
                                 val holder = com.skplayer.app.playback.PlaybackEngineHolder.peek()
                                 if (holder != null && !holder.isClosed()) {
                                     if (!holder.isPlaying() && holder.ownerCount() == 0) {
@@ -1016,6 +1035,16 @@ fun B2App(
                                         showSnack("Decoder preference saved — takes effect on next playback")
                                     }
                                 }
+                            },
+                            volumeBoostEnabled = volumeBoostEnabled,
+                            onVolumeBoostEnabledChange = {
+                                volumeBoostEnabled = it
+                                playerPrefs.volumeBoostEnabled = it
+                            },
+                            preferredAudioLanguage = preferredAudioLanguage,
+                            onPreferredAudioLanguageChange = {
+                                preferredAudioLanguage = it
+                                playerPrefs.preferredAudioLanguage = it
                             },
                             subtitleSize = subtitleSize,
                             onSubtitleSizeChange = {

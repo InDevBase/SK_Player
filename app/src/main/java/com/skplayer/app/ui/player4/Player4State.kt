@@ -51,6 +51,7 @@ sealed interface PlayerDialog {
     data object AspectRatio : PlayerDialog
     data object VideoZoom : PlayerDialog
     data object AudioTrack : PlayerDialog
+    data object AdvancedAudio : PlayerDialog
     data object PremiumTools : PlayerDialog
     data object Stereo : PlayerDialog
     data object Decoder : PlayerDialog
@@ -65,6 +66,10 @@ sealed interface PlayerDialog {
     data object SleepTimer : PlayerDialog
     data object Properties : PlayerDialog
     data object Settings : PlayerDialog
+    data object SettingsPlayback : PlayerDialog
+    data object SettingsGestures : PlayerDialog
+    data object SettingsCustomization : PlayerDialog
+    data object SettingsAdvanced : PlayerDialog
     data class SpecOnly(val title: String, val detail: String) : PlayerDialog
     data object Queue : PlayerDialog
     data object AbRepeat : PlayerDialog
@@ -357,17 +362,23 @@ class Player4State(
         resumeEnabledState = snap.resumeEnabled
         autoPlayNextState = snap.autoPlayNext
         preferSoftwareDecoderState = snap.preferSoftwareDecoder
+        decoderModeState = snap.decoderMode
+        volumeBoostEnabledState = snap.volumeBoostEnabled
+        preferredAudioLanguageState = snap.preferredAudioLanguage
+        customizationState = snap.customization
         autoHideMsState = snap.autoHideMs
         seekStepState = snap.seekStepS
         keepScreenOnState = snap.keepScreenOn
         // Restore the chip state without asking the window to rotate on every open: only an
         // explicit non-zero choice pins the orientation (G4-06 follow-up).
         orientationLockState = snap.orientationLock
-        landscapeSeekButtonsState = snap.landscapeSeekButtons
+        landscapeSeekButtonsState = snap.customization.showSeekButtons
         subtitleSize = snap.subtitleSize
         subtitleColorIndex = snap.subtitleColorIndex
         subtitleBackgroundIndex = snap.subtitleBackgroundIndex
         subtitleRaisedState = snap.subtitleRaised
+        refreshExternalAudioOutput(notifyOnPause = false)
+        syncSystemVolume()
         if (snap.orientationLock != 0) orientationWriter?.invoke(snap.orientationLock)
         // Restore a sleep timer that was armed before a screen/process recreation.
         sleepTimerMinutes = if (ephemeralSession) 0 else SleepTimer.restore(context)
@@ -382,18 +393,27 @@ class Player4State(
         if (ephemeralSession) return
         val snap = prefs.snapshot()
         val orientationChanged = orientationLockState != snap.orientationLock
+        val boostTurnedOff = volumeBoostEnabledState && !snap.volumeBoostEnabled
         resumeEnabledState = snap.resumeEnabled
         autoPlayNextState = snap.autoPlayNext
         preferSoftwareDecoderState = snap.preferSoftwareDecoder
+        decoderModeState = snap.decoderMode
+        volumeBoostEnabledState = snap.volumeBoostEnabled
+        preferredAudioLanguageState = snap.preferredAudioLanguage
+        customizationState = snap.customization
         autoHideMsState = snap.autoHideMs
         seekStepState = snap.seekStepS
         keepScreenOnState = snap.keepScreenOn
         orientationLockState = snap.orientationLock
-        landscapeSeekButtonsState = snap.landscapeSeekButtons
+        landscapeSeekButtonsState = snap.customization.showSeekButtons
         subtitleSize = snap.subtitleSize
         subtitleColorIndex = snap.subtitleColorIndex
         subtitleBackgroundIndex = snap.subtitleBackgroundIndex
         subtitleRaisedState = snap.subtitleRaised
+        if (boostTurnedOff) {
+            audioFx.applyBoostDb(0f)
+            syncSystemVolume()
+        }
         applyAutoPlayNextPolicy()
         if (orientationChanged) {
             manualOrientationLandscape = null
@@ -407,7 +427,7 @@ class Player4State(
      * Responds live to Premium entitlement changes (initialization, purchase, restore, refund,
      * revocation) during active playback WITHOUT interrupting video, position, tracks, speed, or queue.
      */
-    fun onEntitlementChanged(premiumActive: Boolean, fellBackToMinimal: Boolean) {
+    fun onEntitlementChanged(premiumActive: Boolean, fellBackToDefault: Boolean) {
         if (!premiumActive) {
             if (holdSpeed) {
                 runCatching { exo.setPlaybackSpeed(Behaviour.SPEED_HOLD) }
@@ -415,8 +435,8 @@ class Player4State(
             if (dialog == PlayerDialog.PremiumTools || dialog == PlayerDialog.Equalizer) {
                 refreshDialog()
             }
-            if (fellBackToMinimal) {
-                showToast("Premium inactive — switched to Cinematic Minimal")
+            if (fellBackToDefault) {
+                showToast("Premium inactive — switched to Professional Power")
             }
         } else if (dialog == PlayerDialog.PremiumTools || dialog == PlayerDialog.Equalizer) {
             refreshDialog()
@@ -452,7 +472,20 @@ class Player4State(
         private set
 
     fun audioFxError(): String? = audioFx.boostError ?: audioFx.eqError
-    fun setBoostDb(db: Float) = audioFx.applyBoostDb(db)
+    fun setBoostDb(db: Float) {
+        if (db > 0f && externalHearingDevice) {
+            audioFx.applyBoostDb(0f)
+            syncSystemVolume()
+            showToast("Volume boost disabled on headphones/Bluetooth")
+            return
+        }
+        audioFx.applyBoostDb(db)
+        if (db > 0f && !volumeBoostEnabledState) {
+            volumeBoostEnabledState = true
+            if (!ephemeralSession) prefs.volumeBoostEnabled = true
+        }
+        syncSystemVolume()
+    }
     fun chooseEqPreset(index: Int) = audioFx.choosePreset(index)
     fun setEqBand(band: Int, level: Short) = audioFx.setBandLevel(band, level)
 
@@ -932,6 +965,7 @@ class Player4State(
     // ---- gesture feedback ----
     var hudBrightness by mutableStateOf<Float?>(null); private set
     var hudVolume by mutableStateOf<Float?>(null); private set
+    var hudVolumePercent by mutableStateOf<Int?>(null); private set
     var hudZoom by mutableStateOf<Float?>(null); private set
     var seekPreviewMs by mutableLongStateOf(-1L); private set
     var seekDeltaSeconds by mutableFloatStateOf(0f); private set
@@ -959,6 +993,11 @@ class Player4State(
     var brightnessTouched = false
         private set
     var volume by mutableFloatStateOf(0.5f); private set
+    /** Truthful 0..200% UI volume level (0..100 = system STREAM_MUSIC, 101..200 = bounded boost). */
+    var volumePercent by mutableIntStateOf(50); private set
+    /** True while wired headphones, USB headset, Bluetooth audio, or hearing aid is connected. */
+    var externalHearingDevice by mutableStateOf(false); private set
+    private var hudClearJob: Job? = null
     var abStartMs by mutableLongStateOf(-1L); private set
     var abEndMs by mutableLongStateOf(-1L); private set
     var sleepTimerMinutes by mutableIntStateOf(0); private set
@@ -1075,6 +1114,179 @@ class Player4State(
     val preferSoftwareDecoder: Boolean
         get() = preferSoftwareDecoderState
 
+    private var decoderModeState by mutableStateOf(DecoderMode.AUTO)
+    val decoderMode: DecoderMode
+        get() = decoderModeState
+
+    private var volumeBoostEnabledState by mutableStateOf(VolumeBoostPolicy.DEFAULT_ENABLED)
+    val volumeBoostEnabled: Boolean
+        get() = volumeBoostEnabledState
+
+    private var preferredAudioLanguageState by mutableStateOf<String?>(null)
+    val preferredAudioLanguage: String?
+        get() = preferredAudioLanguageState
+
+    private var customizationState by mutableStateOf(PlayerCustomization.DEFAULT)
+    val customization: PlayerCustomization
+        get() = customizationState
+
+    fun updateCustomization(transform: (PlayerCustomization) -> PlayerCustomization) {
+        val next = transform(customizationState)
+        customizationState = next
+        landscapeSeekButtonsState = next.showSeekButtons
+        if (!ephemeralSession) prefs.playerCustomization = next
+        showChrome()
+    }
+
+    fun resetCustomization() {
+        customizationState = PlayerCustomization.DEFAULT
+        landscapeSeekButtonsState = PlayerCustomization.DEFAULT.showSeekButtons
+        if (!ephemeralSession) prefs.resetPlayerCustomization()
+        showToast("Player controls reset to default")
+        showChrome()
+    }
+
+    fun setPreferredAudioLanguage(langCode: String?) {
+        val clean = langCode?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        preferredAudioLanguageState = clean
+        if (!ephemeralSession) prefs.preferredAudioLanguage = clean
+        showToast(
+            if (clean == null) "Preferred audio: Video default"
+            else "Preferred audio: ${Player4MediaPolicy.languageDisplayName(clean) ?: clean.uppercase()}"
+        )
+    }
+
+    fun maxVolumePercent(): Int = VolumeBoostPolicy.maxPercent(
+        boostEnabled = volumeBoostEnabledState,
+        externalHearingDevice = externalHearingDevice,
+        boostEffectAvailable = boostAvailable,
+    )
+
+    fun setVolumeBoostEnabled(enabled: Boolean) {
+        volumeBoostEnabledState = enabled
+        if (!ephemeralSession) prefs.volumeBoostEnabled = enabled
+        if (!enabled) {
+            audioFx.applyBoostDb(0f)
+            syncSystemVolume()
+            showToast("Volume boost off")
+        } else {
+            refreshExternalAudioOutput(notifyOnPause = false)
+            if (externalHearingDevice) {
+                audioFx.applyBoostDb(0f)
+                syncSystemVolume()
+                showToast("Volume boost enabled (paused on headphones/Bluetooth)")
+            } else if (!boostAvailable) {
+                showToast("Volume boost unavailable on this audio output")
+            } else {
+                showToast("Volume boost up to 200% ready")
+            }
+        }
+    }
+
+    fun resetVolumeBoost() {
+        audioFx.applyBoostDb(0f)
+        syncSystemVolume()
+        showToast("Volume boost reset to 100%")
+    }
+
+    fun refreshExternalAudioOutput(notifyOnPause: Boolean = true) {
+        val external = VolumeBoostPolicy.hasExternalHearingDevice(audioManager)
+        externalHearingDevice = external
+        if (external && audioFx.boostDb > 0f) {
+            audioFx.applyBoostDb(0f)
+            syncSystemVolume()
+            if (notifyOnPause) {
+                showToast("Volume boost paused on headphones/Bluetooth")
+            }
+        }
+    }
+
+    fun syncSystemVolume() {
+        runCatching {
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max)
+            val sysFraction = cur.toFloat() / max.toFloat()
+            volume = sysFraction
+            val boostAllowed = volumeBoostEnabledState && !externalHearingDevice && boostAvailable
+            if ((!boostAllowed || cur < max) && audioFx.boostDb > 0f) {
+                audioFx.applyBoostDb(0f)
+            }
+            volumePercent = VolumeBoostPolicy.toUiPercent(
+                systemFraction = sysFraction,
+                boostDb = audioFx.boostDb,
+                boostAllowed = boostAllowed,
+            )
+        }
+    }
+
+    /**
+     * Applies an explicit 0..200% volume level safely across `STREAM_MUSIC` (0..100%) and
+     * bounded `LoudnessEnhancer` amplification (101..200%). Never silently boosts headphones/BT.
+     */
+    fun setVolumePercent(requestedPercent: Int, showHud: Boolean = false) {
+        refreshExternalAudioOutput(notifyOnPause = false)
+        val cap = maxVolumePercent()
+        val clamped = requestedPercent.coerceIn(0, cap)
+        val sysFraction = VolumeBoostPolicy.percentToSystemFraction(clamped)
+        runCatching {
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            val targetIdx = (sysFraction * max).roundToInt().coerceIn(0, max)
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetIdx, 0)
+            volume = targetIdx.toFloat() / max.toFloat()
+        }
+        val db = if (clamped > VolumeBoostPolicy.NORMAL_MAX_PERCENT) {
+            VolumeBoostPolicy.percentToBoostDb(clamped)
+        } else {
+            0f
+        }
+        audioFx.applyBoostDb(db)
+        volumePercent = clamped
+        if (showHud) flashVolumeHud(clamped)
+    }
+
+    private fun flashVolumeHud(percent: Int) {
+        hudVolumePercent = percent
+        hudVolume = (percent / 100f).coerceIn(0f, 1f)
+        hudBrightness = null
+        hudZoom = null
+        hudClearJob?.cancel()
+        hudClearJob = scope.launch {
+            delay(1100)
+            hudVolumePercent = null
+            hudVolume = null
+        }
+    }
+
+    /**
+     * Keeps physical Volume Up / Volume Down buttons synchronized with the 0..200% boost range.
+     * Returns `true` when this screen handled the step inside the 101..200% boost band, or `false`
+     * so Android handles normal 0..100% system volume natively (followed by immediate sync).
+     */
+    fun onHardwareVolumeKey(isVolumeUp: Boolean): Boolean {
+        refreshExternalAudioOutput(notifyOnPause = false)
+        val max = runCatching { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
+            .getOrDefault(15)
+        val cur = runCatching { audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max) }
+            .getOrDefault(0)
+        val boostAllowed = volumeBoostEnabledState && !externalHearingDevice && boostAvailable
+        if (!isVolumeUp && audioFx.boostDb > 0.05f) {
+            val nextPct = (volumePercent - 15).coerceAtLeast(VolumeBoostPolicy.NORMAL_MAX_PERCENT)
+            setVolumePercent(nextPct, showHud = true)
+            return true
+        }
+        if (isVolumeUp && cur >= max && boostAllowed) {
+            val nextPct = (volumePercent + 15).coerceAtMost(VolumeBoostPolicy.BOOST_MAX_PERCENT)
+            setVolumePercent(nextPct, showHud = true)
+            return true
+        }
+        // Let Android change STREAM_MUSIC, then resync our HUD/state on the next frame.
+        scope.launch {
+            delay(40)
+            syncSystemVolume()
+        }
+        return false
+    }
+
     fun setAspectForAll(option: AspectOption?) {
         if (ephemeralSession) {
             showToast("Preview mode — global settings are not modified")
@@ -1163,15 +1375,12 @@ class Player4State(
 
     /** Installed by the activity: 0 auto, 1 portrait, 2 landscape (GLM G4-06). */
     var orientationWriter: ((Int) -> Unit)? = null
-    // MX's landscape row has no -10/+10 buttons; SK keeps that default and offers the
-    // pair as an opt-in for people who want it back
     var landscapeSeekButtons: Boolean
-        get() = landscapeSeekButtonsState
+        get() = customizationState.showSeekButtons
         set(value) {
-            landscapeSeekButtonsState = value
-            if (!ephemeralSession) prefs.landscapeSeekButtons = value
+            updateCustomization { it.copy(showSeekButtons = value) }
         }
-    private var landscapeSeekButtonsState by mutableStateOf(false)
+    private var landscapeSeekButtonsState by mutableStateOf(true)
 
     fun chooseAspect(option: AspectOption) { aspect = option }
     fun chooseSubtitleSize(size: Float) {
@@ -1704,6 +1913,71 @@ class Player4State(
         recreateForPrefs = true
     }
 
+    /** Debug-only QA helper to configure Player Customization controls & position. */
+    fun debugSetCustomization(arg: String) {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
+        val clean = arg.trim().lowercase()
+        if (clean == "reset" || clean == "default") {
+            resetCustomization()
+            return
+        }
+        val parts = clean.split("=", limit = 2)
+        if (parts.size != 2) return
+        val key = parts[0].trim()
+        val rawVal = parts[1].trim()
+        val on = rawVal == "1" || rawVal == "true" || rawVal == "on"
+        updateCustomization { cur ->
+            when (key) {
+                "pos", "position" -> cur.copy(controlsPosition = PlaybackControlsPosition.fromId(rawVal))
+                "rotate" -> cur.copy(showRotate = on)
+                "fit" -> cur.copy(showFit = on)
+                "pip" -> cur.copy(showPip = on)
+                "speed" -> cur.copy(showSpeed = on)
+                "prevnext", "prev_next" -> cur.copy(showPrevNext = on)
+                "seek", "seekbuttons", "seek_buttons" -> cur.copy(showSeekButtons = on)
+                "status", "indicators" -> cur.copy(showStatusIndicators = on)
+                else -> cur
+            }
+        }
+    }
+
+    /** Debug-only QA helper for Volume Boost opt-in & level testing (0..200%). */
+    fun debugSetVolumeBoost(arg: String) {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
+        when (arg.trim().lowercase()) {
+            "on", "true", "1" -> setVolumeBoostEnabled(true)
+            "off", "false", "0" -> setVolumeBoostEnabled(false)
+            "reset" -> resetVolumeBoost()
+            else -> arg.trim().toIntOrNull()?.let { pct -> setVolumePercent(pct, showHud = true) }
+        }
+    }
+
+    /** Debug-only QA helper for DecoderMode (auto / hardware / software). */
+    fun debugSetDecoderMode(arg: String) {
+        if (!com.skplayer.app.BuildConfig.DEBUG) return
+        setDecoderMode(DecoderMode.fromId(arg, preferSoftwareDecoder))
+    }
+
+    /** Applies Auto / Hardware / Software decoder mode; rebuilds engine only when renderer order changes. */
+    fun setDecoderMode(mode: DecoderMode) {
+        if (ephemeralSession) {
+            showToast("Preview mode — global decoder setting is not modified")
+            dismissDialog()
+            return
+        }
+        val prevPreferSw = preferSoftwareDecoderState
+        decoderModeState = mode
+        prefs.decoderMode = mode
+        if (mode.preferSoftware == prevPreferSw) {
+            preferSoftwareDecoderState = mode.preferSoftware
+            showToast("Decoder: ${mode.label}")
+            dismissDialog()
+            return
+        }
+        dismissDialog()
+        setPreferSoftwareDecoder(mode.preferSoftware)
+    }
+
     /**
      * Applies the hardware/software decoder preference.
      *
@@ -1719,7 +1993,11 @@ class Player4State(
         pendingRebuildSnapshot = captureRebuildSnapshotNow()
         if (durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
         preferSoftwareDecoderState = enabled
-        prefs.preferSoftwareDecoder = enabled
+        val nextMode = if (enabled) DecoderMode.SOFTWARE
+        else if (decoderModeState == DecoderMode.HARDWARE) DecoderMode.HARDWARE
+        else DecoderMode.AUTO
+        decoderModeState = nextMode
+        prefs.decoderMode = nextMode
         if (processOwned) {
             // The process engine's renderers are fixed too; drop it so the next build reads the
             // preference. Background audio has to be re-armed from Settings afterwards.
@@ -1728,7 +2006,7 @@ class Player4State(
             runCatching { detach() }
             runCatching { com.skplayer.app.playback.PlaybackEngineHolder.get(context).release() }
         }
-        showToast(if (enabled) "Software decoders first - reopening" else "Decoder order automatic - reopening")
+        showToast(if (enabled) "Software decoder — reopening" else "${nextMode.label} — reopening")
         requestEngineRebuild()
     }
 
@@ -2071,15 +2349,14 @@ class Player4State(
 
     private var baseBrightness = 0.5f
     private var baseVolume = 0.5f
+    private var baseVolumePercent = 50f
 
     /** Gesture start: remember the values the drag is relative to. */
     fun onGestureBegin() {
         // G6-06: a hardware key or another app can change the real stream volume while this
         // screen is open; a gesture must be relative to the value the user actually hears.
-        runCatching {
-            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-            volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
-        }
+        refreshExternalAudioOutput(notifyOnPause = false)
+        syncSystemVolume()
         // Seed initial brightness from the real system setting before the first brightness swipe
         // so the screen never jumps abruptly to 50% on first touch.
         if (!brightnessTouched) {
@@ -2094,30 +2371,38 @@ class Player4State(
         }
         baseBrightness = brightness
         baseVolume = volume
+        baseVolumePercent = volumePercent.toFloat()
     }
 
     fun onBrightness(delta: Float) {
+        hudClearJob?.cancel()
         brightnessTouched = true
         brightness = (baseBrightness + delta).coerceIn(0.02f, 1f)
         hudBrightness = brightness
         hudVolume = null
+        hudVolumePercent = null
         hudZoom = null
         if (isPlaying) hideJob?.cancel()
     }
 
     fun onVolume(delta: Float) {
-        volume = (baseVolume + delta).coerceIn(0f, 1f)
-        hudVolume = volume
+        hudClearJob?.cancel()
+        val cap = maxVolumePercent()
+        val scaleSpan = cap.toFloat()
+        val targetPercent = (baseVolumePercent + delta * scaleSpan).roundToInt().coerceIn(0, cap)
+        setVolumePercent(targetPercent, showHud = false)
+        hudVolumePercent = targetPercent
+        hudVolume = (targetPercent / 100f).coerceIn(0f, 1f)
         hudBrightness = null
         hudZoom = null
-        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (volume * max).roundToInt(), 0)
         if (isPlaying) hideJob?.cancel()
     }
 
     fun onGestureEnd() {
+        hudClearJob?.cancel()
         hudBrightness = null
         hudVolume = null
+        hudVolumePercent = null
         hudZoom = null
         if (chromeVisible) scheduleHide()
     }
@@ -2238,7 +2523,7 @@ class Player4State(
             }
             else -> {
                 params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
-                params.setPreferredAudioLanguage(null)
+                params.setPreferredAudioLanguage(preferredAudioLanguageState)
             }
         }
 

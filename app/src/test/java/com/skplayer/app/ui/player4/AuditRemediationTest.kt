@@ -34,14 +34,14 @@ class AuditRemediationTest {
     @Test
     fun livePaletteTransitionHandlesInitGrantAndRevocationCleanly() {
         try {
-            // Delayed initialization: starts free -> Cinematic Minimal
-            val init = Player4Palette.applyStyle("power_player", premiumActive = false)
-            assertEquals(PlayerStyle.CINEMATIC_MINIMAL, init.style)
+            // Delayed initialization: starts free -> Professional Power (Free & Default)
+            val init = Player4Palette.applyStyle("cinematic_minimal", premiumActive = false)
+            assertEquals(PlayerStyle.POWER_PLAYER, init.style)
             assertFalse(init.isPreview)
 
-            // Live purchase / restore / cache-load completes -> upgrades to saved Power Player
-            val granted = Player4Palette.applyStyle("power_player", premiumActive = true)
-            assertEquals(PlayerStyle.POWER_PLAYER, granted.style)
+            // Live purchase / restore / cache-load completes -> upgrades to saved Cinematic Minimal
+            val granted = Player4Palette.applyStyle("cinematic_minimal", premiumActive = true)
+            assertEquals(PlayerStyle.CINEMATIC_MINIMAL, granted.style)
             assertFalse(granted.isPreview)
 
             // Rapid switch to Premium Modern while entitled
@@ -49,14 +49,14 @@ class AuditRemediationTest {
             assertEquals(PlayerStyle.PREMIUM_MODERN, modern.style)
             assertFalse(modern.isPreview)
 
-            // Live refund / revocation mid-playback -> immediate fallback to Cinematic Minimal
+            // Live refund / revocation mid-playback -> immediate fallback to Professional Power
             val revoked = Player4Palette.applyStyle("premium_modern", premiumActive = false)
-            assertEquals(PlayerStyle.CINEMATIC_MINIMAL, revoked.style)
+            assertEquals(PlayerStyle.POWER_PLAYER, revoked.style)
             assertFalse(revoked.isPreview)
-            assertEquals(PlayerStyle.CINEMATIC_MINIMAL, Player4Palette.activeStyle)
+            assertEquals(PlayerStyle.POWER_PLAYER, Player4Palette.activeStyle)
             assertFalse(Player4Palette.isPreviewStyle)
         } finally {
-            Player4Palette.applyStyle("cinematic_minimal", premiumActive = false)
+            Player4Palette.applyStyle("power_player", premiumActive = false)
         }
     }
 
@@ -115,9 +115,9 @@ class AuditRemediationTest {
             ),
         )
         assertEquals(
-            PlayerStyle.POWER_PLAYER.id,
+            PlayerStyle.CINEMATIC_MINIMAL.id,
             PreviewSessionPolicy.authorizePreviewStyleId(
-                requestedPreviewStyleId = "power_player",
+                requestedPreviewStyleId = "cinematic_minimal",
                 previewSessionFlag = true,
                 demoMediaFlag = true,
                 restoredFromSavedState = false,

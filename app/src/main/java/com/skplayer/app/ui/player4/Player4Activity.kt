@@ -70,6 +70,7 @@ class Player4Activity : ComponentActivity() {
     private var pipReceiver: BroadcastReceiver? = null
     private var debugReceiver: BroadcastReceiver? = null
     private var prefsUnsubscribe: (() -> Unit)? = null
+    private var audioDeviceCallback: android.media.AudioDeviceCallback? = null
 
     companion object {
         /** Set by the media notification: reopen on whatever is playing instead of a new queue. */
@@ -77,6 +78,8 @@ class Player4Activity : ComponentActivity() {
 
 
         const val ACTION_PIP_TOGGLE = "com.skplayer.app.PIP_TOGGLE"
+        const val ACTION_PIP_REWIND = "com.skplayer.app.PIP_REWIND"
+        const val ACTION_PIP_FORWARD = "com.skplayer.app.PIP_FORWARD"
         const val EXTRA_CLIP = "clip"
         const val EXTRA_URI = "uri"
         const val EXTRA_TITLE = "title"
@@ -312,10 +315,10 @@ class Player4Activity : ComponentActivity() {
                         !previewSessionActive.value &&
                         !beforePreview &&
                         beforeStyle.requiresPremium &&
-                        resolved.style == PlayerStyle.CINEMATIC_MINIMAL
+                        resolved.style == PlayerStyle.POWER_PLAYER
                     playerState.onEntitlementChanged(
                         premiumActive = premiumNow,
-                        fellBackToMinimal = fellBack,
+                        fellBackToDefault = fellBack,
                     )
                 }
 
@@ -377,7 +380,12 @@ class Player4Activity : ComponentActivity() {
                     playerState.openRequested()
                     // G13-01: the PiP flag is refreshed for this exact instance, never through the
                     // field that is still null on the first composition.
-                    playerState.onPlayStateChanged = { refreshAutoEnterPip(playerState) }
+                    playerState.onPlayStateChanged = {
+                        refreshAutoEnterPip(playerState)
+                        if (pipActive.value) {
+                            runCatching { setPictureInPictureParams(pipParams()) }
+                        }
+                    }
                     refreshAutoEnterPip(playerState)
                 }
 
@@ -706,37 +714,71 @@ class Player4Activity : ComponentActivity() {
 
     // ---- Picture-in-Picture -------------------------------------------------------
 
-    private fun pipParams(autoEnter: Boolean? = null): PictureInPictureParams =
-        PictureInPictureParams.Builder()
-        .setAspectRatio(pipAspectRatio())
-        // Android 12+ can enter PiP by itself when the user leaves; the flag follows the same rule
-        // the older onUserLeaveHint path uses, so a paused player never opens an empty window.
-        .apply { if (autoEnter != null && Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(autoEnter) }
-        .apply {
-            val playing = state?.isPlaying == true
-            val toggle = PendingIntent.getBroadcast(
-                this@Player4Activity,
-                0,
-                Intent(ACTION_PIP_TOGGLE).setPackage(packageName),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            setActions(
-                listOf(
-                    RemoteAction(
-                        // G4-15: the glyph must match the action, not always show play.
-                        Icon.createWithResource(
-                            this@Player4Activity,
-                            if (playing) android.R.drawable.ic_media_pause
-                            else android.R.drawable.ic_media_play,
-                        ),
-                        if (playing) "Pause" else "Play",
-                        if (playing) "Pause playback" else "Resume playback",
-                        toggle,
-                    ),
+    private fun pipParams(autoEnter: Boolean? = null): PictureInPictureParams {
+        val st = state
+        val playing = st?.isPlaying == true
+        val stepS = st?.seekStepS ?: Behaviour.SEEK_STEP_S
+        val rewindIntent = PendingIntent.getBroadcast(
+            this,
+            1,
+            Intent(ACTION_PIP_REWIND).setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val toggleIntent = PendingIntent.getBroadcast(
+            this,
+            0,
+            Intent(ACTION_PIP_TOGGLE).setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val forwardIntent = PendingIntent.getBroadcast(
+            this,
+            2,
+            Intent(ACTION_PIP_FORWARD).setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        // Android displays RemoteActions horizontally; placing Play/Pause at the center of
+        // [Rewind, Play/Pause, Forward] prioritizes Play/Pause while respecting Android's native
+        // PiP action layout rules.
+        val actions = listOf(
+            RemoteAction(
+                Icon.createWithResource(this, android.R.drawable.ic_media_rew),
+                "Rewind ${stepS}s",
+                "Rewind $stepS seconds",
+                rewindIntent,
+            ),
+            RemoteAction(
+                Icon.createWithResource(
+                    this,
+                    if (playing) android.R.drawable.ic_media_pause
+                    else android.R.drawable.ic_media_play,
                 ),
-            )
-        }
-        .build()
+                if (playing) "Pause" else "Play",
+                if (playing) "Pause playback" else "Resume playback",
+                toggleIntent,
+            ),
+            RemoteAction(
+                Icon.createWithResource(this, android.R.drawable.ic_media_ff),
+                "Forward ${stepS}s",
+                "Forward $stepS seconds",
+                forwardIntent,
+            ),
+        )
+        return PictureInPictureParams.Builder()
+            .setAspectRatio(pipAspectRatio())
+            .setActions(actions)
+            .apply {
+                val rect = android.graphics.Rect()
+                val view = st?.debugPlayerView
+                if (view != null && view.getGlobalVisibleRect(rect) && rect.width() > 0 && rect.height() > 0) {
+                    setSourceRectHint(rect)
+                }
+                if (Build.VERSION.SDK_INT >= 31) {
+                    if (autoEnter != null) setAutoEnterEnabled(autoEnter)
+                    setSeamlessResizeEnabled(true)
+                }
+            }
+            .build()
+    }
 
     /**
      * G28-04: use the real media dimensions (clamped by the shared platform policy) instead of a
@@ -831,6 +873,20 @@ class Player4Activity : ComponentActivity() {
         applyImmersiveFullscreen()
     }
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                android.view.KeyEvent.KEYCODE_VOLUME_UP -> {
+                    if (state?.onHardwareVolumeKey(isVolumeUp = true) == true) return true
+                }
+                android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                    if (state?.onHardwareVolumeKey(isVolumeUp = false) == true) return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onStart() {
         super.onStart()
         // Re-apply the effective palette, style, and shared settings in case theme, settings, or
@@ -841,6 +897,8 @@ class Player4Activity : ComponentActivity() {
             allowPreview = previewSessionActive.value,
         )
         state?.syncPreferencesFromStore()
+        state?.refreshExternalAudioOutput(notifyOnPause = false)
+        state?.syncSystemVolume()
         prefsUnsubscribe?.invoke()
         prefsUnsubscribe = if (!previewSessionActive.value) {
             Player4Prefs(applicationContext).observeSharedSettings {
@@ -849,17 +907,46 @@ class Player4Activity : ComponentActivity() {
         } else {
             null
         }
+        // Observe live wired headphone / Bluetooth connections so Volume Boost never runs silently
+        // into ear-worn devices.
+        val audioMgr = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+        if (audioMgr != null) {
+            val cb = object : android.media.AudioDeviceCallback() {
+                override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>?) {
+                    runOnUiThread { state?.refreshExternalAudioOutput(notifyOnPause = true) }
+                }
+                override fun onAudioDevicesRemoved(removedDevices: Array<out android.media.AudioDeviceInfo>?) {
+                    runOnUiThread { state?.refreshExternalAudioOutput(notifyOnPause = false) }
+                }
+            }
+            audioDeviceCallback = cb
+            runCatching { audioMgr.registerAudioDeviceCallback(cb, null) }
+        }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
-                if (intent.action != ACTION_PIP_TOGGLE) return
                 val st = state ?: return
-                if (st.isPlaying) st.pause() else st.play()
-                if (pipActive.value) runCatching { setPictureInPictureParams(pipParams()) }
+                when (intent.action) {
+                    ACTION_PIP_TOGGLE -> {
+                        if (st.isPlaying) st.pause() else st.play()
+                        if (pipActive.value) runCatching { setPictureInPictureParams(pipParams()) }
+                    }
+                    ACTION_PIP_REWIND -> {
+                        st.seekBy(-st.seekStepS)
+                    }
+                    ACTION_PIP_FORWARD -> {
+                        st.seekBy(st.seekStepS)
+                    }
+                }
             }
         }
         pipReceiver = receiver
+        val filter = IntentFilter().apply {
+            addAction(ACTION_PIP_TOGGLE)
+            addAction(ACTION_PIP_REWIND)
+            addAction(ACTION_PIP_FORWARD)
+        }
         ContextCompat.registerReceiver(
-            this, receiver, IntentFilter(ACTION_PIP_TOGGLE), ContextCompat.RECEIVER_NOT_EXPORTED,
+            this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED,
         )
 
     }
@@ -868,6 +955,11 @@ class Player4Activity : ComponentActivity() {
         super.onStop()
         prefsUnsubscribe?.invoke()
         prefsUnsubscribe = null
+        audioDeviceCallback?.let { cb ->
+            val audioMgr = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            runCatching { audioMgr?.unregisterAudioDeviceCallback(cb) }
+        }
+        audioDeviceCallback = null
         pipReceiver?.let { runCatching { unregisterReceiver(it) } }
         pipReceiver = null
         // Preview isolation: leaving to background closes any transient demo style preview cleanly

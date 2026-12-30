@@ -11,112 +11,112 @@ import org.junit.Test
 
 /**
  * Unit tests verifying the three-style presentation architecture, Premium entitlement gating,
- * free-user preview safety, expiry/revocation fallback, palette-aware surfaces, and responsive
- * layout breakpoints.
+ * free-user preview safety, expiry/revocation fallback to Professional Power, palette-aware
+ * surfaces, and responsive layout breakpoints.
  */
 class PlayerStylePolicyTest {
 
     @Test
-    fun cinematicMinimalIsFreeAndDefaultWhileModernAndPowerRequirePremium() {
-        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, PlayerStyle.DEFAULT)
-        assertFalse(PlayerStyle.CINEMATIC_MINIMAL.requiresPremium)
+    fun professionalPowerIsFreeAndDefaultWhileModernAndMinimalRequirePremium() {
+        assertEquals(PlayerStyle.POWER_PLAYER, PlayerStyle.DEFAULT)
+        assertFalse(PlayerStyle.POWER_PLAYER.requiresPremium)
         assertTrue(PlayerStyle.PREMIUM_MODERN.requiresPremium)
-        assertTrue(PlayerStyle.POWER_PLAYER.requiresPremium)
+        assertTrue(PlayerStyle.CINEMATIC_MINIMAL.requiresPremium)
 
-        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, playerStyleById(null))
-        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, playerStyleById(""))
-        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, playerStyleById("unknown_style"))
-        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, playerStyleById("cinematic_minimal"))
-        assertEquals(PlayerStyle.PREMIUM_MODERN, playerStyleById("premium_modern"))
+        assertEquals(PlayerStyle.POWER_PLAYER, playerStyleById(null))
+        assertEquals(PlayerStyle.POWER_PLAYER, playerStyleById(""))
+        assertEquals(PlayerStyle.POWER_PLAYER, playerStyleById("unknown_style"))
         assertEquals(PlayerStyle.POWER_PLAYER, playerStyleById("power_player"))
+        assertEquals(PlayerStyle.PREMIUM_MODERN, playerStyleById("premium_modern"))
+        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, playerStyleById("cinematic_minimal"))
     }
 
     @Test
-    fun entitlementExpirySafelyFallsBackToCinematicMinimal() {
-        // Active Premium user gets any chosen style
-        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, accessiblePlayerStyle("cinematic_minimal", true))
-        assertEquals(PlayerStyle.PREMIUM_MODERN, accessiblePlayerStyle("premium_modern", true))
+    fun entitlementExpiryAndFreeMigrationSafelyFallBackToPowerPlayer() {
+        // Active Premium user keeps any chosen style (including legacy saved Cinematic Minimal)
         assertEquals(PlayerStyle.POWER_PLAYER, accessiblePlayerStyle("power_player", true))
+        assertEquals(PlayerStyle.PREMIUM_MODERN, accessiblePlayerStyle("premium_modern", true))
+        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, accessiblePlayerStyle("cinematic_minimal", true))
 
-        // Free user or expired/revoked Premium immediately falls back to Cinematic Minimal
-        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, accessiblePlayerStyle("cinematic_minimal", false))
-        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, accessiblePlayerStyle("premium_modern", false))
-        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, accessiblePlayerStyle("power_player", false))
+        // Free user or expired/revoked Premium immediately falls back to Professional Power
+        assertEquals(PlayerStyle.POWER_PLAYER, accessiblePlayerStyle("power_player", false))
+        assertEquals(PlayerStyle.POWER_PLAYER, accessiblePlayerStyle("premium_modern", false))
+        assertEquals(PlayerStyle.POWER_PLAYER, accessiblePlayerStyle("cinematic_minimal", false))
 
         // Persistence guard blocks saving Premium styles when not entitled
-        assertTrue(canPersistPlayerStyle(PlayerStyle.CINEMATIC_MINIMAL, false))
+        assertTrue(canPersistPlayerStyle(PlayerStyle.POWER_PLAYER, false))
         assertFalse(canPersistPlayerStyle(PlayerStyle.PREMIUM_MODERN, false))
-        assertFalse(canPersistPlayerStyle(PlayerStyle.POWER_PLAYER, false))
+        assertFalse(canPersistPlayerStyle(PlayerStyle.CINEMATIC_MINIMAL, false))
         assertTrue(canPersistPlayerStyle(PlayerStyle.PREMIUM_MODERN, true))
-        assertTrue(canPersistPlayerStyle(PlayerStyle.POWER_PLAYER, true))
+        assertTrue(canPersistPlayerStyle(PlayerStyle.CINEMATIC_MINIMAL, true))
     }
 
     @Test
     fun freeUsersCanPreviewPremiumStylesWithoutGrantingEntitlement() {
         // Free user previewing Premium Modern -> transient preview=true
         val freePreviewModern = resolvePlayerStyle(
-            savedId = "cinematic_minimal",
+            savedId = "power_player",
             previewId = "premium_modern",
             premiumActive = false,
         )
         assertEquals(PlayerStyle.PREMIUM_MODERN, freePreviewModern.style)
         assertTrue(freePreviewModern.isPreview)
 
-        // Free user previewing Power Player -> transient preview=true
-        val freePreviewPower = resolvePlayerStyle(
-            savedId = "cinematic_minimal",
-            previewId = "power_player",
-            premiumActive = false,
-        )
-        assertEquals(PlayerStyle.POWER_PLAYER, freePreviewPower.style)
-        assertTrue(freePreviewPower.isPreview)
-
-        // Free user previewing Cinematic Minimal -> not a locked preview
-        val freeMinimal = resolvePlayerStyle(
-            savedId = "cinematic_minimal",
+        // Free user previewing Cinematic Minimal -> transient preview=true
+        val freePreviewMinimal = resolvePlayerStyle(
+            savedId = "power_player",
             previewId = "cinematic_minimal",
             premiumActive = false,
         )
-        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, freeMinimal.style)
-        assertFalse(freeMinimal.isPreview)
+        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, freePreviewMinimal.style)
+        assertTrue(freePreviewMinimal.isPreview)
+
+        // Free user previewing Power Player -> not a locked preview
+        val freePower = resolvePlayerStyle(
+            savedId = "power_player",
+            previewId = "power_player",
+            premiumActive = false,
+        )
+        assertEquals(PlayerStyle.POWER_PLAYER, freePower.style)
+        assertFalse(freePower.isPreview)
 
         // Without previewId, even if savedId had a Premium style before expiry, falls back cleanly
         val afterExpiry = resolvePlayerStyle(
-            savedId = "power_player",
+            savedId = "cinematic_minimal",
             previewId = null,
             premiumActive = false,
         )
-        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, afterExpiry.style)
+        assertEquals(PlayerStyle.POWER_PLAYER, afterExpiry.style)
         assertFalse(afterExpiry.isPreview)
 
-        // Premium user opening with savedId or previewId -> never marked as free preview
+        // Premium user opening with savedId -> never marked as free preview
         val proStyle = resolvePlayerStyle(
-            savedId = "power_player",
+            savedId = "cinematic_minimal",
             previewId = null,
             premiumActive = true,
         )
-        assertEquals(PlayerStyle.POWER_PLAYER, proStyle.style)
+        assertEquals(PlayerStyle.CINEMATIC_MINIMAL, proStyle.style)
         assertFalse(proStyle.isPreview)
     }
 
     @Test
     fun player4PaletteAppliesStyleAndRevertsOnEntitlementLoss() {
         try {
-            Player4Palette.applyStyle("power_player", premiumActive = true)
-            assertEquals(PlayerStyle.POWER_PLAYER, Player4Palette.activeStyle)
-            assertFalse(Player4Palette.isPreviewStyle)
-
-            // Entitlement expires -> safe fallback to Cinematic Minimal
-            Player4Palette.applyStyle("power_player", premiumActive = false)
+            Player4Palette.applyStyle("cinematic_minimal", premiumActive = true)
             assertEquals(PlayerStyle.CINEMATIC_MINIMAL, Player4Palette.activeStyle)
             assertFalse(Player4Palette.isPreviewStyle)
 
+            // Entitlement expires -> safe fallback to Professional Power
+            Player4Palette.applyStyle("cinematic_minimal", premiumActive = false)
+            assertEquals(PlayerStyle.POWER_PLAYER, Player4Palette.activeStyle)
+            assertFalse(Player4Palette.isPreviewStyle)
+
             // Free user transient preview -> shows Premium Modern marked as preview
-            Player4Palette.applyStyle("cinematic_minimal", premiumActive = false, previewStyleId = "premium_modern")
+            Player4Palette.applyStyle("power_player", premiumActive = false, previewStyleId = "premium_modern")
             assertEquals(PlayerStyle.PREMIUM_MODERN, Player4Palette.activeStyle)
             assertTrue(Player4Palette.isPreviewStyle)
         } finally {
-            Player4Palette.applyStyle("cinematic_minimal", premiumActive = false)
+            Player4Palette.applyStyle("power_player", premiumActive = false)
         }
     }
 
@@ -172,18 +172,18 @@ class PlayerStylePolicyTest {
     @Test
     fun chromeHitRegistrySupportsMultiSlotActionsAndCleanClear() {
         val reg = ChromeHitRegistry()
-        reg.register(ChromeActionId.AUDIO, 20f, 40f, 140f, 88f, slotKey = "POWER_TOP_AUDIO")
-        reg.register(ChromeActionId.AUDIO, 800f, 620f, 920f, 700f, slotKey = "POWER_RAIL_AUDIO")
+        reg.register(ChromeActionId.AUDIO, 20f, 40f, 140f, 88f, slotKey = "TOP_STATUS_AUDIO")
+        reg.register(ChromeActionId.AUDIO, 800f, 16f, 860f, 64f, slotKey = "TOP_BTN_AUDIO")
         reg.register(ChromeActionId.SETTINGS, 1080f, 16f, 1140f, 76f)
 
         assertEquals(ChromeActionId.AUDIO, reg.hitTest(80f, 60f))
-        assertEquals(ChromeActionId.AUDIO, reg.hitTest(850f, 660f))
+        assertEquals(ChromeActionId.AUDIO, reg.hitTest(830f, 40f))
         assertEquals(ChromeActionId.SETTINGS, reg.hitTest(1100f, 40f))
         assertTrue(reg.boundsOf(ChromeActionId.AUDIO) != null)
 
         reg.clear()
         assertEquals(null, reg.hitTest(80f, 60f))
-        assertEquals(null, reg.hitTest(850f, 660f))
+        assertEquals(null, reg.hitTest(830f, 40f))
     }
 
     @Test

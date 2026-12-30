@@ -38,14 +38,31 @@ enum class ThumbnailSize(val width: Int, val height: Int) {
     Row(384, 216),
 }
 
-private object ThumbnailCache {
+internal object ThumbnailCache {
     private val lock = Any()
-    private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+    private val maxBytes = computeBudgetBytes(Runtime.getRuntime().maxMemory())
+    private val cache = object : LruCache<String, Bitmap>(maxBytes) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    internal fun computeBudgetBytes(maxHeapBytes: Long): Int {
+        val tenth = (maxHeapBytes / 10L).coerceIn(8L * 1024L * 1024L, 24L * 1024L * 1024L)
+        return tenth.toInt()
     }
 
     fun get(key: String): Bitmap? = synchronized(lock) { cache.get(key) }
     fun put(key: String, bitmap: Bitmap) = synchronized(lock) { cache.put(key, bitmap) }
+
+    /** Releases memory gracefully under OS memory pressure (ComponentCallbacks2). */
+    fun trimForMemoryLevel(level: Int) {
+        synchronized(lock) {
+            if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+                cache.evictAll()
+            } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+                cache.trimToSize(maxBytes / 2)
+            }
+        }
+    }
 }
 
 private fun decodeThumbnail(context: Context, uri: Uri, size: Size): Bitmap? = runCatching {

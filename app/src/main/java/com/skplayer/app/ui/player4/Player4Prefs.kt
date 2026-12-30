@@ -18,12 +18,16 @@ data class PlayerSettingsSnapshot(
     val autoHideMs: Long,
     val orientationLock: Int,
     val preferSoftwareDecoder: Boolean,
+    val decoderMode: DecoderMode,
     val landscapeSeekButtons: Boolean,
     val subtitleSize: Float,
     val subtitleColorIndex: Int,
     val subtitleBackgroundIndex: Int,
     val subtitleRaised: Boolean,
     val aspectForAll: String?,
+    val volumeBoostEnabled: Boolean,
+    val preferredAudioLanguage: String?,
+    val customization: PlayerCustomization,
 )
 
 /**
@@ -143,12 +147,16 @@ class Player4Prefs(context: Context) {
         autoHideMs = autoHideMs,
         orientationLock = orientationLock,
         preferSoftwareDecoder = preferSoftwareDecoder,
+        decoderMode = decoderMode,
         landscapeSeekButtons = landscapeSeekButtons,
         subtitleSize = subtitleSize,
         subtitleColorIndex = subtitleColorIndex,
         subtitleBackgroundIndex = subtitleBackgroundIndex,
         subtitleRaised = subtitleRaised,
         aspectForAll = aspectForAll,
+        volumeBoostEnabled = volumeBoostEnabled,
+        preferredAudioLanguage = preferredAudioLanguage,
+        customization = playerCustomization,
     )
 
     /**
@@ -287,8 +295,84 @@ class Player4Prefs(context: Context) {
 
     /** Software decoder preference for the next engine construction (Media3 renderer order). */
     var preferSoftwareDecoder: Boolean
-        get() = prefs.getBoolean("prefer_sw", false)
-        set(value) = prefs.edit().putBoolean("prefer_sw", value).apply()
+        get() = decoderMode.preferSoftware
+        set(value) {
+            val nextMode = if (value) {
+                DecoderMode.SOFTWARE
+            } else {
+                val cur = DecoderMode.fromId(prefs.getString("decoder_mode", null), false)
+                if (cur == DecoderMode.HARDWARE) DecoderMode.HARDWARE else DecoderMode.AUTO
+            }
+            prefs.edit()
+                .putBoolean("prefer_sw", value)
+                .putString("decoder_mode", nextMode.id)
+                .apply()
+        }
+
+    /** Truthful 3-mode decoder selector (Auto / Hardware / Software), synced with `prefer_sw`. */
+    var decoderMode: DecoderMode
+        get() = DecoderMode.fromId(
+            raw = prefs.getString("decoder_mode", null),
+            fallbackPreferSoftware = prefs.getBoolean("prefer_sw", false),
+        )
+        set(value) {
+            prefs.edit()
+                .putString("decoder_mode", value.id)
+                .putBoolean("prefer_sw", value.preferSoftware)
+                .apply()
+        }
+
+    /** Opt-in Volume Boost up to 200% UI scale (default OFF). */
+    var volumeBoostEnabled: Boolean
+        get() = prefs.getBoolean("volume_boost_enabled", VolumeBoostPolicy.DEFAULT_ENABLED)
+        set(value) = prefs.edit().putBoolean("volume_boost_enabled", value).apply()
+
+    /**
+     * Optional default preferred audio language code (e.g. `"ta"`, `"en"`, `"hi"`, or `null` for
+     * stream default). Per-video saved audio selections always override this default.
+     */
+    var preferredAudioLanguage: String?
+        get() = prefs.getString("preferred_audio_lang", null)?.takeIf { it.isNotBlank() }
+        set(value) {
+            val clean = value?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+            val editor = prefs.edit()
+            if (clean == null) editor.remove("preferred_audio_lang")
+            else editor.putString("preferred_audio_lang", clean)
+            editor.apply()
+        }
+
+    // ---- Player Customization (Settings → Player Customization) -------------------------
+
+    var playerCustomization: PlayerCustomization
+        get() = PlayerCustomization(
+            controlsPosition = PlaybackControlsPosition.fromId(
+                prefs.getString("custom_controls_position", null),
+            ),
+            showRotate = prefs.getBoolean("custom_show_rotate", true),
+            showFit = prefs.getBoolean("custom_show_fit", true),
+            showPip = prefs.getBoolean("custom_show_pip", true),
+            showSpeed = prefs.getBoolean("custom_show_speed", true),
+            showPrevNext = prefs.getBoolean("custom_show_prev_next", true),
+            showSeekButtons = prefs.getBoolean("custom_show_seek_buttons", true),
+            showStatusIndicators = prefs.getBoolean("custom_show_status_indicators", true),
+        )
+        set(value) {
+            prefs.edit()
+                .putString("custom_controls_position", value.controlsPosition.id)
+                .putBoolean("custom_show_rotate", value.showRotate)
+                .putBoolean("custom_show_fit", value.showFit)
+                .putBoolean("custom_show_pip", value.showPip)
+                .putBoolean("custom_show_speed", value.showSpeed)
+                .putBoolean("custom_show_prev_next", value.showPrevNext)
+                .putBoolean("custom_show_seek_buttons", value.showSeekButtons)
+                .putBoolean("custom_show_status_indicators", value.showStatusIndicators)
+                .putBoolean("landscape_seek_buttons", value.showSeekButtons)
+                .apply()
+        }
+
+    fun resetPlayerCustomization() {
+        playerCustomization = PlayerCustomization.DEFAULT
+    }
 
     var autoHideMs: Long
         get() = if (prefs.getBoolean("auto_hide_ms_explicit", false)) {
@@ -314,8 +398,13 @@ class Player4Prefs(context: Context) {
         set(value) = prefs.edit().putInt("orientation_lock", value).apply()
 
     var landscapeSeekButtons: Boolean
-        get() = prefs.getBoolean("landscape_seek_buttons", false)
-        set(value) = prefs.edit().putBoolean("landscape_seek_buttons", value).apply()
+        get() = prefs.getBoolean("custom_show_seek_buttons", true)
+        set(value) {
+            prefs.edit()
+                .putBoolean("landscape_seek_buttons", value)
+                .putBoolean("custom_show_seek_buttons", value)
+                .apply()
+        }
 
     // ---- persisted subtitle styling (UX-06) ---------------------------------------------
 

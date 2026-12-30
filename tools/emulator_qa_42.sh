@@ -136,6 +136,14 @@ assert_range() {
   log "PASS: ${label} (${actual} in [${min}..${max}])"
 }
 
+assert_contains() {
+  local haystack="$1" needle="$2" label="$3"
+  case "$haystack" in
+    *"$needle"*) log "PASS: ${label} (contains '${needle}')" ;;
+    *) fail "${label}: expected '${haystack}' to contain '${needle}'" ;;
+  esac
+}
+
 if ! command -v ffmpeg >/dev/null 2>&1; then
   sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 fi
@@ -478,8 +486,10 @@ assert_eq "$(field "$S_HIDE" chrome)" "false" "chrome hidden before real tap"
 sleep 0.4
 S_TAP_CHROME=$(read_state)
 assert_eq "$(field "$S_TAP_CHROME" chrome)" "true" "real video tap shows chrome"
-assert_eq "$(field "$S_TAP_CHROME" style)" "cinematic_minimal" "default free player style is cinematic_minimal"
-assert_eq "$(field "$S_TAP_CHROME" stylePreview)" "false" "cinematic_minimal is not a locked preview"
+assert_eq "$(field "$S_TAP_CHROME" style)" "power_player" "default free player style is power_player"
+assert_eq "$(field "$S_TAP_CHROME" stylePreview)" "false" "power_player is not a locked preview"
+assert_eq "$(field "$S_TAP_CHROME" ctrlPos)" "bottom" "default playback control position is bottom"
+assert_eq "$(field "$S_TAP_CHROME" vboost)" "false" "volume boost defaults OFF"
 
 # Read exact measured Play/Pause coordinates from the shared ChromeHitRegistry via SKSTATE
 PLAY_BTN=$(field "$S_TAP_CHROME" playBtn)
@@ -619,30 +629,165 @@ assert_eq "$(field "$S_MULTI_REOPEN" subOff)" "true" "disabled subtitles persist
 assert_ge "$(field "$S_MULTI_REOPEN" livePos)" 18000 "playback position resumed alongside Tamil audio"
 assert_eq "$(field "$S_MULTI_REOPEN" pipSup)" "true" "PiP discoverability enabled on PiP-capable device"
 
-# Capture visual proof of reopened multilingual Tamil landscape chrome (Style 1: Cinematic Minimal) + side sheets
+# Capture visual proof of reopened multilingual Tamil landscape chrome (Free Default: Professional Power) + simplified dialogs
 send_dbg "hold"
-shot "04b-style1-minimal-landscape-tamil"
+shot "04b-style1-power-landscape-tamil"
 send_dbg "rotate:port"
 sleep 1.5
-shot "04b2-style1-minimal-portrait-16x9"
+shot "04b2-style1-power-portrait-16x9"
 send_dbg "rotate:land"
 sleep 1.5
 send_dbg "dialog:audio"
 S_DLG_AUD=$(read_state)
-assert_eq "$(field "$S_DLG_AUD" dialog)" "AudioTrack" "Audio track sheet opened on multilingual clip"
+assert_eq "$(field "$S_DLG_AUD" dialog)" "AudioTrack" "Simplified Audio track dialog opened on multilingual clip"
 shot "04c-dialog-audio-tamil"
+send_dbg "dialog:advaudio"
+S_DLG_ADVAUD=$(read_state)
+assert_eq "$(field "$S_DLG_ADVAUD" dialog)" "AdvancedAudio" "Simplified Advanced Audio dialog opened"
+shot "04c2-dialog-advanced-audio"
 send_dbg "dialog:subtitle"
 S_DLG_SUB=$(read_state)
-assert_eq "$(field "$S_DLG_SUB" dialog)" "SubtitleTrack" "Subtitle track sheet opened (showing Off selected)"
+assert_eq "$(field "$S_DLG_SUB" dialog)" "SubtitleTrack" "Simplified Subtitle track dialog opened (showing Off selected)"
 shot "04e-dialog-subtitle-off"
 send_dbg "dialog:decoder"
 S_DLG_DEC=$(read_state)
-assert_eq "$(field "$S_DLG_DEC" dialog)" "Decoder" "Decoder sheet opened showing truthful HW/audio decoders"
+assert_eq "$(field "$S_DLG_DEC" dialog)" "Decoder" "Simplified Decoder dialog opened showing Auto/Hardware/Software + truthful active decoder"
 shot "04d-dialog-decoder"
+send_dbg "dialog:settings"
+S_DLG_SET=$(read_state)
+assert_eq "$(field "$S_DLG_SET" dialog)" "Settings" "Simplified 4-section Player Settings dialog opened"
+shot "04r-dialog-settings-root"
+send_dbg "dialog:setcustom"
+S_DLG_CUST=$(read_state)
+assert_eq "$(field "$S_DLG_CUST" dialog)" "SettingsCustomization" "Player Customization dialog opened"
+shot "04s-dialog-settings-customization"
 send_dbg "closedialog"
+
+log "== 4.55. Asserting Player Customization (Bottom vs Center, every visibility toggle, persistence, reset) & Volume Boost (0-200%)"
+# 1) Default Bottom layout hit checks
+S_DEF_LAYOUT=$(read_state)
+DEF_PB=$(field "$S_DEF_LAYOUT" playBtn)
+DEF_PY=$(echo "$DEF_PB" | cut -d',' -f2)
+DEF_HITS=$(field "$S_DEF_LAYOUT" hitBtns)
+assert_contains "$DEF_HITS" "rot=1" "default layout shows Rotate"
+assert_contains "$DEF_HITS" "fit=1" "default layout shows Fit"
+assert_contains "$DEF_HITS" "pip=1" "default layout shows PiP"
+assert_contains "$DEF_HITS" "spd=1" "default layout shows Speed"
+assert_contains "$DEF_HITS" "prev=1" "default layout shows Previous"
+assert_contains "$DEF_HITS" "rew=1" "default layout shows Rewind"
+assert_contains "$DEF_HITS" "fwd=1" "default layout shows Forward"
+assert_contains "$DEF_HITS" "next=1" "default layout shows Next"
+assert_contains "$DEF_HITS" "lock=1" "default layout shows Lock"
+assert_contains "$DEF_HITS" "dec=1" "default layout shows Decoder status indicator"
+shot "04n-controls-bottom-default"
+
+# 2) Switch playback controls position to Center -> Play/Pause moves UP to screen center
+send_dbg "customize:pos=center"
+sleep 0.6
+S_CTR_LAYOUT=$(read_state)
+assert_eq "$(field "$S_CTR_LAYOUT" ctrlPos)" "center" "controlsPosition switched to center"
+CTR_PB=$(field "$S_CTR_LAYOUT" playBtn)
+CTR_PY=$(echo "$CTR_PB" | cut -d',' -f2)
+[ -n "$DEF_PY" ] && [ -n "$CTR_PY" ] && [ "$CTR_PY" -lt $((DEF_PY - 100)) ] || fail "Center Play/Pause Y ($CTR_PY) must sit well above Bottom Play/Pause Y ($DEF_PY)"
+log "PASS: Center transport moved Play/Pause Y from $DEF_PY -> $CTR_PY"
+shot "04o-controls-center-position"
+
+# 3) Toggle EVERY optional visibility switch OFF -> verify hidden from hitBtns while essential controls remain
+send_dbg "customize:rotate=0"
+send_dbg "customize:fit=0"
+send_dbg "customize:pip=0"
+send_dbg "customize:speed=0"
+send_dbg "customize:prevnext=0"
+send_dbg "customize:seek=0"
+send_dbg "customize:status=0"
+sleep 0.6
+S_HID_LAYOUT=$(read_state)
+HID_HITS=$(field "$S_HID_LAYOUT" hitBtns)
+assert_eq "$(field "$S_HID_LAYOUT" custom)" "pos=center,rot=0,fit=0,pip=0,spd=0,pn=0,sk=0,st=0" "all 7 visibility toggles persisted OFF"
+assert_contains "$HID_HITS" "rot=0" "Rotate hidden when toggled off"
+assert_contains "$HID_HITS" "fit=0" "Fit hidden when toggled off"
+assert_contains "$HID_HITS" "pip=0" "PiP hidden when toggled off"
+assert_contains "$HID_HITS" "spd=0" "Speed hidden when toggled off"
+assert_contains "$HID_HITS" "prev=0" "Previous hidden when toggled off"
+assert_contains "$HID_HITS" "rew=0" "Rewind hidden when toggled off"
+assert_contains "$HID_HITS" "fwd=0" "Forward hidden when toggled off"
+assert_contains "$HID_HITS" "next=0" "Next hidden when toggled off"
+assert_contains "$HID_HITS" "dec=0" "Decoder indicator hidden when status indicators off"
+assert_contains "$HID_HITS" "lock=1" "Lock ALWAYS stays reachable (never traps user)"
+assert_contains "$HID_HITS" "aud=1" "Audio ALWAYS stays reachable"
+assert_contains "$HID_HITS" "sub=1" "Subtitles ALWAYS stays reachable"
+assert_contains "$HID_HITS" "set=1" "Settings ALWAYS stays reachable"
+shot "04p-controls-custom-hidden"
+
+# 4) Verify customization persists across cold restart, then Reset to Default
+"$ADB" shell input keyevent KEYCODE_BACK
+sleep 1
+"$ADB" shell am force-stop "$PKG"
+sleep 1
+"$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
+  --esa uris "${URI_MULTI}" \
+  --esa titles "SK42_MultiAudio" \
+  --esa subtitles "${SRT_URI}" \
+  --esa subtitleMimes "application/x-subrip" \
+  --ei index 0 \
+  --el startMs -1
+sleep 4
+send_dbg "hold"
+S_CUST_PERSIST=$(read_state)
+assert_eq "$(field "$S_CUST_PERSIST" custom)" "pos=center,rot=0,fit=0,pip=0,spd=0,pn=0,sk=0,st=0" "Player Customization persisted across cold restart"
+send_dbg "customize:reset"
+sleep 0.6
+S_CUST_RESET=$(read_state)
+assert_eq "$(field "$S_CUST_RESET" custom)" "pos=bottom,rot=1,fit=1,pip=1,spd=1,pn=1,sk=1,st=1" "Player Customization reset to default cleanly"
+
+# 5) Volume Boost (0-200%): verify default OFF -> enable -> boost to 165% & 200% -> reset -> disable
+assert_eq "$(field "$S_CUST_RESET" vboost)" "false" "Volume Boost OFF before enable"
+send_dbg "vboost:on"
+sleep 0.4
+assert_eq "$(field "$(read_state)" vboost)" "true" "Volume Boost enabled"
+send_dbg "vboost:175"
+sleep 0.3
+S_VB_175=$(read_state)
+shot "04q-volume-boost-hud"
+assert_ge "$(field "$S_VB_175" volPct)" 150 "Volume Boost reached >100% scale (volPct=$(field "$S_VB_175" volPct))"
+send_dbg "vboost:200"
+sleep 0.3
+S_VB_200=$(read_state)
+assert_eq "$(field "$S_VB_200" volPct)" "200" "Volume Boost reached 200% upper bound"
+assert_eq "$(field "$S_VB_200" boostDb)" "6.0" "Volume Boost 200% maps to bounded +6.0 dB LoudnessEnhancer"
+send_dbg "vboost:reset"
+sleep 0.3
+S_VB_RST=$(read_state)
+assert_eq "$(field "$S_VB_RST" boostDb)" "0.0" "Volume Boost reset zeroes LoudnessEnhancer gain"
+send_dbg "vboost:off"
+sleep 0.3
+assert_eq "$(field "$(read_state)" vboost)" "false" "Volume Boost cleanly disabled back to default OFF"
+
+# 6) Decoder 3-mode check (Auto -> Hardware -> Software -> Auto) + 4x Rotation stress test
+send_dbg "decmode:hardware"
+sleep 0.4
+assert_eq "$(field "$(read_state)" decMode)" "hardware" "Decoder mode switched to Hardware without restart"
+send_dbg "decmode:software"
+sleep 4
+S_DEC_SW=$(read_state)
+assert_eq "$(field "$S_DEC_SW" decMode)" "software" "Decoder mode switched to Software"
+assert_eq "$(field "$S_DEC_SW" audLang)" "ta" "Tamil audio preserved across DecoderMode Software switch"
+send_dbg "decmode:auto"
+sleep 4
+S_DEC_AUTO=$(read_state)
+assert_eq "$(field "$S_DEC_AUTO" decMode)" "auto" "Decoder mode restored to Auto"
+for r in 1 2; do
+  send_dbg "rotate:port"
+  sleep 0.9
+  send_dbg "rotate:land"
+  sleep 0.9
+done
+S_ROT_STRESS=$(read_state)
+assert_eq "$(field "$S_ROT_STRESS" playing)" "true" "playback stays uninterrupted across 4x repeated rotations"
+assert_eq "$(field "$S_ROT_STRESS" audLang)" "ta" "Tamil audio preserved across 4x repeated rotations"
 send_dbg "release"
 
-log "== 4.6. Independent QA for Style 2 (Premium Modern), Style 3 (Professional Power Player), LIVE Mid-Playback Entitlement Revocation, Preview Isolation & Cold-Restart Fallback"
+log "== 4.6. Independent QA for Style 2 (Premium Modern), Style 3 (Cinematic Minimal), LIVE Mid-Playback Entitlement Revocation -> Professional Power, Preview Isolation & Cold-Restart Fallback"
 # A) Isolated Demo Preview Session + onNewIntent stale-preview cleanup + zero global prefs mutation
 "$ADB" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" \
   --ez previewSession true \
@@ -670,7 +815,7 @@ assert_eq "$(field "$(read_state)" seekStep)" "30" "preview session allows in-me
   --el startMs -1
 sleep 4
 S_AFTER_PREV=$(read_state)
-assert_eq "$(field "$S_AFTER_PREV" style)" "cinematic_minimal" "onNewIntent real video clears stale preview style"
+assert_eq "$(field "$S_AFTER_PREV" style)" "power_player" "onNewIntent real video clears stale preview style back to Professional Power"
 assert_eq "$(field "$S_AFTER_PREV" stylePreview)" "false" "real video after preview is not in preview mode"
 assert_eq "$(field "$S_AFTER_PREV" ephemeral)" "false" "real video after preview is not ephemeral"
 assert_eq "$(field "$S_AFTER_PREV" seekStep)" "10" "demo preview did NOT mutate global seekStep preference"
@@ -686,14 +831,14 @@ assert_eq "$(field "$S_AFTER_PREV" subOff)" "true" "real video subtitle-off pres
   --ei index 0 \
   --el startMs -1 \
   --ez previewSession true \
-  --es previewStyle "power_player"
+  --es previewStyle "cinematic_minimal"
 sleep 3
 S_FORGED=$(read_state)
-assert_eq "$(field "$S_FORGED" style)" "cinematic_minimal" "forged previewStyle on real media rejected for free user"
+assert_eq "$(field "$S_FORGED" style)" "power_player" "forged previewStyle on real media rejected for free user (stays power_player)"
 assert_eq "$(field "$S_FORGED" stylePreview)" "false" "forged previewStyle does not enter preview mode"
 assert_eq "$(field "$S_FORGED" ephemeral)" "false" "real media stays non-ephemeral"
 
-# C) TRUE LIVE mid-playback entitlement grant -> Style 2 & Style 3 QA -> LIVE mid-playback revocation
+# C) TRUE LIVE mid-playback entitlement grant -> Premium Modern & Cinematic Minimal QA -> LIVE mid-playback revocation -> Professional Power
 #    ALL ON THE EXACT SAME RUNNING PROCESS (ZERO force-stop, ZERO activity restart)!
 PID_LIVE_BEFORE=$("$ADB" shell pidof -s "$PKG" 2>/dev/null | tr -d '\r')
 [ -n "$PID_LIVE_BEFORE" ] || fail "Could not read running PID before live entitlement test"
@@ -733,53 +878,53 @@ send_dbg "dialog:audio"
 shot "04i-style2-modern-sheet-audio"
 send_dbg "closedialog"
 
-# Style 3 (Professional Power Player) active live without restart + Split-Ergonomic Portrait Deck
-send_dbg "style:power_player"
+# Style 3 (Cinematic Minimal — Premium) active live without restart
+send_dbg "style:cinematic_minimal"
 send_dbg "hold"
 sleep 0.5
-S_PWR_LAND=$(read_state)
-assert_eq "$(field "$S_PWR_LAND" style)" "power_player" "live entitlement grants Professional Power Player without restart"
-assert_eq "$(field "$S_PWR_LAND" stylePreview)" "false" "Power Player active (not preview)"
-assert_eq "$(field "$S_PWR_LAND" playing)" "true" "Style 3 actively playing before touch check"
-assert_eq "$(field "$S_PWR_LAND" audLang)" "ta" "Tamil audio preserved in Style 3"
-shot "04j-style3-power-landscape"
-# Real touch Play/Pause test on Style 3 (Power Player)
-PWR_PB=$(field "$S_PWR_LAND" playBtn)
-PWR_PX=$(echo "$PWR_PB" | cut -d',' -f1)
-PWR_PY=$(echo "$PWR_PB" | cut -d',' -f2)
-[ -n "$PWR_PX" ] && [ -n "$PWR_PY" ] && [ "$PWR_PB" != "none" ] || fail "Style 3 playBtn coordinates unavailable ($PWR_PB)"
-"$ADB" shell input tap "$PWR_PX" "$PWR_PY"
+S_MIN_LAND=$(read_state)
+assert_eq "$(field "$S_MIN_LAND" style)" "cinematic_minimal" "live entitlement grants Cinematic Minimal without restart"
+assert_eq "$(field "$S_MIN_LAND" stylePreview)" "false" "Cinematic Minimal active (not preview)"
+assert_eq "$(field "$S_MIN_LAND" playing)" "true" "Style 3 actively playing before touch check"
+assert_eq "$(field "$S_MIN_LAND" audLang)" "ta" "Tamil audio preserved in Style 3"
+shot "04j-style3-minimal-landscape"
+# Real touch Play/Pause test on Style 3 (Cinematic Minimal)
+MIN_PB=$(field "$S_MIN_LAND" playBtn)
+MIN_PX=$(echo "$MIN_PB" | cut -d',' -f1)
+MIN_PY=$(echo "$MIN_PB" | cut -d',' -f2)
+[ -n "$MIN_PX" ] && [ -n "$MIN_PY" ] && [ "$MIN_PB" != "none" ] || fail "Style 3 playBtn coordinates unavailable ($MIN_PB)"
+"$ADB" shell input tap "$MIN_PX" "$MIN_PY"
 sleep 0.5
-assert_eq "$(field "$(read_state)" playing)" "false" "real touch Pause works in Style 3 (Power Player)"
-"$ADB" shell input tap "$PWR_PX" "$PWR_PY"
+assert_eq "$(field "$(read_state)" playing)" "false" "real touch Pause works in Style 3 (Cinematic Minimal)"
+"$ADB" shell input tap "$MIN_PX" "$MIN_PY"
 sleep 0.8
-assert_eq "$(field "$(read_state)" playing)" "true" "real touch Play works in Style 3 (Power Player)"
+assert_eq "$(field "$(read_state)" playing)" "true" "real touch Play works in Style 3 (Cinematic Minimal)"
 send_dbg "rotate:port"
 sleep 1.5
-shot "04k-style3-power-portrait-deck"
+shot "04k-style3-minimal-portrait"
 send_dbg "rotate:land"
 sleep 1.5
 send_dbg "dialog:decoder"
-shot "04l-style3-power-sheet-decoder"
+shot "04l-style3-minimal-sheet-decoder"
 send_dbg "closedialog"
 
-# Rapid style switching while actively playing (Power -> Modern -> Minimal -> Power)
+# Rapid style switching while actively playing (Minimal -> Modern -> Power -> Minimal)
 send_dbg "style:premium_modern"
 assert_eq "$(field "$(read_state)" style)" "premium_modern" "rapid switch -> Premium Modern"
-send_dbg "style:cinematic_minimal"
-assert_eq "$(field "$(read_state)" style)" "cinematic_minimal" "rapid switch -> Cinematic Minimal"
 send_dbg "style:power_player"
+assert_eq "$(field "$(read_state)" style)" "power_player" "rapid switch -> Professional Power"
+send_dbg "style:cinematic_minimal"
 S_PRE_REVOKE=$(read_state)
-assert_eq "$(field "$S_PRE_REVOKE" style)" "power_player" "rapid switch -> Power Player before live revocation"
+assert_eq "$(field "$S_PRE_REVOKE" style)" "cinematic_minimal" "rapid switch -> Cinematic Minimal before live revocation"
 POS_PRE_REVOKE=$(field "$S_PRE_REVOKE" livePos)
 
-# LIVE MID-PLAYBACK ENTITLEMENT REVOCATION (NO force-stop, NO activity restart!)
+# LIVE MID-PLAYBACK ENTITLEMENT REVOCATION (NO force-stop, NO activity restart!) -> falls back to Professional Power!
 send_dbg "entitlement:off"
 sleep 1.5
 PID_LIVE_AFTER=$("$ADB" shell pidof -s "$PKG" 2>/dev/null | tr -d '\r')
 assert_eq "$PID_LIVE_AFTER" "$PID_LIVE_BEFORE" "LIVE revocation occurred in SAME process PID (no restart)"
 S_LIVE_REVOKED=$(read_state)
-assert_eq "$(field "$S_LIVE_REVOKED" style)" "cinematic_minimal" "LIVE revocation automatically fell back to Cinematic Minimal"
+assert_eq "$(field "$S_LIVE_REVOKED" style)" "power_player" "LIVE revocation automatically fell back to Professional Power"
 assert_eq "$(field "$S_LIVE_REVOKED" stylePreview)" "false" "LIVE revocation fallback is clean default (not preview)"
 assert_eq "$(field "$S_LIVE_REVOKED" playing)" "true" "LIVE revocation did NOT interrupt playback"
 assert_ge "$(field "$S_LIVE_REVOKED" livePos)" "$POS_PRE_REVOKE" "LIVE revocation preserved monotonic playback position"
@@ -787,12 +932,12 @@ assert_eq "$(field "$S_LIVE_REVOKED" audLang)" "ta" "LIVE revocation preserved T
 assert_eq "$(field "$S_LIVE_REVOKED" subOff)" "true" "LIVE revocation preserved subtitle-off state"
 assert_eq "$(field "$S_LIVE_REVOKED" speed)" "1.5" "LIVE revocation preserved 1.5x playback speed"
 assert_eq "$(field "$S_LIVE_REVOKED" q)" "0/2" "LIVE revocation preserved 2-item queue"
-shot "04m-live-revocation-fallback"
-# Verify real touch Pause/Play STILL works immediately after live fallback to Style 1
+shot "04m-live-revocation-fallback-power"
+# Verify real touch Pause/Play STILL works immediately after live fallback to Professional Power
 REV_PB=$(field "$S_LIVE_REVOKED" playBtn)
 REV_PX=$(echo "$REV_PB" | cut -d',' -f1)
 REV_PY=$(echo "$REV_PB" | cut -d',' -f2)
-[ -n "$REV_PX" ] && [ -n "$REV_PY" ] && [ "$REV_PB" != "none" ] || fail "Post-revocation Style 1 playBtn unavailable ($REV_PB)"
+[ -n "$REV_PX" ] && [ -n "$REV_PY" ] && [ "$REV_PB" != "none" ] || fail "Post-revocation Power Player playBtn unavailable ($REV_PB)"
 "$ADB" shell input tap "$REV_PX" "$REV_PY"
 sleep 0.5
 assert_eq "$(field "$(read_state)" playing)" "false" "real touch Pause works immediately after live fallback"
@@ -819,7 +964,7 @@ sleep 1
   --el startMs -1
 sleep 4
 S_EXPIRY=$(read_state)
-assert_eq "$(field "$S_EXPIRY" style)" "cinematic_minimal" "cold-restart expired Premium safely stays on Cinematic Minimal"
+assert_eq "$(field "$S_EXPIRY" style)" "power_player" "cold-restart expired Premium safely stays on Professional Power"
 assert_eq "$(field "$S_EXPIRY" stylePreview)" "false" "cold-restart fallback is clean default (not preview)"
 assert_eq "$(field "$S_EXPIRY" audLang)" "ta" "Tamil audio preserved after cold-restart fallback"
 assert_eq "$(field "$S_EXPIRY" subOff)" "true" "subtitle-off preserved after cold-restart fallback"

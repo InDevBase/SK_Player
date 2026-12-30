@@ -456,6 +456,15 @@ object Player4MediaPolicy {
         return cleaned.substringBefore('-')
     }
 
+    /** Human-readable English display name for an ISO-639 / BCP-47 language code (e.g. "ta" -> "Tamil"). */
+    fun languageDisplayName(rawLanguage: String?): String? {
+        val code = normalizeLanguage(rawLanguage) ?: return null
+        return runCatching {
+            java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.ENGLISH)
+        }.getOrNull()?.takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) }
+            ?: code.uppercase()
+    }
+
     /** Human-readable display label for an audio or subtitle track (e.g. "Tamil · Stereo"). */
     fun formatTrackLabel(
         rawLabel: String?,
@@ -466,12 +475,7 @@ object Player4MediaPolicy {
         includeChannelHint: Boolean = false,
     ): String {
         val langCode = normalizeLanguage(rawLanguage)
-        val langName = langCode?.let { code ->
-            runCatching {
-                java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.ENGLISH)
-            }.getOrNull()?.takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) }
-                ?: code.uppercase()
-        }
+        val langName = languageDisplayName(langCode)
         val cleanLabel = rawLabel?.trim()?.takeIf { it.isNotEmpty() && !it.equals("und", ignoreCase = true) }
         val base = when {
             cleanLabel != null && langName != null &&

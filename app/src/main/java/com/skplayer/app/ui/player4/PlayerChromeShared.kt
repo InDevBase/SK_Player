@@ -22,8 +22,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.FastForward
@@ -32,10 +35,19 @@ import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Forward30
 import androidx.compose.material.icons.rounded.Forward5
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Replay30
 import androidx.compose.material.icons.rounded.Replay5
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,9 +68,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+internal val BoostAmber = Color(0xFFFFB020)
 
 internal fun Modifier.registerHit(
     hitRegistry: ChromeHitRegistry,
@@ -120,11 +135,12 @@ internal fun ChromeIconAction(
     iconSize: Dp = 22.dp,
     width: Dp = 48.dp,
     height: Dp = 48.dp,
+    slotKey: String = id.name,
 ) {
     Box(
         Modifier
             .size(width.coerceAtLeast(48.dp), height.coerceAtLeast(48.dp))
-            .registerHit(hitRegistry, id)
+            .registerHit(hitRegistry, id, slotKey = slotKey)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 contentDescription = label
@@ -133,6 +149,632 @@ internal fun ChromeIconAction(
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
+    }
+}
+
+/**
+ * Compact truthful status indicator pill (Audio language/channels or HW/SW Decoder).
+ * Styled to match the active [PlayerStyle] and strictly controlled by
+ * `PlayerCustomization.showStatusIndicators`.
+ */
+@Composable
+internal fun StatusIndicatorChip(
+    id: ChromeActionId,
+    slotKey: String,
+    text: String,
+    contentDesc: String,
+    accent: Boolean,
+    style: PlayerStyle,
+    hitRegistry: ChromeHitRegistry,
+    onClick: () -> Unit,
+) {
+    val corner = when (style) {
+        PlayerStyle.POWER_PLAYER -> 6.dp
+        PlayerStyle.PREMIUM_MODERN -> 12.dp
+        PlayerStyle.CINEMATIC_MINIMAL -> 8.dp
+    }
+    val shape = RoundedCornerShape(corner)
+    val bg = when {
+        accent && style == PlayerStyle.CINEMATIC_MINIMAL -> BrandCyan.copy(alpha = 0.14f)
+        accent -> BrandCyan.copy(alpha = 0.20f)
+        style == PlayerStyle.CINEMATIC_MINIMAL -> BrandText.copy(alpha = 0.08f)
+        else -> BrandPanel.copy(alpha = 0.82f)
+    }
+    val border = when {
+        accent -> BrandCyan.copy(alpha = 0.65f)
+        style == PlayerStyle.CINEMATIC_MINIMAL -> Color.White.copy(alpha = 0.16f)
+        else -> Player4Palette.glassBorder
+    }
+    Box(
+        modifier = Modifier
+            .heightIn(min = 32.dp)
+            .registerHit(hitRegistry, id, slotKey = slotKey)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = contentDesc
+                onClick(label = contentDesc) { onClick(); true }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(shape)
+                .background(bg)
+                .border(1.dp, border, shape)
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                color = if (accent) BrandCyan else BrandText.copy(alpha = 0.92f),
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.35.sp,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * Approved Top Bar shared across all three Player Styles:
+ * - Left: Back + Video title + compact truthful Audio & Decoder status indicators (when enabled)
+ * - Right: Audio, Subtitle, Playlist, Settings buttons (zero duplicates, 48 dp touch targets)
+ *
+ * Adapts cleanly to single-row layout in landscape / tablets (`>= 600 dp`) and a spacious
+ * two-row header in compact portrait phones so the video title never clips to 3 characters.
+ */
+@Composable
+internal fun ApprovedTopBarContent(
+    state: Player4State,
+    style: PlayerStyle,
+    landscape: Boolean,
+    screenWidthDp: Int,
+    hitRegistry: ChromeHitRegistry,
+    onExit: () -> Unit,
+) {
+    val wide = landscape || screenWidthDp >= 600
+    val subActive = state.selectedSubtitle != null && !state.debugSubtitlesDisabled()
+    val audioActive = state.selectedAudio != null && state.audioGroups.size > 1
+    val showIndicators = state.customization.showStatusIndicators
+    val decoderChipText = buildString {
+        append(state.decoderBadgeText())
+        val h = minOf(state.videoWidth, state.videoHeight).takeIf { it > 0 }
+        if (h != null && wide) {
+            append(" · ")
+            append(
+                when {
+                    h >= 2160 -> "4K"
+                    h >= 1440 -> "1440p"
+                    h >= 1080 -> "1080p"
+                    h >= 720 -> "720p"
+                    else -> "${h}p"
+                }
+            )
+        }
+    }
+
+    if (wide) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChromeIconAction(
+                id = ChromeActionId.BACK,
+                label = "Back",
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                hitRegistry = hitRegistry,
+                onClick = onExit,
+                iconSize = 23.dp,
+            )
+            Column(
+                modifier = Modifier.weight(1f).padding(start = 2.dp, end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = state.clip.title,
+                        color = BrandText,
+                        fontSize = 15.5.sp,
+                        fontWeight = if (style == PlayerStyle.POWER_PLAYER) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    StylePreviewBadge(style)
+                }
+                if (showIndicators) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        StatusIndicatorChip(
+                            id = ChromeActionId.AUDIO,
+                            slotKey = "TOP_STATUS_AUDIO",
+                            text = state.activeAudioTelemetry(),
+                            contentDesc = "Audio status ${state.activeAudioDisplayName()}",
+                            accent = audioActive,
+                            style = style,
+                            hitRegistry = hitRegistry,
+                            onClick = { state.showDialog(PlayerDialog.AudioTrack) },
+                        )
+                        StatusIndicatorChip(
+                            id = ChromeActionId.DECODER,
+                            slotKey = "TOP_STATUS_DECODER",
+                            text = decoderChipText,
+                            contentDesc = "Decoder ${state.decoderKind.label}",
+                            accent = state.decoderKind == DecoderInfo.Kind.SOFTWARE,
+                            style = style,
+                            hitRegistry = hitRegistry,
+                            onClick = { state.showDialog(PlayerDialog.Decoder) },
+                        )
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ChromeIconAction(
+                    id = ChromeActionId.AUDIO,
+                    slotKey = "TOP_BTN_AUDIO",
+                    label = "Audio tracks",
+                    icon = Icons.Rounded.Audiotrack,
+                    tint = if (audioActive) BrandCyan else BrandText,
+                    hitRegistry = hitRegistry,
+                    onClick = { state.showDialog(PlayerDialog.AudioTrack) },
+                    iconSize = 21.dp,
+                )
+                ChromeIconAction(
+                    id = ChromeActionId.SUBTITLE,
+                    slotKey = "TOP_BTN_SUBTITLE",
+                    label = if (subActive) "Subtitles on" else "Subtitles",
+                    icon = Icons.Rounded.Subtitles,
+                    tint = if (subActive) BrandCyan else BrandText,
+                    hitRegistry = hitRegistry,
+                    onClick = { state.showDialog(PlayerDialog.SubtitleTrack) },
+                    iconSize = 21.dp,
+                )
+                ChromeIconAction(
+                    id = ChromeActionId.PLAYLIST,
+                    slotKey = "TOP_BTN_PLAYLIST",
+                    label = "Playlist",
+                    icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                    hitRegistry = hitRegistry,
+                    onClick = { state.showDialog(PlayerDialog.Queue) },
+                    iconSize = 23.dp,
+                )
+                ChromeIconAction(
+                    id = ChromeActionId.SETTINGS,
+                    slotKey = "TOP_BTN_SETTINGS",
+                    label = "Player settings",
+                    icon = Icons.Rounded.Settings,
+                    hitRegistry = hitRegistry,
+                    onClick = { state.showDialog(PlayerDialog.Settings) },
+                    iconSize = 21.dp,
+                )
+            }
+        }
+    } else {
+        // Compact Portrait: generous full-width Title line + clean status & quick-selector strip
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ChromeIconAction(
+                    id = ChromeActionId.BACK,
+                    label = "Back",
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    hitRegistry = hitRegistry,
+                    onClick = onExit,
+                    iconSize = 23.dp,
+                )
+                Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                    Text(
+                        text = state.clip.title,
+                        color = BrandText,
+                        fontSize = 15.sp,
+                        fontWeight = if (style == PlayerStyle.POWER_PLAYER) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    StylePreviewBadge(style)
+                }
+                ChromeIconAction(
+                    id = ChromeActionId.SETTINGS,
+                    slotKey = "TOP_BTN_SETTINGS",
+                    label = "Player settings",
+                    icon = Icons.Rounded.Settings,
+                    hitRegistry = hitRegistry,
+                    onClick = { state.showDialog(PlayerDialog.Settings) },
+                    iconSize = 21.dp,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                if (showIndicators) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        StatusIndicatorChip(
+                            id = ChromeActionId.AUDIO,
+                            slotKey = "TOP_STATUS_AUDIO",
+                            text = state.activeAudioTelemetry(),
+                            contentDesc = "Audio status ${state.activeAudioDisplayName()}",
+                            accent = audioActive,
+                            style = style,
+                            hitRegistry = hitRegistry,
+                            onClick = { state.showDialog(PlayerDialog.AudioTrack) },
+                        )
+                        StatusIndicatorChip(
+                            id = ChromeActionId.DECODER,
+                            slotKey = "TOP_STATUS_DECODER",
+                            text = state.decoderBadgeText(),
+                            contentDesc = "Decoder ${state.decoderKind.label}",
+                            accent = state.decoderKind == DecoderInfo.Kind.SOFTWARE,
+                            style = style,
+                            hitRegistry = hitRegistry,
+                            onClick = { state.showDialog(PlayerDialog.Decoder) },
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.width(4.dp))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ChromeIconAction(
+                        id = ChromeActionId.AUDIO,
+                        slotKey = "TOP_BTN_AUDIO",
+                        label = "Audio tracks",
+                        icon = Icons.Rounded.Audiotrack,
+                        tint = if (audioActive) BrandCyan else BrandText,
+                        hitRegistry = hitRegistry,
+                        onClick = { state.showDialog(PlayerDialog.AudioTrack) },
+                        iconSize = 21.dp,
+                    )
+                    ChromeIconAction(
+                        id = ChromeActionId.SUBTITLE,
+                        slotKey = "TOP_BTN_SUBTITLE",
+                        label = if (subActive) "Subtitles on" else "Subtitles",
+                        icon = Icons.Rounded.Subtitles,
+                        tint = if (subActive) BrandCyan else BrandText,
+                        hitRegistry = hitRegistry,
+                        onClick = { state.showDialog(PlayerDialog.SubtitleTrack) },
+                        iconSize = 21.dp,
+                    )
+                    ChromeIconAction(
+                        id = ChromeActionId.PLAYLIST,
+                        slotKey = "TOP_BTN_PLAYLIST",
+                        label = "Playlist",
+                        icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                        hitRegistry = hitRegistry,
+                        onClick = { state.showDialog(PlayerDialog.Queue) },
+                        iconSize = 23.dp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Approved Primary Transport cluster:
+ * `[Prev] · [-10s] · [Prominent Play/Pause] · [+10s] · [Next]`
+ *
+ * Play/Pause is ALWAYS centered and prominent. Optional Previous/Next and Seek buttons collapse
+ * cleanly when disabled in Settings → Player Customization.
+ */
+@Composable
+internal fun ApprovedTransportCluster(
+    state: Player4State,
+    style: PlayerStyle,
+    hitRegistry: ChromeHitRegistry,
+    inCenterOverlay: Boolean,
+    compact: Boolean = false,
+) {
+    val custom = state.customization
+    val hasQueue = state.entries.size > 1
+    val gap = when {
+        inCenterOverlay -> 18.dp
+        compact -> 2.dp
+        else -> 6.dp
+    }
+    val playSize = when {
+        inCenterOverlay -> 66.dp
+        compact -> 52.dp
+        else -> 56.dp
+    }
+    val playIconSize = when {
+        inCenterOverlay -> 36.dp
+        compact -> 28.dp
+        else -> 32.dp
+    }
+    val secondaryIconSize = when {
+        inCenterOverlay -> 28.dp
+        compact -> 22.dp
+        else -> 25.dp
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(gap),
+    ) {
+        if (custom.showPrevNext) {
+            ChromeIconAction(
+                id = ChromeActionId.PREV,
+                label = "Previous",
+                icon = Icons.Rounded.SkipPrevious,
+                tint = if (hasQueue) BrandText else BrandText.copy(alpha = 0.42f),
+                hitRegistry = hitRegistry,
+                onClick = { state.previousClip() },
+                iconSize = secondaryIconSize,
+            )
+        }
+        if (custom.showSeekButtons) {
+            ChromeIconAction(
+                id = ChromeActionId.REWIND,
+                label = SeekStepPresentation.rewindLabel(state.seekStepS),
+                icon = rewindIconFor(state.seekStepS),
+                hitRegistry = hitRegistry,
+                onClick = { state.seekBy(-state.seekStepS) },
+                iconSize = secondaryIconSize,
+            )
+        }
+        StyleHeroPlayPauseButton(
+            isPlaying = state.isPlaying,
+            style = style,
+            size = playSize,
+            iconSize = playIconSize,
+            hitRegistry = hitRegistry,
+            onToggle = { state.togglePlay() },
+        )
+        if (custom.showSeekButtons) {
+            ChromeIconAction(
+                id = ChromeActionId.FORWARD,
+                label = SeekStepPresentation.forwardLabel(state.seekStepS),
+                icon = forwardIconFor(state.seekStepS),
+                hitRegistry = hitRegistry,
+                onClick = { state.seekBy(state.seekStepS) },
+                iconSize = secondaryIconSize,
+            )
+        }
+        if (custom.showPrevNext) {
+            ChromeIconAction(
+                id = ChromeActionId.NEXT,
+                label = "Next",
+                icon = Icons.Rounded.SkipNext,
+                tint = if (hasQueue) BrandText else BrandText.copy(alpha = 0.42f),
+                hitRegistry = hitRegistry,
+                onClick = { state.nextClip() },
+                iconSize = secondaryIconSize,
+            )
+        }
+    }
+}
+
+/** Visually prominent centered Play/Pause hero tailored to each of the 3 Player Styles. */
+@Composable
+internal fun StyleHeroPlayPauseButton(
+    isPlaying: Boolean,
+    style: PlayerStyle,
+    size: Dp,
+    iconSize: Dp,
+    hitRegistry: ChromeHitRegistry,
+    onToggle: () -> Unit,
+) {
+    val label = if (isPlaying) "Pause" else "Play"
+    val buttonModifier = when (style) {
+        PlayerStyle.POWER_PLAYER -> Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(BrandCyan)
+            .border(1.5.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+        PlayerStyle.PREMIUM_MODERN -> Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(BrandCyan, BrandBlue)))
+            .border(1.8.dp, Color.White.copy(alpha = 0.48f), CircleShape)
+        PlayerStyle.CINEMATIC_MINIMAL -> Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(BrandNavy.copy(alpha = 0.42f))
+            .border(1.6.dp, Color.White.copy(alpha = 0.72f), CircleShape)
+    }
+    val iconTint = when (style) {
+        PlayerStyle.POWER_PLAYER -> Player4Palette.onCyan
+        PlayerStyle.PREMIUM_MODERN -> Color.White
+        PlayerStyle.CINEMATIC_MINIMAL -> Color.White
+    }
+    Box(
+        modifier = buttonModifier
+            .registerHit(hitRegistry, ChromeActionId.PLAY_PAUSE)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = label
+                onClick(label = label) { onToggle(); true }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+/** Compact speed pill button (48 dp touch target) for the bottom-left cluster. */
+@Composable
+internal fun SpeedCompactAction(
+    speed: Float,
+    hitRegistry: ChromeHitRegistry,
+    onClick: () -> Unit,
+) {
+    val active = kotlin.math.abs(speed - 1f) > 0.01f
+    val text = formatSpeedCompact(speed)
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .widthIn(min = 48.dp)
+            .registerHit(hitRegistry, ChromeActionId.SPEED)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = "Playback speed $text"
+                onClick(label = "Playback speed") { onClick(); true }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = if (active) BrandCyan else BrandText,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * Approved Bottom Controls Row shared across all three Player Styles:
+ * - Left: Lock (always visible so user is never trapped) + Speed (when enabled)
+ * - Center (when `controlsPosition == BOTTOM`): Prev, -10s, prominent Play/Pause, +10s, Next
+ * - Right: Rotate, Fit, PiP (each individually toggleable in Settings → Player Customization)
+ *
+ * In landscape (`>= 560 dp`), all 3 zones share a single clean row with Play/Pause mathematically
+ * centered even when left/right buttons are hidden. In portrait / ultra-narrow widths, the
+ * transport cluster sits on its own spacious centered row above the Left/Right utility row so
+ * touch targets never collide or clip.
+ */
+@Composable
+internal fun ApprovedBottomControlsRow(
+    state: Player4State,
+    style: PlayerStyle,
+    landscape: Boolean,
+    screenWidthDp: Int,
+    hitRegistry: ChromeHitRegistry,
+) {
+    val custom = state.customization
+    val bottomTransport = custom.controlsPosition == PlaybackControlsPosition.BOTTOM
+    val singleRowLandscape = landscape && screenWidthDp >= 560
+    val compactLandscape = landscape && screenWidthDp < 680
+
+    @Composable
+    fun LeftCluster() {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compactLandscape) 0.dp else 4.dp),
+        ) {
+            ChromeIconAction(
+                id = ChromeActionId.LOCK,
+                label = if (state.locked) "Unlock screen" else "Lock screen",
+                icon = if (state.locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                tint = if (state.locked) BrandCyan else BrandText,
+                hitRegistry = hitRegistry,
+                onClick = { state.toggleLock() },
+                iconSize = 21.dp,
+            )
+            if (custom.showSpeed) {
+                SpeedCompactAction(
+                    speed = state.speed,
+                    hitRegistry = hitRegistry,
+                    onClick = { state.showDialog(PlayerDialog.Speed) },
+                )
+            }
+        }
+    }
+
+    @Composable
+    fun RightCluster() {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compactLandscape) 0.dp else 4.dp),
+        ) {
+            if (custom.showRotate) {
+                ChromeIconAction(
+                    id = ChromeActionId.ROTATE,
+                    label = "Rotate screen",
+                    icon = Icons.Rounded.ScreenRotation,
+                    hitRegistry = hitRegistry,
+                    onClick = { state.toggleManualOrientation(landscape) },
+                    iconSize = 21.dp,
+                )
+            }
+            if (custom.showFit) {
+                ChromeIconAction(
+                    id = ChromeActionId.FIT_FILL,
+                    label = "Display mode ${fitDisplayLabel(state)}",
+                    icon = fitDisplayIcon(state),
+                    tint = if (state.zoomMode != ZoomMode.FIT) BrandCyan else BrandText,
+                    hitRegistry = hitRegistry,
+                    onClick = { state.cycleFitFillZoom() },
+                    iconSize = 21.dp,
+                )
+            }
+            if (custom.showPip && state.pipSupported) {
+                ChromeIconAction(
+                    id = ChromeActionId.PIP,
+                    label = "Picture-in-Picture",
+                    icon = Icons.Rounded.PictureInPictureAlt,
+                    hitRegistry = hitRegistry,
+                    onClick = { state.enterPip() },
+                    iconSize = 21.dp,
+                )
+            }
+        }
+    }
+
+    if (singleRowLandscape) {
+        Box(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.align(Alignment.CenterStart)) { LeftCluster() }
+            if (bottomTransport) {
+                Box(Modifier.align(Alignment.Center)) {
+                    ApprovedTransportCluster(
+                        state = state,
+                        style = style,
+                        hitRegistry = hitRegistry,
+                        inCenterOverlay = false,
+                        compact = compactLandscape,
+                    )
+                }
+            }
+            Box(Modifier.align(Alignment.CenterEnd)) { RightCluster() }
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (bottomTransport) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ApprovedTransportCluster(
+                        state = state,
+                        style = style,
+                        hitRegistry = hitRegistry,
+                        inCenterOverlay = false,
+                        compact = screenWidthDp < 380,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                LeftCluster()
+                RightCluster()
+            }
+        }
     }
 }
 
@@ -269,9 +911,9 @@ internal fun StylePreviewBadge(style: PlayerStyle) {
 
 /**
  * Shared style-adaptive gesture HUDs driven by the single [Player4State] gesture state:
- * - Cinematic Minimal: whisper-thin edge rails & sleek seek delta pill.
- * - Premium Modern: luminous frosted glass capsules & radial ripple.
  * - Professional Power Player: graduated tick-mark telemetry gauges & crisp timecode HUD.
+ * - Premium Modern: luminous frosted glass capsules & gradient volume/brightness meters.
+ * - Cinematic Minimal: whisper-thin edge rails & sleek seek delta pill.
  */
 @Composable
 internal fun PlayerGestureHuds(
@@ -290,7 +932,8 @@ internal fun PlayerGestureHuds(
     state.hudBrightness?.let {
         if (!state.locked) {
             StyledVerticalHud(
-                value = it,
+                percent = (it.coerceIn(0f, 1f) * 100f).toInt(),
+                maxPercent = 100,
                 icon = Icons.Rounded.Brightness6,
                 contentDescription = "Brightness",
                 alignEnd = false,
@@ -300,18 +943,19 @@ internal fun PlayerGestureHuds(
             )
         }
     }
-    state.hudVolume?.let {
-        if (!state.locked) {
-            StyledVerticalHud(
-                value = it,
-                icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                contentDescription = "Volume",
-                alignEnd = true,
-                landscape = landscape,
-                sideInset = hudRightInset,
-                style = style,
-            )
-        }
+    val volPct = state.hudVolumePercent ?: state.hudVolume?.let { (it.coerceIn(0f, 1f) * 100f).toInt() }
+    if (volPct != null && !state.locked) {
+        val cap = state.maxVolumePercent().coerceAtLeast(VolumeBoostPolicy.NORMAL_MAX_PERCENT)
+        StyledVerticalHud(
+            percent = volPct,
+            maxPercent = cap,
+            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+            contentDescription = if (volPct > 100) "Volume $volPct percent boosted" else "Volume $volPct percent",
+            alignEnd = true,
+            landscape = landscape,
+            sideInset = hudRightInset,
+            style = style,
+        )
     }
     if (state.seekPreviewMs >= 0) {
         StyledSeekHud(
@@ -356,7 +1000,8 @@ internal fun PlayerGestureHuds(
 
 @Composable
 private fun StyledVerticalHud(
-    value: Float,
+    percent: Int,
+    maxPercent: Int,
     icon: ImageVector,
     contentDescription: String,
     alignEnd: Boolean,
@@ -364,25 +1009,32 @@ private fun StyledVerticalHud(
     sideInset: Dp,
     style: PlayerStyle,
 ) {
-    val clamped = value.coerceIn(0f, 1f)
-    val hudWidth = when (style) {
-        PlayerStyle.CINEMATIC_MINIMAL -> 42.dp
-        PlayerStyle.PREMIUM_MODERN -> 50.dp
-        PlayerStyle.POWER_PLAYER -> 52.dp
+    val safeMax = maxPercent.coerceAtLeast(100)
+    val clampedPct = percent.coerceIn(0, safeMax)
+    val fillFraction = (clampedPct.toFloat() / safeMax.toFloat()).coerceIn(0f, 1f)
+    val boosted = clampedPct > VolumeBoostPolicy.NORMAL_MAX_PERCENT
+    val activeAccent = if (boosted) BoostAmber else BrandCyan
+
+    val hudWidth = when {
+        boosted -> 58.dp
+        style == PlayerStyle.CINEMATIC_MINIMAL -> 46.dp
+        style == PlayerStyle.PREMIUM_MODERN -> 52.dp
+        else -> 54.dp
     }
-    val hudHeight = if (landscape) 168.dp else 188.dp
+    val hudHeight = if (landscape) 174.dp else 196.dp
     val corner = when (style) {
-        PlayerStyle.CINEMATIC_MINIMAL -> 21.dp
+        PlayerStyle.CINEMATIC_MINIMAL -> 22.dp
         PlayerStyle.PREMIUM_MODERN -> 25.dp
         PlayerStyle.POWER_PLAYER -> 10.dp
     }
     val bg = when (style) {
-        PlayerStyle.CINEMATIC_MINIMAL -> BrandNavy.copy(alpha = 0.72f)
-        PlayerStyle.PREMIUM_MODERN -> BrandPanel.copy(alpha = 0.84f)
+        PlayerStyle.CINEMATIC_MINIMAL -> BrandNavy.copy(alpha = 0.74f)
+        PlayerStyle.PREMIUM_MODERN -> BrandPanel.copy(alpha = 0.86f)
         PlayerStyle.POWER_PLAYER -> BrandNavy.copy(alpha = 0.92f)
     }
-    val border = when (style) {
-        PlayerStyle.PREMIUM_MODERN -> BrandCyan.copy(alpha = 0.55f)
+    val border = when {
+        boosted -> BoostAmber.copy(alpha = 0.85f)
+        style == PlayerStyle.PREMIUM_MODERN -> BrandCyan.copy(alpha = 0.55f)
         else -> Player4Palette.glassBorder
     }
 
@@ -396,42 +1048,49 @@ private fun StyledVerticalHud(
                 .clip(RoundedCornerShape(corner))
                 .background(bg)
                 .border(1.dp, border, RoundedCornerShape(corner))
-                .padding(vertical = 10.dp),
+                .padding(vertical = 10.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(icon, contentDescription = contentDescription, tint = BrandText, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.height(8.dp))
+            Icon(icon, contentDescription = contentDescription, tint = if (boosted) BoostAmber else BrandText, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.height(6.dp))
             if (style == PlayerStyle.POWER_PLAYER) {
-                // Graduated precision telemetry gauge (10 segments)
-                val litCount = (clamped * 10f).toInt().coerceIn(0, 10)
+                val totalSegs = 10
+                val litCount = (fillFraction * totalSegs).toInt().coerceIn(0, totalSegs)
                 Column(
                     modifier = Modifier.weight(1f).width(14.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom),
                 ) {
-                    for (seg in 10 downTo 1) {
+                    for (seg in totalSegs downTo 1) {
                         val lit = seg <= litCount
+                        val segIsBoostZone = safeMax > 100 && seg > totalSegs / 2
                         Box(
                             Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(if (lit) BrandCyan else Color.White.copy(alpha = 0.16f)),
+                                .background(
+                                    when {
+                                        !lit -> Color.White.copy(alpha = 0.16f)
+                                        segIsBoostZone -> BoostAmber
+                                        else -> BrandCyan
+                                    },
+                                ),
                         )
                     }
                 }
             } else {
-                val trackW = if (style == PlayerStyle.CINEMATIC_MINIMAL) 3.5.dp else 6.dp
+                val trackW = if (style == PlayerStyle.CINEMATIC_MINIMAL) 4.dp else 6.dp
                 Box(Modifier.weight(1f).width(trackW), contentAlignment = Alignment.BottomCenter) {
                     Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.20f), RoundedCornerShape(trackW)))
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .fillMaxHeight(clamped)
+                            .fillMaxHeight(fillFraction)
                             .background(
-                                if (style == PlayerStyle.PREMIUM_MODERN) {
-                                    Brush.verticalGradient(listOf(BrandCyan, BrandBlue))
-                                } else {
-                                    Brush.verticalGradient(listOf(BrandCyan, BrandCyan))
+                                when {
+                                    boosted -> Brush.verticalGradient(listOf(BoostAmber, BrandCyan))
+                                    style == PlayerStyle.PREMIUM_MODERN -> Brush.verticalGradient(listOf(BrandCyan, BrandBlue))
+                                    else -> Brush.verticalGradient(listOf(BrandCyan, BrandCyan))
                                 },
                                 RoundedCornerShape(trackW),
                             )
@@ -439,11 +1098,21 @@ private fun StyledVerticalHud(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
+            if (boosted) {
+                Text(
+                    text = "BOOST",
+                    color = BoostAmber,
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.4.sp,
+                    maxLines = 1,
+                )
+            }
             Text(
-                text = "${(clamped * 100).toInt()}%",
+                text = "$clampedPct%",
                 style = TabularTimeStyle,
-                color = BrandText,
+                color = if (boosted) BoostAmber else BrandText,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,

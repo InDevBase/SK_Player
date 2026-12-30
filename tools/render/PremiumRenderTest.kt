@@ -85,15 +85,22 @@ class PremiumRenderTest {
         for (id in listOf("b2", "signature", "amoled", "sapphire", "gold")) {
             render("appearance-$id", id, id == "b2") { B2AppearanceContent(id == "b2", id, {}, {}) }
         }
-        // Render Appearance showing all three PlayerStyle previews (free preview & premium active)
-        render("appearance-style-minimal", "b2", false) {
+        render("player-customization", "b2", false) {
+            B2PlayerCustomizationContent(
+                customization = com.skplayer.app.ui.player4.PlayerCustomization.DEFAULT,
+                onChange = {},
+                onReset = {},
+            )
+        }
+        // Render Appearance showing all three PlayerStyle previews (free default & premium preview/active)
+        render("appearance-style-power-default", "b2", false) {
             B2AppearanceContent(
                 light = false,
                 paletteId = "b2",
                 onThemeChange = {},
                 onPaletteChange = {},
                 premiumActive = false,
-                playerStyleId = com.skplayer.app.ui.player4.PlayerStyle.CINEMATIC_MINIMAL.id,
+                playerStyleId = com.skplayer.app.ui.player4.PlayerStyle.POWER_PLAYER.id,
             )
         }
         render("appearance-style-modern-preview", "b2", false) {
@@ -103,18 +110,18 @@ class PremiumRenderTest {
                 onThemeChange = {},
                 onPaletteChange = {},
                 premiumActive = false,
-                playerStyleId = com.skplayer.app.ui.player4.PlayerStyle.CINEMATIC_MINIMAL.id,
+                playerStyleId = com.skplayer.app.ui.player4.PlayerStyle.POWER_PLAYER.id,
                 previewStyleId = com.skplayer.app.ui.player4.PlayerStyle.PREMIUM_MODERN.id,
             )
         }
-        render("appearance-style-power-active", "gold", false) {
+        render("appearance-style-minimal-active", "gold", false) {
             B2AppearanceContent(
                 light = false,
                 paletteId = "gold",
                 onThemeChange = {},
                 onPaletteChange = {},
                 premiumActive = true,
-                playerStyleId = com.skplayer.app.ui.player4.PlayerStyle.POWER_PLAYER.id,
+                playerStyleId = com.skplayer.app.ui.player4.PlayerStyle.CINEMATIC_MINIMAL.id,
             )
         }
     }

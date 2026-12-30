@@ -3,9 +3,14 @@ package com.skplayer.app.ui.player4
 /**
  * The three approved interchangeable SK Player 4.2 presentation styles.
  *
- * All three styles drive the exact same playback engine (`Media3Backend`), state owner
- * (`Player4State`), gesture engine (`PlayerGestures`), hit registry (`ChromeHitRegistry`),
- * and Premium entitlement system (`PremiumEntitlement`).
+ * Product strategy (owner-approved):
+ * - [POWER_PLAYER] ("Professional Power"): **Free & Default**.
+ * - [PREMIUM_MODERN] ("Premium Modern"): **Premium**.
+ * - [CINEMATIC_MINIMAL] ("Cinematic Minimal"): **Premium**.
+ *
+ * All three styles drive ONE shared playback engine (`Media3Backend`), ONE state owner
+ * (`Player4State`), ONE gesture engine (`PlayerGestures`), ONE hit registry (`ChromeHitRegistry`),
+ * ONE [PlayerCustomization] contract, and ONE Premium entitlement (`PremiumEntitlement`).
  */
 enum class PlayerStyle(
     val id: String,
@@ -15,12 +20,12 @@ enum class PlayerStyle(
     val summary: String,
     val requiresPremium: Boolean,
 ) {
-    CINEMATIC_MINIMAL(
-        id = "cinematic_minimal",
-        displayName = "Cinematic Minimal",
-        shortName = "Minimal",
+    POWER_PLAYER(
+        id = "power_player",
+        displayName = "Professional Power",
+        shortName = "Power",
         tagline = "Free · Default",
-        summary = "Borderless theatre chrome, whisper-thin edge scrims & tabbed side sheets.",
+        summary = "Studio graphite chrome, compact audio/decoder indicators & precision controls.",
         requiresPremium = false,
     ),
     PREMIUM_MODERN(
@@ -28,20 +33,20 @@ enum class PlayerStyle(
         displayName = "Premium Modern",
         shortName = "Modern",
         tagline = "Premium · Glass Islands",
-        summary = "Sculpted floating glass capsules, 3-cluster dock & luminous HUDs.",
+        summary = "Sculpted floating glass capsules, luminous Play halo & sleek HUDs.",
         requiresPremium = true,
     ),
-    POWER_PLAYER(
-        id = "power_player",
-        displayName = "Professional Power Player",
-        shortName = "Power",
-        tagline = "Premium · Studio Pro Deck",
-        summary = "Tappable audio/decoder chips, split rail & ergonomic portrait deck.",
+    CINEMATIC_MINIMAL(
+        id = "cinematic_minimal",
+        displayName = "Cinematic Minimal",
+        shortName = "Minimal",
+        tagline = "Premium · Obsidian Cinema",
+        summary = "Borderless theatre scrims, whisper-light ring transport & open canvas.",
         requiresPremium = true,
     );
 
     companion object {
-        val DEFAULT: PlayerStyle = CINEMATIC_MINIMAL
+        val DEFAULT: PlayerStyle = POWER_PLAYER
     }
 }
 
@@ -50,7 +55,7 @@ data class ResolvedPlayerStyle(
     val isPreview: Boolean,
 )
 
-/** Looks up a style by persisted [id], falling back safely to [PlayerStyle.CINEMATIC_MINIMAL]. */
+/** Looks up a style by persisted [id], falling back safely to [PlayerStyle.POWER_PLAYER]. */
 fun playerStyleById(id: String?): PlayerStyle {
     val clean = id?.trim()?.lowercase() ?: return PlayerStyle.DEFAULT
     return PlayerStyle.entries.firstOrNull { it.id == clean } ?: PlayerStyle.DEFAULT
@@ -60,7 +65,7 @@ fun playerStyleById(id: String?): PlayerStyle {
  * Resolves the effective persisted style allowed for the current Premium entitlement.
  *
  * When Premium expires or is revoked, Premium-only styles safely fall back to
- * [PlayerStyle.CINEMATIC_MINIMAL] without erasing playback history or saved preferences.
+ * [PlayerStyle.POWER_PLAYER] without erasing playback history, audio selections, or preferences.
  */
 fun accessiblePlayerStyle(id: String?, premiumActive: Boolean): PlayerStyle {
     val requested = playerStyleById(id)
@@ -156,8 +161,7 @@ object PlayerResponsivePolicy {
     }
 
     /**
-     * True when a horizontal video (e.g. 16:9) is held in portrait orientation, allowing
-     * split-ergonomic / theatre canvas layouts without overlapping the video frame.
+     * True when a horizontal video (e.g. 16:9) is held in portrait orientation.
      */
     fun isHorizontalVideoInPortrait(
         landscape: Boolean,
@@ -165,7 +169,7 @@ object PlayerResponsivePolicy {
         videoHeight: Int,
     ): Boolean {
         if (landscape) return false
-        if (videoWidth <= 0 || videoHeight <= 0) return true // default 16:9 assumption until measured
+        if (videoWidth <= 0 || videoHeight <= 0) return true
         return videoWidth.toFloat() / videoHeight.toFloat() >= 1.15f
     }
 }

@@ -1,7 +1,10 @@
 package com.skplayer.app.ui.player4
 
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
+import android.os.Build
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -10,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * Real audio post-processing on the player's audio session.
@@ -159,5 +163,83 @@ object SuperBoost {
 
     /** Warn when the boost is high enough to risk clipping on a loud master. */
     fun clippingRisk(db: Float): Boolean = clampDb(db) >= 4f
+}
+
+/**
+ * Pure Volume Boost (0–200% UI scale) policy layered cleanly onto [AudioEnhance] / [SuperBoost].
+ *
+ * - 0–100% maps directly to normal Android `STREAM_MUSIC` system volume.
+ * - 101–200% maps smoothly to bounded [LoudnessEnhancer] gain (`0..+6 dB` ≈ `1.0×..2.0×` linear
+ *   gain with safe upper cap to prevent severe clipping).
+ * - Default OFF (`DEFAULT_ENABLED = false`).
+ * - Never silently boosts wired headphones, USB headsets, Bluetooth audio, or hearing aids.
+ */
+object VolumeBoostPolicy {
+    const val DEFAULT_ENABLED = false
+    const val NORMAL_MAX_PERCENT = 100
+    const val BOOST_MAX_PERCENT = 200
+
+    /** Maximum permitted UI volume percentage given opt-in toggle, output device, and effect status. */
+    fun maxPercent(
+        boostEnabled: Boolean,
+        externalHearingDevice: Boolean,
+        boostEffectAvailable: Boolean,
+    ): Int = if (boostEnabled && !externalHearingDevice && boostEffectAvailable) {
+        BOOST_MAX_PERCENT
+    } else {
+        NORMAL_MAX_PERCENT
+    }
+
+    /** Maps a 0..200% UI volume level to bounded software gain in dB (0 dB at <= 100%). */
+    fun percentToBoostDb(percent: Int): Float {
+        val clamped = percent.coerceIn(0, BOOST_MAX_PERCENT)
+        if (clamped <= NORMAL_MAX_PERCENT) return 0f
+        val extra = (clamped - NORMAL_MAX_PERCENT) / 100f
+        return SuperBoost.clampDb(extra * SuperBoost.MAX_DB)
+    }
+
+    /** Maps a 0..200% UI volume level to the system `STREAM_MUSIC` fraction (`0f..1f`). */
+    fun percentToSystemFraction(percent: Int): Float =
+        (percent.coerceIn(0, NORMAL_MAX_PERCENT) / 100f).coerceIn(0f, 1f)
+
+    /** Reconstructs the truthful 0..200% UI level from live system volume + active boost dB. */
+    fun toUiPercent(
+        systemFraction: Float,
+        boostDb: Float,
+        boostAllowed: Boolean,
+    ): Int {
+        val sysPct = (systemFraction.coerceIn(0f, 1f) * 100f).roundToInt()
+        if (!boostAllowed || sysPct < NORMAL_MAX_PERCENT || boostDb <= 0.05f) {
+            return sysPct.coerceIn(0, NORMAL_MAX_PERCENT)
+        }
+        val extraPct = ((SuperBoost.clampDb(boostDb) / SuperBoost.MAX_DB) * 100f).roundToInt()
+        return (NORMAL_MAX_PERCENT + extraPct).coerceIn(NORMAL_MAX_PERCENT, BOOST_MAX_PERCENT)
+    }
+
+    /** True when [deviceType] is headphones, headset, Bluetooth audio, or hearing aid. */
+    fun isExternalHearingDeviceType(deviceType: Int): Boolean = when (deviceType) {
+        AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_HEARING_AID -> true
+        else -> {
+            if (Build.VERSION.SDK_INT >= 31 &&
+                (deviceType == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                    deviceType == AudioDeviceInfo.TYPE_BLE_SPEAKER)
+            ) {
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    /** Inspects connected Android audio outputs; returns true when any headphone/BT device is active. */
+    fun hasExternalHearingDevice(audioManager: AudioManager): Boolean = runCatching {
+        audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .any { isExternalHearingDeviceType(it.type) }
+    }.getOrDefault(false)
 }
 

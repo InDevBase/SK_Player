@@ -371,17 +371,22 @@ fun PlayerDialogs(state: Player4State) {
     val dialog = state.dialog ?: return
     @Suppress("UNUSED_VARIABLE") val revisionKey = state.dialogRevision
     when (dialog) {
-        PlayerDialog.AudioTrack,
-        PlayerDialog.SubtitleTrack,
-        PlayerDialog.Decoder,
-        PlayerDialog.Settings -> TabbedInspectorSheet(state, dialog)
+        PlayerDialog.AudioTrack -> AudioTrackDialog(state)
+        PlayerDialog.AdvancedAudio -> AdvancedAudioDialog(state)
+        PlayerDialog.SubtitleTrack -> SubtitleTrackDialog(state)
+        PlayerDialog.Decoder -> DecoderDialog(state)
+        PlayerDialog.Settings -> PlayerSettingsDialog(state)
+        PlayerDialog.SettingsPlayback -> SettingsPlaybackDialog(state)
+        PlayerDialog.SettingsGestures -> SettingsGesturesDialog(state)
+        PlayerDialog.SettingsCustomization -> SettingsCustomizationDialog(state)
+        PlayerDialog.SettingsAdvanced -> SettingsAdvancedDialog(state)
 
-        PlayerDialog.Speed,
-        PlayerDialog.AspectRatio,
-        PlayerDialog.Queue -> TabbedPlaybackSheet(state, dialog)
+        PlayerDialog.Speed -> SpeedDialog(state)
+        PlayerDialog.AspectRatio -> AspectRatioDialog(state)
+        PlayerDialog.Queue -> QueueDialog(state)
 
         PlayerDialog.VideoZoom -> VideoZoomDialog(state)
-        PlayerDialog.SoundBoost -> SoundBoostDialog(state)
+        PlayerDialog.SoundBoost -> AdvancedAudioDialog(state)
         PlayerDialog.Equalizer -> EqualizerDialog(state)
         PlayerDialog.PremiumTools -> PremiumPlayerDialog(state)
         PlayerDialog.Stereo -> DialogShell("Stereo mode · PCM 16-bit", { state.dismissDialog() }) {
@@ -392,11 +397,10 @@ fun PlayerDialogs(state: Player4State) {
                 }
             }
         }
-        PlayerDialog.SubtitleStyle -> SubtitleStyleDialog(state)
+        PlayerDialog.SubtitleStyle, PlayerDialog.SubtitlePanel -> SubtitleStyleDialog(state)
         PlayerDialog.SubtitleSync -> SyncDialog(state, subtitle = true)
         PlayerDialog.AvSync -> SyncDialog(state, subtitle = false)
         PlayerDialog.VideoInfo, PlayerDialog.Properties -> VideoInfoDialog(state)
-        PlayerDialog.SubtitlePanel -> SubtitleStyleDialog(state)
         PlayerDialog.SleepTimer -> SleepTimerDialog(state)
         PlayerDialog.AbRepeat -> AbRepeatDialog(state)
         PlayerDialog.Rename -> RenameDialog(state)
@@ -552,517 +556,586 @@ private fun SheetCloseButton(onClose: () -> Unit) {
     }
 }
 
+/** Lightweight focused Audio track selector (applies immediately & dismisses). */
 @Composable
-private fun SheetTabBar(
-    tabs: List<Pair<String, PlayerDialog>>,
-    active: PlayerDialog,
-    onSelect: (PlayerDialog) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        tabs.forEach { (label, target) ->
-            val selected = active == target
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (selected) BrandCyan.copy(alpha = 0.18f) else Color.Transparent)
-                    .border(
-                        width = if (selected) 1.dp else 0.dp,
-                        color = if (selected) BrandCyan.copy(alpha = 0.55f) else Color.Transparent,
-                        shape = RoundedCornerShape(10.dp),
-                    )
-                    .selectable(selected = selected, role = Role.Tab) { onSelect(target) }
-                    .semantics { stateDescription = if (selected) "Selected" else "Not selected" }
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    color = if (selected) BrandCyan else TextSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-/** Primary tabbed inspector: Audio | Subs | Decoder | Settings. */
-@Composable
-private fun TabbedInspectorSheet(state: Player4State, current: PlayerDialog) {
-    val tabs = listOf(
-        "Audio" to PlayerDialog.AudioTrack,
-        "Subs" to PlayerDialog.SubtitleTrack,
-        "Decoder" to PlayerDialog.Decoder,
-        "Settings" to PlayerDialog.Settings,
-    )
-    val title = when (current) {
-        PlayerDialog.AudioTrack -> "Audio Track"
-        PlayerDialog.SubtitleTrack -> "Subtitles"
-        PlayerDialog.Decoder -> "Decoder"
-        else -> "Player Settings"
-    }
-    DialogShell(
-        title = title,
-        onClose = { state.dismissDialog() },
-        headerExtra = {
-            SheetTabBar(tabs = tabs, active = current) { next -> state.showDialog(next) }
-        },
-    ) {
-        when (current) {
-            PlayerDialog.AudioTrack -> AudioTrackTabContent(state)
-            PlayerDialog.SubtitleTrack -> SubtitleTabContent(state)
-            PlayerDialog.Decoder -> DecoderTabContent(state)
-            else -> SettingsTabContent(state)
-        }
-    }
-}
-
-/** Secondary tabbed inspector: Speed | Aspect | Queue. */
-@Composable
-private fun TabbedPlaybackSheet(state: Player4State, current: PlayerDialog) {
-    val tabs = listOf(
-        "Speed" to PlayerDialog.Speed,
-        "Aspect" to PlayerDialog.AspectRatio,
-        "Queue" to PlayerDialog.Queue,
-    )
-    val title = when (current) {
-        PlayerDialog.Speed -> "Playback Speed"
-        PlayerDialog.AspectRatio -> "Aspect Ratio"
-        else -> "Queue"
-    }
-    DialogShell(
-        title = title,
-        onClose = { state.dismissDialog() },
-        headerExtra = {
-            SheetTabBar(tabs = tabs, active = current) { next -> state.showDialog(next) }
-        },
-    ) {
-        when (current) {
-            PlayerDialog.Speed -> SpeedTabContent(state)
-            PlayerDialog.AspectRatio -> AspectTabContent(state)
-            else -> QueueTabContent(state)
-        }
-    }
-}
-
-@Composable
-private fun AudioTrackTabContent(state: Player4State) {
+private fun AudioTrackDialog(state: Player4State) {
     val savedForClip = state.isAudioTrackSavedForClip()
-    val style = Player4Palette.activeStyle
-    SettingsGroup("Audio tracks")
-    if (state.audioGroups.isEmpty()) {
-        Text(
-            "No audio tracks in this clip",
-            color = TextSecondary,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-        )
-    }
-    state.audioGroups.forEachIndexed { index, track ->
-        val selected = state.selectedAudio == index
-        val sub = buildList {
-            if (selected && savedForClip) add("Saved for this video")
-            if (track.channelCount > 0) {
-                add(
-                    when (track.channelCount) {
-                        1 -> "Mono"
-                        2 -> "Stereo"
-                        6 -> "5.1 Surround"
-                        8 -> "7.1 Surround"
-                        else -> "${track.channelCount} ch"
-                    }
-                )
-            }
-            friendlyMimeLabel(track.mimeType)?.let { add(it) }
-        }.joinToString(" · ").takeIf { it.isNotEmpty() }
-        SelectableTrackRow(
-            label = track.label,
-            subtitle = sub,
-            selected = selected,
-            cardStyle = style == PlayerStyle.PREMIUM_MODERN,
-            onClick = { state.selectAudio(track) },
-        )
-    }
-    SelectableTrackRow(
-        label = "Disable",
-        subtitle = if (state.selectedAudio == null) "Audio muted" else null,
-        selected = state.selectedAudio == null,
-        cardStyle = style == PlayerStyle.PREMIUM_MODERN,
-        onClick = { state.selectAudio(null) },
-    )
-
-    // Inline Sound Boost + quick audio tools (available directly inside Audio tab)
-    SettingsGroup("Sound Boost & Audio Tools")
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Sound Boost", color = BrandText, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+    val cardStyle = Player4Palette.activeStyle == PlayerStyle.PREMIUM_MODERN
+    DialogShell("Audio", onClose = { state.dismissDialog() }) {
+        if (state.audioGroups.isEmpty()) {
             Text(
-                if (state.boostDb > 0f) "+${state.boostDb.toInt()} dB" else "Off",
-                color = if (state.boostDb > 0f) BrandCyan else TextSecondary,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                "No audio tracks in this clip",
+                color = TextSecondary,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
             )
         }
-        Slider(
-            value = state.boostDb,
-            onValueChange = { state.setBoostDb(it) },
-            valueRange = 0f..SuperBoost.MAX_DB,
-            steps = (SuperBoost.MAX_DB / SuperBoost.STEP_DB).toInt() - 1,
-        )
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Chip("Equalizer", false, Modifier.weight(1f)) { state.showDialog(PlayerDialog.Equalizer) }
-        Chip("Stereo", false, Modifier.weight(1f)) { state.showDialog(PlayerDialog.Stereo) }
-        Chip("A/V Sync", state.audioOffsetMs != 0L, Modifier.weight(1f)) { state.showDialog(PlayerDialog.AvSync) }
-    }
-}
-
-@Composable
-private fun SubtitleTabContent(state: Player4State) {
-    val style = Player4Palette.activeStyle
-    val subDisabled = state.selectedSubtitle == null || state.debugSubtitlesDisabled()
-    SettingsGroup("Subtitle tracks")
-    SelectableTrackRow(
-        label = "Off",
-        subtitle = if (subDisabled) "Subtitles disabled" else null,
-        selected = subDisabled,
-        cardStyle = style == PlayerStyle.PREMIUM_MODERN,
-        onClick = { state.selectSubtitle(null) },
-    )
-    if (state.subtitleGroups.isEmpty()) {
-        Text(
-            "No subtitle tracks detected. Sidecar .srt, .vtt or .ass files next to a video load automatically.",
-            color = TextSecondary,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
-        )
-    } else {
-        state.subtitleGroups.forEachIndexed { index, track ->
-            val selected = !subDisabled && state.selectedSubtitle == index
+        state.audioGroups.forEachIndexed { index, track ->
+            val selected = state.selectedAudio == index
+            val sub = buildList {
+                if (selected && savedForClip) add("Saved for this video")
+                if (track.channelCount > 0) {
+                    add(
+                        when (track.channelCount) {
+                            1 -> "Mono"
+                            2 -> "Stereo"
+                            6 -> "5.1 Surround"
+                            8 -> "7.1 Surround"
+                            else -> "${track.channelCount} ch"
+                        }
+                    )
+                }
+                friendlyMimeLabel(track.mimeType)?.let { add(it) }
+            }.joinToString(" · ").takeIf { it.isNotEmpty() }
             SelectableTrackRow(
                 label = track.label,
-                subtitle = friendlyMimeLabel(track.mimeType),
+                subtitle = sub,
                 selected = selected,
-                cardStyle = style == PlayerStyle.PREMIUM_MODERN,
-                onClick = { state.selectSubtitle(track) },
+                cardStyle = cardStyle,
+                onClick = { state.selectAudio(track) },
             )
         }
-    }
-
-    // Consolidated persisted subtitle styling & timing (UX-06)
-    SettingsGroup("Typography & Timing")
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Text size", color = BrandText, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("${(state.subtitleSize * 100).roundToInt()}%", color = BrandCyan, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Slider(
-            value = state.subtitleSize,
-            onValueChange = { state.chooseSubtitleSize(it) },
-            valueRange = 0.75f..1.6f,
+        SelectableTrackRow(
+            label = "Disable audio",
+            subtitle = if (state.selectedAudio == null) "Audio muted" else null,
+            selected = state.selectedAudio == null,
+            cardStyle = cardStyle,
+            onClick = { state.selectAudio(null) },
         )
-        Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("White" to 0, "Yellow" to 1, "Cyan" to 2).forEach { (label, idx) ->
-                Chip(label, state.subtitleColorIndex == idx, Modifier.weight(1f)) { state.chooseSubtitleColor(idx) }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .height(1.dp)
+                .background(Player4Palette.glassBorder),
+        )
+        SettingsNavRow(
+            title = "Advanced audio settings",
+            subtitle = buildString {
+                append(if (state.volumeBoostEnabled) "Volume boost on" else "Volume boost off")
+                append(" · Equalizer · Stereo · A/V sync")
+            },
+            onClick = { state.showDialog(PlayerDialog.AdvancedAudio) },
+        )
+    }
+}
+
+/** Focused Advanced Audio sheet: Volume Boost (0–200%), Equalizer, Stereo, and A/V Sync. */
+@Composable
+private fun AdvancedAudioDialog(state: Player4State) {
+    val boostActive = state.volumeBoostEnabled && !state.externalHearingDevice && state.boostAvailable
+    DialogShell("Advanced audio", onClose = { state.dismissDialog() }) {
+        SettingsGroup("Volume Boost (0–200%)")
+        ToggleOptionRow("Allow volume boost up to 200%", state.volumeBoostEnabled) {
+            state.setVolumeBoostEnabled(!state.volumeBoostEnabled)
+        }
+        val statusText = when {
+            !state.volumeBoostEnabled -> "Normal system volume only (0–100%). Default off for hearing safety."
+            state.externalHearingDevice -> "Paused while headphones or Bluetooth audio are connected."
+            !state.boostAvailable -> "Unavailable on this output: ${state.audioFxError() ?: "start playback first"}."
+            state.volumePercent > 100 -> "Active at ${state.volumePercent}% (+${"%.1f".format(state.boostDb)} dB · ${"%.2f".format(SuperBoost.gainFactor(state.boostDb))}×)"
+            else -> "Ready · Swipe volume up past 100% or adjust below (speaker only)."
+        }
+        Text(
+            text = statusText,
+            color = if (state.volumePercent > 100) BoostAmber else TextSecondary,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+        )
+        if (boostActive) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Current volume", color = BrandText, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        "${state.volumePercent}%",
+                        color = if (state.volumePercent > 100) BoostAmber else BrandCyan,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Slider(
+                    value = state.volumePercent.toFloat().coerceIn(0f, 200f),
+                    onValueChange = { state.setVolumePercent(it.roundToInt(), showHud = false) },
+                    valueRange = 0f..200f,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(100, 135, 170, 200).forEach { pct ->
+                        val sel = kotlin.math.abs(state.volumePercent - pct) <= 5
+                        Chip("$pct%", sel, Modifier.weight(1f)) {
+                            state.setVolumePercent(pct, showHud = true)
+                        }
+                    }
+                }
+                if (SuperBoost.clippingRisk(state.boostDb)) {
+                    Text(
+                        "High boost: loud tracks may clip. Bounded at +${SuperBoost.MAX_DB.toInt()} dB.",
+                        color = BoostAmber,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                if (state.boostDb > 0f) {
+                    Spacer(Modifier.height(6.dp))
+                    OptionRow("Reset boost to 100%", false) { state.resetVolumeBoost() }
+                }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("No Box", state.subtitleBackgroundIndex == 0, Modifier.weight(1f)) { state.chooseSubtitleBackground(0) }
-            Chip("Dark Box", state.subtitleBackgroundIndex == 1, Modifier.weight(1f)) { state.chooseSubtitleBackground(1) }
+
+        SettingsGroup("Audio Processing")
+        SettingsNavRow("Equalizer", if (state.eqAvailable) "5-band EQ & presets" else "Unavailable on current session") {
+            state.showDialog(PlayerDialog.Equalizer)
+        }
+        SettingsNavRow("Stereo mode", state.stereoMode.label) {
+            state.showDialog(PlayerDialog.Stereo)
+        }
+        SettingsNavRow(
+            "A/V sync",
+            if (state.audioOffsetMs == 0L) "0 ms" else "+${state.audioOffsetMs} ms",
+        ) {
+            state.showDialog(PlayerDialog.AvSync)
         }
     }
-    ToggleOptionRow("Lift above controls", state.subtitleRaised) { state.subtitleRaised = !state.subtitleRaised }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            "Timing: " + (if (state.subtitleOffsetMs >= 0) "+" else "") + (state.subtitleOffsetMs / 1000.0) + " s",
-            color = BrandText,
-            fontSize = 13.sp,
-            modifier = Modifier.weight(1f),
+}
+
+/** Lightweight focused Subtitle track selector (applies immediately & dismisses). */
+@Composable
+private fun SubtitleTrackDialog(state: Player4State) {
+    val cardStyle = Player4Palette.activeStyle == PlayerStyle.PREMIUM_MODERN
+    val subDisabled = state.selectedSubtitle == null || state.debugSubtitlesDisabled()
+    DialogShell("Subtitles", onClose = { state.dismissDialog() }) {
+        SelectableTrackRow(
+            label = "Off",
+            subtitle = if (subDisabled) "Subtitles disabled" else null,
+            selected = subDisabled,
+            cardStyle = cardStyle,
+            onClick = { state.selectSubtitle(null) },
         )
-        Chip("-0.1s", false) { state.nudgeSubtitleOffset(-100L) }
-        Chip("+0.1s", false) { state.nudgeSubtitleOffset(100L) }
-    }
-}
-
-@Composable
-private fun DecoderTabContent(state: Player4State) {
-    val preferSw = state.preferSoftwareDecoder
-    val videoName = state.decoderName ?: "Initializing…"
-    val audioName = state.audioDecoderName ?: "—"
-    val audioFmt = state.exo.audioFormat
-    val audioSummary = Player4MediaPolicy.audioSummary(
-        audioFmt?.sampleMimeType,
-        audioFmt?.channelCount ?: 0,
-        audioFmt?.sampleRate ?: 0,
-    )
-
-    SettingsGroup("Active Engine")
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(BrandPanel2.copy(alpha = 0.72f))
-            .border(1.dp, Player4Palette.glassBorder, RoundedCornerShape(12.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        DecoderSpecLine(
-            "Video Engine",
-            state.decoderKind.label.replaceFirstChar { it.uppercase() },
-            videoName,
-        )
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Player4Palette.glassBorder))
-        DecoderSpecLine("Audio Engine", audioSummary, audioName)
-    }
-
-    SettingsGroup("Priority Selector")
-    SelectableTrackRow(
-        label = "Auto (Hardware first)",
-        subtitle = "Recommended for battery & 4K",
-        selected = !preferSw,
-        cardStyle = Player4Palette.activeStyle == PlayerStyle.PREMIUM_MODERN,
-        onClick = {
-            state.dismissDialog()
-            if (preferSw) state.setPreferSoftwareDecoder(false)
-        },
-    )
-    SelectableTrackRow(
-        label = "Software first",
-        subtitle = "Compatibility fallback mode",
-        selected = preferSw,
-        cardStyle = Player4Palette.activeStyle == PlayerStyle.PREMIUM_MODERN,
-        onClick = {
-            state.dismissDialog()
-            if (!preferSw) state.setPreferSoftwareDecoder(true)
-        },
-    )
-    Text(
-        "Switching decoder priority rebuilds the player at the exact current position, preserving your audio track and subtitles.",
-        color = TextSecondary,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
-        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-    )
-}
-
-@Composable
-private fun DecoderSpecLine(label: String, badge: String, component: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text(badge, color = BrandText, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Text(
-            text = component,
-            color = BrandCyan,
-            fontSize = 11.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun SettingsTabContent(state: Player4State) {
-    @Suppress("UNUSED_VARIABLE") val revisionKey = state.dialogRevision
-    SettingsGroup("Controls")
-    Text("Auto-hide controls", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 4.dp))
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(2000L to "2 s", 3500L to "3.5 s", 5000L to "5 s").forEach { (ms, label) ->
-            Chip(label, state.autoHideMs == ms, Modifier.weight(1f)) { state.autoHideMs = ms }
-        }
-    }
-    Text("Seek step", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(5, 10, 15, 30).forEach { s ->
-            Chip("${s}s", state.seekStepS == s, Modifier.weight(1f)) { state.seekStepS = s }
-        }
-    }
-    Text("Orientation", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 6.dp))
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Chip("Auto", state.orientationLock == 0, Modifier.weight(1f)) { state.orientationLock = 0 }
-        Chip("Portrait", state.orientationLock == 1, Modifier.weight(1f)) { state.orientationLock = 1 }
-        Chip("Landscape", state.orientationLock == 2, Modifier.weight(1f)) { state.orientationLock = 2 }
-    }
-
-    SettingsGroup("Playback")
-    ToggleOptionRow("Keep screen on", state.keepScreenOn) { state.keepScreenOn = !state.keepScreenOn }
-    ToggleOptionRow("Auto play next", state.autoPlayNext) {
-        state.autoPlayNext = !state.autoPlayNext
-        state.showToast(if (state.autoPlayNext) "Auto play next on" else "Auto play next off")
-    }
-    ToggleOptionRow("Background audio", state.backgroundAudioEnabled()) {
-        state.setBackgroundAudio(!state.backgroundAudioEnabled())
-    }
-    ToggleOptionRow("Resume playback", state.resumeEnabled) {
-        state.resumeEnabled = !state.resumeEnabled
-        state.showToast(if (state.resumeEnabled) "Resume on" else "Resume off")
-    }
-    OptionRow("Decoder engine", false, trailing = if (state.preferSoftwareDecoder) "Software ›" else "Auto ›") {
-        state.showDialog(PlayerDialog.Decoder)
-    }
-    OptionRow("Subtitles & styling", false, trailing = "›") { state.showDialog(PlayerDialog.SubtitleTrack) }
-    OptionRow("Reset pinch zoom", false) { state.resetZoom() }
-    OptionRow("Premium tools", false, trailing = "›") { state.showDialog(PlayerDialog.PremiumTools) }
-    OptionRow("Media information", false, trailing = "›") { state.showDialog(PlayerDialog.VideoInfo) }
-}
-
-@Composable
-private fun SpeedTabContent(state: Player4State) {
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Speed", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        if (state.subtitleGroups.isEmpty()) {
             Text(
-                formatSpeedLabel(state.speed),
-                color = BrandCyan,
-                fontSize = 24.sp,
+                "No subtitle tracks detected. Sidecar .srt, .vtt or .ass files next to a video load automatically.",
+                color = TextSecondary,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+            )
+        } else {
+            state.subtitleGroups.forEachIndexed { index, track ->
+                val selected = !subDisabled && state.selectedSubtitle == index
+                SelectableTrackRow(
+                    label = track.label,
+                    subtitle = friendlyMimeLabel(track.mimeType),
+                    selected = selected,
+                    cardStyle = cardStyle,
+                    onClick = { state.selectSubtitle(track) },
+                )
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .height(1.dp)
+                .background(Player4Palette.glassBorder),
+        )
+        SettingsNavRow(
+            title = "Advanced subtitle settings",
+            subtitle = "Size ${(state.subtitleSize * 100).roundToInt()}% · Colours · Timing sync",
+            onClick = { state.showDialog(PlayerDialog.SubtitleStyle) },
+        )
+    }
+}
+
+/** Lightweight focused Decoder selector (Auto / Hardware / Software + truthful active readout). */
+@Composable
+private fun DecoderDialog(state: Player4State) {
+    val activeLabel = when (state.decoderKind) {
+        DecoderInfo.Kind.HARDWARE -> "Hardware active"
+        DecoderInfo.Kind.SOFTWARE -> "Software active"
+        DecoderInfo.Kind.UNKNOWN -> "Initializing…"
+    }
+    val cardStyle = Player4Palette.activeStyle == PlayerStyle.PREMIUM_MODERN
+
+    DialogShell("Decoder", onClose = { state.dismissDialog() }) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(BrandPanel2.copy(alpha = 0.72f))
+                .border(1.dp, Player4Palette.glassBorder, RoundedCornerShape(12.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Active decoder", color = TextSecondary, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+            Text(
+                activeLabel,
+                color = if (state.decoderKind == DecoderInfo.Kind.HARDWARE) BrandCyan else BrandText,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
             )
         }
-        Slider(
-            value = state.speed,
-            onValueChange = { state.applySpeed(it) },
-            valueRange = Behaviour.SPEED_MIN..Behaviour.SPEED_MAX,
-        )
-        // UX-25: Centered 48 dp preset chips
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(0.5f, 1f, 1.25f, 1.5f, 2f).forEach { v ->
-                val sel = kotlin.math.abs(state.speed - v) < 0.02f
-                Chip(formatSpeedLabel(v), sel, Modifier.weight(1f)) { state.applySpeed(v) }
-            }
-        }
-    }
-
-    // Inline A-B Repeat right under Speed
-    SettingsGroup("A - B Repeat")
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Chip(
-            label = if (state.abStartMs >= 0) "A · ${Player4State.format(state.abStartMs)}" else "Set A",
-            selected = state.abStartMs >= 0,
-            modifier = Modifier.weight(1f),
-        ) { state.setAbStart() }
-        Chip(
-            label = if (state.abEndMs > state.abStartMs) "B · ${Player4State.format(state.abEndMs)}" else "Set B",
-            selected = state.abEndMs > state.abStartMs,
-            modifier = Modifier.weight(1f),
-        ) { state.setAbEnd() }
-        Chip("Clear", false) { state.clearAb() }
-    }
-    Text(
-        if (state.abStartMs >= 0 && state.abEndMs > state.abStartMs)
-            "Looping ${Player4State.format(state.abStartMs)} – ${Player4State.format(state.abEndMs)}"
-        else "Set point A and point B to loop a segment.",
-        color = TextSecondary,
-        fontSize = 12.sp,
-        modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-    )
-}
-
-@Composable
-private fun AspectTabContent(state: Player4State) {
-    SettingsGroup("Display Mode")
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        listOf(
-            ZoomMode.FIT to "Fit",
-            ZoomMode.CROP to "Fill",
-            ZoomMode.STRETCH to "Stretch",
-            ZoomMode.FULL to "100%",
-        ).forEach { (mode, label) ->
-            Chip(label, state.zoomMode == mode, Modifier.weight(1f)) {
-                state.chooseZoomMode(mode)
-                state.showToast("Display: $label")
-            }
-        }
-    }
-
-    SettingsGroup("Aspect Ratio")
-    // UX-24: Exclude dead AspectOption.CUSTOM (which duplicated DEFAULT)
-    AspectOption.entries.filter { it != AspectOption.CUSTOM }.forEach { option ->
-        OptionRow(option.label, state.aspect == option) {
-            state.chooseAspect(option)
-            state.showToast("Aspect: ${option.label}")
-        }
-    }
-    val applyAll = !state.ephemeralSession && state.prefs.aspectForAll == state.aspect.name
-    ToggleOptionRow("Apply to all videos", applyAll) {
-        val next = !applyAll
-        state.setAspectForAll(if (next) state.aspect else null)
-        if (!state.ephemeralSession) {
-            state.showToast(
-                if (next) "Applying ${state.aspect.label} to all videos" else "Aspect applies to this video only",
+        DecoderMode.entries.forEach { mode ->
+            SelectableTrackRow(
+                label = mode.label,
+                subtitle = mode.summary,
+                selected = state.decoderMode == mode,
+                cardStyle = cardStyle,
+                onClick = { state.setDecoderMode(mode) },
             )
         }
+        Text(
+            "Media3 automatically falls back if a stream is unsupported by a hardware codec. Switching HW/SW preserves your exact position, audio, and subtitles.",
+            color = TextSecondary,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .height(1.dp)
+                .background(Player4Palette.glassBorder),
+        )
+        SettingsNavRow(
+            title = "Technical codec info",
+            subtitle = state.decoderName ?: "Codec name, resolution & audio format",
+            onClick = { state.showDialog(PlayerDialog.VideoInfo) },
+        )
+    }
+}
+
+/** Simplified 4-section Player Settings menu (Playback · Gestures · Player customization · Advanced). */
+@Composable
+private fun PlayerSettingsDialog(state: Player4State) {
+    val custom = state.customization
+    DialogShell("Player Settings", onClose = { state.dismissDialog() }) {
+        SettingsNavRow(
+            title = "Playback",
+            subtitle = "Speed ${formatSpeedLabel(state.speed)} · Resume · Orientation · Sleep timer",
+            onClick = { state.showDialog(PlayerDialog.SettingsPlayback) },
+        )
+        SettingsNavRow(
+            title = "Gestures",
+            subtitle = "Seek ${state.seekStepS}s · Auto-hide ${state.autoHideMs / 1000.0}s · Volume boost",
+            onClick = { state.showDialog(PlayerDialog.SettingsGestures) },
+        )
+        SettingsNavRow(
+            title = "Player customization",
+            subtitle = "Controls: ${custom.controlsPosition.label} · Show/hide buttons",
+            onClick = { state.showDialog(PlayerDialog.SettingsCustomization) },
+        )
+        SettingsNavRow(
+            title = "Advanced settings",
+            subtitle = "Decoder (${state.decoderMode.label}) · Codec info · Audio & Subs",
+            onClick = { state.showDialog(PlayerDialog.SettingsAdvanced) },
+        )
     }
 }
 
 @Composable
-private fun QueueTabContent(state: Player4State) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun SettingsPlaybackDialog(state: Player4State) {
+    DialogShell("Playback", onClose = { state.dismissDialog() }) {
+        Text("Orientation", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("Auto", state.orientationLock == 0, Modifier.weight(1f)) { state.orientationLock = 0 }
+            Chip("Portrait", state.orientationLock == 1, Modifier.weight(1f)) { state.orientationLock = 1 }
+            Chip("Landscape", state.orientationLock == 2, Modifier.weight(1f)) { state.orientationLock = 2 }
+        }
+        ToggleOptionRow("Resume playback", state.resumeEnabled) {
+            state.resumeEnabled = !state.resumeEnabled
+            state.showToast(if (state.resumeEnabled) "Resume on" else "Resume off")
+        }
+        ToggleOptionRow("Auto play next", state.autoPlayNext) {
+            state.autoPlayNext = !state.autoPlayNext
+            state.showToast(if (state.autoPlayNext) "Auto play next on" else "Auto play next off")
+        }
+        ToggleOptionRow("Background audio", state.backgroundAudioEnabled()) {
+            state.setBackgroundAudio(!state.backgroundAudioEnabled())
+        }
+        ToggleOptionRow("Keep screen on", state.keepScreenOn) { state.keepScreenOn = !state.keepScreenOn }
+        SettingsNavRow("Playback speed", formatSpeedLabel(state.speed)) {
+            state.showDialog(PlayerDialog.Speed)
+        }
+        SettingsNavRow("Aspect ratio & display", "${state.aspect.label} · ${fitDisplayLabel(state)}") {
+            state.showDialog(PlayerDialog.AspectRatio)
+        }
+        SettingsNavRow(
+            "A-B Repeat",
+            if (state.abStartMs >= 0 && state.abEndMs > state.abStartMs) "Active" else "Off",
+        ) {
+            state.showDialog(PlayerDialog.AbRepeat)
+        }
+        SettingsNavRow(
+            "Sleep timer",
+            if (state.sleepTimerMinutes > 0) "${state.sleepTimerMinutes} min" else "Off",
+        ) {
+            state.showDialog(PlayerDialog.SleepTimer)
+        }
+    }
+}
+
+@Composable
+private fun SettingsGesturesDialog(state: Player4State) {
+    DialogShell("Gestures", onClose = { state.dismissDialog() }) {
+        Text("Double-tap & seek button step", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(5, 10, 15, 30).forEach { s ->
+                Chip("${s}s", state.seekStepS == s, Modifier.weight(1f)) { state.seekStepS = s }
+            }
+        }
+        Text("Auto-hide controls", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(start = 18.dp, top = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(2000L to "2 s", 3500L to "3.5 s", 5000L to "5 s").forEach { (ms, label) ->
+                Chip(label, state.autoHideMs == ms, Modifier.weight(1f)) { state.autoHideMs = ms }
+            }
+        }
+        ToggleOptionRow("Volume gesture boost (up to 200%)", state.volumeBoostEnabled) {
+            state.setVolumeBoostEnabled(!state.volumeBoostEnabled)
+        }
+        OptionRow("Reset pinch zoom", false) {
+            state.resetZoom()
+            state.dismissDialog()
+        }
         Text(
-            "${state.entries.size} item${if (state.entries.size == 1) "" else "s"}",
+            "Left vertical swipe adjusts brightness. Right vertical swipe adjusts volume. Horizontal swipe seeks. Pinch to zoom.",
             color = TextSecondary,
             fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
+            lineHeight = 17.sp,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
         )
-        Chip(
-            label = when (state.loopMode) {
-                LoopMode.OFF -> "Loop Off"
-                LoopMode.ONE -> "Loop One"
-                LoopMode.ALL -> "Loop All"
-            },
-            selected = state.loopMode != LoopMode.OFF,
-        ) {
-            val next = when (state.loopMode) {
-                LoopMode.OFF -> LoopMode.ALL
-                LoopMode.ALL -> LoopMode.ONE
-                LoopMode.ONE -> LoopMode.OFF
-            }
-            state.chooseLoop(next)
-        }
-        Chip("Shuffle", state.shuffle) { state.toggleShuffle() }
     }
-    state.entries.forEachIndexed { index, clip ->
-        val playingNow = clip.key == state.clip.key
-        SelectableTrackRow(
-            label = "${index + 1}. ${clip.title}",
-            subtitle = if (playingNow) "Now playing" else clip.description.takeIf { it.isNotBlank() },
-            selected = playingNow,
-            cardStyle = Player4Palette.activeStyle == PlayerStyle.PREMIUM_MODERN,
-            onClick = {
-                state.playQueueItem(index)
-                state.dismissDialog()
-            },
+}
+
+@Composable
+private fun SettingsCustomizationDialog(state: Player4State) {
+    val custom = state.customization
+    DialogShell("Player customization", onClose = { state.dismissDialog() }) {
+        SettingsGroup("Playback control position")
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlaybackControlsPosition.entries.forEach { pos ->
+                Chip(pos.label, custom.controlsPosition == pos, Modifier.weight(1f)) {
+                    state.updateCustomization { it.copy(controlsPosition = pos) }
+                }
+            }
+        }
+        SettingsGroup("Visible controls")
+        ToggleOptionRow("Rotate button", custom.showRotate) {
+            state.updateCustomization { it.copy(showRotate = !it.showRotate) }
+        }
+        ToggleOptionRow("Fit / Fill button", custom.showFit) {
+            state.updateCustomization { it.copy(showFit = !it.showFit) }
+        }
+        ToggleOptionRow("Picture-in-Picture button", custom.showPip) {
+            state.updateCustomization { it.copy(showPip = !it.showPip) }
+        }
+        ToggleOptionRow("Speed button", custom.showSpeed) {
+            state.updateCustomization { it.copy(showSpeed = !it.showSpeed) }
+        }
+        ToggleOptionRow("Previous / Next buttons", custom.showPrevNext) {
+            state.updateCustomization { it.copy(showPrevNext = !it.showPrevNext) }
+        }
+        ToggleOptionRow("10s Rewind / Forward buttons", custom.showSeekButtons) {
+            state.updateCustomization { it.copy(showSeekButtons = !it.showSeekButtons) }
+        }
+        ToggleOptionRow("Audio & Decoder status indicators", custom.showStatusIndicators) {
+            state.updateCustomization { it.copy(showStatusIndicators = !it.showStatusIndicators) }
+        }
+        Spacer(Modifier.height(6.dp))
+        OptionRow("Reset to default", false) { state.resetCustomization() }
+        Text(
+            "Essential controls (Play/Pause, Lock, Seek bar, Audio, Subtitles, Playlist, Settings) remain reachable at all times.",
+            color = TextSecondary,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
         )
+    }
+}
+
+@Composable
+private fun SettingsAdvancedDialog(state: Player4State) {
+    DialogShell("Advanced settings", onClose = { state.dismissDialog() }) {
+        SettingsNavRow("Decoder", "${state.decoderMode.label} (${state.decoderBadgeText()})") {
+            state.showDialog(PlayerDialog.Decoder)
+        }
+        SettingsNavRow("Advanced audio", if (state.volumeBoostEnabled) "Boost enabled · EQ · A/V sync" else "Volume boost · EQ · A/V sync") {
+            state.showDialog(PlayerDialog.AdvancedAudio)
+        }
+        SettingsNavRow("Advanced subtitles", "Style, size, colours & timing") {
+            state.showDialog(PlayerDialog.SubtitleStyle)
+        }
+        SettingsNavRow("Technical codec info", state.decoderName ?: "Video & audio stream specs") {
+            state.showDialog(PlayerDialog.VideoInfo)
+        }
+        SettingsNavRow("Premium tools", if (state.premiumTools.active) "Video profiles, hold speed & diagnostics" else "Preview Premium options") {
+            state.showDialog(PlayerDialog.PremiumTools)
+        }
+        SettingsGroup("Video file")
+        OptionRow("Share video", false) { state.dismissDialog(); state.shareCurrent() }
+        OptionRow("Rename video", false) { state.showDialog(PlayerDialog.Rename) }
+        OptionRow("Delete video", false) { state.showDialog(PlayerDialog.ConfirmDelete) }
+    }
+}
+
+@Composable
+internal fun SettingsNavRow(
+    title: String,
+    subtitle: String? = null,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = BrandText,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    color = TextSecondary,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        Icon(
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = TextSecondary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun SpeedDialog(state: Player4State) {
+    DialogShell("Playback Speed", onClose = { state.dismissDialog() }) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Speed", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(
+                    formatSpeedLabel(state.speed),
+                    color = BrandCyan,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Slider(
+                value = state.speed,
+                onValueChange = { state.applySpeed(it) },
+                valueRange = Behaviour.SPEED_MIN..Behaviour.SPEED_MAX,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0.5f, 1f, 1.25f, 1.5f, 2f).forEach { v ->
+                    val sel = kotlin.math.abs(state.speed - v) < 0.02f
+                    Chip(formatSpeedLabel(v), sel, Modifier.weight(1f)) { state.applySpeed(v) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AspectRatioDialog(state: Player4State) {
+    DialogShell("Aspect Ratio", onClose = { state.dismissDialog() }) {
+        SettingsGroup("Display Mode")
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                ZoomMode.FIT to "Fit",
+                ZoomMode.CROP to "Fill",
+                ZoomMode.STRETCH to "Stretch",
+                ZoomMode.FULL to "100%",
+            ).forEach { (mode, label) ->
+                Chip(label, state.zoomMode == mode, Modifier.weight(1f)) {
+                    state.chooseZoomMode(mode)
+                    state.showToast("Display: $label")
+                }
+            }
+        }
+        SettingsGroup("Aspect Ratio")
+        AspectOption.entries.filter { it != AspectOption.CUSTOM }.forEach { option ->
+            OptionRow(option.label, state.aspect == option) {
+                state.chooseAspect(option)
+                state.showToast("Aspect: ${option.label}")
+                state.dismissDialog()
+            }
+        }
+        val applyAll = !state.ephemeralSession && state.prefs.aspectForAll == state.aspect.name
+        ToggleOptionRow("Apply to all videos", applyAll) {
+            val next = !applyAll
+            state.setAspectForAll(if (next) state.aspect else null)
+            if (!state.ephemeralSession) {
+                state.showToast(
+                    if (next) "Applying ${state.aspect.label} to all videos" else "Aspect applies to this video only",
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueDialog(state: Player4State) {
+    DialogShell("Playlist", onClose = { state.dismissDialog() }) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "${state.entries.size} item${if (state.entries.size == 1) "" else "s"}",
+                color = TextSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            Chip(
+                label = when (state.loopMode) {
+                    LoopMode.OFF -> "Loop Off"
+                    LoopMode.ONE -> "Loop One"
+                    LoopMode.ALL -> "Loop All"
+                },
+                selected = state.loopMode != LoopMode.OFF,
+            ) {
+                val next = when (state.loopMode) {
+                    LoopMode.OFF -> LoopMode.ALL
+                    LoopMode.ALL -> LoopMode.ONE
+                    LoopMode.ONE -> LoopMode.OFF
+                }
+                state.chooseLoop(next)
+            }
+            Chip("Shuffle", state.shuffle) { state.toggleShuffle() }
+        }
+        state.entries.forEachIndexed { index, clip ->
+            val playingNow = clip.key == state.clip.key
+            SelectableTrackRow(
+                label = "${index + 1}. ${clip.title}",
+                subtitle = if (playingNow) "Now playing" else clip.description.takeIf { it.isNotBlank() },
+                selected = playingNow,
+                cardStyle = Player4Palette.activeStyle == PlayerStyle.PREMIUM_MODERN,
+                onClick = {
+                    state.playQueueItem(index)
+                    state.dismissDialog()
+                },
+            )
+        }
     }
 }
 
