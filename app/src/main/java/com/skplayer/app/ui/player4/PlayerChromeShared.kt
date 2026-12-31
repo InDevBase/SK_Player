@@ -55,8 +55,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -87,10 +89,17 @@ internal fun Modifier.registerHit(
         hitRegistry.register(id, b.left, b.top, b.right, b.bottom, slotKey = slotKey)
     }
 
+internal val ChromeTextShadow = Shadow(
+    color = Color.Black.copy(alpha = 0.65f),
+    offset = Offset(0f, 1.5f),
+    blurRadius = 5f,
+)
+
 internal val TabularTimeStyle = TextStyle(
     fontSize = 12.sp,
     fontWeight = FontWeight.Medium,
     fontFeatureSettings = "tnum",
+    shadow = ChromeTextShadow,
 )
 
 internal fun formatSpeedCompact(speed: Float): String {
@@ -290,6 +299,7 @@ internal fun ApprovedTopBarContent(
                             color = BrandText,
                             fontSize = 15.5.sp,
                             fontWeight = if (style == PlayerStyle.POWER_PLAYER) FontWeight.Bold else FontWeight.SemiBold,
+                            style = TextStyle(shadow = ChromeTextShadow),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
@@ -386,6 +396,7 @@ internal fun ApprovedTopBarContent(
                             color = BrandText,
                             fontSize = 15.sp,
                             fontWeight = if (style == PlayerStyle.POWER_PLAYER) FontWeight.Bold else FontWeight.SemiBold,
+                            style = TextStyle(shadow = ChromeTextShadow),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -630,6 +641,7 @@ internal fun SpeedCompactAction(
             color = if (active) BrandCyan else BrandText,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
+            style = TextStyle(shadow = ChromeTextShadow),
             maxLines = 1,
         )
     }

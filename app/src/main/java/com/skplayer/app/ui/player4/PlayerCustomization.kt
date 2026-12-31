@@ -60,7 +60,12 @@ enum class DecoderMode(val id: String, val label: String, val shortLabel: String
  */
 data class PlayerCustomization(
     val controlsPosition: PlaybackControlsPosition = PlaybackControlsPosition.BOTTOM,
-    val showRotate: Boolean = true,
+    /**
+     * Optional manual Rotate button: defaults OFF so landscape bottom controls stay symmetrically
+     * balanced (`Lock · Speed` on the left, centered transport, `Fit · PiP` on the right) while
+     * remaining 1-tap toggleable in Settings → Player Customization (`P2-UI-01`).
+     */
+    val showRotate: Boolean = false,
     val showFit: Boolean = true,
     val showPip: Boolean = true,
     val showSpeed: Boolean = true,

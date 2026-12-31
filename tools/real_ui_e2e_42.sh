@@ -309,14 +309,30 @@ sleep 2.5
 diag_cmd "hold"
 sleep 0.5
 shot "09-player-power-landscape-font135"
-tap_label "Rotate screen"
+diag_cmd "rotate:land"
 sleep 2.0
 diag_cmd "hold"
 sleep 0.5
 shot "10-player-power-portrait-font135"
+diag_cmd "rotate:port"
 "${ADB[@]}" shell settings put system font_scale 1.0
 sleep 2.0
 pass "Increased font scale (1.35x) landscape & portrait captured cleanly"
+
+# F2) P1-TIMELINE-01: Real-UI hide -> play 4s -> reveal -> assert clockLagMs <= 250ms
+diag_cmd "release"
+diag_cmd "play"
+sleep 0.4
+diag_cmd "hide"
+sleep 4
+"${ADB[@]}" shell input tap 540 500
+sleep 0.35
+S_SYNC=$(diag_report)
+SYNC_LAG=$(field "$S_SYNC" clockLagMs)
+test -n "$SYNC_LAG" && test "$SYNC_LAG" -le 250 || fail "P1-TIMELINE-01: timeline lag ${SYNC_LAG}ms exceeded 250ms after reveal"
+pass "P1-TIMELINE-01: timeline synchronized within ${SYNC_LAG}ms (<=250ms) after hide/reveal"
+test "$(field "$S_SYNC" sessions)" = "1" || fail "P1-PIP-01: expected sessions=1, got $(field "$S_SYNC" sessions)"
+pass "P1-PIP-01: ActivePlaybackSession enforces single active session (sessions=1)"
 
 # G) Enable Preview-only Premium Feature Tester via real UI in MainActivity -> verify Premium Modern & Cinematic Minimal!
 "${ADB[@]}" shell am force-stop "$PKG"

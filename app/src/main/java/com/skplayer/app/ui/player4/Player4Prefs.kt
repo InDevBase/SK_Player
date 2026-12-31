@@ -391,7 +391,7 @@ class Player4Prefs(context: Context) {
             controlsPosition = PlaybackControlsPosition.fromId(
                 prefs.getString("custom_controls_position", null),
             ),
-            showRotate = prefs.getBoolean("custom_show_rotate", true),
+            showRotate = prefs.getBoolean("custom_show_rotate", false),
             showFit = prefs.getBoolean("custom_show_fit", true),
             showPip = prefs.getBoolean("custom_show_pip", true),
             showSpeed = prefs.getBoolean("custom_show_speed", true),

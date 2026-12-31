@@ -1789,8 +1789,10 @@ class Player4State(
         isBuffering = runCatching { exo.playbackState == Player.STATE_BUFFERING }.getOrDefault(false)
         // The process engine restores its persisted timeline at construction, so the item is
         // already there but still IDLE: nothing was prepared, which left the adopted screen with
-        // duration 0 and a paused player. Start the engine the same way a fresh queue does.
+        // duration 0 and a paused player. Restore per-media audio/subtitle selections and start
+        // the engine the same way a fresh queue does (P1-AUDIO-01).
         if (exo.playbackState == Player.STATE_IDLE) {
+            prepareTrackRestoreForClip(playing.key)
             exo.prepare()
             exo.playWhenReady = true
         }
@@ -2765,11 +2767,11 @@ class Player4State(
             }
             Player4MediaPolicy.TrackSelectionMode.TRACK -> {
                 params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
-                params.setPreferredAudioLanguage(savedAudio.language)
+                params.setPreferredAudioLanguage(Player4MediaPolicy.normalizeLanguage(savedAudio.language))
             }
             else -> {
                 params.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
-                params.setPreferredAudioLanguage(preferredAudioLanguageState)
+                params.setPreferredAudioLanguage(Player4MediaPolicy.normalizeLanguage(preferredAudioLanguageState))
             }
         }
 
@@ -2780,7 +2782,7 @@ class Player4State(
             }
             Player4MediaPolicy.TrackSelectionMode.TRACK -> {
                 params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                params.setPreferredTextLanguage(savedSub.language)
+                params.setPreferredTextLanguage(Player4MediaPolicy.normalizeLanguage(savedSub.language))
             }
             else -> {
                 params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
@@ -2813,20 +2815,31 @@ class Player4State(
         var paramsBuilder: androidx.media3.common.TrackSelectionParameters.Builder? = null
         fun builder() = paramsBuilder ?: exo.trackSelectionParameters.buildUpon().also { paramsBuilder = it }
 
+        val isReady = runCatching { exo.playbackState == Player.STATE_READY }.getOrDefault(false)
+
         if (audioRestoredForKey != key && audio.isNotEmpty()) {
-            audioRestoredForKey = key
             val saved = prefs.audioSelection(key)
-            if (saved != null && saved.mode == Player4MediaPolicy.TrackSelectionMode.TRACK) {
+            if (saved == null || saved.mode != Player4MediaPolicy.TrackSelectionMode.TRACK) {
+                audioRestoredForKey = key
+            } else {
                 val matchedIdx = Player4MediaPolicy.matchSavedTrack(saved, toCandidates(audio))
                 val target = matchedIdx?.let { audio.getOrNull(it) }
-                if (target != null && selectedAudio != matchedIdx) {
-                    val group = resolveGroup(target, C.TRACK_TYPE_AUDIO)
-                    if (group != null) {
-                        builder()
-                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
-                            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
-                            .setOverrideForType(TrackSelectionOverride(group, target.trackIndex))
+                if (target != null) {
+                    if (selectedAudio == matchedIdx) {
+                        audioRestoredForKey = key
+                    } else {
+                        val group = resolveGroup(target, C.TRACK_TYPE_AUDIO)
+                        if (group != null) {
+                            audioRestoredForKey = key
+                            builder()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                                .setOverrideForType(TrackSelectionOverride(group, target.trackIndex))
+                        }
                     }
+                } else if (isReady) {
+                    // All container tracks have settled and saved track is genuinely absent.
+                    audioRestoredForKey = key
                 }
             }
         }
@@ -2841,18 +2854,26 @@ class Player4State(
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 }
             } else if (subs.isNotEmpty()) {
-                subtitleRestoredForKey = key
-                if (saved != null && saved.mode == Player4MediaPolicy.TrackSelectionMode.TRACK) {
+                if (saved == null || saved.mode != Player4MediaPolicy.TrackSelectionMode.TRACK) {
+                    subtitleRestoredForKey = key
+                } else {
                     val matchedIdx = Player4MediaPolicy.matchSavedTrack(saved, toCandidates(subs))
                     val target = matchedIdx?.let { subs.getOrNull(it) }
-                    if (target != null && selectedSubtitle != matchedIdx) {
-                        val group = resolveGroup(target, C.TRACK_TYPE_TEXT)
-                        if (group != null) {
-                            builder()
-                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-                                .setOverrideForType(TrackSelectionOverride(group, target.trackIndex))
+                    if (target != null) {
+                        if (selectedSubtitle == matchedIdx) {
+                            subtitleRestoredForKey = key
+                        } else {
+                            val group = resolveGroup(target, C.TRACK_TYPE_TEXT)
+                            if (group != null) {
+                                subtitleRestoredForKey = key
+                                builder()
+                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                    .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                                    .setOverrideForType(TrackSelectionOverride(group, target.trackIndex))
+                            }
                         }
+                    } else if (isReady) {
+                        subtitleRestoredForKey = key
                     }
                 }
             }

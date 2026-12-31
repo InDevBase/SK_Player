@@ -71,6 +71,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.skplayer.app.data.HiddenFoldersStore
 import com.skplayer.app.data.LibraryFailureReason
 import com.skplayer.app.data.LibraryScanException
+import com.skplayer.app.data.MediaLibraryObserver
 import com.skplayer.app.data.PlaybackHistory
 import com.skplayer.app.data.ResumePoint
 import com.skplayer.app.data.StreamEntry
@@ -266,6 +267,7 @@ fun B2App(
         if (videos.isEmpty()) loading = true
         val outcome = withContext(Dispatchers.IO) {
             runCatching {
+                VideoRepository.invalidate()
                 val loaded = VideoRepository.loadVideos(context)
                 val hidden = HiddenFoldersStore.load(context, loaded)
                 val subtitles = SubtitleSidecars.load(context)
@@ -303,13 +305,18 @@ fun B2App(
         }
     }
 
-    // Refresh after returning from the player so resume positions, library edits, and any
-    // shared settings modified inside Player4Activity stay 100% synchronized.
+    // Refresh after returning from the player AND observe MediaStore live so newly added,
+    // renamed, or deleted videos appear automatically without resetting folder/tab/search state
+    // (P1-LIBRARY-01), while keeping shared settings 100% synchronized with Player4Activity.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, playerPrefs) {
         val unsubscribePrefs = playerPrefs.observeSharedSettings {
             syncSharedSettings()
         }
+        val mediaObserver = MediaLibraryObserver(context) {
+            refreshTick += 1
+        }
+        mediaObserver.register()
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
@@ -329,6 +336,7 @@ fun B2App(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            mediaObserver.unregister()
             unsubscribePrefs()
             lifecycleOwner.lifecycle.removeObserver(observer)
         }

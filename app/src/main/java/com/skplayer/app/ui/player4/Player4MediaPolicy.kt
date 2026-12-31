@@ -449,11 +449,55 @@ object Player4MediaPolicy {
         return sb.toString()
     }
 
-    /** Normalizes BCP-47 / ISO-639 language codes (e.g. "ta-IN" -> "ta", "und" -> null). */
+    /**
+     * Canonical ISO-639-2/T, ISO-639-2/B, and display-name aliases mapped to ISO-639-1 (`P1-AUDIO-01`).
+     * Ensures Matroska/FFmpeg 3-letter tags (e.g. `"tam"`, `"hin"`, `"tel"`, `"mal"`, `"kan"`,
+     * `"eng"`, `"fre"`, `"ger"`) always match ISO-639-1 preferences and saved track selections (`"ta"`).
+     */
+    private val LANGUAGE_ALIASES = mapOf(
+        "tam" to "ta", "tamil" to "ta",
+        "eng" to "en", "english" to "en",
+        "hin" to "hi", "hindi" to "hi",
+        "tel" to "te", "telugu" to "te",
+        "mal" to "ml", "malayalam" to "ml",
+        "kan" to "kn", "kannada" to "kn",
+        "mar" to "mr", "marathi" to "mr",
+        "ben" to "bn", "bengali" to "bn",
+        "guj" to "gu", "gujarati" to "gu",
+        "pan" to "pa", "punjabi" to "pa",
+        "urd" to "ur", "urdu" to "ur",
+        "sin" to "si", "sinhala" to "si",
+        "jpn" to "ja", "japanese" to "ja",
+        "kor" to "ko", "korean" to "ko",
+        "fra" to "fr", "fre" to "fr", "french" to "fr",
+        "deu" to "de", "ger" to "de", "german" to "de",
+        "spa" to "es", "spanish" to "es",
+        "rus" to "ru", "russian" to "ru",
+        "ara" to "ar", "arabic" to "ar",
+        "zho" to "zh", "chi" to "zh", "chinese" to "zh",
+        "ita" to "it", "italian" to "it",
+        "por" to "pt", "portuguese" to "pt",
+        "nld" to "nl", "dut" to "nl",
+        "ces" to "cs", "cze" to "cs",
+        "ell" to "el", "gre" to "el",
+        "ron" to "ro", "rum" to "ro",
+        "fas" to "fa", "per" to "fa",
+        "msa" to "ms", "may" to "ms",
+        "ind" to "id", "tur" to "tr", "vie" to "vi", "tha" to "th",
+    )
+
+    /** Normalizes BCP-47 / ISO-639-1 / ISO-639-2 language codes (e.g. `"ta-IN"` / `"tam"` -> `"ta"`, `"und"` -> `null`). */
     fun normalizeLanguage(raw: String?): String? {
         val cleaned = raw?.trim()?.lowercase()?.replace('_', '-') ?: return null
         if (cleaned.isEmpty() || cleaned == "und" || cleaned == "unknown") return null
-        return cleaned.substringBefore('-')
+        val primary = cleaned.substringBefore('-')
+        LANGUAGE_ALIASES[primary]?.let { return it }
+        if (primary.length == 3) {
+            val mapped = runCatching { java.util.Locale.forLanguageTag(primary).language }
+                .getOrNull()?.lowercase()?.takeIf { it.length == 2 && it != "und" }
+            if (mapped != null) return mapped
+        }
+        return primary
     }
 
     /** Human-readable English display name for an ISO-639 / BCP-47 language code (e.g. "ta" -> "Tamil"). */

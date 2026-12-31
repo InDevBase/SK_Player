@@ -22,7 +22,7 @@ class FinalPolishPolicyTest {
     fun playerCustomizationDefaultShowsApprovedLayoutAndNeverTrapsUser() {
         val def = PlayerCustomization.DEFAULT
         assertEquals(PlaybackControlsPosition.BOTTOM, def.controlsPosition)
-        assertTrue(def.showRotate)
+        assertFalse("Rotate defaults off for balanced Lock+Speed / Fit+PiP landscape symmetry", def.showRotate)
         assertTrue(def.showFit)
         assertTrue(def.showPip)
         assertTrue(def.showSpeed)
@@ -32,12 +32,18 @@ class FinalPolishPolicyTest {
 
         assertEquals(listOf(ChromeActionId.LOCK, ChromeActionId.SPEED), def.bottomLeftActions())
         assertEquals(
-            listOf(ChromeActionId.ROTATE, ChromeActionId.FIT_FILL, ChromeActionId.PIP),
+            listOf(ChromeActionId.FIT_FILL, ChromeActionId.PIP),
             def.bottomRightActions(pipSupported = true),
         )
         assertEquals(
-            listOf(ChromeActionId.ROTATE, ChromeActionId.FIT_FILL),
+            listOf(ChromeActionId.FIT_FILL),
             def.bottomRightActions(pipSupported = false),
+        )
+        // Enabling optional Rotate cleanly prepends it to bottom-right cluster
+        val withRotate = def.copy(showRotate = true)
+        assertEquals(
+            listOf(ChromeActionId.ROTATE, ChromeActionId.FIT_FILL, ChromeActionId.PIP),
+            withRotate.bottomRightActions(pipSupported = true),
         )
         assertEquals(
             listOf(

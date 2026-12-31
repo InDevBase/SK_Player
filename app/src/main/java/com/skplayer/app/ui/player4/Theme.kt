@@ -36,8 +36,8 @@ object Player4Palette {
     var glassFill: Color by mutableStateOf(Color(0xB820232A))
     var glassFillStrong: Color by mutableStateOf(Color(0xDB20232A))
     var glassBorder: Color by mutableStateOf(Color(0x1CFFFFFF))
-    var scrimEdge: Color by mutableStateOf(Color(0xCC121419))
-    var scrimMid: Color by mutableStateOf(Color(0x52121419))
+    var scrimEdge: Color by mutableStateOf(Color(0xD80A0C10))
+    var scrimMid: Color by mutableStateOf(Color(0x660A0C10))
     var activeStyle: PlayerStyle by mutableStateOf(PlayerStyle.DEFAULT)
     var isPreviewStyle: Boolean by mutableStateOf(false)
 
@@ -72,8 +72,10 @@ object Player4Palette {
         glassFill = colors.surface.copy(alpha = 0.78f)
         glassFillStrong = colors.surface.copy(alpha = 0.90f)
         glassBorder = Color.White.copy(alpha = if (palette.id == "amoled") 0.14f else 0.10f)
-        scrimEdge = colors.bg.copy(alpha = 0.80f)
-        scrimMid = colors.bg.copy(alpha = 0.34f)
+        // Neutral high-contrast cinema edge scrims so controls stay readable over bright daylight
+        // frames AND pure-black scenes without tinting or darkening the center video stage.
+        scrimEdge = Color(0xD80A0C10)
+        scrimMid = Color(0x660A0C10)
     }
 
     fun applyStyle(

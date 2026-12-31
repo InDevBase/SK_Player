@@ -671,7 +671,7 @@ S_DEF_LAYOUT=$(read_state)
 DEF_PB=$(field "$S_DEF_LAYOUT" playBtn)
 DEF_PY=$(echo "$DEF_PB" | cut -d',' -f2)
 DEF_HITS=$(field "$S_DEF_LAYOUT" hitBtns)
-assert_contains "$DEF_HITS" "rot=1" "default layout shows Rotate"
+assert_contains "$DEF_HITS" "rot=0" "default layout omits unnecessary Rotate button (clean Lock+Speed / Fit+PiP symmetry)"
 assert_contains "$DEF_HITS" "fit=1" "default layout shows Fit"
 assert_contains "$DEF_HITS" "pip=1" "default layout shows PiP"
 assert_contains "$DEF_HITS" "spd=1" "default layout shows Speed"
@@ -682,6 +682,11 @@ assert_contains "$DEF_HITS" "next=1" "default layout shows Next"
 assert_contains "$DEF_HITS" "lock=1" "default layout shows Lock"
 assert_contains "$DEF_HITS" "dec=1" "default layout shows Decoder status indicator"
 shot "04n-controls-bottom-default"
+
+# Optional Rotate button still toggles ON cleanly when requested
+send_dbg "customize:rotate=1"
+sleep 0.4
+assert_contains "$(field "$(read_state)" hitBtns)" "rot=1" "optional Rotate button appears when toggled ON"
 
 # 2) Switch playback controls position to Center -> Play/Pause moves UP to screen center
 send_dbg "customize:pos=center"
@@ -740,7 +745,21 @@ assert_eq "$(field "$S_CUST_PERSIST" custom)" "pos=center,rot=0,fit=0,pip=0,spd=
 send_dbg "customize:reset"
 sleep 0.6
 S_CUST_RESET=$(read_state)
-assert_eq "$(field "$S_CUST_RESET" custom)" "pos=bottom,rot=1,fit=1,pip=1,spd=1,pn=1,sk=1,st=1" "Player Customization reset to default cleanly"
+assert_eq "$(field "$S_CUST_RESET" custom)" "pos=bottom,rot=0,fit=1,pip=1,spd=1,pn=1,sk=1,st=1" "Player Customization reset to default cleanly"
+
+log "== 4.56. P1-TIMELINE-01 (<=250ms reveal sync) & P1-PIP-01 (single active session while PiP active)"
+send_dbg "release"
+send_dbg "play"
+sleep 0.4
+send_dbg "hide"
+sleep 4
+send_dbg "chrome"
+S_SYNC=$(read_state)
+SYNC_LAG=$(field "$S_SYNC" clockLagMs)
+[ -n "$SYNC_LAG" ] && [ "$SYNC_LAG" -le 250 ] || fail "P1-TIMELINE-01: timeline lag ${SYNC_LAG}ms exceeded 250ms SLA after hide->play 4s->reveal"
+log "PASS: P1-TIMELINE-01 timeline synced within ${SYNC_LAG}ms (<=250ms) immediately after reveal"
+assert_eq "$(field "$S_SYNC" sessions)" "1" "P1-PIP-01: ActivePlaybackSession reports exactly 1 live session"
+send_dbg "hold"
 
 # 5) Volume Boost (0-200%): verify default OFF -> truthful route/effect -> enable -> 175% & 200% -> reset -> disable
 send_dbg "seek:25000"

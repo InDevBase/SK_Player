@@ -85,7 +85,8 @@ class DeepAuditRemediationTest {
     @Test
     fun compactLandscapeWithCutoutSwitchesToTwoRowWhenAllControlsVisibleAndSingleRowWhenTrimmed() {
         // 640 dp landscape phone with 44 dp cutout + 52 dp outer/inner padding = 544 dp usable width
-        val allVisible = PlayerCustomization.DEFAULT
+        // With ALL 10 controls explicitly enabled (including optional Rotate), 544 dp MUST switch to two-row!
+        val allVisible = PlayerCustomization.DEFAULT.copy(showRotate = true)
         val fullPlan = PlayerChromeLayoutPolicy.solveBottomControls(
             usableWidthDp = 544f,
             customization = allVisible,
@@ -97,7 +98,16 @@ class DeepAuditRemediationTest {
             fullPlan.singleRow,
         )
 
-        // When user hides PiP, right cluster drops from 144 -> 96 dp so single-row centered layout fits cleanly!
+        // Default layout (Lock+Speed | Transport | Fit+PiP, optional Rotate off) fits single-row dead-center even at 544 dp!
+        val defaultPlan = PlayerChromeLayoutPolicy.solveBottomControls(
+            usableWidthDp = 544f,
+            customization = PlayerCustomization.DEFAULT,
+            pipSupported = true,
+            fontScale = 1.0f,
+        )
+        assertTrue("544 dp usable width with default layout fits dead-center single row cleanly", defaultPlan.singleRow)
+
+        // When user has Rotate ON but hides PiP, right cluster drops from 144 -> 96 dp so single-row centered layout fits cleanly!
         val noPipPlan = PlayerChromeLayoutPolicy.solveBottomControls(
             usableWidthDp = 544f,
             customization = allVisible.copy(showPip = false),
