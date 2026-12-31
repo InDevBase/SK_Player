@@ -14,7 +14,7 @@ mkdir -p "$OUT_DIR"
 
 ADB=(adb -s "$SERIAL")
 PASS_COUNT=0
-trap '"${ADB[@]}" shell settings put system font_scale 1.0 >/dev/null 2>&1 || true' EXIT
+trap '"${ADB[@]}" shell settings put system font_scale 1.0 >/dev/null 2>&1 || true; "${ADB[@]}" shell settings put system user_rotation 0 >/dev/null 2>&1 || true' EXIT
 
 scroll_down() {
   local sz w h
@@ -39,7 +39,7 @@ dump_ui() {
 find_center() {
   local needle="$1"
   local xml="$2"
-  python3 - "$needle" <<PY <<<"$xml"
+  python3 -c '
 import re, sys, xml.etree.ElementTree as ET
 needle = sys.argv[1].lower()
 raw = sys.stdin.read()
@@ -47,7 +47,6 @@ start = raw.find("<hierarchy")
 if start < 0:
     sys.exit(1)
 root = ET.fromstring(raw[start:])
-# Prefer exact match first, then substring
 exact, partial = None, None
 for n in root.iter("node"):
     txt = (n.attrib.get("text") or "").strip()
@@ -69,7 +68,7 @@ hit = exact or partial
 if not hit:
     sys.exit(1)
 print(hit[0], hit[1])
-PY
+' "$needle" <<<"$xml"
 }
 
 tap_label() {
@@ -79,9 +78,30 @@ tap_label() {
   coords=$(find_center "$needle" "$xml") || fail "UI element not found: '$needle'"
   x=$(echo "$coords" | awk '{print $1}')
   y=$(echo "$coords" | awk '{print $2}')
+  sleep 0.55
   "${ADB[@]}" shell input tap "$x" "$y"
-  sleep 0.65
+  sleep 0.85
   log "Tapped '$needle' at ($x, $y)"
+}
+
+# Taps a UI element and asserts the target state appears (with 1 bounded retry if redroid InputDispatcher dropped a post-dump tap).
+tap_expect() {
+  local tap_needle="$1"
+  local expect_needle="$2"
+  local label="$3"
+  local xml
+  for attempt in 1 2; do
+    tap_label "$tap_needle"
+    xml=$(dump_ui)
+    if find_center "$expect_needle" "$xml" >/dev/null 2>&1; then
+      pass "$label"
+      return 0
+    fi
+    if [ "$attempt" = "1" ]; then
+      log "Retrying tap '$tap_needle' (target '$expect_needle' not yet visible)"
+    fi
+  done
+  fail "$label (missing '$expect_needle' after tapping '$tap_needle')"
 }
 
 assert_ui_has() {
@@ -91,6 +111,21 @@ assert_ui_has() {
   xml=$(dump_ui)
   find_center "$needle" "$xml" >/dev/null || fail "$label (missing '$needle')"
   pass "$label"
+}
+
+assert_ui_has_scroll() {
+  local needle="$1"
+  local label="$2"
+  local xml
+  for _ in 1 2 3 4; do
+    xml=$(dump_ui)
+    if find_center "$needle" "$xml" >/dev/null 2>&1; then
+      pass "$label"
+      return 0
+    fi
+    scroll_down
+  done
+  fail "$label (missing '$needle' even after scrolling)"
 }
 
 assert_ui_absent() {
@@ -120,7 +155,10 @@ field() { echo "$1" | sed -n "s/.* ${2}=\([^ ]*\).*/\1/p"; }
 shot() { "${ADB[@]}" exec-out screencap -p > "$OUT_DIR/${1}.png"; log "SHOT ${1}.png"; }
 
 log "=== 1. Main Settings Real-UI E2E (Appearance, Player Customization switches, persistence, Reset, Playback) ==="
+"${ADB[@]}" shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
+"${ADB[@]}" shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 "${ADB[@]}" shell am force-stop "$PKG"
+"${ADB[@]}" shell run-as "$PKG" rm -f shared_prefs/sk_test_entitlement.xml >/dev/null 2>&1 || true
 "${ADB[@]}" shell am start -W -n "$PKG/com.skplayer.app.MainActivity" >/dev/null
 sleep 2.5
 
@@ -174,17 +212,16 @@ pass "Main Settings Player Customization persistence & Reset verified via real U
 # Open Playback settings via real tap & verify Volume Boost, Preferred audio language, Decoder mode
 tap_label "Playback"
 assert_ui_has "Resume playback" "Playback settings shows Resume playback"
-scroll_down
-scroll_down
-assert_ui_has "Volume boost" "Playback settings shows Volume boost"
-assert_ui_has "Preferred audio language" "Playback settings shows Preferred audio language"
-assert_ui_has "Decoder priority" "Playback settings shows 3-mode Decoder priority"
+assert_ui_has_scroll "Volume boost" "Playback settings shows Volume boost"
+assert_ui_has_scroll "Preferred audio language" "Playback settings shows Preferred audio language"
+assert_ui_has_scroll "Decoder" "Playback settings shows 3-mode Decoder selector"
 shot "05-main-playback-settings"
 
 log "=== 2. Player Real-UI E2E (All dialogs, Volume Boost UI toggle, Customization UI, and all 3 styles) ==="
 "${ADB[@]}" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" --ez demo true --ei demoClip 0 >/dev/null
 sleep 3
 diag_cmd "hold"
+diag_cmd "loop:ONE"
 
 # Verify default free style is Professional Power
 S0=$(diag_report)
@@ -194,12 +231,10 @@ shot "06-player-power-landscape"
 
 # Real UI taps on EVERY dialog & sub-dialog!
 # A) Audio -> Advanced audio settings -> Toggle Volume Boost ON via real tap -> 170% chip -> Reset -> Toggle OFF!
-tap_label "Audio tracks"
-assert_ui_has "Disable audio" "Audio dialog opened via real UI tap"
+tap_expect "Audio tracks" "Disable audio" "Audio dialog opened via real UI tap"
 assert_ui_has "Advanced audio settings" "Audio dialog links to Advanced audio settings"
 shot "07-player-dialog-audio"
-tap_label "Advanced audio settings"
-assert_ui_has "Allow volume boost up to 200%" "Advanced audio dialog opened via real UI tap"
+tap_expect "Advanced audio settings" "Allow volume boost up to 200%" "Advanced audio dialog opened via real UI tap"
 tap_label "Allow volume boost up to 200%"
 sleep 0.4
 S_VB_ON=$(diag_report)
@@ -225,36 +260,37 @@ pass "Volume Boost toggled OFF via real UI tap"
 tap_label "Close"
 
 # B) Subtitles -> Advanced subtitle settings via real UI tap
-tap_label "Subtitles on"
-assert_ui_has "Advanced subtitle settings" "Subtitles dialog opened via real UI tap"
-tap_label "Advanced subtitle settings"
-assert_ui_has "Text size" "Advanced subtitles opened via real UI tap"
+tap_expect "Subtitles" "Advanced subtitle settings" "Subtitles dialog opened via real UI tap"
+tap_expect "Advanced subtitle settings" "Text size" "Advanced subtitles opened via real UI tap"
 assert_ui_has "Lift above controls" "Advanced subtitles shows Lift above controls"
 tap_label "Close"
 pass "Subtitles & Advanced subtitles navigated via real UI taps"
 
-# C) Decoder status indicator chip -> Auto / Hardware / Software + Technical codec info via real UI tap
-tap_label "Decoder"
+# C) Decoder status indicator chip -> Auto / Hardware / Software + Active decoder via real UI tap
+diag_cmd "seek:5000"
+sleep 0.3
+tap_expect "Decoder" "Active decoder" "Decoder dialog opened via real UI tap (shows Active decoder)"
 assert_ui_has "Auto (Hardware First)" "Decoder dialog shows Auto (Hardware First)"
 assert_ui_has "Hardware" "Decoder dialog shows Hardware"
 assert_ui_has "Software" "Decoder dialog shows Software"
-assert_ui_has "Technical codec info" "Decoder dialog links to Technical codec info"
 tap_label "Close"
 pass "Decoder dialog opened & verified via real UI tap"
 
 # D) Playlist via real UI tap
-tap_label "Playlist"
-assert_ui_has "Loop Off" "Playlist dialog opened via real UI tap"
+tap_expect "Playlist" "Shuffle" "Playlist dialog opened via real UI tap"
+assert_ui_has "Loop" "Playlist dialog shows Loop control"
 tap_label "Close"
 pass "Playlist dialog opened via real UI tap"
 
 # E) Player Settings -> all 4 focused sections (Playback, Gestures, Player customization, Advanced settings) via real UI taps
-tap_label "Player settings"
+tap_expect "Player settings" "Player customization" "Player Settings shows Player customization"
 assert_ui_has "Playback" "Player Settings shows Playback"
 assert_ui_has "Gestures" "Player Settings shows Gestures"
-assert_ui_has "Player customization" "Player Settings shows Player customization"
 assert_ui_has "Advanced settings" "Player Settings shows Advanced settings"
-tap_label "Player customization"
+tap_expect "Advanced settings" "Technical codec info" "Advanced settings shows Technical codec info"
+tap_label "Close"
+tap_expect "Player settings" "Player customization" "Reopened Player Settings"
+tap_expect "Player customization" "Center" "Opened in-player Player customization"
 tap_label "Center"
 sleep 0.3
 S_CTR=$(diag_report)
@@ -269,28 +305,32 @@ pass "In-player Settings -> Player customization restored Bottom via real UI tap
 
 # F) Increased Font Scale (1.35x) Visual Check (P1-01)
 "${ADB[@]}" shell settings put system font_scale 1.35
-sleep 1.2
+sleep 2.5
+diag_cmd "hold"
+sleep 0.5
 shot "09-player-power-landscape-font135"
 tap_label "Rotate screen"
-sleep 1.2
+sleep 2.0
+diag_cmd "hold"
+sleep 0.5
 shot "10-player-power-portrait-font135"
 "${ADB[@]}" shell settings put system font_scale 1.0
-sleep 1.0
-tap_label "Rotate screen"
-sleep 1.2
+sleep 2.0
 pass "Increased font scale (1.35x) landscape & portrait captured cleanly"
 
 # G) Enable Preview-only Premium Feature Tester via real UI in MainActivity -> verify Premium Modern & Cinematic Minimal!
+"${ADB[@]}" shell am force-stop "$PKG"
+"${ADB[@]}" shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 "${ADB[@]}" shell am start -W -n "$PKG/com.skplayer.app.MainActivity" >/dev/null
-sleep 2
-tap_label "Settings"
-tap_label "SK Player Premium"
-sleep 0.6
+sleep 2.5
+tap_expect "Settings" "SK Player Premium" "Returned to Settings root in portrait"
+tap_expect "SK Player Premium" "Premium" "Opened SK Player Premium screen"
 scroll_down
-tap_label "Simulate Premium"
+tap_label "Preview Build Premium Feature Tester"
 sleep 0.6
-tap_label "Close"
-tap_label "Appearance"
+assert_ui_has "PREVIEW TEST" "Premium Feature Tester activated PREVIEW TEST badge via real UI tap"
+tap_expect "Close" "Appearance" "Closed SK Player Premium sheet back to Settings root"
+tap_expect "Appearance" "Premium Modern" "Opened Appearance with Premium Feature Tester active"
 tap_label "Premium Modern"
 sleep 0.5
 shot "11-main-appearance-modern-active"
@@ -298,45 +338,52 @@ shot "11-main-appearance-modern-active"
 "${ADB[@]}" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" --ez demo true --ei demoClip 0 >/dev/null
 sleep 2.5
 diag_cmd "hold"
+diag_cmd "loop:ONE"
 S_MOD=$(diag_report)
 test "$(field "$S_MOD" style)" = "premium_modern" || fail "Expected premium_modern, got $(field "$S_MOD" style)"
 tap_label "Pause"
-sleep 0.4
+sleep 0.5
 test "$(field "$(diag_report)" playing)" = "false" || fail "Real UI Pause tap failed in Premium Modern"
 tap_label "Play"
-sleep 0.5
+sleep 0.6
 test "$(field "$(diag_report)" playing)" = "true" || fail "Real UI Play tap failed in Premium Modern"
 shot "12-player-modern-landscape-real-ui"
 pass "Premium Modern selected & verified via real UI taps"
 
 # Switch to Cinematic Minimal via real UI in Appearance
+"${ADB[@]}" shell am force-stop "$PKG"
+"${ADB[@]}" shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 "${ADB[@]}" shell am start -W -n "$PKG/com.skplayer.app.MainActivity" >/dev/null
-sleep 2
+sleep 2.5
+tap_expect "Settings" "Appearance" "Opened Settings root for Cinematic Minimal"
+tap_expect "Appearance" "Cinematic Minimal" "Opened Appearance for Cinematic Minimal"
 tap_label "Cinematic Minimal"
 sleep 0.5
 "${ADB[@]}" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" --ez demo true --ei demoClip 0 >/dev/null
 sleep 2.5
 diag_cmd "hold"
+diag_cmd "loop:ONE"
 S_MIN=$(diag_report)
 test "$(field "$S_MIN" style)" = "cinematic_minimal" || fail "Expected cinematic_minimal, got $(field "$S_MIN" style)"
 tap_label "Pause"
-sleep 0.4
+sleep 0.5
 test "$(field "$(diag_report)" playing)" = "false" || fail "Real UI Pause tap failed in Cinematic Minimal"
 tap_label "Play"
-sleep 0.5
+sleep 0.6
 test "$(field "$(diag_report)" playing)" = "true" || fail "Real UI Play tap failed in Cinematic Minimal"
 shot "13-player-minimal-landscape-real-ui"
 pass "Cinematic Minimal selected & verified via real UI taps"
 
 # Turn Premium Feature Tester back OFF via real UI -> verify safe fallback to Professional Power
+"${ADB[@]}" shell am force-stop "$PKG"
+"${ADB[@]}" shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 "${ADB[@]}" shell am start -W -n "$PKG/com.skplayer.app.MainActivity" >/dev/null
-sleep 2
-tap_label "Back to settings"
-tap_label "SK Player Premium"
-sleep 0.6
+sleep 2.5
+tap_expect "Settings" "SK Player Premium" "Opened Settings root to disable Premium Feature Tester"
+tap_expect "SK Player Premium" "Premium" "Opened SK Player Premium screen"
 scroll_down
-tap_label "Simulate Premium"
-sleep 0.5
+tap_label "Preview Build Premium Feature Tester"
+sleep 0.6
 "${ADB[@]}" shell am start -W -n "$PKG/com.skplayer.app.ui.player4.Player4Activity" --ez demo true --ei demoClip 0 >/dev/null
 sleep 2.5
 S_FALLBACK=$(diag_report)

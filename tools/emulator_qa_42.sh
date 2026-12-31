@@ -511,7 +511,9 @@ sleep 1
 S_TAP_PLAY=$(read_state)
 assert_eq "$(field "$S_TAP_PLAY" playing)" "true" "real touch tap on Play/Pause resumes playback (Style 1)"
 
-# Hide chrome before surface swipe gestures
+# Seek back to 10s so Clip1 (120s) never hits EOF and auto-advances to Clip2 mid-swipe, then hide chrome
+send_dbg "seek:10000"
+sleep 0.5
 send_dbg "hide"
 S_PRE_SWIPE=$(read_state)
 SWIPE_BEFORE=$(field "$S_PRE_SWIPE" livePos)
