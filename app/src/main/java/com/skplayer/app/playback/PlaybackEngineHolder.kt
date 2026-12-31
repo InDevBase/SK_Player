@@ -86,6 +86,16 @@ class PlaybackEngineHolder private constructor(context: Context) {
 
     val equalizer = PlatformEqualizer(appContext)
 
+    /**
+     * Single process-owned Volume Boost effect pipeline for background playback (`P2-04`).
+     * `attachEqualizer = false` ensures zero competing `Equalizer` instances alongside [equalizer].
+     */
+    val audioEnhance = com.skplayer.app.ui.player4.AudioEnhance(attachEqualizer = false)
+
+    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+    private var audioDeviceCallback: android.media.AudioDeviceCallback? = null
+    private var noisyReceiver: android.content.BroadcastReceiver? = null
+
     val backend: Media3Backend = Media3Backend(
         appContext,
         subtitleOffsetMs = { subtitleOffsetMs },
@@ -99,9 +109,16 @@ class PlaybackEngineHolder private constructor(context: Context) {
     val queue = PlaybackQueueManager(appContext, backend.exoPlayer)
 
     init {
+        val initialSession = runCatching { backend.exoPlayer.audioSessionId }.getOrDefault(0)
+        if (initialSession > 0) {
+            equalizer.attachAudioSession(initialSession)
+            audioEnhance.attach(initialSession)
+        }
+        registerAudioRouteGuards()
         backend.exoPlayer.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 equalizer.attachAudioSession(audioSessionId)
+                audioEnhance.attach(audioSessionId)
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -110,6 +127,55 @@ class PlaybackEngineHolder private constructor(context: Context) {
                 refreshOffsets(mediaItem?.mediaId)
             }
         })
+    }
+
+    /**
+     * Enforces fail-closed audio route safety (`P1-03` / `P2-04`) for the entire lifetime of the
+     * process-owned engine — including background audio and PiP when `Player4Activity` is stopped.
+     */
+    private fun registerAudioRouteGuards() {
+        val mgr = audioManager ?: return
+        val cb = object : android.media.AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>?) {
+                enforceSafeBoostRoute()
+            }
+            override fun onAudioDevicesRemoved(removedDevices: Array<out android.media.AudioDeviceInfo>?) {
+                enforceSafeBoostRoute()
+            }
+        }
+        audioDeviceCallback = cb
+        runCatching { mgr.registerAudioDeviceCallback(cb, null) }
+
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: android.content.Intent?) {
+                if (intent?.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                    audioEnhance.applyBoostDb(0f)
+                }
+            }
+        }
+        noisyReceiver = receiver
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                appContext,
+                receiver,
+                android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+    }
+
+    /** Immediately disables Volume Boost whenever the live route is not positively built-in speaker. */
+    fun enforceSafeBoostRoute(): com.skplayer.app.ui.player4.AudioRouteSafety {
+        val mgr = audioManager
+        val safety = if (mgr != null) {
+            com.skplayer.app.ui.player4.VolumeBoostPolicy.evaluateOutputRoute(mgr)
+        } else {
+            com.skplayer.app.ui.player4.AudioRouteSafety.UNSAFE_UNKNOWN_ROUTE
+        }
+        if (!safety.boostPermitted && audioEnhance.boostDb > 0f) {
+            audioEnhance.applyBoostDb(0f)
+        }
+        return safety
     }
 
     fun isClosed(): Boolean = closed
@@ -164,6 +230,11 @@ class PlaybackEngineHolder private constructor(context: Context) {
             closed = true
             mediaId = null
             runCatching { queue.saveNow() }
+            audioDeviceCallback?.let { cb -> runCatching { audioManager?.unregisterAudioDeviceCallback(cb) } }
+            audioDeviceCallback = null
+            noisyReceiver?.let { r -> runCatching { appContext.unregisterReceiver(r) } }
+            noisyReceiver = null
+            runCatching { audioEnhance.release() }
             runCatching { equalizer.release() }
             runCatching { backend.release() }
             if (instance === this) instance = null

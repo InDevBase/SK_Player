@@ -127,6 +127,11 @@ class Player4State(
      * Guarantees zero mutations to real playback queues, history, resume points, or global prefs.
      */
     val ephemeralSession: Boolean = false,
+    /**
+     * Shared process-owned [AudioEnhance] when [processOwned] is true (`P2-04`), ensuring strictly
+     * ONE `LoudnessEnhancer` per audio session across Foreground, PiP, and Background playback.
+     */
+    private val sharedAudioFx: AudioEnhance? = null,
 ) {
     /**
      * The queue this screen plays.
@@ -377,8 +382,8 @@ class Player4State(
         subtitleColorIndex = snap.subtitleColorIndex
         subtitleBackgroundIndex = snap.subtitleBackgroundIndex
         subtitleRaisedState = snap.subtitleRaised
-        refreshExternalAudioOutput(notifyOnPause = false)
-        syncSystemVolume()
+        refreshAudioRouteSafety(notifyOnPause = false)
+        recomputeAuthoritativeVolumePercent()
         if (snap.orientationLock != 0) orientationWriter?.invoke(snap.orientationLock)
         // Restore a sleep timer that was armed before a screen/process recreation.
         sleepTimerMinutes = if (ephemeralSession) 0 else SleepTimer.restore(context)
@@ -412,7 +417,7 @@ class Player4State(
         subtitleRaisedState = snap.subtitleRaised
         if (boostTurnedOff) {
             audioFx.applyBoostDb(0f)
-            syncSystemVolume()
+            recomputeAuthoritativeVolumePercent()
         }
         applyAutoPlayNextPolicy()
         if (orientationChanged) {
@@ -460,8 +465,9 @@ class Player4State(
         runCatching { exo.setPauseAtEndOfMediaItems(pause) }
     }
 
-    /** Real audio post-processing bound to the renderer's session (see AudioEnhance). */
-    val audioFx = AudioEnhance()
+    /** Single authoritative audio post-processing pipeline (`P2-04`). */
+    val audioFx: AudioEnhance = sharedAudioFx ?: AudioEnhance(attachEqualizer = true)
+    private val ownsAudioFx: Boolean = sharedAudioFx == null
 
     val boostDb: Float get() = audioFx.boostDb
     val boostAvailable: Boolean get() = audioFx.boostAvailable
@@ -473,18 +479,19 @@ class Player4State(
 
     fun audioFxError(): String? = audioFx.boostError ?: audioFx.eqError
     fun setBoostDb(db: Float) {
-        if (db > 0f && externalHearingDevice) {
+        refreshAudioRouteSafety(notifyOnPause = false)
+        if (db > 0f && !audioRouteSafety.boostPermitted) {
             audioFx.applyBoostDb(0f)
-            syncSystemVolume()
-            showToast("Volume boost disabled on headphones/Bluetooth")
+            recomputeAuthoritativeVolumePercent()
+            showToast(routeBlockedMessage())
             return
         }
-        audioFx.applyBoostDb(db)
-        if (db > 0f && !volumeBoostEnabledState) {
+        val confirmed = audioFx.applyBoostDb(db)
+        if (confirmed > 0f && !volumeBoostEnabledState) {
             volumeBoostEnabledState = true
             if (!ephemeralSession) prefs.volumeBoostEnabled = true
         }
-        syncSystemVolume()
+        recomputeAuthoritativeVolumePercent()
     }
     fun chooseEqPreset(index: Int) = audioFx.choosePreset(index)
     fun setEqBand(band: Int, level: Short) = audioFx.setBandLevel(band, level)
@@ -993,10 +1000,12 @@ class Player4State(
     var brightnessTouched = false
         private set
     var volume by mutableFloatStateOf(0.5f); private set
-    /** Truthful 0..200% UI volume level (0..100 = system STREAM_MUSIC, 101..200 = bounded boost). */
+    /** Single authoritative 0..200% UI volume derived strictly from live system volume + confirmed gain (`P1-02`). */
     var volumePercent by mutableIntStateOf(50); private set
-    /** True while wired headphones, USB headset, Bluetooth audio, or hearing aid is connected. */
-    var externalHearingDevice by mutableStateOf(false); private set
+    /** Fail-closed audio output route classification (`P1-03`). Defaults unsafe until verified. */
+    var audioRouteSafety by mutableStateOf(AudioRouteSafety.UNSAFE_UNKNOWN_ROUTE); private set
+    /** True whenever boost must be blocked (external ear-worn/BT/USB device OR unknown route). */
+    val externalHearingDevice: Boolean get() = !audioRouteSafety.boostPermitted
     private var hudClearJob: Job? = null
     var abStartMs by mutableLongStateOf(-1L); private set
     var abEndMs by mutableLongStateOf(-1L); private set
@@ -1158,26 +1167,34 @@ class Player4State(
 
     fun maxVolumePercent(): Int = VolumeBoostPolicy.maxPercent(
         boostEnabled = volumeBoostEnabledState,
-        externalHearingDevice = externalHearingDevice,
+        routeSafety = audioRouteSafety,
         boostEffectAvailable = boostAvailable,
     )
+
+    private fun routeBlockedMessage(): String = when (audioRouteSafety) {
+        AudioRouteSafety.UNSAFE_EXTERNAL_DEVICE -> "Volume boost paused on headphones/Bluetooth"
+        AudioRouteSafety.UNSAFE_UNKNOWN_ROUTE -> "Volume boost paused — audio output route unverified"
+        AudioRouteSafety.SAFE_BUILTIN_SPEAKER -> "Volume boost unavailable on this output"
+    }
 
     fun setVolumeBoostEnabled(enabled: Boolean) {
         volumeBoostEnabledState = enabled
         if (!ephemeralSession) prefs.volumeBoostEnabled = enabled
         if (!enabled) {
             audioFx.applyBoostDb(0f)
-            syncSystemVolume()
+            recomputeAuthoritativeVolumePercent()
             showToast("Volume boost off")
         } else {
-            refreshExternalAudioOutput(notifyOnPause = false)
-            if (externalHearingDevice) {
+            refreshAudioRouteSafety(notifyOnPause = false)
+            if (!audioRouteSafety.boostPermitted) {
                 audioFx.applyBoostDb(0f)
-                syncSystemVolume()
-                showToast("Volume boost enabled (paused on headphones/Bluetooth)")
+                recomputeAuthoritativeVolumePercent()
+                showToast(routeBlockedMessage())
             } else if (!boostAvailable) {
+                recomputeAuthoritativeVolumePercent()
                 showToast("Volume boost unavailable on this audio output")
             } else {
+                recomputeAuthoritativeVolumePercent()
                 showToast("Volume boost up to 200% ready")
             }
         }
@@ -1185,29 +1202,39 @@ class Player4State(
 
     fun resetVolumeBoost() {
         audioFx.applyBoostDb(0f)
-        syncSystemVolume()
+        recomputeAuthoritativeVolumePercent()
         showToast("Volume boost reset to 100%")
     }
 
-    fun refreshExternalAudioOutput(notifyOnPause: Boolean = true) {
-        val external = VolumeBoostPolicy.hasExternalHearingDevice(audioManager)
-        externalHearingDevice = external
-        if (external && audioFx.boostDb > 0f) {
+    /** Fail-closed live audio route evaluation (`P1-03`). Immediately zeroes boost on unsafe/unknown route. */
+    fun refreshAudioRouteSafety(notifyOnPause: Boolean = true) {
+        val safety = VolumeBoostPolicy.evaluateOutputRoute(audioManager)
+        audioRouteSafety = safety
+        if (!safety.boostPermitted && audioFx.boostDb > 0f) {
             audioFx.applyBoostDb(0f)
-            syncSystemVolume()
+            recomputeAuthoritativeVolumePercent()
             if (notifyOnPause) {
-                showToast("Volume boost paused on headphones/Bluetooth")
+                showToast(routeBlockedMessage())
             }
+        } else {
+            recomputeAuthoritativeVolumePercent()
         }
     }
 
-    fun syncSystemVolume() {
+    fun refreshExternalAudioOutput(notifyOnPause: Boolean = true) =
+        refreshAudioRouteSafety(notifyOnPause = notifyOnPause)
+
+    /**
+     * Single authoritative volume state computation (`P1-02`): derives [volume] and [volumePercent]
+     * strictly from live `STREAM_MUSIC` system volume + confirmed [AudioEnhance.boostDb].
+     */
+    fun recomputeAuthoritativeVolumePercent() {
         runCatching {
             val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
             val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max)
             val sysFraction = cur.toFloat() / max.toFloat()
             volume = sysFraction
-            val boostAllowed = volumeBoostEnabledState && !externalHearingDevice && boostAvailable
+            val boostAllowed = volumeBoostEnabledState && audioRouteSafety.boostPermitted && boostAvailable
             if ((!boostAllowed || cur < max) && audioFx.boostDb > 0f) {
                 audioFx.applyBoostDb(0f)
             }
@@ -1219,12 +1246,17 @@ class Player4State(
         }
     }
 
+    fun syncSystemVolume() = recomputeAuthoritativeVolumePercent()
+
     /**
-     * Applies an explicit 0..200% volume level safely across `STREAM_MUSIC` (0..100%) and
-     * bounded `LoudnessEnhancer` amplification (101..200%). Never silently boosts headphones/BT.
+     * Applies a requested 0..200% volume level safely across `STREAM_MUSIC` (0..100%) and
+     * bounded `LoudnessEnhancer` amplification (101..200%).
+     *
+     * Truthfulness invariant (`P1-02`): [volumePercent] and the HUD are ALWAYS recomputed from
+     * actual system volume + confirmed effect read-back — never set blindly to [requestedPercent].
      */
     fun setVolumePercent(requestedPercent: Int, showHud: Boolean = false) {
-        refreshExternalAudioOutput(notifyOnPause = false)
+        refreshAudioRouteSafety(notifyOnPause = false)
         val cap = maxVolumePercent()
         val clamped = requestedPercent.coerceIn(0, cap)
         val sysFraction = VolumeBoostPolicy.percentToSystemFraction(clamped)
@@ -1232,21 +1264,28 @@ class Player4State(
             val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
             val targetIdx = (sysFraction * max).roundToInt().coerceIn(0, max)
             audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetIdx, 0)
-            volume = targetIdx.toFloat() / max.toFloat()
         }
-        val db = if (clamped > VolumeBoostPolicy.NORMAL_MAX_PERCENT) {
+        val targetDb = if (clamped > VolumeBoostPolicy.NORMAL_MAX_PERCENT) {
             VolumeBoostPolicy.percentToBoostDb(clamped)
         } else {
             0f
         }
-        audioFx.applyBoostDb(db)
-        volumePercent = clamped
-        if (showHud) flashVolumeHud(clamped)
+        val confirmedDb = audioFx.applyBoostDb(targetDb)
+        recomputeAuthoritativeVolumePercent()
+        if (requestedPercent > VolumeBoostPolicy.NORMAL_MAX_PERCENT && confirmedDb <= 0.05f) {
+            if (!audioRouteSafety.boostPermitted) {
+                showToast(routeBlockedMessage())
+            } else if (!boostAvailable) {
+                showToast("Volume boost unavailable on this output")
+            }
+        }
+        if (showHud) flashVolumeHud(volumePercent)
     }
 
     private fun flashVolumeHud(percent: Int) {
-        hudVolumePercent = percent
-        hudVolume = (percent / 100f).coerceIn(0f, 1f)
+        val authoritative = percent.coerceIn(0, VolumeBoostPolicy.BOOST_MAX_PERCENT)
+        hudVolumePercent = authoritative
+        hudVolume = (authoritative / 100f).coerceIn(0f, 1f)
         hudBrightness = null
         hudZoom = null
         hudClearJob?.cancel()
@@ -1263,12 +1302,12 @@ class Player4State(
      * so Android handles normal 0..100% system volume natively (followed by immediate sync).
      */
     fun onHardwareVolumeKey(isVolumeUp: Boolean): Boolean {
-        refreshExternalAudioOutput(notifyOnPause = false)
+        refreshAudioRouteSafety(notifyOnPause = false)
         val max = runCatching { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
             .getOrDefault(15)
         val cur = runCatching { audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max) }
             .getOrDefault(0)
-        val boostAllowed = volumeBoostEnabledState && !externalHearingDevice && boostAvailable
+        val boostAllowed = volumeBoostEnabledState && audioRouteSafety.boostPermitted && boostAvailable
         if (!isVolumeUp && audioFx.boostDb > 0.05f) {
             val nextPct = (volumePercent - 15).coerceAtLeast(VolumeBoostPolicy.NORMAL_MAX_PERCENT)
             setVolumePercent(nextPct, showHud = true)
@@ -1279,10 +1318,10 @@ class Player4State(
             setVolumePercent(nextPct, showHud = true)
             return true
         }
-        // Let Android change STREAM_MUSIC, then resync our HUD/state on the next frame.
+        // Let Android change STREAM_MUSIC, then resync our authoritative state immediately.
         scope.launch {
             delay(40)
-            syncSystemVolume()
+            recomputeAuthoritativeVolumePercent()
         }
         return false
     }
@@ -1370,9 +1409,6 @@ class Player4State(
         offsets.audioMs = audioMs
     }
 
-    /** True when the process engine owns the audio session's effects (GLM G4-10). */
-    var externalAudioFx: Boolean = false
-
     /** Installed by the activity: 0 auto, 1 portrait, 2 landscape (GLM G4-06). */
     var orientationWriter: ((Int) -> Unit)? = null
     var landscapeSeekButtons: Boolean
@@ -1449,8 +1485,9 @@ class Player4State(
     private var lastDoubleTapAtMs: Long = 0L
 
     init {
-        volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() /
-            audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        audioFx.onStateChanged = { recomputeAuthoritativeVolumePercent() }
+        refreshAudioRouteSafety(notifyOnPause = false)
+        recomputeAuthoritativeVolumePercent()
         playerListener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
@@ -1487,10 +1524,10 @@ class Player4State(
                     val sid = runCatching { exo.audioSessionId }.getOrDefault(0)
                     if (sid != 0 && sid != audioSessionId) {
                         audioSessionId = sid
-                        // G4-10: with background audio the process engine already owns the
-                        // session's effects; a second Equalizer on the same session would take
-                        // control away from it, so this screen stays out of the way and says so.
-                        if (externalAudioFx) audioFx.markExternal() else audioFx.attach(sid)
+                        // Single authoritative audioFx owner (`P2-04`): screen-owned mode attaches
+                        // here; process-owned mode shares PlaybackEngineHolder.audioEnhance.
+                        if (ownsAudioFx) audioFx.attach(sid)
+                        refreshAudioRouteSafety(notifyOnPause = false)
                     }
                 }
                 if (state == Player.STATE_ENDED) {
@@ -1549,7 +1586,8 @@ class Player4State(
             }
             override fun onAudioSessionIdChanged(sessionId: Int) {
                 audioSessionId = sessionId
-                if (externalAudioFx) audioFx.markExternal() else audioFx.attach(sessionId)
+                if (ownsAudioFx) audioFx.attach(sessionId)
+                refreshAudioRouteSafety(notifyOnPause = false)
             }
         }
         exo.addListener(playerListener)
@@ -2391,8 +2429,9 @@ class Player4State(
         val scaleSpan = cap.toFloat()
         val targetPercent = (baseVolumePercent + delta * scaleSpan).roundToInt().coerceIn(0, cap)
         setVolumePercent(targetPercent, showHud = false)
-        hudVolumePercent = targetPercent
-        hudVolume = (targetPercent / 100f).coerceIn(0f, 1f)
+        // Truthfulness invariant (`P1-02`): HUD strictly mirrors confirmed authoritative volumePercent.
+        hudVolumePercent = volumePercent
+        hudVolume = (volumePercent / 100f).coerceIn(0f, 1f)
         hudBrightness = null
         hudZoom = null
         if (isPlaying) hideJob?.cancel()
@@ -2801,22 +2840,24 @@ class Player4State(
         // and stops with it (G23-07: removed the contradictory G7-04 comment).
         ticker?.cancel()
         decoderObserverJob?.cancel()
-        sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
+        sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel(); hudClearJob?.cancel()
         // The sleep timer itself stays armed: with no attached screen it pauses the process engine.
         SleepTimer.detach(sleepOwner)
         if (this::playerListener.isInitialized) runCatching { exo.removeListener(playerListener) }
-        // G5-02: a screen's effects must not be left to the finaliser (or fight the engine's).
-        audioFx.release()
+        audioFx.onStateChanged = null
+        // Single authoritative owner (`P2-04`): only release when screen-owned; PlaybackEngineHolder
+        // owns and releases sharedAudioFx when background audio is active.
+        if (ownsAudioFx) audioFx.release()
         if (!ephemeralSession && durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
     }
 
     fun release() {
         ticker?.cancel(); decoderObserverJob?.cancel()
-        sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel()
+        sleepJob?.cancel(); flashJob?.cancel(); toastJob?.cancel(); hideJob?.cancel(); hudClearJob?.cancel()
         SleepTimer.detach(sleepOwner)
         if (!ephemeralSession && durationMs > 0) prefs.savePosition(clip.key, livePosition(), durationMs)
-        // G4-14: a screen's loudness/equalizer effects must not outlive the screen that owns them.
-        audioFx.release()
+        audioFx.onStateChanged = null
+        if (ownsAudioFx) audioFx.release()
         // G24-03: release through the backend so its sampler/rescue handler/diagnostics also stop.
         backend.release()
     }

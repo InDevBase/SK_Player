@@ -42,6 +42,25 @@ object LegacySettingsMigration {
     const val LEGACY_SETTINGS_PREFS = "sk_player_settings"
     const val LEGACY_SUBTITLE_PREFS = "sk_player_subtitle_style"
     const val MIGRATED_SETTINGS_FLAG = "legacy_settings_migrated_v1"
+    const val MIGRATED_CUSTOMIZATION_FLAG = "legacy_customization_migrated_v1"
+
+    /**
+     * Pure non-destructive resolution of `custom_show_seek_buttons` (`P2-05`):
+     * - Explicitly saved `custom_show_seek_buttons` wins.
+     * - Otherwise an explicitly saved legacy `landscape_seek_buttons` value (`true` OR `false`)
+     *   is preserved verbatim.
+     * - Fresh installs with neither key present default to `true`.
+     */
+    fun resolveInitialShowSeekButtons(
+        hasExplicitCustomKey: Boolean,
+        customValue: Boolean,
+        hasExplicitLegacyKey: Boolean,
+        legacyValue: Boolean,
+    ): Boolean = when {
+        hasExplicitCustomKey -> customValue
+        hasExplicitLegacyKey -> legacyValue
+        else -> true
+    }
 
     fun mapOrientationMode(raw: String?): Int? = when (raw?.trim()?.uppercase()) {
         "AUTO" -> 0
@@ -90,6 +109,30 @@ class Player4Prefs(context: Context) {
     init {
         PlaybackHistory.ensureMigrated(appContext)
         migrateLegacySettingsOnce()
+        migrateLegacyCustomizationOnce()
+    }
+
+    /**
+     * Idempotent, non-destructive one-time migration (`P2-05`): preserves an explicitly saved
+     * `landscape_seek_buttons` preference into `custom_show_seek_buttons` without resetting fresh
+     * installs or altering unrelated preferences, history, audio tracks, or Premium ownership.
+     */
+    private fun migrateLegacyCustomizationOnce() {
+        if (prefs.getBoolean(LegacySettingsMigration.MIGRATED_CUSTOMIZATION_FLAG, false)) return
+        val editor = prefs.edit()
+        val hasCustom = prefs.contains("custom_show_seek_buttons")
+        val hasLegacy = prefs.contains("landscape_seek_buttons")
+        if (!hasCustom && hasLegacy) {
+            val resolved = LegacySettingsMigration.resolveInitialShowSeekButtons(
+                hasExplicitCustomKey = false,
+                customValue = true,
+                hasExplicitLegacyKey = true,
+                legacyValue = prefs.getBoolean("landscape_seek_buttons", true),
+            )
+            editor.putBoolean("custom_show_seek_buttons", resolved)
+        }
+        editor.putBoolean(LegacySettingsMigration.MIGRATED_CUSTOMIZATION_FLAG, true)
+        editor.apply()
     }
 
     private fun migrateLegacySettingsOnce() {
@@ -353,7 +396,12 @@ class Player4Prefs(context: Context) {
             showPip = prefs.getBoolean("custom_show_pip", true),
             showSpeed = prefs.getBoolean("custom_show_speed", true),
             showPrevNext = prefs.getBoolean("custom_show_prev_next", true),
-            showSeekButtons = prefs.getBoolean("custom_show_seek_buttons", true),
+            showSeekButtons = LegacySettingsMigration.resolveInitialShowSeekButtons(
+                hasExplicitCustomKey = prefs.contains("custom_show_seek_buttons"),
+                customValue = prefs.getBoolean("custom_show_seek_buttons", true),
+                hasExplicitLegacyKey = prefs.contains("landscape_seek_buttons"),
+                legacyValue = prefs.getBoolean("landscape_seek_buttons", true),
+            ),
             showStatusIndicators = prefs.getBoolean("custom_show_status_indicators", true),
         )
         set(value) {
@@ -398,7 +446,12 @@ class Player4Prefs(context: Context) {
         set(value) = prefs.edit().putInt("orientation_lock", value).apply()
 
     var landscapeSeekButtons: Boolean
-        get() = prefs.getBoolean("custom_show_seek_buttons", true)
+        get() = LegacySettingsMigration.resolveInitialShowSeekButtons(
+            hasExplicitCustomKey = prefs.contains("custom_show_seek_buttons"),
+            customValue = prefs.getBoolean("custom_show_seek_buttons", true),
+            hasExplicitLegacyKey = prefs.contains("landscape_seek_buttons"),
+            legacyValue = prefs.getBoolean("landscape_seek_buttons", true),
+        )
         set(value) {
             prefs.edit()
                 .putBoolean("landscape_seek_buttons", value)

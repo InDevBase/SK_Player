@@ -187,7 +187,7 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
                     "style=${Player4Palette.activeStyle.id} stylePreview=${Player4Palette.isPreviewStyle} ephemeral=$ephemeralSession playBtn=$playBtnStr " +
                     "ctrlPos=${customization.controlsPosition.id} custom=${customization.summaryCode()} hitBtns=$visibleHits " +
                     "speed=$speed pos=$positionMs dur=$durationMs dialog=${dialog?.javaClass?.simpleName} aspect=${aspect.name} zoomMode=${zoomMode.name} " +
-                    "orientation=${orientationLock} video=${videoWidth}x${videoHeight} bright=${(brightness * 100).toInt()} vol=${(volume * 100).toInt()} volPct=$volumePercent vboost=$volumeBoostEnabled extAudio=$externalHearingDevice " +
+                    "orientation=${orientationLock} video=${videoWidth}x${videoHeight} bright=${(brightness * 100).toInt()} vol=${(volume * 100).toInt()} volPct=$volumePercent vboost=$volumeBoostEnabled boostAvail=$boostAvailable route=${audioRouteSafety.name} extAudio=$externalHearingDevice " +
                     "scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons seekStep=$seekStepS " +
                     "autoHide=$autoHideMs autoNext=$autoPlayNext keepOn=$keepScreenOn swPref=$preferSoftwareDecoder decMode=${decoderMode.id} prefLang=${preferredAudioLanguage ?: "default"} " +
                     "resume=${debugIsResumeEnabled()} subOff=${debugSubtitlesDisabled()} " +

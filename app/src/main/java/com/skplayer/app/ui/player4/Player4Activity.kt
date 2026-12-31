@@ -68,6 +68,7 @@ class Player4Activity : ComponentActivity() {
     private val activePreviewStyleId = mutableStateOf<String?>(null)
 
     private var pipReceiver: BroadcastReceiver? = null
+    private var noisyReceiver: BroadcastReceiver? = null
     private var debugReceiver: BroadcastReceiver? = null
     private var prefsUnsubscribe: (() -> Unit)? = null
     private var audioDeviceCallback: android.media.AudioDeviceCallback? = null
@@ -292,6 +293,7 @@ class Player4Activity : ComponentActivity() {
                         initialPlayWhenReady = initialPlayWhenReady,
                         initialSubtitlesDisabled = initialSubtitlesDisabled,
                         ephemeralSession = isPreviewSession,
+                        sharedAudioFx = holder?.audioEnhance,
                     )
                 }
                 state = playerState
@@ -347,8 +349,7 @@ class Player4Activity : ComponentActivity() {
                         playerState.syncWriter = { s, a -> holder.setOffsets(s, a) }
                         // G5-09: the dialogs read the state fields, so seed them too.
                         playerState.restoreOffsets(sub, aud)
-                        // G5-02: the holder owns the session's effects in this mode.
-                        playerState.externalAudioFx = true
+                        // P2-04: PlaybackEngineHolder owns the single AudioEnhance instance (sharedAudioFx).
                     }
                     // Video-aware auto-orientation + manual rotation + Settings orientation lock.
                     playerState.pipSupported = !isPreviewSession &&
@@ -844,6 +845,7 @@ class Player4Activity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
         pipActive.value = isInPip
+        state?.refreshAudioRouteSafety(notifyOnPause = false)
         if (isInPip) {
             state?.closeDrawer()
             state?.dismissDialog()
@@ -911,14 +913,30 @@ class Player4Activity : ComponentActivity() {
         if (audioMgr != null) {
             val cb = object : android.media.AudioDeviceCallback() {
                 override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>?) {
-                    runOnUiThread { state?.refreshExternalAudioOutput(notifyOnPause = true) }
+                    runOnUiThread { state?.refreshAudioRouteSafety(notifyOnPause = true) }
                 }
                 override fun onAudioDevicesRemoved(removedDevices: Array<out android.media.AudioDeviceInfo>?) {
-                    runOnUiThread { state?.refreshExternalAudioOutput(notifyOnPause = false) }
+                    runOnUiThread { state?.refreshAudioRouteSafety(notifyOnPause = false) }
                 }
             }
             audioDeviceCallback = cb
             runCatching { audioMgr.registerAudioDeviceCallback(cb, null) }
+        }
+        val noisy = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                if (intent.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                    runOnUiThread { state?.refreshAudioRouteSafety(notifyOnPause = true) }
+                }
+            }
+        }
+        noisyReceiver = noisy
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                noisy,
+                IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
@@ -958,6 +976,8 @@ class Player4Activity : ComponentActivity() {
             runCatching { audioMgr?.unregisterAudioDeviceCallback(cb) }
         }
         audioDeviceCallback = null
+        noisyReceiver?.let { runCatching { unregisterReceiver(it) } }
+        noisyReceiver = null
         pipReceiver?.let { runCatching { unregisterReceiver(it) } }
         pipReceiver = null
         // Preview isolation: leaving to background closes any transient demo style preview cleanly

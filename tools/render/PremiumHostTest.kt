@@ -119,4 +119,41 @@ class PremiumHostTest {
             ),
         )
     }
+
+    @Test fun legacyLandscapeSeekButtonsMigratesIdempotentlyWithoutTouchingUnrelatedState() {
+        val app = RuntimeEnvironment.getApplication()
+        val p4 = app.getSharedPreferences(Player4Prefs.PREFS_NAME, Context.MODE_PRIVATE)
+
+        // 1. Fresh install -> defaults to showSeekButtons = true
+        p4.edit().clear().commit()
+        val freshPrefs = Player4Prefs(app)
+        assertTrue("Fresh install should show seek buttons by default", freshPrefs.playerCustomization.showSeekButtons)
+
+        // 2. Existing user who ALREADY completed legacy_settings_migrated_v1 and explicitly saved
+        //    landscape_seek_buttons = false alongside orientation, seek step, and Tamil audio selection
+        p4.edit().clear()
+            .putBoolean(LegacySettingsMigration.MIGRATED_SETTINGS_FLAG, true)
+            .putBoolean("landscape_seek_buttons", false)
+            .putInt("orientation_lock", 2)
+            .putInt("seek_step_s", 15)
+            .commit()
+        val existingPrefs = Player4Prefs(app)
+        assertFalse(
+            "Explicit legacy landscape_seek_buttons=false MUST be preserved into custom_show_seek_buttons",
+            existingPrefs.playerCustomization.showSeekButtons,
+        )
+        assertTrue(
+            "Migration must be non-destructive (legacy key still intact)",
+            p4.contains("landscape_seek_buttons") && !p4.getBoolean("landscape_seek_buttons", true),
+        )
+        assertEquals("Unrelated orientation preserved", 2, existingPrefs.orientationLock)
+        assertEquals("Unrelated seek step preserved", 15, existingPrefs.seekStepS)
+
+        // 3. Repeated construction & user change -> strictly idempotent
+        val upgradedAgain = Player4Prefs(app)
+        assertFalse(upgradedAgain.playerCustomization.showSeekButtons)
+        upgradedAgain.playerCustomization = upgradedAgain.playerCustomization.copy(showSeekButtons = true)
+        val afterUserToggle = Player4Prefs(app)
+        assertTrue(afterUserToggle.playerCustomization.showSeekButtons)
+    }
 }

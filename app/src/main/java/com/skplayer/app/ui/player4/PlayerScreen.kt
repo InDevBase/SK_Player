@@ -244,7 +244,15 @@ fun PlayerScreen(
         // Clear synchronously during composition BEFORE layout/onGloballyPositioned runs so
         // switching style/orientation/lock never wipes newly registered bounds post-layout.
         val hitRegistry = state.hitRegistry
-        remember(landscape, state.pipSupported, state.locked, activeStyle, state.customization) {
+        remember(
+            landscape,
+            configuration.screenWidthDp,
+            density.fontScale,
+            state.pipSupported,
+            state.locked,
+            activeStyle,
+            state.customization,
+        ) {
             hitRegistry.clear()
             state.chromeTopPx = 0f
             true

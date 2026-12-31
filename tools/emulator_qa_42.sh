@@ -740,11 +740,14 @@ sleep 0.6
 S_CUST_RESET=$(read_state)
 assert_eq "$(field "$S_CUST_RESET" custom)" "pos=bottom,rot=1,fit=1,pip=1,spd=1,pn=1,sk=1,st=1" "Player Customization reset to default cleanly"
 
-# 5) Volume Boost (0-200%): verify default OFF -> enable -> boost to 175% & 200% -> reset -> disable
+# 5) Volume Boost (0-200%): verify default OFF -> truthful route/effect -> enable -> 175% & 200% -> reset -> disable
 send_dbg "seek:25000"
 send_dbg "play"
 sleep 0.5
-assert_eq "$(field "$S_CUST_RESET" vboost)" "false" "Volume Boost OFF before enable"
+S_VB_PRE=$(read_state)
+assert_eq "$(field "$S_VB_PRE" vboost)" "false" "Volume Boost OFF before enable"
+assert_eq "$(field "$S_VB_PRE" boostAvail)" "true" "Volume Boost platform effect attached and available"
+assert_eq "$(field "$S_VB_PRE" route)" "SAFE_BUILTIN_SPEAKER" "Fail-closed audio route confirmed built-in speaker"
 send_dbg "vboost:on"
 sleep 0.4
 assert_eq "$(field "$(read_state)" vboost)" "true" "Volume Boost enabled"
@@ -1106,6 +1109,18 @@ send_dbg "play"
 sleep 1
 S_BG_PLAY=$(read_state)
 assert_eq "$(field "$S_BG_PLAY" playing)" "true" "resumed playing in background engine"
+assert_eq "$(field "$S_BG_PLAY" boostAvail)" "true" "P2-04 single process-owned AudioEnhance keeps Volume Boost available in background engine"
+assert_eq "$(field "$S_BG_PLAY" route)" "SAFE_BUILTIN_SPEAKER" "P1-03/P2-04 background engine confirms safe speaker route"
+send_dbg "vboost:on"
+send_dbg "vboost:175"
+sleep 0.4
+S_BG_BOOST=$(read_state)
+assert_eq "$(field "$S_BG_BOOST" owner)" "process" "Volume Boost runs on process-owned background engine"
+assert_ge "$(field "$S_BG_BOOST" volPct)" 150 "P2-04 background Volume Boost truthfully reaches >100% (volPct=$(field "$S_BG_BOOST" volPct))"
+send_dbg "vboost:reset"
+send_dbg "vboost:off"
+sleep 0.3
+assert_eq "$(field "$(read_state)" boostDb)" "0.0" "P2-04 background Volume Boost cleanly resets to 0.0 dB"
 
 send_dbg "bg:off"
 sleep 3

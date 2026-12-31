@@ -623,7 +623,7 @@ private fun AudioTrackDialog(state: Player4State) {
 /** Focused Advanced Audio sheet: Volume Boost (0–200%), Equalizer, Stereo, and A/V Sync. */
 @Composable
 private fun AdvancedAudioDialog(state: Player4State) {
-    val boostActive = state.volumeBoostEnabled && !state.externalHearingDevice && state.boostAvailable
+    val boostActive = state.volumeBoostEnabled && state.audioRouteSafety.boostPermitted && state.boostAvailable
     DialogShell("Advanced audio", onClose = { state.dismissDialog() }) {
         SettingsGroup("Volume Boost (0–200%)")
         ToggleOptionRow("Allow volume boost up to 200%", state.volumeBoostEnabled) {
@@ -631,10 +631,13 @@ private fun AdvancedAudioDialog(state: Player4State) {
         }
         val statusText = when {
             !state.volumeBoostEnabled -> "Normal system volume only (0–100%). Default off for hearing safety."
-            state.externalHearingDevice -> "Paused while headphones or Bluetooth audio are connected."
+            state.audioRouteSafety == AudioRouteSafety.UNSAFE_EXTERNAL_DEVICE ->
+                "Paused while headphones, USB, Bluetooth, or external audio are connected."
+            state.audioRouteSafety == AudioRouteSafety.UNSAFE_UNKNOWN_ROUTE ->
+                "Paused — built-in speaker route could not be verified on this device."
             !state.boostAvailable -> "Unavailable on this output: ${state.audioFxError() ?: "start playback first"}."
             state.volumePercent > 100 -> "Active at ${state.volumePercent}% (+${"%.1f".format(state.boostDb)} dB · ${"%.2f".format(SuperBoost.gainFactor(state.boostDb))}×)"
-            else -> "Ready · Swipe volume up past 100% or adjust below (speaker only)."
+            else -> "Ready · Swipe volume up past 100% or adjust below (built-in speaker only)."
         }
         Text(
             text = statusText,
@@ -669,7 +672,7 @@ private fun AdvancedAudioDialog(state: Player4State) {
                 }
                 if (SuperBoost.clippingRisk(state.boostDb)) {
                     Text(
-                        "High boost: loud tracks may clip. Bounded at +${SuperBoost.MAX_DB.toInt()} dB.",
+                        "High boost (+${"%.1f".format(state.boostDb)} dB): capped at +${SuperBoost.MAX_DB.toInt()} dB with no DSP limiter — lower volume if audio distorts.",
                         color = BoostAmber,
                         fontSize = 11.5.sp,
                         modifier = Modifier.padding(top = 6.dp),
@@ -683,7 +686,14 @@ private fun AdvancedAudioDialog(state: Player4State) {
         }
 
         SettingsGroup("Audio Processing")
-        SettingsNavRow("Equalizer", if (state.eqAvailable) "5-band EQ & presets" else "Unavailable on current session") {
+        SettingsNavRow(
+            "Equalizer",
+            when {
+                state.eqAvailable -> "5-band EQ & presets"
+                state.processOwned -> "Managed by background audio engine"
+                else -> "Unavailable on current session"
+            },
+        ) {
             state.showDialog(PlayerDialog.Equalizer)
         }
         SettingsNavRow("Stereo mode", state.stereoMode.label) {
