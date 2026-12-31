@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -92,9 +93,22 @@ internal object GestureMath {
     }
 
     /**
+     * Smooth, bounded velocity assist for horizontal swipe seeking (`P1-GESTURE-01`):
+     * - Slow surgical drags (`<= 120 dp/s`): strictly `1.0×` (crisp 1 s control, zero overshoot).
+     * - Brisk sweeps (`120..900 dp/s`): gentle progressive boost up to `1.45×`.
+     * - Never exceeds `1.45×` and returns `1.0×` for non-finite/negative speeds.
+     */
+    fun velocityAssistFactor(speedDpPerSec: Float): Float {
+        if (!speedDpPerSec.isFinite() || speedDpPerSec <= 120f) return 1f
+        val norm = ((speedDpPerSec - 120f) / 780f).coerceIn(0f, 1f)
+        return 1f + norm * 0.45f
+    }
+
+    /**
      * Converts deadzone-subtracted horizontal displacement [effectiveDxPx] into seek delta seconds.
      * Small thumb nudges remain strictly linear for crisp 1 s precision; longer sweeps (`> 30%`
-     * of width) gently accelerate; sliding upward engages 3× fine-scrub division.
+     * of width) gently accelerate; brisk finger sweeps apply bounded [velocityFactor]; sliding
+     * upward engages 3× fine-scrub division (which disables velocity assist for pinpoint accuracy).
      */
     fun horizontalSeekDeltaSeconds(
         effectiveDxPx: Float,
@@ -102,13 +116,15 @@ internal object GestureMath {
         durationMs: Long,
         configuredWindowSec: Int,
         fineScrub: Boolean = false,
+        velocityFactor: Float = 1f,
     ): Float {
         if (widthPx <= 1f || effectiveDxPx == 0f) return 0f
         val frac = (effectiveDxPx / widthPx).coerceIn(-1.5f, 1.5f)
         val absFrac = abs(frac)
         val accel = if (absFrac > 0.30f) 1f + (absFrac - 0.30f) * 0.70f else 1f
         val windowSec = naturalSeekWindowSeconds(durationMs, configuredWindowSec)
-        val raw = sign(frac) * absFrac * accel * windowSec
+        val safeVel = if (fineScrub || !velocityFactor.isFinite()) 1f else velocityFactor.coerceIn(1f, 1.45f)
+        val raw = sign(frac) * absFrac * accel * safeVel * windowSec
         return if (fineScrub) raw / MX.FINE_SCRUB_RATIO else raw
     }
 
@@ -245,6 +261,11 @@ fun Modifier.playerGestures(
             var lockX = startX
             var lockY = startY
             var coarseScrubAnchorX = startX
+            var lastUptimeMs = down.uptimeMillis
+            var emaSpeedDpPerSec = 0f
+            var gestureFinalized = false
+            var gestureCancelled = false
+            val pxPerDp = density.density.coerceAtLeast(1f)
 
             val seekWindow = state.premiumTools.drag
             val isChromeNow = chrome.value
@@ -289,187 +310,229 @@ fun Modifier.playerGestures(
                 }
             } else null
 
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Main)
-                val pressed = event.changes.filter { it.pressed }
-                if (pressed.isEmpty()) break
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    val pressed = event.changes.filter { it.pressed }
+                    if (pressed.isEmpty()) {
+                        // Detect system gesture cancellation (e.g. edge-back/shade pull-down/consumed release)
+                        // so an interrupted drag cancels cleanly instead of committing an unintended seek.
+                        gestureCancelled = event.type != PointerEventType.Release ||
+                            event.changes.any { it.previousPressed && !it.pressed && it.isConsumed }
+                        break
+                    }
 
-                if (pressed.size >= 2) {
-                    holdJob?.cancel()
+                    if (pressed.size >= 2) {
+                        holdJob?.cancel()
+                        if (holdActive) {
+                            holdActive = false
+                            state.endHold()
+                        }
+                        if (mode == Mode.SEEK || mode == Mode.SEEK_ABS) {
+                            state.onSeekEnd(commit = false)
+                        }
+                        tapCoord.reset()
+                        if (!multiTouch) {
+                            multiTouch = true
+                            mode = Mode.ZOOM
+                            pinchBaseScale = state.zoomScale
+                            pinchStartSpan = 0f
+                            pinchEngaged = false
+                        }
+                        val p0 = pressed[0].position
+                        val p1 = pressed[1].position
+                        val span = hypot(p0.x - p1.x, p0.y - p1.y)
+                        if (pinchStartSpan <= 0f) {
+                            if (span > 16f) pinchStartSpan = span
+                        } else if (span > 16f) {
+                            val rawRatio = span / pinchStartSpan
+                            if (!pinchEngaged) {
+                                if (abs(rawRatio - 1f) >= MX.PINCH_DEADZONE) {
+                                    pinchEngaged = true
+                                    pinchStartSpan = span
+                                    pinchBaseScale = state.zoomScale
+                                }
+                            } else {
+                                val ratio = span / pinchStartSpan
+                                val next = (pinchBaseScale * ratio).coerceIn(Behaviour.ZOOM_MIN, Behaviour.ZOOM_MAX)
+                                if (abs(next - state.zoomScale) > 0.008f) state.setZoom(next)
+                            }
+                        }
+                        event.changes.forEach { it.consume() }
+                        continue
+                    }
+
+                    // After a 2-finger pinch drops back to 1 finger, wait until all fingers lift
+                    // so releasing one finger never triggers a stray seek/brightness/volume jump.
+                    if (multiTouch) {
+                        event.changes.forEach { it.consume() }
+                        continue
+                    }
+
+                    val change = pressed.first()
+                    val dx = change.position.x - startX
+                    val dy = change.position.y - startY
+                    if (!movedPastSlop && (abs(dx) > slopPx || abs(dy) > slopPx)) {
+                        movedPastSlop = true
+                        holdJob?.cancel()
+                    }
+
+                    if (holdActive) {
+                        change.consume()
+                        last = change.position
+                        lastUptimeMs = change.uptimeMillis
+                        continue
+                    }
+
+                    if (mode == Mode.NONE && movedPastSlop) {
+                        mode = GestureClassifier.classifyDrag(
+                            startX = startX,
+                            startY = startY,
+                            dx = dx,
+                            dy = dy,
+                            width = width,
+                            height = height,
+                            slopPx = slopPx,
+                            edgeExclusionPx = edgeExclusionPx,
+                            onNonSeekChrome = startOnNonSeekChrome,
+                            onSeekRow = startOnSeekRow,
+                            isZoomed = state.zoomScale > 1.05f,
+                        )
+                        if (mode != Mode.NONE) {
+                            tapCoord.reset()
+                            lockX = change.position.x
+                            lockY = change.position.y
+                            lastUptimeMs = change.uptimeMillis
+                            emaSpeedDpPerSec = 0f
+                            when (mode) {
+                                Mode.SEEK, Mode.SEEK_ABS -> {
+                                    coarseScrubAnchorX = change.position.x
+                                    seekBaseMs = state.onSeekStart()
+                                }
+                                Mode.BRIGHTNESS -> state.onBrightnessBegin()
+                                Mode.VOLUME -> state.onVolumeBegin()
+                                else -> Unit
+                            }
+                        }
+                    }
+
+                    when (mode) {
+                        Mode.SEEK_ABS -> {
+                            if (state.seekBarRightPx > state.seekBarLeftPx && state.durationMs > 0L) {
+                                val (target, fine) = GestureMath.seekBarTargetMs(
+                                    xPx = change.position.x,
+                                    coarseAnchorXPx = coarseScrubAnchorX,
+                                    yPx = change.position.y,
+                                    seekRowTopPx = state.seekRowTopPx,
+                                    leftPx = state.seekBarLeftPx,
+                                    rightPx = state.seekBarRightPx,
+                                    durationMs = state.durationMs,
+                                    fineThresholdPx = fineScrubYPx,
+                                )
+                                if (!fine) coarseScrubAnchorX = change.position.x
+                                state.onSeekMove((target - seekBaseMs) / 1000f, target, fineScrub = fine, livePreview = true)
+                            }
+                            change.consume()
+                        }
+                        Mode.SEEK -> {
+                            val dtMs = (change.uptimeMillis - lastUptimeMs).coerceAtLeast(1L)
+                            val stepDp = abs(change.position.x - last.x) / pxPerDp
+                            val instSpeed = (stepDp * 1000f) / dtMs
+                            emaSpeedDpPerSec = if (emaSpeedDpPerSec <= 0f) instSpeed else emaSpeedDpPerSec * 0.72f + instSpeed * 0.28f
+                            val effectiveDx = change.position.x - lockX
+                            val fine = (lockY - change.position.y) >= fineScrubYPx
+                            val velFactor = GestureMath.velocityAssistFactor(emaSpeedDpPerSec)
+                            val delta = GestureMath.horizontalSeekDeltaSeconds(
+                                effectiveDxPx = effectiveDx,
+                                widthPx = width,
+                                durationMs = state.durationMs,
+                                configuredWindowSec = seekWindow,
+                                fineScrub = fine,
+                                velocityFactor = velFactor,
+                            )
+                            val dur = state.durationMs
+                            val rawTarget = seekBaseMs + (delta * 1000f).toLong()
+                            val target = if (dur > 0L) rawTarget.coerceIn(0L, dur) else rawTarget.coerceAtLeast(0L)
+                            state.onSeekMove(delta, target, fineScrub = fine, livePreview = false)
+                            change.consume()
+                        }
+                        Mode.BRIGHTNESS -> {
+                            // ~65% of screen height covers full 0..100% brightness cleanly from lockY.
+                            val span = (height * 0.65f).coerceAtLeast(1f)
+                            val effectiveDy = change.position.y - lockY
+                            state.onBrightness(-(effectiveDy / span))
+                            change.consume()
+                        }
+                        Mode.VOLUME -> {
+                            val span = (height * 0.65f).coerceAtLeast(1f)
+                            val effectiveDy = change.position.y - lockY
+                            val crossedBoost = state.onVolume(-(effectiveDy / span))
+                            if (crossedBoost) {
+                                runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                            }
+                            change.consume()
+                        }
+                        Mode.PAN -> {
+                            state.onPan(change.position.x - last.x, change.position.y - last.y, width, height)
+                            change.consume()
+                        }
+                        else -> Unit
+                    }
+                    last = change.position
+                    lastUptimeMs = change.uptimeMillis
+                }
+
+                holdJob?.cancel()
+                if (holdActive) {
+                    holdActive = false
+                    gestureFinalized = true
+                    state.endHold()
+                    return@awaitEachGesture
+                }
+
+                when (mode) {
+                    Mode.SEEK, Mode.SEEK_ABS -> {
+                        gestureFinalized = true
+                        state.onSeekEnd(commit = !gestureCancelled)
+                        return@awaitEachGesture
+                    }
+                    Mode.BRIGHTNESS, Mode.VOLUME, Mode.PAN -> {
+                        gestureFinalized = true
+                        state.onGestureEnd()
+                        return@awaitEachGesture
+                    }
+                    Mode.ZOOM -> {
+                        gestureFinalized = true
+                        if (pinchEngaged) state.onTwoFingerEnd()
+                        return@awaitEachGesture
+                    }
+                    Mode.NONE -> {
+                        if (multiTouch) {
+                            gestureFinalized = true
+                            if (pinchEngaged) state.onTwoFingerEnd()
+                            return@awaitEachGesture
+                        }
+                        if (movedPastSlop || gestureCancelled) {
+                            gestureFinalized = true
+                            return@awaitEachGesture
+                        }
+                    }
+                }
+                gestureFinalized = true
+            } finally {
+                holdJob?.cancel()
+                if (!gestureFinalized) {
+                    // Coroutine cancelled mid-gesture (lock toggle, PiP entry, orientation change):
+                    // restore playback speed, SeekParameters.EXACT, and HUD state deterministically.
                     if (holdActive) {
                         holdActive = false
                         state.endHold()
                     }
-                    if (mode == Mode.SEEK || mode == Mode.SEEK_ABS) {
-                        state.onSeekEnd(commit = false)
-                    }
-                    tapCoord.reset()
-                    if (!multiTouch) {
-                        multiTouch = true
-                        mode = Mode.ZOOM
-                        pinchBaseScale = state.zoomScale
-                        pinchStartSpan = 0f
-                        pinchEngaged = false
-                    }
-                    val p0 = pressed[0].position
-                    val p1 = pressed[1].position
-                    val span = hypot(p0.x - p1.x, p0.y - p1.y)
-                    if (pinchStartSpan <= 0f) {
-                        if (span > 16f) pinchStartSpan = span
-                    } else if (span > 16f) {
-                        val rawRatio = span / pinchStartSpan
-                        if (!pinchEngaged) {
-                            if (abs(rawRatio - 1f) >= MX.PINCH_DEADZONE) {
-                                pinchEngaged = true
-                                pinchStartSpan = span
-                                pinchBaseScale = state.zoomScale
-                            }
-                        } else {
-                            val ratio = span / pinchStartSpan
-                            val next = (pinchBaseScale * ratio).coerceIn(Behaviour.ZOOM_MIN, Behaviour.ZOOM_MAX)
-                            if (abs(next - state.zoomScale) > 0.008f) state.setZoom(next)
-                        }
-                    }
-                    event.changes.forEach { it.consume() }
-                    continue
-                }
-
-                // After a 2-finger pinch drops back to 1 finger, wait until all fingers lift
-                // so releasing one finger never triggers a stray seek/brightness/volume jump.
-                if (multiTouch) {
-                    event.changes.forEach { it.consume() }
-                    continue
-                }
-
-                val change = pressed.first()
-                val dx = change.position.x - startX
-                val dy = change.position.y - startY
-                if (!movedPastSlop && (abs(dx) > slopPx || abs(dy) > slopPx)) {
-                    movedPastSlop = true
-                    holdJob?.cancel()
-                }
-
-                if (holdActive) {
-                    change.consume()
-                    last = change.position
-                    continue
-                }
-
-                if (mode == Mode.NONE && movedPastSlop) {
-                    mode = GestureClassifier.classifyDrag(
-                        startX = startX,
-                        startY = startY,
-                        dx = dx,
-                        dy = dy,
-                        width = width,
-                        height = height,
-                        slopPx = slopPx,
-                        edgeExclusionPx = edgeExclusionPx,
-                        onNonSeekChrome = startOnNonSeekChrome,
-                        onSeekRow = startOnSeekRow,
-                        isZoomed = state.zoomScale > 1.05f,
-                    )
-                    if (mode != Mode.NONE) {
-                        tapCoord.reset()
-                        lockX = change.position.x
-                        lockY = change.position.y
-                        when (mode) {
-                            Mode.SEEK, Mode.SEEK_ABS -> {
-                                coarseScrubAnchorX = change.position.x
-                                seekBaseMs = state.onSeekStart()
-                            }
-                            Mode.BRIGHTNESS -> state.onBrightnessBegin()
-                            Mode.VOLUME -> state.onVolumeBegin()
-                            else -> Unit
-                        }
-                    }
-                }
-
-                when (mode) {
-                    Mode.SEEK_ABS -> {
-                        if (state.seekBarRightPx > state.seekBarLeftPx && state.durationMs > 0L) {
-                            val (target, fine) = GestureMath.seekBarTargetMs(
-                                xPx = change.position.x,
-                                coarseAnchorXPx = coarseScrubAnchorX,
-                                yPx = change.position.y,
-                                seekRowTopPx = state.seekRowTopPx,
-                                leftPx = state.seekBarLeftPx,
-                                rightPx = state.seekBarRightPx,
-                                durationMs = state.durationMs,
-                                fineThresholdPx = fineScrubYPx,
-                            )
-                            if (!fine) coarseScrubAnchorX = change.position.x
-                            state.onSeekMove((target - seekBaseMs) / 1000f, target, fineScrub = fine, livePreview = true)
-                        }
-                        change.consume()
-                    }
-                    Mode.SEEK -> {
-                        val effectiveDx = change.position.x - lockX
-                        val fine = (lockY - change.position.y) >= fineScrubYPx
-                        val delta = GestureMath.horizontalSeekDeltaSeconds(
-                            effectiveDxPx = effectiveDx,
-                            widthPx = width,
-                            durationMs = state.durationMs,
-                            configuredWindowSec = seekWindow,
-                            fineScrub = fine,
-                        )
-                        val dur = state.durationMs
-                        val rawTarget = seekBaseMs + (delta * 1000f).toLong()
-                        val target = if (dur > 0L) rawTarget.coerceIn(0L, dur) else rawTarget.coerceAtLeast(0L)
-                        state.onSeekMove(delta, target, fineScrub = fine, livePreview = false)
-                        change.consume()
-                    }
-                    Mode.BRIGHTNESS -> {
-                        // ~65% of screen height covers full 0..100% brightness cleanly from lockY.
-                        val span = (height * 0.65f).coerceAtLeast(1f)
-                        val effectiveDy = change.position.y - lockY
-                        state.onBrightness(-(effectiveDy / span))
-                        change.consume()
-                    }
-                    Mode.VOLUME -> {
-                        val span = (height * 0.65f).coerceAtLeast(1f)
-                        val effectiveDy = change.position.y - lockY
-                        val crossedBoost = state.onVolume(-(effectiveDy / span))
-                        if (crossedBoost) {
-                            runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
-                        }
-                        change.consume()
-                    }
-                    Mode.PAN -> {
-                        state.onPan(change.position.x - last.x, change.position.y - last.y, width, height)
-                        change.consume()
-                    }
-                    else -> Unit
-                }
-                last = change.position
-            }
-
-            holdJob?.cancel()
-            if (holdActive) {
-                state.endHold()
-                return@awaitEachGesture
-            }
-
-            when (mode) {
-                Mode.SEEK, Mode.SEEK_ABS -> {
-                    state.onSeekEnd(true)
-                    return@awaitEachGesture
-                }
-                Mode.BRIGHTNESS, Mode.VOLUME, Mode.PAN -> {
-                    state.onGestureEnd()
-                    return@awaitEachGesture
-                }
-                Mode.ZOOM -> {
-                    if (pinchEngaged) state.onTwoFingerEnd()
-                    return@awaitEachGesture
-                }
-                Mode.NONE -> {
-                    if (multiTouch) {
-                        if (pinchEngaged) state.onTwoFingerEnd()
-                        return@awaitEachGesture
-                    }
-                    if (movedPastSlop) {
-                        return@awaitEachGesture
+                    when (mode) {
+                        Mode.SEEK, Mode.SEEK_ABS -> state.onSeekEnd(commit = false)
+                        Mode.BRIGHTNESS, Mode.VOLUME, Mode.PAN -> state.onGestureEnd()
+                        Mode.ZOOM -> if (pinchEngaged) state.onTwoFingerEnd()
+                        Mode.NONE -> Unit
                     }
                 }
             }

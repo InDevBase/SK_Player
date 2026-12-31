@@ -36,10 +36,31 @@ class GestureAndUxRedesignTest {
         // Explicit user-customized drag window in Premium Tools is respected
         assertEquals(180f, GestureMath.naturalSeekWindowSeconds(600_000L, 180), 0.01f)
 
-        // Fine-scrub divides sensitivity cleanly by 3x
+        // Fine-scrub divides sensitivity cleanly by 3x and ignores velocity assist
         val coarse = GestureMath.horizontalSeekDeltaSeconds(400f, 1920f, 600_000L, 60, fineScrub = false)
-        val fine = GestureMath.horizontalSeekDeltaSeconds(400f, 1920f, 600_000L, 60, fineScrub = true)
+        val fine = GestureMath.horizontalSeekDeltaSeconds(400f, 1920f, 600_000L, 60, fineScrub = true, velocityFactor = 1.45f)
         assertEquals(coarse / MX.FINE_SCRUB_RATIO, fine, 0.01f)
+    }
+
+    @Test
+    fun velocityAssistPreservesSlowPrecisionAndCapsBriskSweepBoost() {
+        // Slow surgical drags <= 120 dp/s stay strictly 1.0x
+        assertEquals(1f, GestureMath.velocityAssistFactor(0f), 0.0001f)
+        assertEquals(1f, GestureMath.velocityAssistFactor(60f), 0.0001f)
+        assertEquals(1f, GestureMath.velocityAssistFactor(120f), 0.0001f)
+        assertEquals(1f, GestureMath.velocityAssistFactor(-50f), 0.0001f)
+        assertEquals(1f, GestureMath.velocityAssistFactor(Float.NaN), 0.0001f)
+
+        // Moderate sweep smoothly assists; very fast sweep caps strictly at 1.45x
+        val mid = GestureMath.velocityAssistFactor(510f)
+        assertTrue("Mid sweep ($mid) should be strictly between 1.0 and 1.45", mid in 1.15f..1.35f)
+        assertEquals(1.45f, GestureMath.velocityAssistFactor(900f), 0.001f)
+        assertEquals(1.45f, GestureMath.velocityAssistFactor(2500f), 0.001f)
+
+        // Brisk horizontal swipe covers smoothly more ground than a slow drag of equal distance
+        val slowDelta = GestureMath.horizontalSeekDeltaSeconds(300f, 1920f, 600_000L, 60, fineScrub = false, velocityFactor = 1f)
+        val briskDelta = GestureMath.horizontalSeekDeltaSeconds(300f, 1920f, 600_000L, 60, fineScrub = false, velocityFactor = 1.45f)
+        assertEquals(slowDelta * 1.45f, briskDelta, 0.05f)
     }
 
     @Test

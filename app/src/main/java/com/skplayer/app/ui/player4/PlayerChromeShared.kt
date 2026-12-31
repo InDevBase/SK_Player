@@ -857,10 +857,10 @@ internal fun SharedTimelineRow(
                 )
             }
             SeekBar(
-                positionMs = state.positionMs,
-                durationMs = state.durationMs,
-                bufferedMs = state.bufferedMs,
-                previewMs = state.seekPreviewMs,
+                positionMsProvider = { state.positionMs },
+                durationMsProvider = { state.durationMs },
+                bufferedMsProvider = { state.bufferedMs },
+                previewMsProvider = { state.seekPreviewMs },
                 onScrubStart = { state.onSeekStart() },
                 onScrub = { state.onSeekMove(0f, it) },
                 onScrubEnd = { state.onSeekEnd(it) },

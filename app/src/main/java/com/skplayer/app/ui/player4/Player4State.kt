@@ -2453,6 +2453,8 @@ class Player4State(
 
     private var seekHoldUntilMs: Long = 0L
     private var pendingSeekTargetMs: Long = -1L
+    private var seekBasePositionMs: Long = -1L
+    private var livePreviewMovedPlayhead: Boolean = false
     private var lastPreviewSeekAtMs: Long = 0L
     private var lastPreviewTargetMs: Long = -1L
 
@@ -2462,6 +2464,8 @@ class Player4State(
         val now = android.os.SystemClock.elapsedRealtime()
         val live = runCatching { exo.currentPosition }.getOrDefault(positionMs)
         val base = if (now < seekHoldUntilMs && pendingSeekTargetMs >= 0L) pendingSeekTargetMs else live
+        seekBasePositionMs = base
+        livePreviewMovedPlayhead = false
         positionMs = base
         seekPreviewMs = base
         fineScrubActive = false
@@ -2490,6 +2494,7 @@ class Player4State(
             ) {
                 lastPreviewSeekAtMs = now
                 lastPreviewTargetMs = targetMs
+                livePreviewMovedPlayhead = true
                 runCatching { exo.seekTo(targetMs) }
             }
         }
@@ -2497,7 +2502,11 @@ class Player4State(
 
     fun onSeekEnd(commit: Boolean) {
         val target = seekPreviewMs
+        val base = seekBasePositionMs
+        val movedPreview = livePreviewMovedPlayhead
         seekPreviewMs = -1L
+        seekBasePositionMs = -1L
+        livePreviewMovedPlayhead = false
         fineScrubActive = false
         runCatching { exo.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT) }
         if (commit && target >= 0L) {
@@ -2505,6 +2514,14 @@ class Player4State(
             positionMs = target
             pendingSeekTargetMs = target
             seekHoldUntilMs = android.os.SystemClock.elapsedRealtime() + MX.SEEK_HOLD_OFF_MS
+            wakeTicker()
+        } else if (!commit && movedPreview && base >= 0L) {
+            // Cancelled SeekBar drag after hardware live preview: restore original anchor cleanly.
+            runCatching { exo.seekTo(base) }
+            positionMs = base
+            pendingSeekTargetMs = base
+            seekHoldUntilMs = android.os.SystemClock.elapsedRealtime() + MX.SEEK_HOLD_OFF_MS
+            wakeTicker()
         }
         // Keep chrome hidden after a clean video-surface swipe seek; if chrome was already up
         // (e.g. SeekBar scrub), reset its auto-hide timer.

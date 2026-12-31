@@ -31,31 +31,31 @@ object SeekBarAccessibility {
 }
 
 /**
- * The seek bar: 50 dp tall touch strip, 3 dp drawn track, 14 dp thumb.
+ * The seek bar: 48 dp tall touch strip, 3.5 dp drawn track, 14 dp thumb.
  *
- * Measured behaviour (MX 3.7.1): the bar is the only seek control in the chrome, it
- * scrubs live, and a drag must not also toggle the chrome.
+ * Uses lambda state providers inside `Canvas` draw phase so 60–120 Hz scrub drags and 6 Hz playback
+ * clock ticks invalidate only GPU drawing instead of recomposing the surrounding chrome tree.
  */
 @Composable
 fun SeekBar(
-    positionMs: Long,
-    durationMs: Long,
-    bufferedMs: Long,
-    previewMs: Long,
+    positionMsProvider: () -> Long,
+    durationMsProvider: () -> Long,
+    bufferedMsProvider: () -> Long,
+    previewMsProvider: () -> Long,
     onScrubStart: () -> Unit,
     onScrub: (Long) -> Unit,
     onScrubEnd: (commit: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scrubbing = previewMs >= 0
-    val shown = if (scrubbing) previewMs else positionMs
-    val total = durationMs.coerceAtLeast(1L)
-
     Box(
         modifier
             .fillMaxWidth()
             .fillMaxHeight()
             .semantics {
+                val previewMs = previewMsProvider()
+                val durationMs = durationMsProvider()
+                val shown = if (previewMs >= 0L) previewMs else positionMsProvider()
+                val total = durationMs.coerceAtLeast(1L)
                 contentDescription = "Seek bar"
                 stateDescription = "${Player4State.format(shown)} of ${Player4State.format(durationMs.coerceAtLeast(0L))}"
                 // G4-17: TalkBack could read the bar but not move it. A range plus a set action
@@ -67,7 +67,7 @@ fun SeekBar(
                 setProgress { targetMs ->
                     // ProgressBarRangeInfo is in [0f..total.toFloat()] ms, so TalkBack passes
                     // targetMs directly in milliseconds (not a 0..1 fraction).
-                    val resolved = SeekBarAccessibility.resolveTargetMs(targetMs, durationMs)
+                    val resolved = SeekBarAccessibility.resolveTargetMs(targetMs, durationMsProvider())
                         ?: return@setProgress false
                     onScrubStart()
                     onScrub(resolved)
@@ -81,6 +81,12 @@ fun SeekBar(
             // stays for TalkBack.
     ) {
         Canvas(Modifier.fillMaxWidth().fillMaxHeight()) {
+            val previewMs = previewMsProvider()
+            val scrubbing = previewMs >= 0L
+            val shown = if (scrubbing) previewMs else positionMsProvider()
+            val total = durationMsProvider().coerceAtLeast(1L)
+            val bufferedMs = bufferedMsProvider()
+
             val cy = size.height / 2f
             val trackH = if (scrubbing) 5.dp.toPx() else 3.5.dp.toPx()
             val thumbR = if (scrubbing) 9.dp.toPx() else 7.dp.toPx()
@@ -90,7 +96,7 @@ fun SeekBar(
 
             // rest track
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.24f),
+                color = Color.White.copy(alpha = 0.26f),
                 topLeft = Offset(thumbR, cy - trackH / 2),
                 size = Size(usable, trackH),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2),
@@ -99,7 +105,7 @@ fun SeekBar(
             val bufferedX = xFor(bufferedMs.coerceAtMost(total))
             if (bufferedX > thumbR) {
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.44f),
+                    color = Color.White.copy(alpha = 0.46f),
                     topLeft = Offset(thumbR, cy - trackH / 2),
                     size = Size(bufferedX - thumbR, trackH),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2),
