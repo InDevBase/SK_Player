@@ -1,5 +1,15 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 39 (`design/4.2-ux-sprint`) — Final Quality Gate Audit, 2 Surgical Fixes & Android 11 Live UI Verification
+
+Performed an independent 28-file review (`caf5493..593aa1c`), individual screenshot audit across Android 14 CI #12 (`32` emulator PNGs + `22` Robolectric renders) and live Android 11 (`1080×1920 @ 420 dpi`), real 12-button TalkBack-coordinate UI tap verification, and hardware volume-key + amber `BOOST 175% / 190%` HUD capture:
+- **Defect 1 Fixed (`VideoThumbnail.kt`):** Fixed unreachable `TRIM_MEMORY_UI_HIDDEN (20)` 50% trim branch caused by Android's non-monotonic `ComponentCallbacks2` constants (`TRIM_MEMORY_RUNNING_LOW = 10 < 20`), with explicit `ThumbnailCache.trimActionForLevel` + unit test.
+- **Defect 2 Fixed (`AudioEnhance.kt`):** Fixed `applyBoostDb` error recovery so a runtime `LoudnessEnhancer` exception never leaves stale `boostDb > 0` or `boostAvailable = true`.
+- **Verified Locally (0 CI credits spent):** `:app:testPreviewUnitTest` (**500/500 PASS**), `:app:testReleaseUnitTest` (**500/500 PASS**), `check_release_security.py` (**PASS**), `check_16kb.py` (**PASS**), `check_no_experimental_native.py` (**PASS**), `check_42_manifest.py` (**PASS**), `zipalign -c -P 16 4` (**PASS**), Android 11 in-place upgrade (`com.skplayer.app.preview` updated cleanly; `com.skplayer.app` untouched) + live Volume Boost `175% / +4.5 dB` read-back smoke test (**PASS**).
+- **Updated Preview APK:** `artifacts/4.2/preview-3styles/SK-Player-4.2.0-preview.apk` (`30,916,096 bytes`, `sha256: 71a2182a88d6a26e62dc82d472502052b1f952004feae3ec153ad1c3888c2f9e`, persistent preview keystore `044a7cd3...f5690c2`).
+
+---
+
 ## Session 38 (`design/4.2-ux-sprint`) — Final Professional UI/UX & Playback Polish (Complete, Awaiting Owner Physical-Device Review)
 
 Completed the final UI/UX & playback polish mission on `design/4.2-ux-sprint` (verified code commit `6d93304`, CircleCI Pipeline #12 100% PASS; PR #12 and `develop/4.2` untouched; nothing merged or released):

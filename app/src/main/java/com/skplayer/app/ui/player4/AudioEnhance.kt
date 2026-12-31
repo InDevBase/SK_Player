@@ -97,12 +97,21 @@ class AudioEnhance {
     /** Target gain in dB, clamped to the safe band. 0 dB means the effect is off. */
     fun applyBoostDb(db: Float) {
         val clamped = SuperBoost.clampDb(db)
-        boostDb = clamped
-        val enhancer = boost ?: return
+        val enhancer = boost
+        if (enhancer == null) {
+            boostDb = if (clamped == 0f) 0f else if (boostAvailable) clamped else 0f
+            return
+        }
         runCatching {
             enhancer.setTargetGain((clamped * 100).toInt())   // mB
             enhancer.enabled = clamped > 0f
-        }.onFailure { boostError = it.message ?: "boost failed" }
+            boostDb = clamped
+        }.onFailure {
+            boostError = it.message ?: "boost failed"
+            boostAvailable = false
+            boostDb = 0f
+            runCatching { enhancer.enabled = false }
+        }
     }
 
     fun choosePreset(index: Int) {

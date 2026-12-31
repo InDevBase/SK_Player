@@ -1,7 +1,9 @@
 package com.skplayer.app.ui.player4
 
+import android.content.ComponentCallbacks2
 import android.media.AudioDeviceInfo
 import com.skplayer.app.ui.ThumbnailCache
+import com.skplayer.app.ui.ThumbnailTrimAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -135,5 +137,20 @@ class FinalPolishPolicyTest {
         assertEquals(16 * mib, ThumbnailCache.computeBudgetBytes(160L * mib))
         // High-RAM device (512 MiB heap) -> clamped to 24 MiB ceiling
         assertEquals(24 * mib, ThumbnailCache.computeBudgetBytes(512L * mib))
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun thumbnailTrimActionHandlesNonMonotonicAndroidTrimLevelsAccurately() {
+        // UI hidden (20) & background (40) & running moderate (5) -> trim to 50% (not full evict)
+        assertEquals(ThumbnailTrimAction.TRIM_HALF, ThumbnailCache.trimActionForLevel(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN))
+        assertEquals(ThumbnailTrimAction.TRIM_HALF, ThumbnailCache.trimActionForLevel(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND))
+        assertEquals(ThumbnailTrimAction.TRIM_HALF, ThumbnailCache.trimActionForLevel(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE))
+
+        // Low/critical/moderate/complete memory pressure -> evict all
+        assertEquals(ThumbnailTrimAction.EVICT_ALL, ThumbnailCache.trimActionForLevel(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW))
+        assertEquals(ThumbnailTrimAction.EVICT_ALL, ThumbnailCache.trimActionForLevel(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL))
+        assertEquals(ThumbnailTrimAction.EVICT_ALL, ThumbnailCache.trimActionForLevel(ComponentCallbacks2.TRIM_MEMORY_MODERATE))
+        assertEquals(ThumbnailTrimAction.EVICT_ALL, ThumbnailCache.trimActionForLevel(ComponentCallbacks2.TRIM_MEMORY_COMPLETE))
     }
 }

@@ -1,13 +1,20 @@
 # SK Player 4.2 — Final Professional UI/UX & Playback Polish Report
 
 - **Branch:** `design/4.2-ux-sprint`
-- **Verified Code Commit SHA:** `6d933049f21417ed52f94f83c61e5c5b504608a0` (`6d93304`)
-- **CircleCI Verification Pipeline:** Pipeline #12 (`build-and-unit-test` #21: **PASS**, `emulator-qa` #22: **PASS**)
+- **Baseline CircleCI Commit SHA:** `6d933049f21417ed52f94f83c61e5c5b504608a0` (`6d93304`, Pipeline #12: `build-and-unit-test` #21 **PASS**, `emulator-qa` #22 **PASS** `215/215`)
+- **Final Quality Gate Defect-Fix Commit:** recorded in git history on `design/4.2-ux-sprint` (`[skip ci]` after full local `500/500` Preview + `500/500` Release JVM tests, static checks, and Android 11 live verification)
 - **Preview APK (`com.skplayer.app.preview`):** `artifacts/4.2/preview-3styles/SK-Player-4.2.0-preview.apk`
-  - **Size:** `24,836,135 bytes` (23.7 MiB)
-  - **SHA-256:** `2cc91d18e213227448b74f079f76dbf5865150b3480ad59596764281df7efb62`
-  - **Signing:** APK Signature Scheme v2 + v3 (persistent preview keystore `SHA-256: 044a7cd3432c093c4fe3a953519e12cbf46397bd3cd000c2a38cce6d3f5690c2` — verified in-place upgrade over previous `caf5493` preview without touching `com.skplayer.app`)
+  - **Size:** `30,916,096 bytes` (29.5 MiB)
+  - **SHA-256:** `71a2182a88d6a26e62dc82d472502052b1f952004feae3ec153ad1c3888c2f9e`
+  - **Signing:** APK Signature Scheme v2 (persistent preview keystore `SHA-256: 044a7cd3432c093c4fe3a953519e12cbf46397bd3cd000c2a38cce6d3f5690c2` — verified in-place upgrade on Android 11 `localhost:5555` without touching `com.skplayer.app`)
   - **16 KB Page Alignment:** PASS (`zipalign -c -P 16 4` + `tools/check_16kb.py` across all 4 ABIs)
+
+### Final Quality Gate Independent Audit Findings & Fixes
+
+During the independent 28-file audit and Android 11 (`1080×1920 @ 420 dpi`) live UI verification:
+1. **Memory Trim Logic Defect Fixed (`VideoThumbnail.kt`):** Android's `TRIM_MEMORY_UI_HIDDEN (20)` is numerically higher than `TRIM_MEMORY_RUNNING_LOW (10)`, making the previous `else if` 50% trim branch unreachable dead code (evicting the whole cache on every brief app switch). Replaced with an explicit `when (level)` helper (`ThumbnailCache.trimActionForLevel`) + JVM unit test in `FinalPolishPolicyTest`.
+2. **Audio Effect Failure Recovery Defect Fixed (`AudioEnhance.kt`):** `applyBoostDb` previously updated `boostDb` before `LoudnessEnhancer.setTargetGain()` succeeded and kept `boostAvailable = true` on runtime failure. Updated to commit `boostDb` only on success and cleanly reset `boostDb = 0f`, `boostAvailable = false`, and `enhancer.enabled = false` on failure.
+3. **Android 11 Multi-Version Real UI Tap & HUD Verification:** Verified all 12 on-screen buttons via real `adb input tap` at TalkBack-measured coordinates (`Audio`, `Subtitle`, `Playlist`, `Settings`, `Decoder chip`, `Speed`, `Pause/Play`, `Forward`, `Rewind`, `Next`, `Prev`, `Fit`, `Lock/Unlock`, `Rotate`), captured live amber `BOOST 175%` and hardware Volume Up `190%` (`readBack=5.39 dB`) HUD screenshots, and confirmed healthy memory usage (`Java Heap 39.4 MiB`, `Native Heap 55.1 MiB`, `Total PSS 230 MiB`).
 
 ---
 

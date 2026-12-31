@@ -38,6 +38,8 @@ enum class ThumbnailSize(val width: Int, val height: Int) {
     Row(384, 216),
 }
 
+internal enum class ThumbnailTrimAction { NONE, TRIM_HALF, EVICT_ALL }
+
 internal object ThumbnailCache {
     private val lock = Any()
     private val maxBytes = computeBudgetBytes(Runtime.getRuntime().maxMemory())
@@ -50,16 +52,37 @@ internal object ThumbnailCache {
         return tenth.toInt()
     }
 
+    /**
+     * Maps Android's non-monotonic [android.content.ComponentCallbacks2] trim constants accurately:
+     * - UI hidden (20), background (40), running moderate (5) -> trim to 50% (keeps scrolling fast).
+     * - Running low (10), running critical (15), moderate (60), complete (80) -> evict all.
+     */
+    @Suppress("DEPRECATION")
+    internal fun trimActionForLevel(level: Int): ThumbnailTrimAction = when (level) {
+        android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,
+        android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
+        android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE,
+        android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> ThumbnailTrimAction.EVICT_ALL
+        android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN,
+        android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
+        android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE -> ThumbnailTrimAction.TRIM_HALF
+        else -> if (level > android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE) {
+            ThumbnailTrimAction.EVICT_ALL
+        } else {
+            ThumbnailTrimAction.NONE
+        }
+    }
+
     fun get(key: String): Bitmap? = synchronized(lock) { cache.get(key) }
     fun put(key: String, bitmap: Bitmap) = synchronized(lock) { cache.put(key, bitmap) }
 
     /** Releases memory gracefully under OS memory pressure (ComponentCallbacks2). */
     fun trimForMemoryLevel(level: Int) {
         synchronized(lock) {
-            if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-                cache.evictAll()
-            } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-                cache.trimToSize(maxBytes / 2)
+            when (trimActionForLevel(level)) {
+                ThumbnailTrimAction.EVICT_ALL -> cache.evictAll()
+                ThumbnailTrimAction.TRIM_HALF -> cache.trimToSize(maxBytes / 2)
+                ThumbnailTrimAction.NONE -> Unit
             }
         }
     }
