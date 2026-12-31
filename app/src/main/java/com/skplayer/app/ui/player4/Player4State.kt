@@ -1475,6 +1475,7 @@ class Player4State(
     data class DoubleTapFlash(val zone: Zone, val text: String, val id: Long)
 
     private var ticker: Job? = null
+    private val tickerWakeup = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     private var sleepJob: Job? = null
     private var flashJob: Job? = null
     private var toastJob: Job? = null
@@ -1491,6 +1492,8 @@ class Player4State(
         playerListener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+                syncClockNow(force = true)
+                wakeTicker()
                 if (playing) {
                     scheduleHide()
                 } else {
@@ -1507,6 +1510,15 @@ class Player4State(
                 // stayed true after the user paused, and leaving the app opened a paused PiP window.
                 onPlayStateChanged?.invoke(playing)
             }
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                // Immediately synchronize displayed timeline after seeks, loop wraps, or clip changes.
+                syncClockNow(force = true)
+                wakeTicker()
+            }
             override fun onPlaybackStateChanged(state: Int) {
                 isBuffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
@@ -1517,6 +1529,8 @@ class Player4State(
                     // to play. Starting it earlier tripped Android's startForeground deadline.
                     onReady?.invoke()
                     durationMs = exo.duration.coerceAtLeast(0L)
+                    syncClockNow(force = true)
+                    wakeTicker()
                     refreshTracks()
                     refreshDecoder()
                     // The renderer may have created its audio session before this listener
@@ -1532,6 +1546,7 @@ class Player4State(
                 }
                 if (state == Player.STATE_ENDED) {
                     isPlaying = false
+                    syncClockNow(force = true)
                     // R03: keep a durable watched record in the unified history store so the
                     // Library shows Watched after the player closes (never during demo previews).
                     if (!ephemeralSession && durationMs > 0L) prefs.markCompleted(clip.key, durationMs)
@@ -1583,6 +1598,10 @@ class Player4State(
                 }
                 applyEffectiveOrientation()
                 prepareTrackRestoreForClip(clip.key)
+                pendingSeekTargetMs = -1L
+                seekHoldUntilMs = 0L
+                syncClockNow(force = true)
+                wakeTicker()
             }
             override fun onAudioSessionIdChanged(sessionId: Int) {
                 audioSessionId = sessionId
@@ -1601,19 +1620,17 @@ class Player4State(
         }
         ticker = scope.launch {
             while (true) {
-                // Visible chrome (or an armed A-B loop / HUD) needs 5 Hz. With the chrome hidden
-                // the only work is the 2 s resume checkpoint, so the ticker polls at 1 Hz: that
-                // is the background-CPU saving measured in the preview.6 performance report.
-                val fast = chromeVisible || seekPreviewMs >= 0 || holdSpeed ||
-                    doubleTapFlash != null || (abStartMs >= 0 && abEndMs > abStartMs)
-                delay(if (fast) 200 else 1000)
-                // With the chrome hidden nothing on screen shows the clock, so publishing a new
-                // position every 200 ms only invalidated the composition (the audit measured
-                // these as needless frames). Gestures refresh the position when they start.
-                // A-B repeat is a playback rule, not a UI rule: it must run while the keys are
-                // hidden too, so the check sits outside the visibility guard.
-                // G20-02: the decoder is refreshed from onPlaybackStateChanged(READY),
-                // onTracksChanged and onMediaItemTransition, so the ticker does not poll it.
+                // Visible chrome (or an armed A-B loop / HUD) polls at 160 ms (6.25 Hz -> <= 250 ms
+                // SLA). Hidden chrome sleeps up to 1000 ms for low background CPU, but wakes
+                // immediately via [tickerWakeup] the instant controls reappear (P1-TIMELINE-01).
+                val pollMs = TimelineSyncPolicy.pollIntervalMs(
+                    chromeVisible = chromeVisible,
+                    seekPreviewActive = seekPreviewMs >= 0,
+                    holdSpeed = holdSpeed,
+                    doubleTapFlashActive = doubleTapFlash != null,
+                    abLoopArmed = abStartMs >= 0 && abEndMs > abStartMs,
+                )
+                kotlinx.coroutines.withTimeoutOrNull(pollMs) { tickerWakeup.receive() }
                 // G17-01: releasing the process engine (decoder preference, background audio off)
                 // happened while this ticker was still running, and ExoPlayer throws once released.
                 val p = runCatching { exo.currentPosition }.getOrNull() ?: return@launch
@@ -1628,25 +1645,74 @@ class Player4State(
                 }
                 val visible = chromeVisible || seekPreviewMs >= 0 || holdSpeed || doubleTapFlash != null
                 if (!visible) continue
-                // Never overwrite scrub preview or snap thumb backward while an async seek flushes.
-                if (seekPreviewMs >= 0) continue
-                val nowTick = android.os.SystemClock.elapsedRealtime()
-                if (nowTick < seekHoldUntilMs && pendingSeekTargetMs >= 0L &&
-                    kotlin.math.abs(p - pendingSeekTargetMs) > 1500L
-                ) {
-                    continue
-                }
-                if (nowTick >= seekHoldUntilMs) {
-                    pendingSeekTargetMs = -1L
-                }
-                if (p != positionMs) {
-                    positionMs = p
-                    bufferedMs = runCatching { exo.bufferedPosition }.getOrDefault(bufferedMs)
-                    if (durationMs == 0L) {
-                        durationMs = runCatching { exo.duration }.getOrDefault(0L).coerceAtLeast(0L)
-                    }
-                }
+                syncClockFromLive(p, force = false)
             }
+        }
+    }
+
+    /** Wakes the timeline ticker immediately so hidden-chrome 1000 ms sleep never stalls UI updates. */
+    fun wakeTicker() {
+        tickerWakeup.trySend(Unit)
+    }
+
+    /**
+     * Synchronizes displayed [positionMs], [bufferedMs], and [durationMs] directly from the live
+     * Media3 player clock (`P1-TIMELINE-01`). Safe to invoke on any visibility, PiP, resume,
+     * rotation, or discontinuity transition.
+     */
+    fun syncClockNow(force: Boolean = false) {
+        val live = runCatching { exo.currentPosition }.getOrNull() ?: return
+        syncClockFromLive(live, force = force)
+    }
+
+    private fun syncClockFromLive(livePositionMs: Long, force: Boolean) {
+        val p = livePositionMs.coerceAtLeast(0L)
+        val nowTick = android.os.SystemClock.elapsedRealtime()
+        val liveDur = runCatching { exo.duration }.getOrNull()?.takeIf { it > 0L }
+        if (liveDur != null && liveDur != durationMs) {
+            durationMs = liveDur
+        }
+        if (!TimelineSyncPolicy.shouldAcceptEngineClock(
+                livePositionMs = p,
+                seekPreviewActive = seekPreviewMs >= 0,
+                nowElapsedMs = nowTick,
+                seekHoldUntilMs = seekHoldUntilMs,
+                pendingSeekTargetMs = pendingSeekTargetMs,
+                force = force,
+            )
+        ) {
+            return
+        }
+        if (TimelineSyncPolicy.shouldClearSeekHold(p, nowTick, seekHoldUntilMs, pendingSeekTargetMs)) {
+            pendingSeekTargetMs = -1L
+            seekHoldUntilMs = 0L
+        }
+        if (p != positionMs) {
+            positionMs = p
+        }
+        val liveBuf = runCatching { exo.bufferedPosition }.getOrDefault(bufferedMs).coerceAtLeast(0L)
+        if (liveBuf != bufferedMs) {
+            bufferedMs = liveBuf
+        }
+    }
+
+    /** Called when returning from PiP to fullscreen: immediately syncs clock, play state, and tracks. */
+    fun onExitedPipToFullscreen() {
+        isPlaying = runCatching { exo.isPlaying }.getOrDefault(isPlaying)
+        syncClockNow(force = true)
+        wakeTicker()
+        refreshTracks()
+        refreshDecoder()
+    }
+
+    /** Called when the user explicitly dismisses the PiP window without background audio enabled. */
+    fun pauseForPipDismiss() {
+        if (!processOwned) {
+            runCatching { exo.pause() }
+            isPlaying = false
+        }
+        if (!ephemeralSession && durationMs > 0L) {
+            prefs.savePosition(clip.key, livePosition(), durationMs)
         }
     }
 
@@ -2272,7 +2338,11 @@ class Player4State(
 
     fun showChrome(keep: Boolean = false) {
         if (locked) return
+        // P1-TIMELINE-01: synchronize live engine clock BEFORE flipping chrome visible so the
+        // first rendered frame never flashes a stale pre-hide timestamp, and wake the ticker.
+        syncClockNow(force = true)
         chromeVisible = true
+        wakeTicker()
         // G20-02: the decoder is event-driven; this only fills the gap if it has never been read.
         if (decoderName == null) refreshDecoder()
         if (!keep) scheduleHide()

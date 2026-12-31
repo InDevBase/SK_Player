@@ -113,12 +113,14 @@
         </activity-alias>
 
         <!-- 4.2 integrated landscape player (production Media3 stack). Not exported: it is
-             reached from inside the app, and only the preview build exposes a launcher. -->
+             reached from inside the app, and only the preview build exposes a launcher.
+             launchMode="singleTask" prevents a second Player4Activity instance from opening
+             in the main task while an existing Player4Activity is pinned in PiP (P1-PIP-01). -->
         <activity
             android:name=".ui.player4.Player4Activity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:screenOrientation="sensor"
             android:supportsPictureInPicture="true"

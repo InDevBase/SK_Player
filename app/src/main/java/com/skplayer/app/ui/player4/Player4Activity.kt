@@ -52,6 +52,39 @@ class Player4Activity : ComponentActivity() {
     /** Identity this screen claims on the process-owned engine, when background audio is on. */
     private val ownerKey = Any()
 
+    /** Process-wide single-active-session guard (P1-PIP-01): prevents parallel player instances. */
+    private val sessionYielded = AtomicBoolean(false)
+    private val sessionHandle = object : PlaybackSessionHandle {
+        override val sessionId: Long = ActivePlaybackSession.nextSessionId()
+        override fun yieldToNewSession() {
+            if (!sessionYielded.compareAndSet(false, true)) return
+            val teardown = Runnable {
+                val holder = engineHolder
+                if (holder == null) {
+                    runCatching { state?.pauseForPipDismiss() }
+                    runCatching { state?.release() }
+                    if (state == null) runCatching { backend?.release() }
+                    state = null
+                    backend = null
+                } else {
+                    runCatching { state?.detach() }
+                    runCatching { holder.detach(ownerKey) }
+                    state = null
+                    backend = null
+                    engineHolder = null
+                }
+                if (!isFinishing && !isDestroyed) {
+                    finish()
+                }
+            }
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                teardown.run()
+            } else {
+                runOnUiThread(teardown)
+            }
+        }
+    }
+
     private var engineHolder: com.skplayer.app.playback.PlaybackEngineHolder? = null
 
 
@@ -214,6 +247,9 @@ class Player4Activity : ComponentActivity() {
                 return
             }
         }
+        // P1-PIP-01: Claim exclusive playback session ownership BEFORE creating/attaching any
+        // Media3 engine or decoder so two parallel Player4Activity sessions can never coexist.
+        ActivePlaybackSession.claim(sessionHandle)
         // What to play, in priority order: the queue the caller passed, a single external URI,
         // any external VIEW that reached the app, or the first video in the library. The preview
         // build opens the real library; the debug bridge and the tests still work on indices.
@@ -542,6 +578,11 @@ class Player4Activity : ComponentActivity() {
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Re-claim active session and restore immersive fullscreen when a singleTask launch
+        // reuses this activity out of PiP or background.
+        ActivePlaybackSession.claim(sessionHandle)
+        pipActive.value = if (Build.VERSION.SDK_INT >= 26) isInPictureInPictureMode else false
+        if (!pipActive.value) applyImmersiveFullscreen()
         val st = state
         val wasPreview = previewSessionActive.value
         val nextAuthorizedPreview = PreviewSessionPolicy.authorizePreviewStyleId(
@@ -602,16 +643,22 @@ class Player4Activity : ComponentActivity() {
             -1L
         }
         st.openQueue(newEntries, newIndex, startExtra)
+        st.syncClockNow(force = true)
+        st.wakeTicker()
         refreshAutoEnterPip(st)
     }
 
     private fun exitToLibrary() {
         // Returning from the queue normally just finishes and resumes the existing library screen
-        // underneath, so B2 keeps the current folder/tab/search state. Only when the player is the
-        // task root (launched directly / from a notification after process death) does it need to
-        // launch the library itself so Back never drops the user onto the home screen.
+        // underneath, so B2 keeps the current folder/tab/search state. When the player is the
+        // task root (launched via singleTask / PiP reparenting / notification after process death),
+        // bring the existing MainActivity cleanly to front without recreating its library state.
         if ((BuildConfig.BUILD_TYPE == "preview" || BuildConfig.BUILD_TYPE == "release") && isTaskRoot) {
-            startActivity(Intent(this, com.skplayer.app.MainActivity::class.java))
+            startActivity(
+                Intent(this, com.skplayer.app.MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                },
+            )
         }
         finish()
     }
@@ -671,8 +718,16 @@ class Player4Activity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        ActivePlaybackSession.release(sessionHandle)
         prefsUnsubscribe?.invoke()
         prefsUnsubscribe = null
+        audioDeviceCallback?.let { cb ->
+            val audioMgr = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            runCatching { audioMgr?.unregisterAudioDeviceCallback(cb) }
+        }
+        audioDeviceCallback = null
+        noisyReceiver?.let { runCatching { unregisterReceiver(it) } }
+        noisyReceiver = null
         pipReceiver?.let { runCatching { unregisterReceiver(it) } }
         pipReceiver = null
         debugReceiver?.let { runCatching { unregisterReceiver(it) } }
@@ -844,6 +899,7 @@ class Player4Activity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPip, newConfig)
+        val wasInPip = pipActive.value
         pipActive.value = isInPip
         state?.refreshAudioRouteSafety(notifyOnPause = false)
         if (isInPip) {
@@ -855,12 +911,37 @@ class Player4Activity : ComponentActivity() {
                 activePreviewStyleId.value = null
                 Player4Palette.apply(applicationContext, previewStyleId = null, allowPreview = false)
             }
+            return
+        }
+        val action = PipLifecyclePolicy.classifyTransition(
+            wasInPip = wasInPip,
+            isInPip = isInPip,
+            lifecycleAtLeastStarted = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED),
+        )
+        when (action) {
+            PipExitAction.DISMISSED_BY_USER -> {
+                // User dismissed/closed the PiP window: pause local playback and finish cleanly
+                // so zero zombie activity, surface, or decoder resources leak (P1-PIP-01).
+                state?.pauseForPipDismiss()
+                if (!isFinishing && !isDestroyed) finish()
+            }
+            PipExitAction.EXPANDED_TO_FULLSCREEN -> {
+                applyImmersiveFullscreen()
+                state?.onExitedPipToFullscreen()
+                refreshAutoEnterPip()
+            }
+            PipExitAction.NO_CHANGE -> {
+                applyImmersiveFullscreen()
+                state?.syncClockNow(force = true)
+            }
         }
     }
 
     override fun onResume() {
         super.onResume()
         applyImmersiveFullscreen()
+        state?.syncClockNow(force = true)
+        state?.wakeTicker()
         // Re-verify Play Billing entitlement whenever returning to an active player session.
         com.skplayer.app.monetization.Premium.refresh()
     }
@@ -873,6 +954,8 @@ class Player4Activity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyImmersiveFullscreen()
+        state?.syncClockNow(force = true)
+        state?.wakeTicker()
     }
 
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
