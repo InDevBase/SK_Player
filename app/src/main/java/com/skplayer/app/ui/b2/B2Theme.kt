@@ -75,56 +75,57 @@ data class B2Colors(
 fun b2Colors(light: Boolean, paletteId: String?): B2Colors {
     val pal = b2Palette(paletteId)
     return if (light) {
+        // Classic white & soft-neutral Light theme: clean tonal contrast without heavy borders.
         B2Colors(
             light = true,
-            bg = Color(0xFFF8FAFC),
+            bg = Color(0xFFF6F7F9),
             surface = Color(0xFFFFFFFF),
-            surface2 = Color(0xFFF1F5F9),
-            surface3 = Color(0xFFE2E8F0),
-            line = Color(0x1F0F172A),
-            lineStrong = Color(0x3D0F172A),
-            text = Color(0xFF0F172A),
-            text2 = Color(0xFF334155),
-            muted = Color(0xFF475569),
+            surface2 = Color(0xFFEEF1F5),
+            surface3 = Color(0xFFE2E6EC),
+            line = Color(0x140F172A),
+            lineStrong = Color(0x290F172A),
+            text = Color(0xFF111827),
+            text2 = Color(0xFF4B5563),
+            muted = Color(0xFF6B7280),
             danger = Color(0xFFC62828),
             ok = Color(0xFF16794E),
-            scrim = Color(0x850C121C),
+            scrim = Color(0x800F172A),
             accent = Color(pal.lightAccent),
             onAccent = Color(pal.lightOnAccent),
-            accentSoft = Color(pal.lightAccent).copy(alpha = 0.11f),
+            accentSoft = Color(pal.lightAccent).copy(alpha = 0.10f),
             accentDeep = Color(pal.lightAccentDeep),
             onAccentDeep = Color(0xFFFFFFFF),
         )
     } else {
-        // Palette-aware dark surface ladder (fixes UX-08: AMOLED stays true black/neutral charcoal,
-        // Obsidian Gold uses warm charcoal, Emerald Signature uses deep forest, Sapphire uses cobalt).
+        // Balanced graphite Dark surface ladder (replaces heavy near-black panels),
+        // while retaining Midnight AMOLED as an explicit optional pure-black theme.
         val bg = when (pal.id) {
             "amoled" -> Color.Black
-            "gold" -> Color(0xFF100E0C)
-            "sapphire" -> Color(0xFF080F23)
-            "signature" -> Color(0xFF061911)
-            else -> Color(0xFF0B0F14)
+            "gold" -> Color(0xFF191714)
+            "sapphire" -> Color(0xFF141926)
+            "signature" -> Color(0xFF131C19)
+            else -> Color(0xFF16181D)
         }
         val surface = when (pal.id) {
-            "amoled" -> Color(0xFF0C0E12)
-            "gold" -> Color(0xFF1A1714)
-            "sapphire" -> Color(0xFF101A34)
-            "signature" -> Color(0xFF0C2319)
-            else -> Color(0xFF131920)
+            "amoled" -> Color(0xFF101216)
+            "gold" -> Color(0xFF24211D)
+            "sapphire" -> Color(0xFF1E2536)
+            "signature" -> Color(0xFF1C2824)
+            else -> Color(0xFF20232A)
         }
         val surface2 = when (pal.id) {
-            "amoled" -> Color(0xFF151921)
-            "gold" -> Color(0xFF25211C)
-            "sapphire" -> Color(0xFF182548)
-            "signature" -> Color(0xFF132F23)
-            else -> Color(0xFF1C242E)
+            "amoled" -> Color(0xFF1A1D24)
+            "gold" -> Color(0xFF2F2B26)
+            "sapphire" -> Color(0xFF273046)
+            "signature" -> Color(0xFF253530)
+            else -> Color(0xFF2A2E37)
         }
         val surface3 = when (pal.id) {
-            "amoled" -> Color(0xFF222834)
-            "gold" -> Color(0xFF352F28)
-            "sapphire" -> Color(0xFF243561)
-            "signature" -> Color(0xFF1D4031)
-            else -> Color(0xFF293442)
+            "amoled" -> Color(0xFF262B34)
+            "gold" -> Color(0xFF3C3730)
+            "sapphire" -> Color(0xFF323E59)
+            "signature" -> Color(0xFF30443D)
+            else -> Color(0xFF353A46)
         }
         B2Colors(
             light = false,
@@ -132,17 +133,17 @@ fun b2Colors(light: Boolean, paletteId: String?): B2Colors {
             surface = surface,
             surface2 = surface2,
             surface3 = surface3,
-            line = Color(0x1AFFFFFF),
-            lineStrong = Color(0x36FFFFFF),
-            text = Color(0xFFF4F7FB),
-            text2 = Color(0xFFC7D2DE),
-            muted = Color(0xFF97A6B8),
+            line = if (pal.id == "amoled") Color(0x1CFFFFFF) else Color(0x14FFFFFF),
+            lineStrong = if (pal.id == "amoled") Color(0x30FFFFFF) else Color(0x24FFFFFF),
+            text = Color(0xFFF3F4F6),
+            text2 = Color(0xFFC7CDD6),
+            muted = Color(0xFF949CA8),
             danger = Color(0xFFFF6B6B),
             ok = Color(0xFF57D9A3),
-            scrim = Color(0xAD04080C),
+            scrim = Color(0x9E080A0F),
             accent = Color(pal.darkAccent),
             onAccent = Color(pal.darkOnAccent),
-            accentSoft = Color(pal.darkAccent).copy(alpha = 0.16f),
+            accentSoft = Color(pal.darkAccent).copy(alpha = 0.14f),
             accentDeep = Color(pal.darkAccentDeep),
             onAccentDeep = Color(0xFF041428),
         )

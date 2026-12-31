@@ -274,13 +274,12 @@ private fun ContinueWatchingCard(
     val dur = video.durationMs
     val progress = if (dur > 0L) (resume.positionMs.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
     val leftLabel = if (dur > 0L) B2LibraryPolicy.formatDuration((dur - resume.positionMs).coerceAtLeast(0L)) + " left" else "Resume"
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
             .aspectRatio(16f / 8.5f)
             .clip(shape)
             .background(c.surface2)
-            .border(1.dp, c.line, shape)
             .combinedClickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Resume ${video.name}, $leftLabel" },
     ) {
@@ -356,9 +355,8 @@ private fun FolderGridCard(folder: B2Folder, onOpen: () -> Unit, onMenu: () -> U
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(c.surface2)
-                .border(1.dp, c.line, RoundedCornerShape(12.dp)),
+                .clip(RoundedCornerShape(14.dp))
+                .background(c.surface2),
         ) {
             folder.cover?.let { cover ->
                 VideoThumbnail(
@@ -373,21 +371,20 @@ private fun FolderGridCard(folder: B2Folder, onOpen: () -> Unit, onMenu: () -> U
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.50f to Color.Transparent,
-                            1f to Color(0x9905080F),
+                            0.55f to Color.Transparent,
+                            1f to Color(0x8A0D1016),
                         )
                     ),
             )
             Row(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(7.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xD9070C14))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xCC16181D))
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Icon(
                     Icons.Rounded.PlayArrow,
@@ -455,11 +452,10 @@ private fun FolderListRow(folder: B2Folder, onOpen: () -> Unit, onMenu: () -> Un
         ) {
             Box(
                 Modifier
-                    .width(68.dp)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(c.surface2)
-                    .border(1.dp, c.line, RoundedCornerShape(8.dp)),
+                    .width(72.dp)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.surface2),
             ) {
                 folder.cover?.let { cover ->
                     VideoThumbnail(cover.uri, Modifier.fillMaxSize(), null, ThumbnailSize.Small)

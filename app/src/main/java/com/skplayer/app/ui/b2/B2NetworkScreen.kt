@@ -229,22 +229,17 @@ private fun CompactNetworkEmptyRow(
     body: String,
 ) {
     val c = LocalB2Colors.current
-    B2Card {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.surface2),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = c.muted, modifier = Modifier.size(19.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(title, color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text(body, color = c.muted, fontSize = 11.5.sp, modifier = Modifier.padding(top = 1.dp))
-            }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = c.text2, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+            Text(body, color = c.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 1.dp))
         }
     }
 }
@@ -276,17 +271,14 @@ private fun StreamBoostPanel(
             ) {
                 Icon(Icons.Rounded.Bolt, contentDescription = null, tint = c.accent, modifier = Modifier.size(22.dp))
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("StreamBoost", color = c.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                        B2Pill("Optional", accent = true)
-                    }
+                    Text("StreamBoost", color = c.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (enabled) "Adaptive buffering & auto-reconnect enabled."
                         else "Standard streaming active — never artificially slowed.",
-                        color = c.text2,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        modifier = Modifier.padding(top = 3.dp),
+                        color = c.muted,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
                 B2Switch(

@@ -971,6 +971,7 @@ internal fun PlayerGestureHuds(
             targetMs = state.seekPreviewMs,
             deltaSeconds = state.seekDeltaSeconds,
             durationMs = state.durationMs,
+            fineScrub = state.fineScrubActive,
             landscape = landscape,
             statusInset = topInset,
             style = style,
@@ -1135,23 +1136,23 @@ private fun StyledSeekHud(
     targetMs: Long,
     deltaSeconds: Float,
     durationMs: Long,
+    fineScrub: Boolean,
     landscape: Boolean,
     statusInset: Dp,
     style: PlayerStyle,
 ) {
     val corner = when (style) {
-        PlayerStyle.PREMIUM_MODERN -> 22.dp
-        PlayerStyle.POWER_PLAYER -> 10.dp
+        PlayerStyle.PREMIUM_MODERN -> 20.dp
+        PlayerStyle.POWER_PLAYER -> 12.dp
         PlayerStyle.CINEMATIC_MINIMAL -> 16.dp
     }
-    val border = if (style == PlayerStyle.PREMIUM_MODERN) BrandCyan.copy(alpha = 0.50f) else Player4Palette.glassBorder
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
                 .padding(top = statusInset + MX.topBand(landscape) + 16.dp)
                 .clip(RoundedCornerShape(corner))
-                .background(BrandPanel.copy(alpha = 0.90f))
-                .border(1.dp, border, RoundedCornerShape(corner))
+                .background(BrandPanel.copy(alpha = 0.92f))
+                .border(0.5.dp, Player4Palette.glassBorder, RoundedCornerShape(corner))
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -1178,6 +1179,16 @@ private fun StyledSeekHud(
                         style = TabularTimeStyle,
                         color = BrandCyan,
                         fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (fineScrub) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "FINE 3×",
+                        style = TabularTimeStyle,
+                        color = BoostAmber,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }

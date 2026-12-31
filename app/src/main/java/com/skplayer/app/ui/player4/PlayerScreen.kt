@@ -3,6 +3,7 @@
 package com.skplayer.app.ui.player4
 
 import android.content.res.Configuration
+import android.os.SystemClock
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -47,8 +49,9 @@ import androidx.media3.ui.PlayerView
  * Unified SK Player 4.2 Playback Surface.
  *
  * Hosts ONE Media3 [PlayerView], ONE [ChromeHitRegistry], ONE [Modifier.playerGestures] surface,
- * ONE [Player4State] owner, and ONE [PlayerDialogs] / [DrawerOverlay] sheet host while switching
- * presentation chrome seamlessly across all three owner-approved styles:
+ * ONE [Player4State] owner, and ONE [PlayerDialogs] / [DrawerOverlay] sheet host while isolating
+ * video rendering, brightness window IPCs, chrome overlays, and 60–120 Hz gesture HUDs into
+ * independent recomposition scopes for buttery, jank-free interaction across all three styles:
  * - [PlayerStyle.POWER_PLAYER] (Free & Default)
  * - [PlayerStyle.PREMIUM_MODERN] (Premium)
  * - [PlayerStyle.CINEMATIC_MINIMAL] (Premium)
@@ -68,7 +71,6 @@ fun PlayerScreen(
     val screenWidthDp = configuration.screenWidthDp
     val activeStyle = Player4Palette.activeStyle
     val topBand = MX.topBand(landscape)
-    // Actual bottom dock height fallback for first-frame subtitle padding before measurement.
     val chromeHeight = 104.dp + if (landscape) 14.dp else 18.dp
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -79,37 +81,12 @@ fun PlayerScreen(
     val screenHeightPx = with(density) {
         configuration.screenHeightDp.dp.toPx().coerceAtLeast(1f)
     }
-    val chromeAlpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (PipPolicy.chromeVisible(state.chromeVisible, state.locked, pipActive)) 1f else 0f,
-        animationSpec = tween(MX.HUD_FADE_MS),
-        label = "chromeAlpha",
-    )
-    val chromeShowing = !pipActive && (state.chromeVisible || chromeAlpha > 0.01f)
+    val navPx = with(density) { systemBarPaddingDp[3].dp.toPx() }
 
-    // Screen brightness is a window property, applied here and restored on dispose.
-    val activity = context as? android.app.Activity
-    LaunchedEffect(state.brightness, state.brightnessTouched) {
-        if (!state.brightnessTouched) return@LaunchedEffect
-        val target = state.brightness.coerceIn(0.02f, 1f)
-        activity?.window?.let { w ->
-            if (kotlin.math.abs(w.attributes.screenBrightness - target) >= 0.01f) {
-                w.attributes = w.attributes.apply { screenBrightness = target }
-                // Android 11 (API 30) PhoneWindow.setAttributes() resets insetsFlags.behavior
-                // unless BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE is re-asserted.
-                androidx.core.view.WindowInsetsControllerCompat(w, w.decorView).systemBarsBehavior =
-                    androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            }
-        }
-    }
-    DisposableEffect(activity) {
-        onDispose {
-            activity?.window?.let { w ->
-                w.attributes = w.attributes.apply {
-                    screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                }
-            }
-        }
-    }
+    val leftInset = systemBarPaddingDp[0].dp
+    val statusInset = systemBarPaddingDp[1].dp
+    val rightInset = systemBarPaddingDp[2].dp
+    val navInset = systemBarPaddingDp[3].dp
 
     // Pause when leaving foreground unless process-owned background audio is active.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -123,212 +100,62 @@ fun PlayerScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
 
-    val appliedSubStyle = remember { intArrayOf(-1) }
-    val leftInset = systemBarPaddingDp[0].dp
-    val statusInset = systemBarPaddingDp[1].dp
-    val rightInset = systemBarPaddingDp[2].dp
-    val navInset = systemBarPaddingDp[3].dp
+    // Isolated window-brightness side effect so brightness drags never recompose PlayerScreen.
+    PlayerBrightnessEffect(state = state, activity = context as? android.app.Activity)
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
 
-        // ---- 1. Single shared Media3 video surface + zoom/pan ----
-        // Keep the video surface stationary with zero dynamic chrome padding so showing or hiding
-        // playback controls never resizes, shifts, or crops the video frame.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clipToBounds(),
-            contentAlignment = Alignment.Center,
-        ) {
-            val ratio = state.aspect.ratio
-            Box(
-                modifier = Modifier
-                    .then(if (ratio != null) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize())
-                    .onGloballyPositioned { c ->
-                        state.videoBottomPx = c.positionInRoot().y + c.size.height
-                        state.videoHeightPx = c.size.height.toFloat()
-                    }
-                    .graphicsLayer(
-                        scaleX = state.zoomScale,
-                        scaleY = state.zoomScale,
-                        translationX = state.panX,
-                        translationY = state.panY,
-                        transformOrigin = TransformOrigin.Center,
-                    ),
-            ) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            state.debugPlayerView = this
-                            useController = false
-                            isClickable = false
-                            isFocusable = false
-                            isFocusableInTouchMode = false
-                            setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                            setShutterBackgroundColor(android.graphics.Color.BLACK)
-                            subtitleView?.setStyle(
-                                CaptionStyleCompat(
-                                    when (state.subtitleColorIndex) {
-                                        1 -> android.graphics.Color.YELLOW
-                                        2 -> android.graphics.Color.CYAN
-                                        else -> android.graphics.Color.WHITE
-                                    },
-                                    if (state.subtitleBackgroundIndex == 1) android.graphics.Color.BLACK
-                                    else android.graphics.Color.TRANSPARENT,
-                                    android.graphics.Color.TRANSPARENT,
-                                    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                                    android.graphics.Color.BLACK,
-                                    null,
-                                )
-                            )
-                        }
-                    },
-                    update = { view ->
-                        view.player = state.exo
-                        view.resizeMode = when (state.zoomMode) {
-                            ZoomMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            ZoomMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                            ZoomMode.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                            ZoomMode.FULL -> AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH
-                            ZoomMode.CUSTOM -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        }
-                        view.subtitleView?.apply {
-                            val styleKey = state.subtitleColorIndex * 10 + state.subtitleBackgroundIndex
-                            if (appliedSubStyle[0] != styleKey) {
-                                appliedSubStyle[0] = styleKey
-                                setStyle(
-                                    CaptionStyleCompat(
-                                        when (state.subtitleColorIndex) {
-                                            1 -> android.graphics.Color.YELLOW
-                                            2 -> android.graphics.Color.CYAN
-                                            else -> android.graphics.Color.WHITE
-                                        },
-                                        if (state.subtitleBackgroundIndex == 1) android.graphics.Color.BLACK
-                                        else android.graphics.Color.TRANSPARENT,
-                                        android.graphics.Color.TRANSPARENT,
-                                        CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                                        android.graphics.Color.BLACK,
-                                        null,
-                                    )
-                                )
-                            }
-                            setFractionalTextSize(0.048f * state.subtitleSize)
-                            val vh = if (state.videoHeightPx > 0f) state.videoHeightPx else screenHeightPx
-                            val bottom = if (state.videoBottomPx > 0f) state.videoBottomPx else screenHeightPx
-                            val navPx = with(density) { systemBarPaddingDp[3].dp.toPx() }
-                            val raisePx = if (state.subtitleRaised) with(density) { 24.dp.toPx() } else 0f
-                            val fraction = PlayerMath.subtitleBottomPaddingFraction(
-                                chromeShowing = chromeShowing,
-                                videoBottomPx = bottom,
-                                measuredChromeTopPx = state.chromeTopPx,
-                                fallbackChromeHeightPx = chromePx,
-                                screenHeightPx = screenHeightPx,
-                                navInsetPx = navPx,
-                                clearancePx = subClearancePx,
-                                raisePx = raisePx,
-                                videoHeightPx = vh,
-                            )
-                            setBottomPaddingFraction(fraction)
-                            setPadding(subSidePx, 0, subSidePx, 0)
-                            if (kotlin.math.abs(state.subtitlePadFraction - fraction) > 0.0005f) {
-                                state.subtitlePadFraction = fraction
-                            }
-                        }
-                    },
-                )
-            }
-        }
+        // ---- 1. Isolated Media3 video stage (GPU draw-phase zoom/pan via lambda graphicsLayer) ----
+        PlayerVideoStage(
+            state = state,
+            pipActive = pipActive,
+            chromePx = chromePx,
+            screenHeightPx = screenHeightPx,
+            navPx = navPx,
+            subSidePx = subSidePx,
+            subClearancePx = subClearancePx,
+        )
 
-        // ---- 2. Single shared hit registry across all three presentation styles ----
-        // Clear synchronously during composition BEFORE layout/onGloballyPositioned runs so
-        // switching style/orientation/lock never wipes newly registered bounds post-layout.
+        // ---- 2. Isolated chrome layer (all 3 styles) ----
+        PlayerChromeHost(
+            state = state,
+            activeStyle = activeStyle,
+            landscape = landscape,
+            screenWidthDp = screenWidthDp,
+            fontScale = density.fontScale,
+            pipActive = pipActive,
+            leftInset = leftInset,
+            statusInset = statusInset,
+            rightInset = rightInset,
+            navInset = navInset,
+            onExit = onExit,
+        )
+
+        // ---- 3. Single unified gesture + touch surface ----
         val hitRegistry = state.hitRegistry
-        remember(
-            landscape,
-            configuration.screenWidthDp,
-            density.fontScale,
-            state.pipSupported,
-            state.locked,
-            activeStyle,
-            state.customization,
-        ) {
-            hitRegistry.clear()
-            state.chromeTopPx = 0f
-            true
-        }
         val chromeTapResolver: (androidx.compose.ui.geometry.Offset, Float, Float) -> Boolean =
-            { offset, _, _ ->
-                resolveChromeTap(
-                    state = state,
-                    x = offset.x,
-                    y = offset.y,
-                    hitRegistry = hitRegistry,
-                    landscape = landscape,
-                    onExit = onExit,
-                )
-            }
-
-        // ---- 3. Interchangeable Player Chrome (Minimal / Modern / Power) ----
-        if (chromeAlpha > 0.01f) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = chromeAlpha }) {
-                when (activeStyle) {
-                    PlayerStyle.CINEMATIC_MINIMAL -> CinematicMinimalChrome(
+            remember(state, hitRegistry, landscape, onExit) {
+                { offset, _, _ ->
+                    resolveChromeTap(
                         state = state,
-                        landscape = landscape,
-                        screenWidthDp = screenWidthDp,
+                        x = offset.x,
+                        y = offset.y,
                         hitRegistry = hitRegistry,
-                        leftInset = leftInset,
-                        topInset = statusInset,
-                        rightInset = rightInset,
-                        bottomInset = navInset,
-                        onExit = onExit,
-                    )
-                    PlayerStyle.PREMIUM_MODERN -> PremiumModernChrome(
-                        state = state,
                         landscape = landscape,
-                        screenWidthDp = screenWidthDp,
-                        hitRegistry = hitRegistry,
-                        leftInset = leftInset,
-                        topInset = statusInset,
-                        rightInset = rightInset,
-                        bottomInset = navInset,
-                        onExit = onExit,
-                    )
-                    PlayerStyle.POWER_PLAYER -> PowerPlayerChrome(
-                        state = state,
-                        landscape = landscape,
-                        screenWidthDp = screenWidthDp,
-                        hitRegistry = hitRegistry,
-                        leftInset = leftInset,
-                        topInset = statusInset,
-                        rightInset = rightInset,
-                        bottomInset = navInset,
                         onExit = onExit,
                     )
                 }
             }
-        }
-
-        // ---- 4. Single unified gesture + touch surface ----
         Box(
             Modifier
                 .fillMaxSize()
                 .playerGestures(state, state.chromeVisible, scope, chromeTapResolver),
         )
 
-        // ---- 5. Buffering indicator ----
-        if (state.isBuffering && !pipActive) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    color = BrandCyan,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(44.dp),
-                )
-            }
-        }
+        // ---- 4. Isolated buffering indicator ----
+        PlayerBufferingIndicator(state = state, pipActive = pipActive)
 
-        // ---- 6. Gesture HUDs, Unlock Pill, Sheets & Toasts (strictly ABOVE playerGestures) ----
+        // ---- 5. Isolated Gesture HUDs, Unlock Pill, Sheets & Toasts (strictly ABOVE playerGestures) ----
         if (!pipActive) {
             PlayerGestureHuds(
                 state = state,
@@ -343,13 +170,285 @@ fun PlayerScreen(
             DrawerOverlay(state)
             PlayerDialogs(state)
 
-            state.toast?.let { message ->
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = navInset.coerceAtLeast(18.dp) + chromeHeight + 24.dp),
-                ) { Pill(text = message) }
+            PlayerToastHost(
+                state = state,
+                bottomPadding = navInset.coerceAtLeast(18.dp) + chromeHeight + 24.dp,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+/**
+ * Isolated brightness window-attribute side effect. Throttles synchronous
+ * `WindowManager.updateViewLayout` IPCs during continuous drags (`>= 32 ms` & `>= 0.015f` delta)
+ * so vertical brightness swipes stay silky smooth without stalling the UI thread.
+ */
+@Composable
+private fun PlayerBrightnessEffect(
+    state: Player4State,
+    activity: android.app.Activity?,
+) {
+    val lastAppliedAtMs = remember { longArrayOf(0L) }
+    val lastAppliedVal = remember { floatArrayOf(-1f) }
+    LaunchedEffect(state.brightness, state.brightnessTouched) {
+        if (!state.brightnessTouched) return@LaunchedEffect
+        val target = state.brightness.coerceIn(0.02f, 1f)
+        val now = SystemClock.elapsedRealtime()
+        val delta = kotlin.math.abs(lastAppliedVal[0] - target)
+        if (lastAppliedVal[0] >= 0f && delta < 0.015f) return@LaunchedEffect
+        val wait = 32L - (now - lastAppliedAtMs[0])
+        if (wait > 0L) kotlinx.coroutines.delay(wait)
+        activity?.window?.let { w ->
+            if (kotlin.math.abs(w.attributes.screenBrightness - target) >= 0.01f) {
+                w.attributes = w.attributes.apply { screenBrightness = target }
+                // Android 11 (API 30) PhoneWindow.setAttributes() resets insetsFlags.behavior
+                // unless BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE is re-asserted.
+                androidx.core.view.WindowInsetsControllerCompat(w, w.decorView).systemBarsBehavior =
+                    androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             }
+            lastAppliedVal[0] = target
+            lastAppliedAtMs[0] = SystemClock.elapsedRealtime()
+        }
+    }
+    DisposableEffect(activity) {
+        onDispose {
+            activity?.window?.let { w ->
+                w.attributes = w.attributes.apply {
+                    screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Isolated Media3 video stage. Reads `zoomScale`, `panX`, and `panY` strictly inside the lambda
+ * [graphicsLayer] draw phase so pinch-to-zoom and panning never recompose or trigger `AndroidView`
+ * updates, and stays completely insulated from gesture HUD / scrub-preview recompositions.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+private fun PlayerVideoStage(
+    state: Player4State,
+    pipActive: Boolean,
+    chromePx: Float,
+    screenHeightPx: Float,
+    navPx: Float,
+    subSidePx: Int,
+    subClearancePx: Float,
+) {
+    val appliedSubStyle = remember { intArrayOf(-1) }
+    val chromeShowing = PipPolicy.chromeVisible(state.chromeVisible, state.locked, pipActive)
+    val density = LocalDensity.current
+    val raisePx = if (state.subtitleRaised) with(density) { 24.dp.toPx() } else 0f
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds(),
+        contentAlignment = Alignment.Center,
+    ) {
+        val ratio = state.aspect.ratio
+        Box(
+            modifier = Modifier
+                .then(if (ratio != null) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize())
+                .onGloballyPositioned { c ->
+                    state.videoBottomPx = c.positionInRoot().y + c.size.height
+                    state.videoHeightPx = c.size.height.toFloat()
+                }
+                .graphicsLayer {
+                    scaleX = state.zoomScale
+                    scaleY = state.zoomScale
+                    translationX = state.panX
+                    translationY = state.panY
+                    transformOrigin = TransformOrigin.Center
+                },
+        ) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        state.debugPlayerView = this
+                        useController = false
+                        isClickable = false
+                        isFocusable = false
+                        isFocusableInTouchMode = false
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        subtitleView?.setStyle(
+                            CaptionStyleCompat(
+                                when (state.subtitleColorIndex) {
+                                    1 -> android.graphics.Color.YELLOW
+                                    2 -> android.graphics.Color.CYAN
+                                    else -> android.graphics.Color.WHITE
+                                },
+                                if (state.subtitleBackgroundIndex == 1) android.graphics.Color.BLACK
+                                else android.graphics.Color.TRANSPARENT,
+                                android.graphics.Color.TRANSPARENT,
+                                CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                                android.graphics.Color.BLACK,
+                                null,
+                            ),
+                        )
+                    }
+                },
+                update = { view ->
+                    if (view.player !== state.exo) {
+                        view.player = state.exo
+                    }
+                    val targetResize = when (state.zoomMode) {
+                        ZoomMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        ZoomMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                        ZoomMode.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        ZoomMode.FULL -> AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH
+                        ZoomMode.CUSTOM -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    }
+                    if (view.resizeMode != targetResize) {
+                        view.resizeMode = targetResize
+                    }
+                    view.subtitleView?.apply {
+                        val styleKey = state.subtitleColorIndex * 10 + state.subtitleBackgroundIndex
+                        if (appliedSubStyle[0] != styleKey) {
+                            appliedSubStyle[0] = styleKey
+                            setStyle(
+                                CaptionStyleCompat(
+                                    when (state.subtitleColorIndex) {
+                                        1 -> android.graphics.Color.YELLOW
+                                        2 -> android.graphics.Color.CYAN
+                                        else -> android.graphics.Color.WHITE
+                                    },
+                                    if (state.subtitleBackgroundIndex == 1) android.graphics.Color.BLACK
+                                    else android.graphics.Color.TRANSPARENT,
+                                    android.graphics.Color.TRANSPARENT,
+                                    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                                    android.graphics.Color.BLACK,
+                                    null,
+                                ),
+                            )
+                        }
+                        setFractionalTextSize(0.048f * state.subtitleSize)
+                        val vh = if (state.videoHeightPx > 0f) state.videoHeightPx else screenHeightPx
+                        val bottom = if (state.videoBottomPx > 0f) state.videoBottomPx else screenHeightPx
+                        val fraction = PlayerMath.subtitleBottomPaddingFraction(
+                            chromeShowing = chromeShowing,
+                            videoBottomPx = bottom,
+                            measuredChromeTopPx = state.chromeTopPx,
+                            fallbackChromeHeightPx = chromePx,
+                            screenHeightPx = screenHeightPx,
+                            navInsetPx = navPx,
+                            clearancePx = subClearancePx,
+                            raisePx = raisePx,
+                            videoHeightPx = vh,
+                        )
+                        setBottomPaddingFraction(fraction)
+                        setPadding(subSidePx, 0, subSidePx, 0)
+                        if (kotlin.math.abs(state.subtitlePadFraction - fraction) > 0.0005f) {
+                            state.subtitlePadFraction = fraction
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerChromeHost(
+    state: Player4State,
+    activeStyle: PlayerStyle,
+    landscape: Boolean,
+    screenWidthDp: Int,
+    fontScale: Float,
+    pipActive: Boolean,
+    leftInset: Dp,
+    statusInset: Dp,
+    rightInset: Dp,
+    navInset: Dp,
+    onExit: () -> Unit,
+) {
+    val chromeAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (PipPolicy.chromeVisible(state.chromeVisible, state.locked, pipActive)) 1f else 0f,
+        animationSpec = tween(MX.HUD_FADE_MS),
+        label = "chromeAlpha",
+    )
+    val hitRegistry = state.hitRegistry
+    remember(
+        landscape,
+        screenWidthDp,
+        fontScale,
+        state.pipSupported,
+        state.locked,
+        activeStyle,
+        state.customization,
+    ) {
+        hitRegistry.clear()
+        state.chromeTopPx = 0f
+        true
+    }
+    if (chromeAlpha > 0.01f) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = chromeAlpha }) {
+            when (activeStyle) {
+                PlayerStyle.CINEMATIC_MINIMAL -> CinematicMinimalChrome(
+                    state = state,
+                    landscape = landscape,
+                    screenWidthDp = screenWidthDp,
+                    hitRegistry = hitRegistry,
+                    leftInset = leftInset,
+                    topInset = statusInset,
+                    rightInset = rightInset,
+                    bottomInset = navInset,
+                    onExit = onExit,
+                )
+                PlayerStyle.PREMIUM_MODERN -> PremiumModernChrome(
+                    state = state,
+                    landscape = landscape,
+                    screenWidthDp = screenWidthDp,
+                    hitRegistry = hitRegistry,
+                    leftInset = leftInset,
+                    topInset = statusInset,
+                    rightInset = rightInset,
+                    bottomInset = navInset,
+                    onExit = onExit,
+                )
+                PlayerStyle.POWER_PLAYER -> PowerPlayerChrome(
+                    state = state,
+                    landscape = landscape,
+                    screenWidthDp = screenWidthDp,
+                    hitRegistry = hitRegistry,
+                    leftInset = leftInset,
+                    topInset = statusInset,
+                    rightInset = rightInset,
+                    bottomInset = navInset,
+                    onExit = onExit,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerBufferingIndicator(state: Player4State, pipActive: Boolean) {
+    if (state.isBuffering && !pipActive) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                color = BrandCyan,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(44.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerToastHost(
+    state: Player4State,
+    bottomPadding: Dp,
+    modifier: Modifier = Modifier,
+) {
+    state.toast?.let { message ->
+        Box(modifier = modifier.padding(bottom = bottomPadding)) {
+            Pill(text = message)
         }
     }
 }
@@ -359,8 +458,8 @@ fun Pill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(BrandPanel.copy(alpha = 0.92f))
-            .border(1.dp, Player4Palette.glassBorder, RoundedCornerShape(20.dp))
+            .background(BrandPanel.copy(alpha = 0.94f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
         Text(text, color = BrandText, fontSize = 13.sp, fontWeight = FontWeight.Medium)

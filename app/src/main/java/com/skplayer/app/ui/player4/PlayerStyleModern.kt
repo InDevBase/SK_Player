@@ -46,14 +46,11 @@ internal fun PremiumModernChrome(
     val bottomSafeStart = leftInset.coerceAtLeast(if (landscape) 16.dp else 10.dp)
     val bottomSafeEnd = rightInset.coerceAtLeast(if (landscape) 16.dp else 10.dp)
     val bottomSafeBottom = bottomInset.coerceAtLeast(if (landscape) 12.dp else 14.dp)
-    val topCapsuleShape = RoundedCornerShape(24.dp)
+    val topCapsuleShape = RoundedCornerShape(22.dp)
     val dockCapsuleShape = RoundedCornerShape(24.dp)
 
     Box(Modifier.fillMaxSize()) {
-        // Gentle ambient contrast dim behind floating glass capsules
-        Box(Modifier.fillMaxSize().background(BrandNavy.copy(alpha = 0.16f)))
-
-        // 1. Sculpted Floating Glass Top Capsule
+        // 1. Calm Floating Graphite Top Pill (no dim full-screen wash or heavy borders)
         Box(
             Modifier
                 .align(Alignment.TopCenter)
@@ -67,9 +64,9 @@ internal fun PremiumModernChrome(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(topCapsuleShape)
-                    .background(Player4Palette.glassFillStrong)
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), topCapsuleShape)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .background(BrandPanel.copy(alpha = 0.86f))
+                    .border(0.5.dp, Player4Palette.glassBorder, topCapsuleShape)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 ApprovedTopBarContent(
                     state = state,
@@ -92,8 +89,8 @@ internal fun PremiumModernChrome(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(40.dp))
-                        .background(Player4Palette.glassFillStrong)
-                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(40.dp))
+                        .background(BrandPanel.copy(alpha = 0.86f))
+                        .border(0.5.dp, Player4Palette.glassBorder, RoundedCornerShape(40.dp))
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                     ApprovedTransportCluster(
@@ -106,7 +103,7 @@ internal fun PremiumModernChrome(
             }
         }
 
-        // 3. Sculpted Floating Glass Bottom Dock
+        // 3. Calm Floating Graphite Bottom Dock
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -120,8 +117,8 @@ internal fun PremiumModernChrome(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(dockCapsuleShape)
-                    .background(Player4Palette.glassFillStrong)
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), dockCapsuleShape)
+                    .background(BrandPanel.copy(alpha = 0.86f))
+                    .border(0.5.dp, Player4Palette.glassBorder, dockCapsuleShape)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
                 SharedTimelineRow(

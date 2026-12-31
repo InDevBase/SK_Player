@@ -23,20 +23,21 @@ import androidx.compose.ui.unit.sp
  * Material3 [ColorScheme], keeping layout and contrast unchanged.
  */
 object Player4Palette {
-    var navy: Color by mutableStateOf(Color(0xFF0B0F14))
-    var panel: Color by mutableStateOf(Color(0xFF131920))
-    var panel2: Color by mutableStateOf(Color(0xFF1C242E))
+    // Balanced graphite defaults (synchronized with B2Theme; pure-black when AMOLED is active).
+    var navy: Color by mutableStateOf(Color(0xFF16181D))
+    var panel: Color by mutableStateOf(Color(0xFF20232A))
+    var panel2: Color by mutableStateOf(Color(0xFF2A2E37))
     var blue: Color by mutableStateOf(Color(0xFF1768F5))
     var cyan: Color by mutableStateOf(Color(0xFF38BDF8))
     var onCyan: Color by mutableStateOf(Color(0xFF04131F))
-    var text: Color by mutableStateOf(Color(0xFFF4F7FB))
-    var secondary: Color by mutableStateOf(Color(0xFF97A6B8))
-    var trackRest: Color by mutableStateOf(Color(0xFF293442))
-    var glassFill: Color by mutableStateOf(Color(0x780B0F14))
-    var glassFillStrong: Color by mutableStateOf(Color(0xBA131920))
-    var glassBorder: Color by mutableStateOf(Color(0x2EFFFFFF))
-    var scrimEdge: Color by mutableStateOf(Color(0xE60B0F14))
-    var scrimMid: Color by mutableStateOf(Color(0x7A0B0F14))
+    var text: Color by mutableStateOf(Color(0xFFF3F4F6))
+    var secondary: Color by mutableStateOf(Color(0xFF949CA8))
+    var trackRest: Color by mutableStateOf(Color(0xFF353A46))
+    var glassFill: Color by mutableStateOf(Color(0xB820232A))
+    var glassFillStrong: Color by mutableStateOf(Color(0xDB20232A))
+    var glassBorder: Color by mutableStateOf(Color(0x1CFFFFFF))
+    var scrimEdge: Color by mutableStateOf(Color(0xCC121419))
+    var scrimMid: Color by mutableStateOf(Color(0x52121419))
     var activeStyle: PlayerStyle by mutableStateOf(PlayerStyle.DEFAULT)
     var isPreviewStyle: Boolean by mutableStateOf(false)
 
@@ -68,11 +69,11 @@ object Player4Palette {
         text = colors.text
         secondary = colors.muted
         trackRest = colors.surface3
-        glassFill = colors.surface.copy(alpha = 0.68f)
-        glassFillStrong = colors.surface.copy(alpha = 0.88f)
-        glassBorder = colors.lineStrong.copy(alpha = 0.26f)
-        scrimEdge = colors.bg.copy(alpha = 0.90f)
-        scrimMid = colors.bg.copy(alpha = 0.48f)
+        glassFill = colors.surface.copy(alpha = 0.78f)
+        glassFillStrong = colors.surface.copy(alpha = 0.90f)
+        glassBorder = Color.White.copy(alpha = if (palette.id == "amoled") 0.14f else 0.10f)
+        scrimEdge = colors.bg.copy(alpha = 0.80f)
+        scrimMid = colors.bg.copy(alpha = 0.34f)
     }
 
     fun applyStyle(

@@ -1244,39 +1244,18 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
             fontSize = 13.sp,
             lineHeight = 19.sp,
         )
-        Spacer(Modifier.height(12.dp))
-        // UX-10: Clear 2×2 visual benefit showcase
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PremiumBenefitTile(
-                    icon = Icons.Rounded.AutoAwesome,
-                    title = "All 3 Player Styles",
-                    subtitle = "Minimal, Modern & Power",
-                    modifier = Modifier.weight(1f),
-                )
-                PremiumBenefitTile(
-                    icon = Icons.Rounded.Bolt,
-                    title = "StreamBoost Pro",
-                    subtitle = "Disk cache & buffer control",
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PremiumBenefitTile(
-                    icon = Icons.Rounded.Palette,
-                    title = "Studio Themes",
-                    subtitle = "AMOLED, Gold, Jade & more",
-                    modifier = Modifier.weight(1f),
-                )
-                PremiumBenefitTile(
-                    icon = Icons.Rounded.Tune,
-                    title = "Pro Tools & Icons",
-                    subtitle = "Profiles, EQ slots & icon",
-                    modifier = Modifier.weight(1f),
-                )
-            }
+        Spacer(Modifier.height(14.dp))
+        // Clean, uncluttered benefit list on one calm tonal surface (replaces 4 heavy bordered boxes)
+        B2Card {
+            PremiumBenefitRow(Icons.Rounded.AutoAwesome, "All 3 Player Styles", "Power, Modern & Minimal")
+            B2RowDivider()
+            PremiumBenefitRow(Icons.Rounded.Bolt, "StreamBoost Pro", "Extended buffering & bounded disk cache")
+            B2RowDivider()
+            PremiumBenefitRow(Icons.Rounded.Palette, "Studio Themes & AMOLED", "True-black AMOLED, Gold, Sapphire & Jade")
+            B2RowDivider()
+            PremiumBenefitRow(Icons.Rounded.Tune, "Pro Tools & App Icons", "Video profiles, EQ slots & icon styles")
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         Text(
             when {
                 previewOverrideOn -> "Preview test mode active (not a Google Play purchase). Turn off below to test free fallback."
@@ -1290,7 +1269,7 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
         if (premiumActive && !previewOverrideOn && Premium.ownerNotice.isNotBlank()) {
             Text(Premium.ownerNotice, color = c.text2, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp))
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         if (!premiumActive) {
             B2Button(
                 text = Premium.price?.let { "Unlock Lifetime · $it" } ?: "Price unavailable",
@@ -1311,24 +1290,23 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
         B2Button("Restore purchases", Premium::refresh, Modifier.fillMaxWidth(), B2ButtonKind.Ghost)
         // Preview-build-only tester toggle: strictly compiled out of release builds (BuildConfig.DEBUG=false).
         if (com.skplayer.app.BuildConfig.DEBUG && com.skplayer.app.BuildConfig.BUILD_TYPE == "preview") {
-            Spacer(Modifier.height(12.dp))
-            val testerShape = RoundedCornerShape(12.dp)
+            Spacer(Modifier.height(14.dp))
+            val testerShape = RoundedCornerShape(14.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(testerShape)
                     .background(c.surface2)
-                    .border(1.dp, c.accent.copy(alpha = 0.45f), testerShape)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             "Premium Feature Tester",
                             color = c.text,
-                            fontSize = 13.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         B2Pill("PREVIEW BUILD ONLY", accent = true)
@@ -1336,8 +1314,8 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
                     Text(
                         "Toggle local Premium entitlement to test all 3 Player Styles, themes, StreamBoost Pro & live fallback. Excluded from release builds.",
                         color = c.muted,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.5.sp,
                     )
                 }
                 B2Switch(
@@ -1353,25 +1331,24 @@ internal fun ProInfoSheet(premiumActive: Boolean, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun PremiumBenefitTile(
+private fun PremiumBenefitRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String,
-    modifier: Modifier = Modifier,
 ) {
     val c = LocalB2Colors.current
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(c.surface2)
-            .border(1.dp, c.line, shape)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.size(19.dp))
-        Text(title, color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(subtitle, color = c.muted, fontSize = 10.5.sp, lineHeight = 14.sp, maxLines = 2)
+        Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(subtitle, color = c.muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2)
+        }
     }
 }
 

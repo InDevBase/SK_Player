@@ -9,9 +9,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -19,15 +21,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.sign
 
 /**
  * Pure drag-gesture classifier used by [playerGestures] and unit-tested on the JVM.
  *
- * Enforces density-scaled touch slop, top/bottom edge exclusion (so system status/navigation
- * swipes never mis-trigger brightness or volume), 1.15x directional axis hysteresis, and
- * dedicated left/right vertical zones with a dead center column.
+ * Enforces density-scaled touch slop, generous top/bottom system-bar edge exclusion (`40 dp` so
+ * notification pull-downs and gesture nav swipes never misfire brightness or volume), strict
+ * `1.65×` directional axis lock (~31° cone, rejecting ambiguous diagonals), and dedicated
+ * left/right vertical zones with a dead center column.
  */
 internal object GestureClassifier {
+    private const val AXIS_LOCK_RATIO = 1.65f
+
     fun classifyDrag(
         startX: Float,
         startY: Float,
@@ -49,11 +55,102 @@ internal object GestureClassifier {
         val ax = abs(dx)
         val ay = abs(dy)
         return when {
-            ax > ay * 1.15f -> Mode.SEEK
-            ay > ax * 1.15f && width > 0f && startX < width * 0.40f -> Mode.BRIGHTNESS
-            ay > ax * 1.15f && width > 0f && startX > width * 0.60f -> Mode.VOLUME
+            ax > ay * AXIS_LOCK_RATIO -> Mode.SEEK
+            ay > ax * AXIS_LOCK_RATIO && width > 0f && startX < width * 0.40f -> Mode.BRIGHTNESS
+            ay > ax * AXIS_LOCK_RATIO && width > 0f && startX > width * 0.60f -> Mode.VOLUME
             else -> Mode.NONE
         }
+    }
+}
+
+/**
+ * Pure, JVM-testable seek & scrub mathematics designed for natural, zero-jump control:
+ * - Horizontal drag subtracts the gesture lock point (`effectiveDx`) so seeking starts from
+ *   `0.0 s` with zero deadzone jump.
+ * - Uses natural duration-aware sensitivity (unless the user explicitly customized the drag
+ *   window in Premium Tools) with gentle progressive acceleration on long sweeps and 3×
+ *   vertical fine-scrubbing when sliding upward (`>= 48 dp`).
+ * - SeekBar supports immediate 0-slop grab plus Media3-style 3× vertical fine-scrubbing above
+ *   the timeline track.
+ * - Cumulative double-tap seeks anchor on the pending target timestamp so rapid taps never lose
+ *   steps to asynchronous decoder flush latency.
+ */
+internal object GestureMath {
+
+    /** Natural full-width seek span in seconds, adapting cleanly to short clips vs feature films. */
+    fun naturalSeekWindowSeconds(durationMs: Long, configuredWindowSec: Int): Float {
+        if (configuredWindowSec != MX.SEEK_WINDOW_S && configuredWindowSec > 0) {
+            return configuredWindowSec.toFloat()
+        }
+        val durSec = (durationMs / 1000f).coerceAtLeast(0f)
+        return when {
+            durSec <= 0f -> 60f
+            durSec <= 90f -> (durSec * 0.65f).coerceIn(18f, 60f)
+            durSec <= 1800f -> 75f
+            else -> 110f
+        }
+    }
+
+    /**
+     * Converts deadzone-subtracted horizontal displacement [effectiveDxPx] into seek delta seconds.
+     * Small thumb nudges remain strictly linear for crisp 1 s precision; longer sweeps (`> 30%`
+     * of width) gently accelerate; sliding upward engages 3× fine-scrub division.
+     */
+    fun horizontalSeekDeltaSeconds(
+        effectiveDxPx: Float,
+        widthPx: Float,
+        durationMs: Long,
+        configuredWindowSec: Int,
+        fineScrub: Boolean = false,
+    ): Float {
+        if (widthPx <= 1f || effectiveDxPx == 0f) return 0f
+        val frac = (effectiveDxPx / widthPx).coerceIn(-1.5f, 1.5f)
+        val absFrac = abs(frac)
+        val accel = if (absFrac > 0.30f) 1f + (absFrac - 0.30f) * 0.70f else 1f
+        val windowSec = naturalSeekWindowSeconds(durationMs, configuredWindowSec)
+        val raw = sign(frac) * absFrac * accel * windowSec
+        return if (fineScrub) raw / MX.FINE_SCRUB_RATIO else raw
+    }
+
+    /**
+     * Computes absolute SeekBar position with Media3-style 3× vertical fine-scrubbing when the
+     * pointer moves [fineThresholdPx] above [seekRowTopPx].
+     */
+    fun seekBarTargetMs(
+        xPx: Float,
+        coarseAnchorXPx: Float,
+        yPx: Float,
+        seekRowTopPx: Float,
+        leftPx: Float,
+        rightPx: Float,
+        durationMs: Long,
+        fineThresholdPx: Float,
+    ): Pair<Long, Boolean> {
+        if (rightPx <= leftPx || durationMs <= 0L) return 0L to false
+        val fine = seekRowTopPx > 0f && (seekRowTopPx - yPx) >= fineThresholdPx
+        val effectiveX = if (fine) {
+            coarseAnchorXPx + (xPx - coarseAnchorXPx) / MX.FINE_SCRUB_RATIO
+        } else {
+            xPx
+        }
+        val fraction = ((effectiveX - leftPx) / (rightPx - leftPx)).coerceIn(0f, 1f)
+        return (durationMs * fraction).toLong().coerceIn(0L, durationMs) to fine
+    }
+
+    /**
+     * Anchors rapid cumulative double-tap / step seeks on [pendingTargetMs] while in the
+     * multi-tap window so asynchronous Media3 seek flushes never drop rapid taps.
+     */
+    fun resolveCumulativeSeekTargetMs(
+        livePositionMs: Long,
+        pendingTargetMs: Long,
+        durationMs: Long,
+        deltaSeconds: Int,
+        usePendingAnchor: Boolean,
+    ): Long {
+        val base = if (usePendingAnchor && pendingTargetMs >= 0L) pendingTargetMs else livePositionMs
+        val raw = base + deltaSeconds * 1000L
+        return if (durationMs > 0L) raw.coerceIn(0L, durationMs) else raw.coerceAtLeast(0L)
     }
 }
 
@@ -75,16 +172,17 @@ private class TapCoordinator {
 /**
  * Single unified Compose playback gesture engine.
  *
- * Replaces the previous competing dual-pointerInput setup so:
- * - Real-finger tap jitter never cancels taps or double-taps.
- * - Taps on visible chrome controls fire immediately (0 ms delay, no double-tap wait).
- * - Video-surface double-taps seek Left/Right (with cumulative rapid taps) or toggle Play/Pause.
- * - Horizontal drags seek smoothly; SeekBar drags scrub directly to finger position.
- * - Left/right vertical drags adjust brightness (seeded from system level) and volume smoothly
- *   with top/bottom edge exclusion and directional hysteresis.
- * - Two-finger pinch zooms smoothly with post-pinch single-finger lockout and clamped 1-finger pan.
- * - Long-press (420 ms) on empty video surface engages hold-to-speed without conflicting with chrome.
- * - Locked mode blocks all playback gestures and flashes the Unlock chip on tap.
+ * Engineered for low latency, zero jump, and strict conflict prevention:
+ * - Zero synchronous Binder IPCs on `ACTION_DOWN` (volume/brightness state loads lazily ONLY
+ *   when a vertical drag actually locks).
+ * - Immediate 0-slop SeekBar scrubbing with 3× slide-up fine precision and throttled live
+ *   keyframe preview.
+ * - Zero-jump horizontal swipe seeking anchored to a frozen `seekBaseMs` and lock-point `lockX`.
+ * - Strict `1.65×` directional axis lock and `40 dp` top/bottom system-bar edge protection.
+ * - Reliable cumulative double-tap seeking (`700 ms` multi-tap window) and snappy `200 ms`
+ *   single-tap chrome toggle.
+ * - Clean `6%` pinch-to-zoom deadzone, GPU draw-phase zoom/pan, and haptic hold-to-2× (`350 ms`)
+ *   that never conflicts with Center-positioned transport controls.
  */
 @androidx.compose.runtime.Composable
 fun Modifier.playerGestures(
@@ -97,12 +195,14 @@ fun Modifier.playerGestures(
     val resolver = rememberUpdatedState(onChromeTap)
     val tapCoord = remember { TapCoordinator() }
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
     val slopDpPx = with(density) { MX.SLOP_DP.dp.toPx() }
     val edgeExclusionPx = with(density) { MX.EDGE_EXCLUSION_DP.dp.toPx() }
+    val fineScrubYPx = with(density) { MX.FINE_SCRUB_Y_DP.dp.toPx() }
 
     return this.pointerInput(state.locked) {
         val slopPx = maxOf(viewConfiguration.touchSlop, slopDpPx)
-        val doubleTapMaxDist = slopPx * 5f
+        val doubleTapMaxDist = slopPx * 5.5f
 
         if (state.locked) {
             tapCoord.reset()
@@ -138,20 +238,52 @@ fun Modifier.playerGestures(
             var movedPastSlop = false
             var pinchStartSpan = 0f
             var pinchBaseScale = state.zoomScale
+            var pinchEngaged = false
+
+            // Frozen gesture anchors (eliminates start jumps & ticking-position drift).
+            var seekBaseMs = 0L
+            var lockX = startX
+            var lockY = startY
+            var coarseScrubAnchorX = startX
 
             val seekWindow = state.premiumTools.drag
+            val isChromeNow = chrome.value
             val startOnSeekRow = state.isOnSeekRow(startY)
-            val startOnNonSeekChrome = state.isOnChrome(startY) && !startOnSeekRow
+            val startOnSeekTrack = isChromeNow && startOnSeekRow &&
+                state.seekBarRightPx > state.seekBarLeftPx &&
+                startX >= state.seekBarLeftPx - slopPx &&
+                startX <= state.seekBarRightPx + slopPx
+            val startOnChromeHit = isChromeNow && state.hitRegistry.hitTest(startX, startY) != null
+            val startOnNonSeekChrome = (state.isOnChrome(startY) && !startOnSeekRow) || startOnChromeHit
             val startInEdge = startY < edgeExclusionPx || startY > height - edgeExclusionPx
 
-            state.onGestureBegin()
+            // Immediate 0-slop SeekBar grab: thumb tracks finger instantaneously on press.
+            if (startOnSeekTrack && state.durationMs > 0L) {
+                tapCoord.reset()
+                mode = Mode.SEEK_ABS
+                coarseScrubAnchorX = startX
+                seekBaseMs = state.onSeekStart()
+                val (target, fine) = GestureMath.seekBarTargetMs(
+                    xPx = startX,
+                    coarseAnchorXPx = coarseScrubAnchorX,
+                    yPx = startY,
+                    seekRowTopPx = state.seekRowTopPx,
+                    leftPx = state.seekBarLeftPx,
+                    rightPx = state.seekBarRightPx,
+                    durationMs = state.durationMs,
+                    fineThresholdPx = fineScrubYPx,
+                )
+                state.onSeekMove((target - seekBaseMs) / 1000f, target, fineScrub = fine)
+                down.consume()
+            }
 
-            var holdJob: Job? = if (!startOnNonSeekChrome && !startOnSeekRow && !startInEdge) {
+            var holdJob: Job? = if (mode == Mode.NONE && !startOnNonSeekChrome && !startOnSeekRow && !startInEdge) {
                 scope.launch {
                     delay(MX.HOLD_MS)
                     if (mode == Mode.NONE && !multiTouch && !movedPastSlop) {
                         tapCoord.reset()
                         holdActive = true
+                        runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
                         state.startHold()
                     }
                 }
@@ -168,22 +300,35 @@ fun Modifier.playerGestures(
                         holdActive = false
                         state.endHold()
                     }
+                    if (mode == Mode.SEEK || mode == Mode.SEEK_ABS) {
+                        state.onSeekEnd(commit = false)
+                    }
                     tapCoord.reset()
                     if (!multiTouch) {
                         multiTouch = true
                         mode = Mode.ZOOM
                         pinchBaseScale = state.zoomScale
                         pinchStartSpan = 0f
+                        pinchEngaged = false
                     }
                     val p0 = pressed[0].position
                     val p1 = pressed[1].position
                     val span = hypot(p0.x - p1.x, p0.y - p1.y)
                     if (pinchStartSpan <= 0f) {
-                        if (span > 10f) pinchStartSpan = span
-                    } else if (span > 10f) {
-                        val ratio = span / pinchStartSpan
-                        val next = (pinchBaseScale * ratio).coerceIn(Behaviour.ZOOM_MIN, Behaviour.ZOOM_MAX)
-                        if (abs(next - state.zoomScale) > 0.01f) state.setZoom(next)
+                        if (span > 16f) pinchStartSpan = span
+                    } else if (span > 16f) {
+                        val rawRatio = span / pinchStartSpan
+                        if (!pinchEngaged) {
+                            if (abs(rawRatio - 1f) >= MX.PINCH_DEADZONE) {
+                                pinchEngaged = true
+                                pinchStartSpan = span
+                                pinchBaseScale = state.zoomScale
+                            }
+                        } else {
+                            val ratio = span / pinchStartSpan
+                            val next = (pinchBaseScale * ratio).coerceIn(Behaviour.ZOOM_MIN, Behaviour.ZOOM_MAX)
+                            if (abs(next - state.zoomScale) > 0.008f) state.setZoom(next)
+                        }
                     }
                     event.changes.forEach { it.consume() }
                     continue
@@ -226,40 +371,68 @@ fun Modifier.playerGestures(
                     )
                     if (mode != Mode.NONE) {
                         tapCoord.reset()
-                        if (mode == Mode.SEEK || mode == Mode.SEEK_ABS) {
-                            state.onSeekStart()
+                        lockX = change.position.x
+                        lockY = change.position.y
+                        when (mode) {
+                            Mode.SEEK, Mode.SEEK_ABS -> {
+                                coarseScrubAnchorX = change.position.x
+                                seekBaseMs = state.onSeekStart()
+                            }
+                            Mode.BRIGHTNESS -> state.onBrightnessBegin()
+                            Mode.VOLUME -> state.onVolumeBegin()
+                            else -> Unit
                         }
                     }
                 }
 
                 when (mode) {
                     Mode.SEEK_ABS -> {
-                        val left = state.seekBarLeftPx
-                        val right = state.seekBarRightPx
-                        if (right > left && state.durationMs > 0) {
-                            val fraction = ((change.position.x - left) / (right - left)).coerceIn(0f, 1f)
-                            val target = (state.durationMs * fraction).toLong()
-                            state.onSeekMove((target - state.positionMs) / 1000f, target)
+                        if (state.seekBarRightPx > state.seekBarLeftPx && state.durationMs > 0L) {
+                            val (target, fine) = GestureMath.seekBarTargetMs(
+                                xPx = change.position.x,
+                                coarseAnchorXPx = coarseScrubAnchorX,
+                                yPx = change.position.y,
+                                seekRowTopPx = state.seekRowTopPx,
+                                leftPx = state.seekBarLeftPx,
+                                rightPx = state.seekBarRightPx,
+                                durationMs = state.durationMs,
+                                fineThresholdPx = fineScrubYPx,
+                            )
+                            if (!fine) coarseScrubAnchorX = change.position.x
+                            state.onSeekMove((target - seekBaseMs) / 1000f, target, fineScrub = fine)
                         }
                         change.consume()
                     }
                     Mode.SEEK -> {
-                        val fraction = dx / width
-                        val delta = fraction * seekWindow
-                        val target = (state.positionMs + (delta * 1000f).toLong())
-                            .coerceIn(0L, state.durationMs.coerceAtLeast(0L))
-                        state.onSeekMove(delta, target)
+                        val effectiveDx = change.position.x - lockX
+                        val fine = (lockY - change.position.y) >= fineScrubYPx
+                        val delta = GestureMath.horizontalSeekDeltaSeconds(
+                            effectiveDxPx = effectiveDx,
+                            widthPx = width,
+                            durationMs = state.durationMs,
+                            configuredWindowSec = seekWindow,
+                            fineScrub = fine,
+                        )
+                        val dur = state.durationMs
+                        val rawTarget = seekBaseMs + (delta * 1000f).toLong()
+                        val target = if (dur > 0L) rawTarget.coerceIn(0L, dur) else rawTarget.coerceAtLeast(0L)
+                        state.onSeekMove(delta, target, fineScrub = fine)
                         change.consume()
                     }
                     Mode.BRIGHTNESS -> {
-                        // 65% of screen height spans the full 0..100% range comfortably for one thumb.
+                        // ~65% of screen height covers full 0..100% brightness cleanly from lockY.
                         val span = (height * 0.65f).coerceAtLeast(1f)
-                        state.onBrightness(-(dy / span))
+                        val effectiveDy = change.position.y - lockY
+                        state.onBrightness(-(effectiveDy / span))
                         change.consume()
                     }
                     Mode.VOLUME -> {
                         val span = (height * 0.65f).coerceAtLeast(1f)
-                        state.onVolume(-(dy / span))
+                        val effectiveDy = change.position.y - lockY
+                        val crossedBoost = state.onVolume(-(effectiveDy / span))
+                        if (crossedBoost) {
+                            runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                        }
                         change.consume()
                     }
                     Mode.PAN -> {
@@ -287,12 +460,12 @@ fun Modifier.playerGestures(
                     return@awaitEachGesture
                 }
                 Mode.ZOOM -> {
-                    state.onTwoFingerEnd()
+                    if (pinchEngaged) state.onTwoFingerEnd()
                     return@awaitEachGesture
                 }
                 Mode.NONE -> {
                     if (multiTouch) {
-                        state.onTwoFingerEnd()
+                        if (pinchEngaged) state.onTwoFingerEnd()
                         return@awaitEachGesture
                     }
                     if (movedPastSlop) {
@@ -334,7 +507,7 @@ fun Modifier.playerGestures(
 
             if (tapCoord.pendingTapJob?.isActive == true &&
                 zone == tapCoord.lastTapZone &&
-                now - tapCoord.lastTapAtMs <= MX.DOUBLE_TAP_MS + 80L &&
+                now - tapCoord.lastTapAtMs <= MX.DOUBLE_TAP_MS + 60L &&
                 withinDist
             ) {
                 tapCoord.pendingTapJob?.cancel()
@@ -346,7 +519,7 @@ fun Modifier.playerGestures(
                 return@awaitEachGesture
             }
 
-            // First tap on empty video surface: toggle chrome after the double-tap window.
+            // First tap on empty video surface: snappy 200 ms double-tap window before toggling chrome.
             tapCoord.pendingTapJob?.cancel()
             tapCoord.inCumulativeDoubleTap = false
             tapCoord.lastTapAtMs = now

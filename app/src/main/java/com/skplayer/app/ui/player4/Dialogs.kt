@@ -105,7 +105,6 @@ fun DrawerOverlay(state: Player4State) {
     val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val useSideSheet = PlayerResponsivePolicy.useSideSheet(landscape, configuration.screenWidthDp)
     val sheetWidth = PlayerResponsivePolicy.sideSheetWidthDp(configuration.screenWidthDp).dp
-    val style = Player4Palette.activeStyle
 
     if (state.drawerOpen) {
         BackHandler { state.closeDrawer() }
@@ -133,17 +132,11 @@ fun DrawerOverlay(state: Player4State) {
         enter = if (useSideSheet) slideInHorizontally(tween(220)) { it } else slideInVertically(tween(220)) { it },
         exit = if (useSideSheet) slideOutHorizontally(tween(160)) { it } else slideOutVertically(tween(160)) { it },
     ) {
-        val surfaceColor = when (style) {
-            PlayerStyle.PREMIUM_MODERN -> BrandPanel.copy(alpha = 0.90f)
-            PlayerStyle.POWER_PLAYER -> BrandNavy.copy(alpha = 0.97f)
-            PlayerStyle.CINEMATIC_MINIMAL -> BrandPanel.copy(alpha = 0.94f)
-        }
-        val borderColor = if (style == PlayerStyle.PREMIUM_MODERN) BrandCyan.copy(alpha = 0.28f) else Player4Palette.glassBorder
+        // Unified calm balanced-graphite sheets (no harsh black boxes or neon outlines)
+        val surfaceColor = BrandPanel.copy(alpha = 0.96f)
         val shape = when {
-            useSideSheet && style == PlayerStyle.PREMIUM_MODERN -> RoundedCornerShape(20.dp)
-            useSideSheet && style == PlayerStyle.POWER_PLAYER -> RoundedCornerShape(0.dp)
             useSideSheet -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
-            else -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+            else -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         }
         Box(Modifier.fillMaxSize()) {
             Column(
@@ -153,7 +146,6 @@ fun DrawerOverlay(state: Player4State) {
                     .then(
                         if (useSideSheet) {
                             Modifier
-                                .padding(if (style == PlayerStyle.PREMIUM_MODERN) 10.dp else 0.dp)
                                 .width(sheetWidth)
                                 .fillMaxHeight()
                         } else {
@@ -164,7 +156,7 @@ fun DrawerOverlay(state: Player4State) {
                     )
                     .clip(shape)
                     .background(surfaceColor)
-                    .border(1.dp, borderColor, shape)
+                    .border(0.5.dp, Player4Palette.glassBorder, shape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -427,22 +419,12 @@ internal fun DialogShell(
     val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val useSideSheet = PlayerResponsivePolicy.useSideSheet(landscape, configuration.screenWidthDp)
     val sheetWidth = PlayerResponsivePolicy.sideSheetWidthDp(configuration.screenWidthDp).dp
-    val style = Player4Palette.activeStyle
 
-    val surfaceColor = when (style) {
-        PlayerStyle.PREMIUM_MODERN -> BrandPanel.copy(alpha = 0.90f)
-        PlayerStyle.POWER_PLAYER -> BrandNavy.copy(alpha = 0.96f)
-        PlayerStyle.CINEMATIC_MINIMAL -> BrandPanel.copy(alpha = 0.94f)
-    }
-    val borderColor = when (style) {
-        PlayerStyle.PREMIUM_MODERN -> BrandCyan.copy(alpha = 0.30f)
-        else -> Player4Palette.glassBorder
-    }
+    // Unified calm balanced-graphite sheets across all 3 styles (clean, restrained, unobstructed)
+    val surfaceColor = BrandPanel.copy(alpha = 0.96f)
     val shape = when {
-        useSideSheet && style == PlayerStyle.PREMIUM_MODERN -> RoundedCornerShape(20.dp)
-        useSideSheet && style == PlayerStyle.POWER_PLAYER -> RoundedCornerShape(0.dp)
         useSideSheet -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
-        else -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+        else -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     }
 
     BackHandler(onBack = onClose)
@@ -452,7 +434,7 @@ internal fun DialogShell(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (useSideSheet) 0.28f else 0.48f))
+                .background(Color.Black.copy(alpha = if (useSideSheet) 0.26f else 0.44f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -469,7 +451,6 @@ internal fun DialogShell(
                 .then(
                     if (useSideSheet) {
                         Modifier
-                            .padding(if (style == PlayerStyle.PREMIUM_MODERN) 10.dp else 0.dp)
                             .width(sheetWidth)
                             .fillMaxHeight()
                     } else {
@@ -480,7 +461,7 @@ internal fun DialogShell(
                 )
                 .clip(shape)
                 .background(surfaceColor)
-                .border(1.dp, borderColor, shape)
+                .border(0.5.dp, Player4Palette.glassBorder, shape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

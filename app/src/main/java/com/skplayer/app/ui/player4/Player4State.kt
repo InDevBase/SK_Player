@@ -1628,6 +1628,17 @@ class Player4State(
                 }
                 val visible = chromeVisible || seekPreviewMs >= 0 || holdSpeed || doubleTapFlash != null
                 if (!visible) continue
+                // Never overwrite scrub preview or snap thumb backward while an async seek flushes.
+                if (seekPreviewMs >= 0) continue
+                val nowTick = android.os.SystemClock.elapsedRealtime()
+                if (nowTick < seekHoldUntilMs && pendingSeekTargetMs >= 0L &&
+                    kotlin.math.abs(p - pendingSeekTargetMs) > 1500L
+                ) {
+                    continue
+                }
+                if (nowTick >= seekHoldUntilMs) {
+                    pendingSeekTargetMs = -1L
+                }
                 if (p != positionMs) {
                     positionMs = p
                     bufferedMs = runCatching { exo.bufferedPosition }.getOrDefault(bufferedMs)
@@ -2124,6 +2135,8 @@ class Player4State(
         // G17-05: an unknown duration is C.TIME_UNSET, which used to clamp every seek to 0.
         val target = if (durationMs > 0L) ms.coerceIn(0L, durationMs) else ms.coerceAtLeast(0L)
         exo.seekTo(target)
+        pendingSeekTargetMs = target
+        seekHoldUntilMs = android.os.SystemClock.elapsedRealtime() + MX.SEEK_HOLD_OFF_MS
         // The exposed position has to move immediately: `snapshotFlow(currentPosition)` is
         // not a snapshot state, so while paused the clock used to stay on the old value
         // until playback resumed (and a seek-by then computed from a stale position).
@@ -2131,13 +2144,18 @@ class Player4State(
     }
 
     fun seekBy(seconds: Int = seekStepS) {
-        // G7-03: with the chrome hidden the position snapshot stops updating, so a double-tap
-        // seek must start from the engine's real position.
+        val now = android.os.SystemClock.elapsedRealtime()
         val live = runCatching { exo.currentPosition }.getOrDefault(positionMs)
-        // G18-01: an unknown duration must not clamp the seek to 0.
-        val raw = live + seconds * 1000L
-        val target = if (durationMs > 0L) raw.coerceIn(0L, durationMs) else raw.coerceAtLeast(0L)
+        val target = GestureMath.resolveCumulativeSeekTargetMs(
+            livePositionMs = live,
+            pendingTargetMs = pendingSeekTargetMs,
+            durationMs = durationMs,
+            deltaSeconds = seconds,
+            usePendingAnchor = now < seekHoldUntilMs,
+        )
         exo.seekTo(target)
+        pendingSeekTargetMs = target
+        seekHoldUntilMs = now + MX.SEEK_HOLD_OFF_MS
         positionMs = target
         flashSeek(seconds, target)
     }
@@ -2360,25 +2378,56 @@ class Player4State(
     }
 
     // ---------------------------------------------------------------- gestures
-    fun onSeekStart() {
-        // the ticker skips updates while the chrome is hidden, so read the truth here
-        // G20-10: the same teardown safety the ticker already has (G17-01).
-        positionMs = runCatching { exo.currentPosition }.getOrDefault(positionMs)
-        seekPreviewMs = positionMs
+    var fineScrubActive by mutableStateOf(false)
+        private set
+
+    private var seekHoldUntilMs: Long = 0L
+    private var pendingSeekTargetMs: Long = -1L
+    private var lastPreviewSeekAtMs: Long = 0L
+    private var lastPreviewTargetMs: Long = -1L
+
+    fun onSeekStart(): Long {
+        // Anchor on live engine position (or pending seek target if still flushing) and switch
+        // Media3 to CLOSEST_SYNC so live scrub previews feel fluid without decoder stalls.
+        val now = android.os.SystemClock.elapsedRealtime()
+        val live = runCatching { exo.currentPosition }.getOrDefault(positionMs)
+        val base = if (now < seekHoldUntilMs && pendingSeekTargetMs >= 0L) pendingSeekTargetMs else live
+        positionMs = base
+        seekPreviewMs = base
+        fineScrubActive = false
+        lastPreviewSeekAtMs = 0L
+        lastPreviewTargetMs = base
+        runCatching { exo.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC) }
         hideJob?.cancel()
+        return base
     }
 
-    fun onSeekMove(deltaSeconds: Float, targetMs: Long) {
+    fun onSeekMove(deltaSeconds: Float, targetMs: Long, fineScrub: Boolean = false) {
         this.seekDeltaSeconds = deltaSeconds
+        this.fineScrubActive = fineScrub
         seekPreviewMs = targetMs
+        // Throttled live keyframe preview (~130 ms cadence) gives smooth visual frame updates
+        // while dragging without flooding the codec.
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastPreviewSeekAtMs >= MX.SCRUB_PREVIEW_INTERVAL_MS &&
+            kotlin.math.abs(targetMs - lastPreviewTargetMs) >= 400L
+        ) {
+            lastPreviewSeekAtMs = now
+            lastPreviewTargetMs = targetMs
+            runCatching { exo.seekTo(targetMs) }
+        }
     }
 
     fun onSeekEnd(commit: Boolean) {
         val target = seekPreviewMs
         seekPreviewMs = -1L
-        if (commit && target >= 0) {
+        fineScrubActive = false
+        runCatching { exo.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT) }
+        if (commit && target >= 0L) {
             exo.seekTo(target)
             positionMs = target
+            pendingSeekTargetMs = target
+            seekHoldUntilMs = android.os.SystemClock.elapsedRealtime() + MX.SEEK_HOLD_OFF_MS
         }
         // Keep chrome hidden after a clean video-surface swipe seek; if chrome was already up
         // (e.g. SeekBar scrub), reset its auto-hide timer.
@@ -2388,15 +2437,13 @@ class Player4State(
     private var baseBrightness = 0.5f
     private var baseVolume = 0.5f
     private var baseVolumePercent = 50f
+    private var cachedMaxStreamVol = 15
+    private var lastAppliedStreamIdx = -1
+    private var lastAppliedBoostDb = 0f
+    private var wasInBoostDuringDrag = false
 
-    /** Gesture start: remember the values the drag is relative to. */
-    fun onGestureBegin() {
-        // G6-06: a hardware key or another app can change the real stream volume while this
-        // screen is open; a gesture must be relative to the value the user actually hears.
-        refreshExternalAudioOutput(notifyOnPause = false)
-        syncSystemVolume()
-        // Seed initial brightness from the real system setting before the first brightness swipe
-        // so the screen never jumps abruptly to 50% on first touch.
+    /** Lazy brightness init called ONLY once a vertical left drag actually locks. */
+    fun onBrightnessBegin() {
         if (!brightnessTouched) {
             runCatching {
                 val sys = android.provider.Settings.System.getInt(
@@ -2408,8 +2455,27 @@ class Player4State(
             }
         }
         baseBrightness = brightness
+    }
+
+    /** Lazy volume init called ONLY once a vertical right drag actually locks (zero IPC on taps). */
+    fun onVolumeBegin() {
+        refreshAudioRouteSafety(notifyOnPause = false)
+        cachedMaxStreamVol = runCatching {
+            audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        }.getOrDefault(15)
+        lastAppliedStreamIdx = runCatching {
+            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, cachedMaxStreamVol)
+        }.getOrDefault(0)
+        lastAppliedBoostDb = audioFx.boostDb
         baseVolume = volume
         baseVolumePercent = volumePercent.toFloat()
+        wasInBoostDuringDrag = volumePercent > VolumeBoostPolicy.NORMAL_MAX_PERCENT
+    }
+
+    /** Backwards-compatible helper for callers expecting eager gesture init. */
+    fun onGestureBegin() {
+        onVolumeBegin()
+        onBrightnessBegin()
     }
 
     fun onBrightness(delta: Float) {
@@ -2423,26 +2489,62 @@ class Player4State(
         if (isPlaying) hideJob?.cancel()
     }
 
-    fun onVolume(delta: Float) {
+    /**
+     * Applies smooth drag-relative volume with minimal Binder IPCs (skips redundant platform calls
+     * when the integer stream index and boost gain are unchanged) while keeping [volumePercent]
+     * strictly authoritative (`P1-02`). Returns `true` on the frame volume crosses above `100%`
+     * into boost so the gesture layer can fire a tactile detent cue.
+     */
+    fun onVolume(delta: Float): Boolean {
         hudClearJob?.cancel()
         val cap = maxVolumePercent()
         val scaleSpan = cap.toFloat()
         val targetPercent = (baseVolumePercent + delta * scaleSpan).roundToInt().coerceIn(0, cap)
-        setVolumePercent(targetPercent, showHud = false)
+        val sysFraction = VolumeBoostPolicy.percentToSystemFraction(targetPercent)
+        val max = cachedMaxStreamVol.coerceAtLeast(1)
+        val targetIdx = (sysFraction * max).roundToInt().coerceIn(0, max)
+        val targetDb = if (targetPercent > VolumeBoostPolicy.NORMAL_MAX_PERCENT) {
+            VolumeBoostPolicy.percentToBoostDb(targetPercent)
+        } else {
+            0f
+        }
+        var platformChanged = false
+        if (targetIdx != lastAppliedStreamIdx) {
+            runCatching { audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetIdx, 0) }
+            lastAppliedStreamIdx = targetIdx
+            platformChanged = true
+        }
+        if (kotlin.math.abs(targetDb - lastAppliedBoostDb) >= 0.08f ||
+            (targetDb == 0f && lastAppliedBoostDb > 0f)
+        ) {
+            val confirmed = audioFx.applyBoostDb(targetDb)
+            lastAppliedBoostDb = confirmed
+            platformChanged = true
+        }
+        if (platformChanged) {
+            recomputeAuthoritativeVolumePercent()
+        }
+        val nowInBoost = volumePercent > VolumeBoostPolicy.NORMAL_MAX_PERCENT
+        val crossedIntoBoost = nowInBoost && !wasInBoostDuringDrag
+        wasInBoostDuringDrag = nowInBoost
         // Truthfulness invariant (`P1-02`): HUD strictly mirrors confirmed authoritative volumePercent.
         hudVolumePercent = volumePercent
         hudVolume = (volumePercent / 100f).coerceIn(0f, 1f)
         hudBrightness = null
         hudZoom = null
         if (isPlaying) hideJob?.cancel()
+        return crossedIntoBoost
     }
 
     fun onGestureEnd() {
         hudClearJob?.cancel()
-        hudBrightness = null
-        hudVolume = null
-        hudVolumePercent = null
-        hudZoom = null
+        hudClearJob = scope.launch {
+            delay(MX.HUD_HOLD_MS)
+            hudBrightness = null
+            hudVolume = null
+            hudVolumePercent = null
+            hudZoom = null
+        }
         if (chromeVisible) scheduleHide()
     }
 
@@ -2462,7 +2564,11 @@ class Player4State(
     }
 
     fun onTwoFingerEnd() {
-        hudZoom = null
+        hudClearJob?.cancel()
+        hudClearJob = scope.launch {
+            delay(MX.HUD_HOLD_MS)
+            hudZoom = null
+        }
         if (zoomScale <= 1.05f) {
             zoomScale = 1f
             panX = 0f
@@ -2470,7 +2576,6 @@ class Player4State(
             if (zoomMode == ZoomMode.CUSTOM) zoomMode = ZoomMode.FIT
         } else {
             zoomMode = ZoomMode.CUSTOM
-            showToast("Zoom ${"%.1f".format(zoomScale)}×")
         }
         if (chromeVisible) scheduleHide()
     }
@@ -2480,7 +2585,8 @@ class Player4State(
         when (zone) {
             Zone.LEFT, Zone.RIGHT -> {
                 val delta = if (zone == Zone.RIGHT) seekStepS else -seekStepS
-                if (cumulativeTapZone == zone && now - lastDoubleTapAtMs <= MX.MULTI_TAP_WINDOW_MS) {
+                val inCumulative = cumulativeTapZone == zone && now - lastDoubleTapAtMs <= MX.MULTI_TAP_WINDOW_MS
+                if (inCumulative) {
                     cumulativeTapSeconds += delta
                 } else {
                     cumulativeTapZone = zone
@@ -2488,9 +2594,16 @@ class Player4State(
                 }
                 lastDoubleTapAtMs = now
                 val live = runCatching { exo.currentPosition }.getOrDefault(positionMs)
-                val raw = live + delta * 1000L
-                val target = if (durationMs > 0L) raw.coerceIn(0L, durationMs) else raw.coerceAtLeast(0L)
+                val target = GestureMath.resolveCumulativeSeekTargetMs(
+                    livePositionMs = live,
+                    pendingTargetMs = pendingSeekTargetMs,
+                    durationMs = durationMs,
+                    deltaSeconds = delta,
+                    usePendingAnchor = inCumulative || now < seekHoldUntilMs,
+                )
                 exo.seekTo(target)
+                pendingSeekTargetMs = target
+                seekHoldUntilMs = now + MX.SEEK_HOLD_OFF_MS
                 positionMs = target
                 flashSeek(cumulativeTapSeconds, target)
             }

@@ -136,9 +136,9 @@ fun B2TopBar(
             .fillMaxWidth()
             .heightIn(min = 58.dp)
             .background(c.bg)
-            .padding(start = if (onBack != null) 4.dp else 14.dp, end = 8.dp, top = 4.dp, bottom = 6.dp),
+            .padding(start = if (onBack != null) 4.dp else 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (onBack != null) {
             B2IconButton(
@@ -148,7 +148,7 @@ fun B2TopBar(
                 size = 48,
             )
         } else if (brand) {
-            B2BrandMark(32)
+            B2BrandMark(30)
         }
         Column(
             modifier = Modifier
@@ -158,8 +158,8 @@ fun B2TopBar(
             Text(
                 title,
                 color = c.text,
-                fontSize = 19.sp,
-                lineHeight = 23.sp,
+                fontSize = 20.sp,
+                lineHeight = 24.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.25).sp,
                 maxLines = 1,
@@ -170,8 +170,8 @@ fun B2TopBar(
                 Text(
                     subtitle,
                     color = c.muted,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -179,7 +179,6 @@ fun B2TopBar(
         }
         actions()
     }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
 }
 
 @Composable
@@ -339,7 +338,7 @@ fun B2Button(
         B2ButtonKind.Danger -> c.danger
         B2ButtonKind.DangerSolid -> if (enabled) Color.White else c.muted
     }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
@@ -351,14 +350,14 @@ fun B2Button(
                 } else Modifier
             )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (small) 12.dp else 16.dp),
+            .padding(horizontal = if (small) 14.dp else 18.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             if (leadingIcon != null) {
                 Icon(leadingIcon, contentDescription = null, tint = fg, modifier = Modifier.size(if (small) 16.dp else 18.dp))
             }
-            Text(text, color = fg, fontSize = if (small) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(text, color = fg, fontSize = if (small) 12.5.sp else 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -433,29 +432,37 @@ fun B2GroupTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         color = c.muted,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.6.sp,
-        modifier = modifier.padding(start = 2.dp, top = 16.dp, bottom = 6.dp),
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.7.sp,
+        modifier = modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp),
     )
 }
 
 @Composable
 fun B2Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalB2Colors.current
+    val shape = RoundedCornerShape(16.dp)
+    val amoledOutline = !c.light && c.bg == Color.Black
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(shape)
             .background(c.surface)
-            .border(1.dp, c.line, RoundedCornerShape(12.dp)),
+            .then(if (amoledOutline) Modifier.border(0.75.dp, c.line, shape) else Modifier),
         content = content,
     )
 }
 
 @Composable
 fun B2RowDivider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(LocalB2Colors.current.line))
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .height(0.75.dp)
+            .background(LocalB2Colors.current.line),
+    )
 }
 
 @Composable
@@ -470,25 +477,17 @@ fun B2SettingRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 58.dp)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (leading != null) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(c.accentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(leading, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
-            }
+            Icon(leading, contentDescription = null, tint = c.accent, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             if (!description.isNullOrBlank()) {
-                Text(description, color = c.muted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(description, color = c.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
             }
         }
         trailing()
@@ -509,31 +508,23 @@ fun B2ActionRow(
             .fillMaxWidth()
             .heightIn(min = 58.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (leading != null) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(c.accentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(leading, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
-            }
+            Icon(leading, contentDescription = null, tint = if (enabled) c.accent else c.muted, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, color = if (enabled) c.text else c.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = if (enabled) c.text else c.muted, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             if (!description.isNullOrBlank()) {
-                Text(description, color = c.muted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(description, color = c.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
             }
         }
         Icon(
             Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
-            tint = c.muted,
+            tint = c.muted.copy(alpha = 0.7f),
             modifier = Modifier.size(20.dp),
         )
     }

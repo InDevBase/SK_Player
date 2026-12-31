@@ -48,7 +48,6 @@ internal fun PowerPlayerChrome(
     val bottomSafeStart = leftInset.coerceAtLeast(if (landscape) 14.dp else 10.dp)
     val bottomSafeEnd = rightInset.coerceAtLeast(if (landscape) 14.dp else 10.dp)
     val bottomSafeBottom = bottomInset.coerceAtLeast(if (landscape) 10.dp else 14.dp)
-    val deckShape = RoundedCornerShape(12.dp)
 
     Box(Modifier.fillMaxSize()) {
         // Subtle matte studio edge scrims — keeps the video stage bright & unobstructed
@@ -120,10 +119,9 @@ internal fun PowerPlayerChrome(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(deckShape)
-                    .background(BrandNavy.copy(alpha = 0.84f))
-                    .border(1.dp, Player4Palette.glassBorder, deckShape)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(BrandPanel.copy(alpha = 0.88f))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 SharedTimelineRow(
                     state = state,

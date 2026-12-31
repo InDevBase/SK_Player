@@ -62,14 +62,20 @@ object MX {
     val HudBar = 4.6f.dp
 
     const val AUTO_HIDE_MS = 3500L      // comfortable default for reading & tapping player controls
-    const val SEEK_WINDOW_S = 60         // one full screen width == 60 s, duration independent
-    const val DOUBLE_TAP_MS = 240L
-    const val MULTI_TAP_WINDOW_MS = 650L
-    const val HOLD_MS = 420L
-    const val SLOP_DP = 12f
-    const val EDGE_EXCLUSION_DP = 24f
+    const val SEEK_WINDOW_S = 60         // default reference window when user customized drag sensitivity
+    const val DOUBLE_TAP_MS = 200L       // snappy single-tap chrome toggle while catching natural double-taps
+    const val MULTI_TAP_WINDOW_MS = 700L // comfortable cumulative ±10s multi-tap window (VLC/YouTube parity)
+    const val HOLD_MS = 350L             // responsive hold-to-2x engagement
+    const val SLOP_DP = 10f              // crisp touch slop (never less than platform scaledTouchSlop)
+    const val EDGE_EXCLUSION_DP = 40f    // protects status bar pull-down & bottom gesture navigation bar
+    const val FINE_SCRUB_Y_DP = 48f      // slide finger upward 48 dp while scrubbing for 3x fine precision
+    const val FINE_SCRUB_RATIO = 3f      // Media3 DefaultTimeBar-equivalent 3x fine scrub divisor
+    const val PINCH_DEADZONE = 0.06f     // 6% scale deadzone prevents accidental 2-finger micro-zoom jitter
+    const val SCRUB_PREVIEW_INTERVAL_MS = 130L // throttled CLOSEST_SYNC live preview cadence during scrub
+    const val SEEK_HOLD_OFF_MS = 450L    // prevents ticker from snapping thumb backward during async seek flush
+    const val HUD_HOLD_MS = 420L         // brief readable post-release HUD settle instead of abrupt 0 ms blink
     const val SLOP_PX = 16
-    const val HUD_FADE_MS = 220
+    const val HUD_FADE_MS = 180
 
     // subtitle: bottom-anchored exactly on the chrome edge (0,1390-1080,1542 with chrome up,
     // 0,1733-1080,1885 with the chrome hidden) - no extra gap, the box touches the band
