@@ -273,7 +273,7 @@ fun Modifier.playerGestures(
                     durationMs = state.durationMs,
                     fineThresholdPx = fineScrubYPx,
                 )
-                state.onSeekMove((target - seekBaseMs) / 1000f, target, fineScrub = fine)
+                state.onSeekMove((target - seekBaseMs) / 1000f, target, fineScrub = fine, livePreview = true)
                 down.consume()
             }
 
@@ -399,7 +399,7 @@ fun Modifier.playerGestures(
                                 fineThresholdPx = fineScrubYPx,
                             )
                             if (!fine) coarseScrubAnchorX = change.position.x
-                            state.onSeekMove((target - seekBaseMs) / 1000f, target, fineScrub = fine)
+                            state.onSeekMove((target - seekBaseMs) / 1000f, target, fineScrub = fine, livePreview = true)
                         }
                         change.consume()
                     }
@@ -416,7 +416,7 @@ fun Modifier.playerGestures(
                         val dur = state.durationMs
                         val rawTarget = seekBaseMs + (delta * 1000f).toLong()
                         val target = if (dur > 0L) rawTarget.coerceIn(0L, dur) else rawTarget.coerceAtLeast(0L)
-                        state.onSeekMove(delta, target, fineScrub = fine)
+                        state.onSeekMove(delta, target, fineScrub = fine, livePreview = false)
                         change.consume()
                     }
                     Mode.BRIGHTNESS -> {
@@ -507,7 +507,7 @@ fun Modifier.playerGestures(
 
             if (tapCoord.pendingTapJob?.isActive == true &&
                 zone == tapCoord.lastTapZone &&
-                now - tapCoord.lastTapAtMs <= MX.DOUBLE_TAP_MS + 60L &&
+                now - tapCoord.lastTapAtMs <= MX.DOUBLE_TAP_ACCEPT_MS &&
                 withinDist
             ) {
                 tapCoord.pendingTapJob?.cancel()

@@ -104,7 +104,7 @@ private fun SettingsFooter() {
         fontSize = 10.5.sp,
         lineHeight = 15.sp,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
     )
 }
 

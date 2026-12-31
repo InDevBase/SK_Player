@@ -63,7 +63,8 @@ object MX {
 
     const val AUTO_HIDE_MS = 3500L      // comfortable default for reading & tapping player controls
     const val SEEK_WINDOW_S = 60         // default reference window when user customized drag sensitivity
-    const val DOUBLE_TAP_MS = 200L       // snappy single-tap chrome toggle while catching natural double-taps
+    const val DOUBLE_TAP_MS = 210L       // snappy single-tap chrome toggle while catching natural double-taps
+    const val DOUBLE_TAP_ACCEPT_MS = 300L // matches Android ViewConfiguration.getDoubleTapTimeout()
     const val MULTI_TAP_WINDOW_MS = 700L // comfortable cumulative ±10s multi-tap window (VLC/YouTube parity)
     const val HOLD_MS = 350L             // responsive hold-to-2x engagement
     const val SLOP_DP = 10f              // crisp touch slop (never less than platform scaledTouchSlop)
@@ -71,7 +72,7 @@ object MX {
     const val FINE_SCRUB_Y_DP = 48f      // slide finger upward 48 dp while scrubbing for 3x fine precision
     const val FINE_SCRUB_RATIO = 3f      // Media3 DefaultTimeBar-equivalent 3x fine scrub divisor
     const val PINCH_DEADZONE = 0.06f     // 6% scale deadzone prevents accidental 2-finger micro-zoom jitter
-    const val SCRUB_PREVIEW_INTERVAL_MS = 130L // throttled CLOSEST_SYNC live preview cadence during scrub
+    const val SCRUB_PREVIEW_INTERVAL_MS = 220L // calm hardware-only SeekBar CLOSEST_SYNC preview cadence
     const val SEEK_HOLD_OFF_MS = 450L    // prevents ticker from snapping thumb backward during async seek flush
     const val HUD_HOLD_MS = 420L         // brief readable post-release HUD settle instead of abrupt 0 ms blink
     const val SLOP_PX = 16

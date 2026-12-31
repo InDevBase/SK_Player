@@ -2402,19 +2402,26 @@ class Player4State(
         return base
     }
 
-    fun onSeekMove(deltaSeconds: Float, targetMs: Long, fineScrub: Boolean = false) {
+    fun onSeekMove(
+        deltaSeconds: Float,
+        targetMs: Long,
+        fineScrub: Boolean = false,
+        livePreview: Boolean = false,
+    ) {
         this.seekDeltaSeconds = deltaSeconds
         this.fineScrubActive = fineScrub
         seekPreviewMs = targetMs
-        // Throttled live keyframe preview (~130 ms cadence) gives smooth visual frame updates
-        // while dragging without flooding the codec.
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastPreviewSeekAtMs >= MX.SCRUB_PREVIEW_INTERVAL_MS &&
-            kotlin.math.abs(targetMs - lastPreviewTargetMs) >= 400L
-        ) {
-            lastPreviewSeekAtMs = now
-            lastPreviewTargetMs = targetMs
-            runCatching { exo.seekTo(targetMs) }
+        // Hardware-only calm keyframe preview during SeekBar drag keeps fast horizontal swipes
+        // and software-decoded playback 100% free of mid-drag codec flush stalls.
+        if (livePreview && decoderKind == DecoderInfo.Kind.HARDWARE) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastPreviewSeekAtMs >= MX.SCRUB_PREVIEW_INTERVAL_MS &&
+                kotlin.math.abs(targetMs - lastPreviewTargetMs) >= 500L
+            ) {
+                lastPreviewSeekAtMs = now
+                lastPreviewTargetMs = targetMs
+                runCatching { exo.seekTo(targetMs) }
+            }
         }
     }
 
