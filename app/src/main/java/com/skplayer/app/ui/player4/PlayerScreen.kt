@@ -19,7 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -77,10 +80,14 @@ fun PlayerScreen(
     val density = LocalDensity.current
     val chromePx = with(density) { (chromeHeight + systemBarPaddingDp[3].dp).toPx() }
     val subSidePx = with(density) { MX.SubtitleSideInset.toPx().toInt() }
-    val subClearancePx = with(density) { 8.dp.toPx() }
-    val screenHeightPx = with(density) {
+    val subClearancePx = with(density) { 12.dp.toPx() }
+    val configScreenHeightPx = with(density) {
         configuration.screenHeightDp.dp.toPx().coerceAtLeast(1f)
     }
+    // R2-03: Measure the actual fullscreen root Box height in the SAME coordinate space as
+    // `coords.positionInRoot().y` (unlike configuration.screenHeightDp which excludes system bars).
+    var rootHeightPx by remember { mutableFloatStateOf(0f) }
+    val screenHeightPx = if (rootHeightPx > 0f) rootHeightPx else configScreenHeightPx
     val navPx = with(density) { systemBarPaddingDp[3].dp.toPx() }
 
     val leftInset = systemBarPaddingDp[0].dp
@@ -103,17 +110,34 @@ fun PlayerScreen(
     // Isolated window-brightness side effect so brightness drags never recompose PlayerScreen.
     PlayerBrightnessEffect(state = state, activity = context as? android.app.Activity)
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onSizeChanged { size ->
+                val h = size.height.toFloat()
+                if (h > 0f && kotlin.math.abs(rootHeightPx - h) > 0.5f) {
+                    rootHeightPx = h
+                }
+            },
+    ) {
 
         // ---- 1. Isolated Media3 video stage (GPU draw-phase zoom/pan via lambda graphicsLayer) ----
         PlayerVideoStage(
             state = state,
+        )
+
+        // ---- 1.5. Dedicated un-zoomed Subtitle overlay strictly bounded ABOVE chrome (R2-03) ----
+        PlayerSubtitleOverlay(
+            state = state,
             pipActive = pipActive,
-            chromePx = chromePx,
+            fallbackChromePx = chromePx,
             screenHeightPx = screenHeightPx,
+            leftInset = leftInset,
+            topInset = statusInset,
+            rightInset = rightInset,
             navPx = navPx,
-            subSidePx = subSidePx,
-            subClearancePx = subClearancePx,
+            clearancePx = subClearancePx,
         )
 
         // ---- 2. Isolated chrome layer (all 3 styles) ----
@@ -231,18 +255,7 @@ private fun PlayerBrightnessEffect(
 @Composable
 private fun PlayerVideoStage(
     state: Player4State,
-    pipActive: Boolean,
-    chromePx: Float,
-    screenHeightPx: Float,
-    navPx: Float,
-    subSidePx: Int,
-    subClearancePx: Float,
 ) {
-    val appliedSubStyle = remember { intArrayOf(-1) }
-    val chromeShowing = PipPolicy.chromeVisible(state.chromeVisible, state.locked, pipActive)
-    val density = LocalDensity.current
-    val raisePx = if (state.subtitleRaised) with(density) { 24.dp.toPx() } else 0f
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -276,21 +289,8 @@ private fun PlayerVideoStage(
                         isFocusableInTouchMode = false
                         setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
-                        subtitleView?.setStyle(
-                            CaptionStyleCompat(
-                                when (state.subtitleColorIndex) {
-                                    1 -> android.graphics.Color.YELLOW
-                                    2 -> android.graphics.Color.CYAN
-                                    else -> android.graphics.Color.WHITE
-                                },
-                                if (state.subtitleBackgroundIndex == 1) android.graphics.Color.BLACK
-                                else android.graphics.Color.TRANSPARENT,
-                                android.graphics.Color.TRANSPARENT,
-                                CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                                android.graphics.Color.BLACK,
-                                null,
-                            ),
-                        )
+                        // R2-03: Subtitles render in sibling PlayerSubtitleOverlay outside video zoom/pan.
+                        subtitleView?.visibility = android.view.View.GONE
                     }
                 },
                 update = { view ->
@@ -307,49 +307,116 @@ private fun PlayerVideoStage(
                     if (view.resizeMode != targetResize) {
                         view.resizeMode = targetResize
                     }
-                    view.subtitleView?.apply {
-                        val styleKey = state.subtitleColorIndex * 10 + state.subtitleBackgroundIndex
-                        if (appliedSubStyle[0] != styleKey) {
-                            appliedSubStyle[0] = styleKey
-                            setStyle(
-                                CaptionStyleCompat(
-                                    when (state.subtitleColorIndex) {
-                                        1 -> android.graphics.Color.YELLOW
-                                        2 -> android.graphics.Color.CYAN
-                                        else -> android.graphics.Color.WHITE
-                                    },
-                                    if (state.subtitleBackgroundIndex == 1) android.graphics.Color.BLACK
-                                    else android.graphics.Color.TRANSPARENT,
-                                    android.graphics.Color.TRANSPARENT,
-                                    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                                    android.graphics.Color.BLACK,
-                                    null,
-                                ),
-                            )
-                        }
-                        setFractionalTextSize(0.048f * state.subtitleSize)
-                        val vh = if (state.videoHeightPx > 0f) state.videoHeightPx else screenHeightPx
-                        val bottom = if (state.videoBottomPx > 0f) state.videoBottomPx else screenHeightPx
-                        val fraction = PlayerMath.subtitleBottomPaddingFraction(
-                            chromeShowing = chromeShowing,
-                            videoBottomPx = bottom,
-                            measuredChromeTopPx = state.chromeTopPx,
-                            fallbackChromeHeightPx = chromePx,
-                            screenHeightPx = screenHeightPx,
-                            navInsetPx = navPx,
-                            clearancePx = subClearancePx,
-                            raisePx = raisePx,
-                            videoHeightPx = vh,
-                        )
-                        setBottomPaddingFraction(fraction)
-                        setPadding(subSidePx, 0, subSidePx, 0)
-                        if (kotlin.math.abs(state.subtitlePadFraction - fraction) > 0.0005f) {
-                            state.subtitlePadFraction = fraction
-                        }
+                    if (view.subtitleView?.visibility != android.view.View.GONE) {
+                        view.subtitleView?.visibility = android.view.View.GONE
                     }
                 },
             )
         }
+    }
+}
+
+/**
+ * Dedicated un-zoomed SubtitleView overlay strictly constrained to the safe region ABOVE the
+ * bottom chrome deck (`R2-03`).
+ *
+ * By bounding the SubtitleView's own layout height above `chromeTopPx`, ALL caption formats
+ * (SRT, `mov_text`/Tx3g, WebVTT, ASS, multiline Tamil/English, accessibility font scales) stay
+ * 100% readable above controls and never scale or drift under pinch-to-zoom (`1.0×..4.0×`).
+ */
+@OptIn(UnstableApi::class)
+@Composable
+private fun PlayerSubtitleOverlay(
+    state: Player4State,
+    pipActive: Boolean,
+    fallbackChromePx: Float,
+    screenHeightPx: Float,
+    leftInset: Dp,
+    topInset: Dp,
+    rightInset: Dp,
+    navPx: Float,
+    clearancePx: Float,
+) {
+    val appliedSubStyle = remember { intArrayOf(-1) }
+    val appliedTextSize = remember { floatArrayOf(-1f) }
+    val appliedCues = remember { arrayOfNulls<List<androidx.media3.common.text.Cue>>(1) }
+    val chromeShowing = PipPolicy.chromeVisible(state.chromeVisible, state.locked, pipActive)
+    val density = LocalDensity.current
+    val raisePx = if (state.subtitleRaised) with(density) { 28.dp.toPx() } else 0f
+    val safeBottomPx = PlayerMath.subtitleSafeBottomInsetPx(
+        chromeShowing = chromeShowing,
+        measuredChromeTopPx = state.chromeTopPx,
+        fallbackChromeHeightPx = fallbackChromePx,
+        screenHeightPx = screenHeightPx,
+        navInsetPx = navPx,
+        clearancePx = clearancePx,
+        raisePx = raisePx,
+    )
+    val safeBottomDp = with(density) { safeBottomPx.toDp() }
+    val safeTopDp = if (chromeShowing && state.topBandBottomPx > 0f) {
+        with(density) { (state.topBandBottomPx + clearancePx).toDp() }
+    } else {
+        topInset + 8.dp
+    }
+    val fraction = (safeBottomPx / screenHeightPx.coerceAtLeast(1f)).coerceIn(0f, 0.62f)
+    if (kotlin.math.abs(state.subtitlePadFraction - fraction) > 0.0005f) {
+        state.subtitlePadFraction = fraction
+    }
+    val cues = state.activeCues
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(
+                start = leftInset.coerceAtLeast(16.dp),
+                end = rightInset.coerceAtLeast(16.dp),
+                top = safeTopDp,
+                bottom = safeBottomDp,
+            ),
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                androidx.media3.ui.SubtitleView(ctx).apply {
+                    isClickable = false
+                    isFocusable = false
+                    importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    setApplyEmbeddedFontSizes(false)
+                    setBottomPaddingFraction(0.03f)
+                }
+            },
+            update = { view ->
+                val styleKey = state.subtitleColorIndex * 10 + state.subtitleBackgroundIndex
+                if (appliedSubStyle[0] != styleKey) {
+                    appliedSubStyle[0] = styleKey
+                    view.setStyle(
+                        CaptionStyleCompat(
+                            when (state.subtitleColorIndex) {
+                                1 -> android.graphics.Color.YELLOW
+                                2 -> android.graphics.Color.CYAN
+                                else -> android.graphics.Color.WHITE
+                            },
+                            if (state.subtitleBackgroundIndex == 1) android.graphics.Color.BLACK
+                            else android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                            android.graphics.Color.BLACK,
+                            null,
+                        ),
+                    )
+                }
+                val fontScale = density.fontScale.coerceIn(1f, 1.5f)
+                val targetTextSize = 0.052f * state.subtitleSize * fontScale
+                if (kotlin.math.abs(appliedTextSize[0] - targetTextSize) > 0.0005f) {
+                    appliedTextSize[0] = targetTextSize
+                    view.setFractionalTextSize(targetTextSize)
+                }
+                if (appliedCues[0] != cues) {
+                    appliedCues[0] = cues
+                    view.setCues(cues)
+                }
+            },
+        )
     }
 }
 

@@ -122,6 +122,13 @@ class Player4State(
     private val engineRebuild: Boolean = false,
     private val initialPlayWhenReady: Boolean = true,
     private val initialSubtitlesDisabled: Boolean = false,
+    private val initialManualOrientationLandscape: Boolean? = null,
+    private val initialSpeed: Float = 1f,
+    private val initialZoomMode: ZoomMode = ZoomMode.FIT,
+    private val initialZoomScale: Float = 1f,
+    private val initialPanX: Float = 0f,
+    private val initialPanY: Float = 0f,
+    private val initialLocked: Boolean = false,
     /**
      * True during an isolated Settings → Appearance demo style preview.
      * Guarantees zero mutations to real playback queues, history, resume points, or global prefs.
@@ -223,17 +230,38 @@ class Player4State(
     }
 
     /** Technical audio telemetry badge for Concept 3 Power Player (e.g. "TA · 5.1" or "EN · 2.0"). */
-    fun activeAudioTelemetry(): String {
-        val choice = selectedAudio?.let { audioGroups.getOrNull(it) } ?: return "AUD · OFF"
-        val code = Player4MediaPolicy.normalizeLanguage(choice.language)?.uppercase() ?: "AUD"
-        val ch = when (choice.channelCount) {
-            1 -> "1.0"
-            2 -> "2.0"
-            6 -> "5.1"
-            8 -> "7.1"
-            else -> if (choice.channelCount > 0) "${choice.channelCount}ch" else null
+    /** True when the user explicitly disabled audio tracks in ExoPlayer. */
+    fun isAudioExplicitlyDisabled(): Boolean = runCatching {
+        exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_AUDIO)
+    }.getOrDefault(false)
+
+    /** True when the file has container audio track(s) that lack a decoder on this device (`R2-02`). */
+    val hasUnsupportedAudioTracks: Boolean
+        get() = audioGroups.any { !it.supported }
+
+    /** Concise compatibility summary for unsupported audio codec(s) in the current file (`R2-02`). */
+    fun unsupportedAudioNotice(): String? {
+        val unsup = audioGroups.filter { !it.supported }
+        if (unsup.isEmpty()) return null
+        val codecs = unsup.map { Player4MediaPolicy.audioCodecDisplayName(it.mimeType) }.distinct().joinToString(", ")
+        return if (audioGroups.all { !it.supported }) {
+            "This clip contains $codecs audio, which is not supported by this device's built-in decoders."
+        } else {
+            "Some tracks ($codecs) are not supported by this device's built-in decoders."
         }
-        return if (ch != null) "$code · $ch" else code
+    }
+
+    fun activeAudioTelemetry(): String {
+        val choice = selectedAudio?.let { audioGroups.getOrNull(it) }
+        val firstUnsup = audioGroups.firstOrNull { !it.supported }
+        return Player4MediaPolicy.audioTelemetryBadge(
+            selectedLanguage = choice?.language,
+            selectedChannels = choice?.channelCount ?: -1,
+            hasSelectedTrack = choice != null,
+            audioExplicitlyDisabled = isAudioExplicitlyDisabled(),
+            firstUnsupportedLanguage = firstUnsup?.language,
+            firstUnsupportedMimeType = firstUnsup?.mimeType,
+        )
     }
 
     /** Concise video metadata subtitle (e.g. "1080p · H.264 · HW") for Concept 1 & 3 top bars. */
@@ -867,6 +895,7 @@ class Player4State(
         index: Int,
         startMs: Long = 0L,
         startPlaying: Boolean? = null,
+        preserveManualOrientation: Boolean = false,
     ) {
         entries = newEntries
         val safeIndex = index.coerceIn(0, (newEntries.size - 1).coerceAtLeast(0))
@@ -878,12 +907,6 @@ class Player4State(
                 subtitleMime = it.subtitleMime,
             )
         }
-        // G11-05: a new queue must not override a pause the user set elsewhere (e.g. from the
-        // notification). Only start playing when the engine was already playing or when this is
-        // the first item of a fresh screen.
-        // G11-05 asked for a pause to survive a queue change; a *fresh* engine (no items yet) has
-        // nothing to preserve, so it must start. Preserving playWhenReady unconditionally left the
-        // first item of a new screen paused (found while re-verifying the notification).
         val hadMedia = runCatching { exo.mediaItemCount > 0 }.getOrDefault(false)
         val wasPlaying = when {
             startPlaying != null -> startPlaying
@@ -898,7 +921,9 @@ class Player4State(
         backend.noteMediaId(clip.key)
         queue.setAll(items, safeIndex, startMs)
         queueIndex = safeIndex
-        manualOrientationLandscape = null
+        if (!preserveManualOrientation) {
+            manualOrientationLandscape = null
+        }
         applyEffectiveOrientation()
         prepareTrackRestoreForClip(clip.key)
         exo.prepare()
@@ -932,7 +957,13 @@ class Player4State(
         if (!ephemeralSession && plan.shouldClearResume && selected != null) {
             prefs.clearPosition(selected.key)
         }
-        setQueue(newEntries, index, plan.startAtMs, startPlaying = plan.startPlaying)
+        setQueue(
+            newEntries = newEntries,
+            index = index,
+            startMs = plan.startAtMs,
+            startPlaying = plan.startPlaying,
+            preserveManualOrientation = isEngineRebuild,
+        )
         if (!plan.startPlaying) {
             isPlaying = false
             positionMs = plan.startAtMs
@@ -1453,6 +1484,8 @@ class Player4State(
     var subtitleGroups by mutableStateOf<List<TrackChoice>>(emptyList()); private set
     var selectedAudio by mutableStateOf<Int?>(null); private set
     var selectedSubtitle by mutableStateOf<Int?>(null); private set
+    /** Live active subtitle cues fed into the dedicated un-zoomed safe-area SubtitleView (`R2-03`). */
+    var activeCues by mutableStateOf<List<androidx.media3.common.text.Cue>>(emptyList()); private set
 
     data class TrackChoice(
         val groupIndex: Int,
@@ -1466,6 +1499,9 @@ class Player4State(
         val roleFlags: Int = 0,
         val mimeType: String? = null,
         val rawLabel: String? = null,
+        /** False when the container has this track but no device decoder supports it (`R2-02`). */
+        val supported: Boolean = true,
+        val unsupportedReason: String? = null,
     )
 
     private var audioRestoredForKey: String? = null
@@ -1487,6 +1523,13 @@ class Player4State(
 
     init {
         audioFx.onStateChanged = { recomputeAuthoritativeVolumePercent() }
+        backend.onSeekPositionReconciled = { renderedMs ->
+            if (seekPreviewMs < 0L) {
+                positionMs = renderedMs
+                pendingSeekTargetMs = -1L
+                seekHoldUntilMs = 0L
+            }
+        }
         refreshAudioRouteSafety(notifyOnPause = false)
         recomputeAuthoritativeVolumePercent()
         playerListener = object : Player.Listener {
@@ -1569,6 +1612,10 @@ class Player4State(
                 }
             }
 
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                activeCues = cueGroup.cues
+            }
+
             override fun onTracksChanged(tracks: Tracks) {
                 refreshTracks()
                 refreshDecoder()
@@ -1583,14 +1630,21 @@ class Player4State(
              * report `decoder=none` while the single-item path worked.
              */
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val previousKey = clip.key
                 mediaItem?.mediaId?.takeIf { it.isNotEmpty() }?.let {
                     backend.noteMediaId(it)
                 }
+                val switchedToDifferentClip = mediaItem?.mediaId != null && mediaItem.mediaId != previousKey
                 // G11-13: A-B marks belong to the item they were set on; a queue transition must
                 // not carry them onto the next video.
                 abStartMs = -1
                 abEndMs = -1
-                manualOrientationLandscape = null
+                activeCues = emptyList()
+                // R2-04: Preserve manual landscape orientation across decoder rebuilds for the
+                // same clip; reset only when transitioning to a different video in the queue.
+                if (switchedToDifferentClip) {
+                    manualOrientationLandscape = null
+                }
                 syncQueueState()
                 if (clip.width > 0 && clip.height > 0) {
                     videoWidth = clip.width
@@ -1768,6 +1822,16 @@ class Player4State(
         }
         if (entries.isEmpty()) return
         if (engineRebuild) {
+            // R2-04: Restore manual orientation override, speed, zoom/pan, and lock state across
+            // HW/SW decoder & background-audio recreations BEFORE preparing the rebuilt queue.
+            manualOrientationLandscape = initialManualOrientationLandscape
+            zoomMode = initialZoomMode
+            zoomScale = initialZoomScale
+            panX = initialPanX
+            panY = initialPanY
+            locked = initialLocked
+            if (initialLocked) chromeVisible = false
+            applySpeed(initialSpeed)
             if (initialSubtitlesDisabled) selectSubtitle(null)
             openQueue(
                 newEntries = entries,
@@ -1776,6 +1840,7 @@ class Player4State(
                 isEngineRebuild = true,
                 rebuildPlayWhenReady = initialPlayWhenReady,
             )
+            applyEffectiveOrientation()
             return
         }
         // 0 = play from the beginning (library "Play from beginning"/replay), negative = resume
@@ -1830,6 +1895,7 @@ class Player4State(
         durationMs = exo.duration.coerceAtLeast(0L)
         positionMs = exo.currentPosition
         isPlaying = exo.isPlaying
+        activeCues = runCatching { exo.currentCues.cues }.getOrDefault(emptyList())
         runCatching { exo.audioSessionId }.getOrDefault(0).takeIf { it != 0 }
             ?.let { audioSessionId = it }
         refreshTracks()
@@ -2015,6 +2081,13 @@ class Player4State(
             positionMs = exactPos,
             playWhenReady = wantPlaying,
             subtitlesDisabled = subOff,
+            manualOrientationLandscape = manualOrientationLandscape,
+            speed = speed,
+            zoomMode = zoomMode,
+            zoomScale = zoomScale,
+            panX = panX,
+            panY = panY,
+            locked = locked,
         )
     }
 
@@ -2202,7 +2275,7 @@ class Player4State(
     fun seekTo(ms: Long) {
         // G17-05: an unknown duration is C.TIME_UNSET, which used to clamp every seek to 0.
         val target = if (durationMs > 0L) ms.coerceIn(0L, durationMs) else ms.coerceAtLeast(0L)
-        exo.seekTo(target)
+        backend.seekToExact(target)
         pendingSeekTargetMs = target
         seekHoldUntilMs = android.os.SystemClock.elapsedRealtime() + MX.SEEK_HOLD_OFF_MS
         // The exposed position has to move immediately: `snapshotFlow(currentPosition)` is
@@ -2221,7 +2294,7 @@ class Player4State(
             deltaSeconds = seconds,
             usePendingAnchor = now < seekHoldUntilMs,
         )
-        exo.seekTo(target)
+        backend.seekToExact(target)
         pendingSeekTargetMs = target
         seekHoldUntilMs = now + MX.SEEK_HOLD_OFF_MS
         positionMs = target
@@ -2461,8 +2534,10 @@ class Player4State(
     private var lastPreviewTargetMs: Long = -1L
 
     fun onSeekStart(): Long {
-        // Anchor on live engine position (or pending seek target if still flushing) and switch
-        // Media3 to CLOSEST_SYNC so live scrub previews feel fluid without decoder stalls.
+        // Anchor on live engine position (or pending seek target if still flushing) and use
+        // PREVIOUS_SYNC (never CLOSEST_SYNC, which can jump ahead to a future keyframe past the
+        // user's finger on long-GOP files, R2-01) for throttled hardware drag previews.
+        backend.cancelExactSeekReconciliation()
         val now = android.os.SystemClock.elapsedRealtime()
         val live = runCatching { exo.currentPosition }.getOrDefault(positionMs)
         val base = if (now < seekHoldUntilMs && pendingSeekTargetMs >= 0L) pendingSeekTargetMs else live
@@ -2473,7 +2548,7 @@ class Player4State(
         fineScrubActive = false
         lastPreviewSeekAtMs = 0L
         lastPreviewTargetMs = base
-        runCatching { exo.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC) }
+        runCatching { exo.setSeekParameters(androidx.media3.exoplayer.SeekParameters.PREVIOUS_SYNC) }
         hideJob?.cancel()
         return base
     }
@@ -2512,14 +2587,14 @@ class Player4State(
         fineScrubActive = false
         runCatching { exo.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT) }
         if (commit && target >= 0L) {
-            exo.seekTo(target)
+            backend.seekToExact(target)
             positionMs = target
             pendingSeekTargetMs = target
             seekHoldUntilMs = android.os.SystemClock.elapsedRealtime() + MX.SEEK_HOLD_OFF_MS
             wakeTicker()
         } else if (!commit && movedPreview && base >= 0L) {
             // Cancelled SeekBar drag after hardware live preview: restore original anchor cleanly.
-            runCatching { exo.seekTo(base) }
+            backend.seekToExact(base)
             positionMs = base
             pendingSeekTargetMs = base
             seekHoldUntilMs = android.os.SystemClock.elapsedRealtime() + MX.SEEK_HOLD_OFF_MS
@@ -2697,7 +2772,7 @@ class Player4State(
                     deltaSeconds = delta,
                     usePendingAnchor = inCumulative || now < seekHoldUntilMs,
                 )
-                exo.seekTo(target)
+                backend.seekToExact(target)
                 pendingSeekTargetMs = target
                 seekHoldUntilMs = now + MX.SEEK_HOLD_OFF_MS
                 positionMs = target
@@ -2824,7 +2899,7 @@ class Player4State(
             } else {
                 val matchedIdx = Player4MediaPolicy.matchSavedTrack(saved, toCandidates(audio))
                 val target = matchedIdx?.let { audio.getOrNull(it) }
-                if (target != null) {
+                if (target != null && target.supported) {
                     if (selectedAudio == matchedIdx) {
                         audioRestoredForKey = key
                     } else {
@@ -2838,7 +2913,7 @@ class Player4State(
                         }
                     }
                 } else if (isReady) {
-                    // All container tracks have settled and saved track is genuinely absent.
+                    // All container tracks have settled and saved track is genuinely absent or unsupported.
                     audioRestoredForKey = key
                 }
             }
@@ -2884,35 +2959,39 @@ class Player4State(
 
     private fun refreshTracks() {
         val tracks = exo.currentTracks
-        val rawAudio = mutableListOf<Triple<Int, Int, androidx.media3.common.Format>>()
-        val rawSubs = mutableListOf<Triple<Int, Int, androidx.media3.common.Format>>()
+        data class RawTrack(val groupIndex: Int, val trackIndex: Int, val format: androidx.media3.common.Format, val supported: Boolean)
+        val rawAudio = mutableListOf<RawTrack>()
+        val rawSubs = mutableListOf<RawTrack>()
         var selectedAudioIdx: Int? = null
         var selectedSubIdx: Int? = null
 
         tracks.groups.forEachIndexed { groupIndex, group ->
             if (group.type == C.TRACK_TYPE_AUDIO) {
                 for (i in 0 until group.length) {
-                    if (!group.isTrackSupported(i)) continue
-                    rawAudio += Triple(groupIndex, i, group.getTrackFormat(i))
-                    if (group.isTrackSelected(i)) selectedAudioIdx = rawAudio.lastIndex
+                    // R2-02: Never drop existing container audio tracks just because the device
+                    // lacks a decoder (e.g., AC3/EAC3 on devices without Dolby decoders).
+                    val supported = group.isTrackSupported(i)
+                    rawAudio += RawTrack(groupIndex, i, group.getTrackFormat(i), supported)
+                    if (supported && group.isTrackSelected(i)) selectedAudioIdx = rawAudio.lastIndex
                 }
             } else if (group.type == C.TRACK_TYPE_TEXT) {
                 for (i in 0 until group.length) {
-                    if (!group.isTrackSupported(i)) continue
-                    rawSubs += Triple(groupIndex, i, group.getTrackFormat(i))
-                    if (group.isTrackSelected(i)) selectedSubIdx = rawSubs.lastIndex
+                    val supported = group.isTrackSupported(i)
+                    rawSubs += RawTrack(groupIndex, i, group.getTrackFormat(i), supported)
+                    if (supported && group.isTrackSelected(i)) selectedSubIdx = rawSubs.lastIndex
                 }
             }
         }
 
-        val audioLangCounts = rawAudio.groupingBy { Player4MediaPolicy.normalizeLanguage(it.third.language) }.eachCount()
-        val audio = rawAudio.mapIndexed { idx, (groupIndex, trackIndex, f) ->
-            val group = tracks.groups[groupIndex]
+        val audioLangCounts = rawAudio.groupingBy { Player4MediaPolicy.normalizeLanguage(it.format.language) }.eachCount()
+        val audio = rawAudio.mapIndexed { idx, raw ->
+            val group = tracks.groups[raw.groupIndex]
+            val f = raw.format
             val lang = Player4MediaPolicy.normalizeLanguage(f.language)
             val dupLang = (audioLangCounts[lang] ?: 0) > 1
             TrackChoice(
-                groupIndex = groupIndex,
-                trackIndex = trackIndex,
+                groupIndex = raw.groupIndex,
+                trackIndex = raw.trackIndex,
                 label = Player4MediaPolicy.formatTrackLabel(
                     rawLabel = f.label,
                     rawLanguage = f.language,
@@ -2928,13 +3007,16 @@ class Player4State(
                 roleFlags = f.roleFlags,
                 mimeType = f.sampleMimeType,
                 rawLabel = f.label,
+                supported = raw.supported,
+                unsupportedReason = if (raw.supported) null else Player4MediaPolicy.unsupportedAudioReason(f.sampleMimeType),
             )
         }
-        val subs = rawSubs.mapIndexed { idx, (groupIndex, trackIndex, f) ->
-            val group = tracks.groups[groupIndex]
+        val subs = rawSubs.mapIndexed { idx, raw ->
+            val group = tracks.groups[raw.groupIndex]
+            val f = raw.format
             TrackChoice(
-                groupIndex = groupIndex,
-                trackIndex = trackIndex,
+                groupIndex = raw.groupIndex,
+                trackIndex = raw.trackIndex,
                 label = Player4MediaPolicy.formatTrackLabel(
                     rawLabel = f.label,
                     rawLanguage = f.language,
@@ -2949,6 +3031,8 @@ class Player4State(
                 roleFlags = f.roleFlags,
                 mimeType = f.sampleMimeType,
                 rawLabel = f.label,
+                supported = raw.supported,
+                unsupportedReason = if (raw.supported) null else "Subtitle format not supported on this device",
             )
         }
         audioGroups = audio
@@ -2993,6 +3077,10 @@ class Player4State(
             }
             audioRestoredForKey = clip.key
         } else {
+            if (!choice.supported) {
+                showToast(choice.unsupportedReason ?: Player4MediaPolicy.unsupportedAudioReason(choice.mimeType))
+                return
+            }
             val group = resolveGroup(choice, C.TRACK_TYPE_AUDIO)
             if (group == null) {
                 showToast("That audio track is no longer available")
@@ -3020,6 +3108,7 @@ class Player4State(
         if (choice == null) {
             params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             params.setPreferredTextLanguage(null)
+            activeCues = emptyList()
             if (!ephemeralSession) {
                 prefs.saveSubtitleSelection(
                     clip.key,
@@ -3028,6 +3117,10 @@ class Player4State(
             }
             subtitleRestoredForKey = clip.key
         } else {
+            if (!choice.supported) {
+                showToast(choice.unsupportedReason ?: "Subtitle format not supported on this device")
+                return
+            }
             val group = resolveGroup(choice, C.TRACK_TYPE_TEXT)
             if (group == null) {
                 showToast("That subtitle track is no longer available")
@@ -3056,6 +3149,12 @@ class Player4State(
     fun livePosition(): Long =
         runCatching { exo.currentPosition }.getOrDefault(positionMs)
 
+    /** Authoritative presentation timestamp (ms) of the last rendered video frame (`R2-01`). */
+    fun renderedVideoPtsMs(): Long = backend.lastRenderedVideoPtsMs
+
+    /** Measured `|renderedPts - target|` accuracy delta (ms) for the last exact seek (`R2-01`). */
+    fun frameAccuracyErrorMs(): Long = backend.lastFrameAccuracyErrorMs
+
     /**
      * Stops this screen's work without releasing the engine.
      *
@@ -3073,6 +3172,7 @@ class Player4State(
         SleepTimer.detach(sleepOwner)
         if (this::playerListener.isInitialized) runCatching { exo.removeListener(playerListener) }
         audioFx.onStateChanged = null
+        backend.onSeekPositionReconciled = null
         // Single authoritative owner (`P2-04`): only release when screen-owned; PlaybackEngineHolder
         // owns and releases sharedAudioFx when background audio is active.
         if (ownsAudioFx) audioFx.release()

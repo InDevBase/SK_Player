@@ -131,6 +131,13 @@ class Player4Activity : ComponentActivity() {
         const val EXTRA_REBUILD = "rebuild"
         const val EXTRA_PLAY_WHEN_READY = "playWhenReady"
         const val EXTRA_SUBTITLES_DISABLED = "subtitlesDisabled"
+        const val EXTRA_MANUAL_ORIENTATION = "manualOrientation"
+        const val EXTRA_SPEED = "rebuildSpeed"
+        const val EXTRA_ZOOM_MODE = "rebuildZoomMode"
+        const val EXTRA_ZOOM_SCALE = "rebuildZoomScale"
+        const val EXTRA_PAN_X = "rebuildPanX"
+        const val EXTRA_PAN_Y = "rebuildPanY"
+        const val EXTRA_LOCKED = "rebuildLocked"
 
         /** Test/debug switch: play the bundled demo set instead of the device library. */
         const val EXTRA_DEMO = "demo"
@@ -260,6 +267,43 @@ class Player4Activity : ComponentActivity() {
         val isRebuild = !isPreviewSession && intent.getBooleanExtra(EXTRA_REBUILD, false)
         val initialPlayWhenReady = intent.getBooleanExtra(EXTRA_PLAY_WHEN_READY, true)
         val initialSubtitlesDisabled = intent.getBooleanExtra(EXTRA_SUBTITLES_DISABLED, false)
+        val initialManualOrientation = if (isRebuild) {
+            Player4MediaPolicy.decodeManualOrientation(intent.getIntExtra(EXTRA_MANUAL_ORIENTATION, -1))
+        } else {
+            null
+        }
+        val initialSpeed = if (isRebuild) {
+            intent.getFloatExtra(EXTRA_SPEED, 1f).coerceIn(Behaviour.SPEED_MIN, Behaviour.SPEED_MAX)
+        } else {
+            1f
+        }
+        val initialZoomMode = if (isRebuild) {
+            intent.getStringExtra(EXTRA_ZOOM_MODE)?.let { raw ->
+                ZoomMode.entries.firstOrNull { it.name == raw }
+            } ?: ZoomMode.FIT
+        } else {
+            ZoomMode.FIT
+        }
+        val initialZoomScale = if (isRebuild) {
+            intent.getFloatExtra(EXTRA_ZOOM_SCALE, 1f).coerceIn(Behaviour.ZOOM_MIN, Behaviour.ZOOM_MAX)
+        } else {
+            1f
+        }
+        val initialPanX = if (isRebuild) intent.getFloatExtra(EXTRA_PAN_X, 0f) else 0f
+        val initialPanY = if (isRebuild) intent.getFloatExtra(EXTRA_PAN_Y, 0f) else 0f
+        val initialLocked = isRebuild && intent.getBooleanExtra(EXTRA_LOCKED, false)
+        // R2-04: Apply preserved manual orientation BEFORE first Compose frame so decoder switch
+        // never flashes back to portrait for portrait-aspect clips manually rotated to landscape.
+        if (initialManualOrientation != null) {
+            val targetOrientation = if (initialManualOrientation) {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            }
+            if (requestedOrientation != targetOrientation) {
+                requestedOrientation = targetOrientation
+            }
+        }
         val startMs = if (isPreviewSession) {
             0L
         } else if (intent.hasExtra(EXTRA_START_MS)) {
@@ -328,6 +372,13 @@ class Player4Activity : ComponentActivity() {
                         engineRebuild = isRebuild,
                         initialPlayWhenReady = initialPlayWhenReady,
                         initialSubtitlesDisabled = initialSubtitlesDisabled,
+                        initialManualOrientationLandscape = initialManualOrientation,
+                        initialSpeed = initialSpeed,
+                        initialZoomMode = initialZoomMode,
+                        initialZoomScale = initialZoomScale,
+                        initialPanX = initialPanX,
+                        initialPanY = initialPanY,
+                        initialLocked = initialLocked,
                         ephemeralSession = isPreviewSession,
                         sharedAudioFx = holder?.audioEnhance,
                     )
@@ -503,6 +554,16 @@ class Player4Activity : ComponentActivity() {
                                 putExtra(EXTRA_REBUILD, true)
                                 putExtra(EXTRA_PLAY_WHEN_READY, snap.playWhenReady)
                                 putExtra(EXTRA_SUBTITLES_DISABLED, snap.subtitlesDisabled)
+                                putExtra(
+                                    EXTRA_MANUAL_ORIENTATION,
+                                    Player4MediaPolicy.encodeManualOrientation(snap.manualOrientationLandscape),
+                                )
+                                putExtra(EXTRA_SPEED, snap.speed)
+                                putExtra(EXTRA_ZOOM_MODE, snap.zoomMode.name)
+                                putExtra(EXTRA_ZOOM_SCALE, snap.zoomScale)
+                                putExtra(EXTRA_PAN_X, snap.panX)
+                                putExtra(EXTRA_PAN_Y, snap.panY)
+                                putExtra(EXTRA_LOCKED, snap.locked)
                             }
                             intent?.let { cur ->
                                 if (cur.data != null &&

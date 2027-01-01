@@ -59,6 +59,36 @@ object PlayerMath {
         return (reservePx / videoHeightPx).coerceIn(0f, 0.6f)
     }
 
+    /**
+     * Physical bottom viewport inset (in px) for the un-zoomed `SubtitleView` overlay (`R2-03`).
+     *
+     * Because the `SubtitleView` bounds themselves end above the bottom chrome dock, ALL cue types
+     * — including `mov_text`/Tx3g, WebVTT, ASS, multiline Tamil/English captions, and 1.35x–2.0x
+     * font scales — are physically prevented from rendering underneath the transport controls,
+     * regardless of pinch-to-zoom scale or explicit `Cue.line` positioning.
+     */
+    fun subtitleSafeBottomInsetPx(
+        chromeShowing: Boolean,
+        measuredChromeTopPx: Float,
+        fallbackChromeHeightPx: Float,
+        screenHeightPx: Float,
+        navInsetPx: Float,
+        clearancePx: Float,
+        raisePx: Float,
+    ): Float {
+        if (screenHeightPx <= 0f) return 0f
+        return if (chromeShowing) {
+            val chromeHeightPx = if (measuredChromeTopPx > 0f && measuredChromeTopPx < screenHeightPx) {
+                screenHeightPx - measuredChromeTopPx
+            } else {
+                fallbackChromeHeightPx.coerceAtLeast(navInsetPx)
+            }
+            (chromeHeightPx + clearancePx + raisePx).coerceIn(0f, screenHeightPx * 0.62f)
+        } else {
+            (navInsetPx + clearancePx + raisePx).coerceIn(0f, screenHeightPx * 0.45f)
+        }
+    }
+
     /** Where the seek bar sits once both timestamps and the side insets are reserved. */
     fun seekBarBounds(widthPx: Float, insetPx: Float, clockPx: Float): ClosedFloatingPointRange<Float> {
         val left = insetPx + clockPx

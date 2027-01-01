@@ -177,6 +177,7 @@ internal fun StatusIndicatorChip(
     accent: Boolean,
     style: PlayerStyle,
     hitRegistry: ChromeHitRegistry,
+    warning: Boolean = false,
     onClick: () -> Unit,
 ) {
     val corner = when (style) {
@@ -186,12 +187,14 @@ internal fun StatusIndicatorChip(
     }
     val shape = RoundedCornerShape(corner)
     val bg = when {
+        warning -> BoostAmber.copy(alpha = 0.20f)
         accent && style == PlayerStyle.CINEMATIC_MINIMAL -> BrandCyan.copy(alpha = 0.14f)
         accent -> BrandCyan.copy(alpha = 0.20f)
         style == PlayerStyle.CINEMATIC_MINIMAL -> BrandText.copy(alpha = 0.08f)
         else -> BrandPanel.copy(alpha = 0.82f)
     }
     val border = when {
+        warning -> BoostAmber.copy(alpha = 0.72f)
         accent -> BrandCyan.copy(alpha = 0.65f)
         style == PlayerStyle.CINEMATIC_MINIMAL -> Color.White.copy(alpha = 0.16f)
         else -> Player4Palette.glassBorder
@@ -217,7 +220,11 @@ internal fun StatusIndicatorChip(
         ) {
             Text(
                 text = text,
-                color = if (accent) BrandCyan else BrandText.copy(alpha = 0.92f),
+                color = when {
+                    warning -> BoostAmber
+                    accent -> BrandCyan
+                    else -> BrandText.copy(alpha = 0.92f)
+                },
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.35.sp,
@@ -317,6 +324,7 @@ internal fun ApprovedTopBarContent(
                                 text = state.activeAudioTelemetry(),
                                 contentDesc = "Audio status ${state.activeAudioDisplayName()}",
                                 accent = audioActive,
+                                warning = state.selectedAudio == null && state.hasUnsupportedAudioTracks && !state.isAudioExplicitlyDisabled(),
                                 style = style,
                                 hitRegistry = hitRegistry,
                                 onClick = { state.showDialog(PlayerDialog.AudioTrack) },
@@ -428,6 +436,7 @@ internal fun ApprovedTopBarContent(
                                 text = state.activeAudioTelemetry(),
                                 contentDesc = "Audio status ${state.activeAudioDisplayName()}",
                                 accent = audioActive,
+                                warning = state.selectedAudio == null && state.hasUnsupportedAudioTracks && !state.isAudioExplicitlyDisabled(),
                                 style = style,
                                 hitRegistry = hitRegistry,
                                 onClick = { state.showDialog(PlayerDialog.AudioTrack) },

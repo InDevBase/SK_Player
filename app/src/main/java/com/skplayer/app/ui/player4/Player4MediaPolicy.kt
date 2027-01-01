@@ -289,6 +289,7 @@ object Player4MediaPolicy {
     /**
      * Snapshot of live playback state captured right before an engine-ownership or decoder rebuild
      * (`setBackgroundAudio` / `setPreferSoftwareDecoder`), before any engine detach/release occurs.
+     * Preserves manual orientation override, speed, zoom/pan, and lock state (`R2-04`).
      */
     data class EngineRebuildSnapshot(
         val entries: List<MediaEntry>,
@@ -296,7 +297,26 @@ object Player4MediaPolicy {
         val positionMs: Long,
         val playWhenReady: Boolean,
         val subtitlesDisabled: Boolean,
+        val manualOrientationLandscape: Boolean? = null,
+        val speed: Float = 1f,
+        val zoomMode: ZoomMode = ZoomMode.FIT,
+        val zoomScale: Float = 1f,
+        val panX: Float = 0f,
+        val panY: Float = 0f,
+        val locked: Boolean = false,
     )
+
+    fun encodeManualOrientation(overrideLandscape: Boolean?): Int = when (overrideLandscape) {
+        true -> 1
+        false -> 0
+        null -> -1
+    }
+
+    fun decodeManualOrientation(raw: Int): Boolean? = when (raw) {
+        1 -> true
+        0 -> false
+        else -> null
+    }
 
     /** Pure plan for opening a queue, distinguishing explicit launches from engine rebuilds. */
     data class OpenQueuePlan(
@@ -498,6 +518,84 @@ object Player4MediaPolicy {
             if (mapped != null) return mapped
         }
         return primary
+    }
+
+    /** Human-readable audio codec name for dialogs & compatibility notices (`R2-02`). */
+    fun audioCodecDisplayName(mimeType: String?): String {
+        val sub = mimeType?.substringAfter('/')?.lowercase() ?: return "Audio"
+        return when {
+            sub == "ac3" -> "AC-3 (Dolby Digital)"
+            sub == "eac3" -> "E-AC-3 (Dolby Digital Plus)"
+            sub == "eac3-joc" -> "E-AC-3 Atmos"
+            sub == "ac4" -> "AC-4 (Dolby)"
+            sub == "vnd.dts" -> "DTS"
+            sub == "vnd.dts.hd" -> "DTS-HD"
+            sub == "vnd.dts.uhd" -> "DTS:X"
+            sub == "true-hd" -> "Dolby TrueHD"
+            sub.contains("mp4a") || sub == "aac" -> "AAC"
+            sub == "opus" -> "Opus"
+            sub == "flac" -> "FLAC"
+            sub == "vorbis" -> "Vorbis"
+            sub == "mpeg" -> "MP3"
+            sub == "raw" -> "PCM"
+            else -> sub.uppercase()
+        }
+    }
+
+    /** Compact codec tag for top-bar telemetry & diagnostics (`R2-02`). */
+    fun audioCodecShortTag(mimeType: String?): String {
+        val sub = mimeType?.substringAfter('/')?.lowercase() ?: return "AUD"
+        return when {
+            sub == "ac3" -> "AC3"
+            sub == "eac3" || sub == "eac3-joc" -> "EAC3"
+            sub == "ac4" -> "AC4"
+            sub == "vnd.dts" -> "DTS"
+            sub == "vnd.dts.hd" || sub == "vnd.dts.uhd" -> "DTS-HD"
+            sub == "true-hd" -> "TRUEHD"
+            sub.contains("mp4a") || sub == "aac" -> "AAC"
+            sub == "opus" -> "OPUS"
+            sub == "flac" -> "FLAC"
+            sub == "vorbis" -> "VORBIS"
+            sub == "mpeg" -> "MP3"
+            else -> sub.uppercase().take(6)
+        }
+    }
+
+    /** Clear, honest reason shown when a container audio stream has no platform decoder (`R2-02`). */
+    fun unsupportedAudioReason(mimeType: String?): String =
+        "${audioCodecDisplayName(mimeType)} decoder is not available on this device"
+
+    /**
+     * Truthful top-bar audio badge (`R2-02`):
+     * - Active track -> `"TA · 5.1"` / `"EN · 1.0"`
+     * - Container has unsupported audio track(s) and none active -> `"EN · AC3!"` / `"TA · EAC3!"`
+     * - Explicitly muted or genuinely no audio tracks -> `"AUD · OFF"`
+     */
+    fun audioTelemetryBadge(
+        selectedLanguage: String?,
+        selectedChannels: Int,
+        hasSelectedTrack: Boolean,
+        audioExplicitlyDisabled: Boolean,
+        firstUnsupportedLanguage: String?,
+        firstUnsupportedMimeType: String?,
+    ): String {
+        if (hasSelectedTrack) {
+            val code = normalizeLanguage(selectedLanguage)?.uppercase() ?: "AUD"
+            val ch = when (selectedChannels) {
+                1 -> "1.0"
+                2 -> "2.0"
+                6 -> "5.1"
+                8 -> "7.1"
+                else -> if (selectedChannels > 0) "${selectedChannels}ch" else null
+            }
+            return if (ch != null) "$code · $ch" else code
+        }
+        if (!audioExplicitlyDisabled && firstUnsupportedMimeType != null) {
+            val lang = normalizeLanguage(firstUnsupportedLanguage)?.uppercase()
+            val codec = audioCodecShortTag(firstUnsupportedMimeType)
+            return if (lang != null) "$lang · $codec!" else "$codec · N/A"
+        }
+        return "AUD · OFF"
     }
 
     /** Human-readable English display name for an ISO-639 / BCP-47 language code (e.g. "ta" -> "Tamil"). */

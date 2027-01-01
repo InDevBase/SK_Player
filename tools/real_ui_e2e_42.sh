@@ -31,8 +31,20 @@ fail() { echo "[UI-E2E] FAIL: $*" >&2; exit 1; }
 pass() { PASS_COUNT=$((PASS_COUNT + 1)); echo "[UI-E2E] PASS (#${PASS_COUNT}): $*"; }
 
 dump_ui() {
-  "${ADB[@]}" shell uiautomator dump /sdcard/sk_e2e_ui.xml >/dev/null 2>&1
-  "${ADB[@]}" shell cat /sdcard/sk_e2e_ui.xml
+  local attempt
+  for attempt in 1 2 3; do
+    "${ADB[@]}" shell rm -f /sdcard/sk_e2e_ui.xml >/dev/null 2>&1 || true
+    if "${ADB[@]}" shell uiautomator dump /sdcard/sk_e2e_ui.xml >/dev/null 2>&1; then
+      local out
+      out=$("${ADB[@]}" shell cat /sdcard/sk_e2e_ui.xml 2>/dev/null || true)
+      if [ -n "$out" ] && echo "$out" | grep -q "<hierarchy"; then
+        printf '%s' "$out"
+        return 0
+      fi
+    fi
+    sleep 0.4
+  done
+  "${ADB[@]}" shell cat /sdcard/sk_e2e_ui.xml 2>/dev/null || true
 }
 
 # Finds the center (x y) of the first UI node whose text or content-desc matches $1 (exact or substring).

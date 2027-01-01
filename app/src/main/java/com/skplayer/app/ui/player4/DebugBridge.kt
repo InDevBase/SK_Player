@@ -191,13 +191,13 @@ fun Player4State.handleDebug(cmd: String, pip: (() -> Unit)? = null): Boolean {
                     "scale=$zoomScale pan=$panX,$panY seekbtns=$landscapeSeekButtons seekStep=$seekStepS " +
                     "autoHide=$autoHideMs autoNext=$autoPlayNext keepOn=$keepScreenOn swPref=$preferSoftwareDecoder decMode=${decoderMode.id} prefLang=${preferredAudioLanguage ?: "default"} " +
                     "resume=${debugIsResumeEnabled()} subOff=${debugSubtitlesDisabled()} " +
-                    "audIdx=${selectedAudio ?: -1} audLang=${selectedAudio?.let { audioGroups.getOrNull(it)?.language } ?: "none"} " +
+                    "audIdx=${selectedAudio ?: -1} audLang=${selectedAudio?.let { audioGroups.getOrNull(it)?.language } ?: "none"} audTotal=${audioGroups.size} audSup=${audioGroups.count { it.supported }} audUnsup=${audioGroups.count { !it.supported }} audBadge=${activeAudioTelemetry().replace(" ", "")} " +
                     "subIdx=${selectedSubtitle ?: -1} pipSup=$pipSupported " +
                     "pad=${(subtitlePadFraction * 1000).toInt() / 1000f} " +
                     "decoder=${decoderName ?: "none"} kind=${decoderKind.label} audDec=${audioDecoderName ?: "none"} session=$audioSessionId " +
                     "boostDb=$boostDb readBack=${audioFx.readBackDb()} eq=${eqAvailable} eqPreset=${audioFx.eqPreset} " +
                     "subOffset=${subtitleOffsetMs} avOffset=${audioOffsetMs} " +
-                    "livePos=${livePosition()} clockLagMs=${kotlin.math.abs(livePosition() - positionMs)} sessions=${ActivePlaybackSession.activeCount()} sleepRemainMs=${sleepRemainingMs()} " +
+                    "livePos=${livePosition()} renderedPtsMs=${renderedVideoPtsMs()} frameErrMs=${frameAccuracyErrorMs()} clockLagMs=${kotlin.math.abs(livePosition() - positionMs)} sessions=${ActivePlaybackSession.activeCount()} sleepRemainMs=${sleepRemainingMs()} " +
                     "tracks=${tracksSummary()} owner=${engineOwner()} clip=${clip.key} q=${queueIndex}/${entries.size} err=${(lastError ?: "-").replace(' ', '_')} loop=${loopMode.name} shuffle=$shuffle " +
                     "${debugCacheReport()} ${streamBoostDiagnostics()}",
             )

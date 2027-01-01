@@ -218,6 +218,7 @@ fun Modifier.playerGestures(
 
     return this.pointerInput(state.locked) {
         val slopPx = maxOf(viewConfiguration.touchSlop, slopDpPx)
+        val holdSlopPx = maxOf(slopPx * 1.8f, with(density) { 18.dp.toPx() })
         val doubleTapMaxDist = slopPx * 5.5f
 
         if (state.locked) {
@@ -252,6 +253,7 @@ fun Modifier.playerGestures(
             var multiTouch = false
             var holdActive = false
             var movedPastSlop = false
+            var movedPastHoldSlop = false
             var pinchStartSpan = 0f
             var pinchBaseScale = state.zoomScale
             var pinchEngaged = false
@@ -261,11 +263,8 @@ fun Modifier.playerGestures(
             var lockX = startX
             var lockY = startY
             var coarseScrubAnchorX = startX
-            var lastUptimeMs = down.uptimeMillis
-            var emaSpeedDpPerSec = 0f
             var gestureFinalized = false
             var gestureCancelled = false
-            val pxPerDp = density.density.coerceAtLeast(1f)
 
             val seekWindow = state.premiumTools.drag
             val isChromeNow = chrome.value
@@ -278,7 +277,9 @@ fun Modifier.playerGestures(
             val startOnNonSeekChrome = (state.isOnChrome(startY) && !startOnSeekRow) || startOnChromeHit
             val startInEdge = startY < edgeExclusionPx || startY > height - edgeExclusionPx
 
-            // Immediate 0-slop SeekBar grab: thumb tracks finger instantaneously on press.
+            // Immediate 0-slop SeekBar grab: thumb tracks finger instantaneously on press, while
+            // deferring live keyframe preview until actual dragging (so a direct SeekBar tap goes
+            // straight to SeekParameters.EXACT on release with zero keyframe jump, R2-01).
             if (startOnSeekTrack && state.durationMs > 0L) {
                 tapCoord.reset()
                 mode = Mode.SEEK_ABS
@@ -294,16 +295,17 @@ fun Modifier.playerGestures(
                     durationMs = state.durationMs,
                     fineThresholdPx = fineScrubYPx,
                 )
-                state.onSeekMove((target - seekBaseMs) / 1000f, target, fineScrub = fine, livePreview = true)
+                state.onSeekMove((target - seekBaseMs) / 1000f, target, fineScrub = fine, livePreview = false)
                 down.consume()
             }
 
             var holdJob: Job? = if (mode == Mode.NONE && !startOnNonSeekChrome && !startOnSeekRow && !startInEdge) {
                 scope.launch {
                     delay(MX.HOLD_MS)
-                    if (mode == Mode.NONE && !multiTouch && !movedPastSlop) {
+                    if (mode == Mode.NONE && !multiTouch && !movedPastHoldSlop && !state.locked) {
                         tapCoord.reset()
                         holdActive = true
+                        TapLog.d("hold_start speed=${state.premiumTools.hold}")
                         runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
                         state.startHold()
                     }
@@ -374,13 +376,15 @@ fun Modifier.playerGestures(
                     val dy = change.position.y - startY
                     if (!movedPastSlop && (abs(dx) > slopPx || abs(dy) > slopPx)) {
                         movedPastSlop = true
+                    }
+                    if (!movedPastHoldSlop && hypot(dx, dy) > holdSlopPx) {
+                        movedPastHoldSlop = true
                         holdJob?.cancel()
                     }
 
                     if (holdActive) {
                         change.consume()
                         last = change.position
-                        lastUptimeMs = change.uptimeMillis
                         continue
                     }
 
@@ -399,11 +403,10 @@ fun Modifier.playerGestures(
                             isZoomed = state.zoomScale > 1.05f,
                         )
                         if (mode != Mode.NONE) {
+                            holdJob?.cancel()
                             tapCoord.reset()
                             lockX = change.position.x
                             lockY = change.position.y
-                            lastUptimeMs = change.uptimeMillis
-                            emaSpeedDpPerSec = 0f
                             when (mode) {
                                 Mode.SEEK, Mode.SEEK_ABS -> {
                                     coarseScrubAnchorX = change.position.x
@@ -435,20 +438,17 @@ fun Modifier.playerGestures(
                             change.consume()
                         }
                         Mode.SEEK -> {
-                            val dtMs = (change.uptimeMillis - lastUptimeMs).coerceAtLeast(1L)
-                            val stepDp = abs(change.position.x - last.x) / pxPerDp
-                            val instSpeed = (stepDp * 1000f) / dtMs
-                            emaSpeedDpPerSec = if (emaSpeedDpPerSec <= 0f) instSpeed else emaSpeedDpPerSec * 0.72f + instSpeed * 0.28f
+                            // Strictly odd-symmetric positional displacement (delta(-dx) == -delta(+dx))
+                            // eliminates alternating left/right swipe drift and lift-off snap-back (R2-T027).
                             val effectiveDx = change.position.x - lockX
                             val fine = (lockY - change.position.y) >= fineScrubYPx
-                            val velFactor = GestureMath.velocityAssistFactor(emaSpeedDpPerSec)
                             val delta = GestureMath.horizontalSeekDeltaSeconds(
                                 effectiveDxPx = effectiveDx,
                                 widthPx = width,
                                 durationMs = state.durationMs,
                                 configuredWindowSec = seekWindow,
                                 fineScrub = fine,
-                                velocityFactor = velFactor,
+                                velocityFactor = 1f,
                             )
                             val dur = state.durationMs
                             val rawTarget = seekBaseMs + (delta * 1000f).toLong()
@@ -479,13 +479,13 @@ fun Modifier.playerGestures(
                         else -> Unit
                     }
                     last = change.position
-                    lastUptimeMs = change.uptimeMillis
                 }
 
                 holdJob?.cancel()
                 if (holdActive) {
                     holdActive = false
                     gestureFinalized = true
+                    TapLog.d("hold_end")
                     state.endHold()
                     return@awaitEachGesture
                 }
@@ -493,6 +493,7 @@ fun Modifier.playerGestures(
                 when (mode) {
                     Mode.SEEK, Mode.SEEK_ABS -> {
                         gestureFinalized = true
+                        TapLog.d(if (gestureCancelled) "seek_cancel mode=$mode" else "seek_commit mode=$mode target=${state.seekPreviewMs}")
                         state.onSeekEnd(commit = !gestureCancelled)
                         return@awaitEachGesture
                     }

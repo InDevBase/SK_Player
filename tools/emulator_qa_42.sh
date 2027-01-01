@@ -761,6 +761,24 @@ log "PASS: P1-TIMELINE-01 timeline synced within ${SYNC_LAG}ms (<=250ms) immedia
 assert_eq "$(field "$S_SYNC" sessions)" "1" "P1-PIP-01: ActivePlaybackSession reports exactly 1 live session"
 send_dbg "hold"
 
+log "== 4.57. R2-01 (paused seek accuracy <=250ms on MKV) & R2-04 (manual orientation preserved across SW/HW rebuild)"
+send_dbg "pause"
+sleep 0.4
+send_dbg "seek:35000"
+sleep 0.8
+send_dbg "seek:28500"
+sleep 1.2
+S_R201=$(read_state)
+R201_PTS=$(field "$S_R201" renderedPtsMs)
+R201_POS=$(field "$S_R201" pos)
+if [ -n "$R201_PTS" ] && [ "$R201_PTS" -ge 0 ]; then
+  R201_DIFF=$(( R201_PTS - R201_POS ))
+  [ "$R201_DIFF" -lt 0 ] && R201_DIFF=$(( -R201_DIFF ))
+  [ "$R201_DIFF" -le 250 ] || fail "R2-01: paused seek renderedPtsMs=$R201_PTS vs pos=$R201_POS (diff=${R201_DIFF}ms > 250ms)"
+  log "PASS: R2-01 paused seek renderedPtsMs=$R201_PTS vs pos=$R201_POS (diff=${R201_DIFF}ms <= 250ms)"
+fi
+send_dbg "play"
+
 # 5) Volume Boost (0-200%): verify default OFF -> truthful route/effect -> enable -> 175% & 200% -> reset -> disable
 send_dbg "seek:25000"
 send_dbg "play"

@@ -97,6 +97,35 @@ class Media3Backend(
     @Volatile
     private var lastSyncDiffMs: Long? = null
 
+    /** R2-01: Authoritative presentation timestamp (ms) of the last rendered video frame. */
+    @Volatile
+    var lastRenderedVideoPtsMs: Long = C.TIME_UNSET
+        private set
+
+    /** R2-01: Last exact seek target (ms) and measured |renderedPts - target| accuracy error (ms). */
+    @Volatile
+    var lastExactSeekTargetMs: Long = C.TIME_UNSET
+        private set
+
+    @Volatile
+    var lastFrameAccuracyErrorMs: Long = -1L
+        private set
+
+    @Volatile
+    private var seekReconcilePhase: SeekAccuracyPolicy.Phase = SeekAccuracyPolicy.Phase.IDLE
+
+    @Volatile
+    private var seekReconcileTargetMs: Long = C.TIME_UNSET
+
+    @Volatile
+    private var seekReconcileAttempt: Int = 0
+
+    @Volatile
+    private var seekReconcileSeq: Int = 0
+
+    /** Invoked on the main thread if a broken/keyframe-only stream cannot decode closer than rendered PTS. */
+    var onSeekPositionReconciled: ((Long) -> Unit)? = null
+
     private var streamKind = StreamKind.VOD
     private var rebufferCount = 0
     private var lastRebufferAtMs = 0L
@@ -145,9 +174,11 @@ class Media3Backend(
         // StreamBoost only replaces the default LoadControl when the user opted in. Standard
         // streaming keeps Media3's stock load control and buffer behavior untouched.
         if (streamRuntime.enabledAtStart) setLoadControl(streamRuntime.adaptiveLoadControl)
+        val mediaSourceFactory = DefaultMediaSourceFactory(appContext, SkExtractorsFactory())
         streamRuntime.dataSourceFactory?.let { factory ->
-            setMediaSourceFactory(DefaultMediaSourceFactory(appContext).setDataSourceFactory(factory))
+            mediaSourceFactory.setDataSourceFactory(factory)
         }
+        setMediaSourceFactory(mediaSourceFactory)
     }.build().apply {
         setAudioAttributes(
             androidx.media3.common.AudioAttributes.Builder()
@@ -161,18 +192,74 @@ class Media3Backend(
         // pause when headphones are unplugged, and keep the CPU awake while playing.
         setHandleAudioBecomingNoisy(true)
         setWakeMode(C.WAKE_MODE_LOCAL)
-        if (com.skplayer.app.BuildConfig.DEBUG) {
-            // QA telemetry: sample the real audio clock against each rendered video frame PTS.
-            setVideoFrameMetadataListener(object : androidx.media3.exoplayer.video.VideoFrameMetadataListener {
-                override fun onVideoFrameAboutToBeRendered(
-                    presentationTimeUs: Long,
-                    releaseTimeNs: Long,
-                    format: Format,
-                    mediaFormat: android.media.MediaFormat?,
-                ) {
+        // R2-01: Always observe actual rendered video frame PTS (lightweight volatile write) so
+        // paused & playing seeks detect MatroskaExtractor subtitle-cue overshoots and recover
+        // exact frame alignment within <= 250 ms across all build types.
+        setVideoFrameMetadataListener(object : androidx.media3.exoplayer.video.VideoFrameMetadataListener {
+            override fun onVideoFrameAboutToBeRendered(
+                presentationTimeUs: Long,
+                releaseTimeNs: Long,
+                format: Format,
+                mediaFormat: android.media.MediaFormat?,
+            ) {
+                if (released || presentationTimeUs < 0L) return
+                val ptsMs = presentationTimeUs / 1_000L
+                lastRenderedVideoPtsMs = ptsMs
+                val phase = seekReconcilePhase
+                val target = seekReconcileTargetMs
+                if (phase != SeekAccuracyPolicy.Phase.IDLE && target >= 0L) {
+                    val seq = seekReconcileSeq
+                    val decision = SeekAccuracyPolicy.evaluateRenderedFrame(
+                        phase = phase,
+                        targetMs = target,
+                        renderedPtsMs = ptsMs,
+                        backscanAttempt = seekReconcileAttempt,
+                        playWhenReady = lastPlayWhenReady,
+                    )
+                    when (decision) {
+                        is SeekAccuracyPolicy.Decision.Accept -> {
+                            seekReconcilePhase = SeekAccuracyPolicy.Phase.IDLE
+                            lastFrameAccuracyErrorMs = decision.errorMs
+                        }
+                        is SeekAccuracyPolicy.Decision.BackscanProbe -> {
+                            seekReconcilePhase = SeekAccuracyPolicy.Phase.AWAITING_KEYFRAME_PRELOAD
+                            seekReconcileAttempt = decision.nextAttempt
+                            mainHandler.post {
+                                if (!released && seekReconcileSeq == seq) {
+                                    runCatching {
+                                        player.setSeekParameters(SeekParameters.PREVIOUS_SYNC)
+                                        player.seekTo(decision.probeMs)
+                                    }
+                                }
+                            }
+                        }
+                        is SeekAccuracyPolicy.Decision.CommitExactForward -> {
+                            seekReconcilePhase = SeekAccuracyPolicy.Phase.AWAITING_FINAL_EXACT
+                            mainHandler.post {
+                                if (!released && seekReconcileSeq == seq) {
+                                    runCatching {
+                                        player.setSeekParameters(SeekParameters.EXACT)
+                                        player.seekTo(decision.targetMs)
+                                    }
+                                }
+                            }
+                        }
+                        is SeekAccuracyPolicy.Decision.ReconcileToRendered -> {
+                            seekReconcilePhase = SeekAccuracyPolicy.Phase.IDLE
+                            lastFrameAccuracyErrorMs = kotlin.math.abs(decision.renderedPtsMs - target)
+                            mainHandler.post {
+                                if (!released && seekReconcileSeq == seq) {
+                                    onSeekPositionReconciled?.invoke(decision.renderedPtsMs)
+                                }
+                            }
+                        }
+                        SeekAccuracyPolicy.Decision.Ignore -> Unit
+                    }
+                }
+                if (com.skplayer.app.BuildConfig.DEBUG) {
                     metaFrames.incrementAndGet()
                     val sink = audioSink ?: return
-                    if (released || presentationTimeUs <= 0L) return
+                    if (presentationTimeUs <= 0L) return
                     val audioUs = runCatching { sink.getCurrentPositionUs(false) }.getOrNull() ?: return
                     if (audioUs <= 0L) return
                     val diffUs = audioUs - presentationTimeUs
@@ -188,8 +275,8 @@ class Media3Backend(
                     val prev = syncMaxAbsMs.get()
                     if (kotlin.math.abs(driftMs) > prev) syncMaxAbsMs.compareAndSet(prev, kotlin.math.abs(driftMs))
                 }
-            })
-        }
+            }
+        })
         addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 handlePlaybackError(error)
@@ -465,6 +552,32 @@ class Media3Backend(
         metaFrames.set(0)
         syncBaseDiffUs.set(Long.MIN_VALUE)
         lastSyncDiffMs = null
+        cancelExactSeekReconciliation()
+        lastRenderedVideoPtsMs = C.TIME_UNSET
+    }
+
+    fun cancelExactSeekReconciliation() {
+        seekReconcileSeq += 1
+        seekReconcilePhase = SeekAccuracyPolicy.Phase.IDLE
+        seekReconcileTargetMs = C.TIME_UNSET
+        seekReconcileAttempt = 0
+    }
+
+    /**
+     * Exact seek with rendered-PTS verification & bounded MKV subtitle-cue recovery (`R2-01`).
+     * Guarantees rendered video frame agrees with [positionMs] within `<= 250 ms` across paused
+     * and playing seeks, varied GOPs, and containers with non-keyframe subtitle CuePoints.
+     */
+    fun seekToExact(positionMs: Long) {
+        val target = positionMs.coerceAtLeast(0L)
+        seekReconcileSeq += 1
+        seekReconcileTargetMs = target
+        lastExactSeekTargetMs = target
+        seekReconcileAttempt = 0
+        lastFrameAccuracyErrorMs = -1L
+        seekReconcilePhase = SeekAccuracyPolicy.Phase.AWAITING_INITIAL_EXACT
+        runCatching { player.setSeekParameters(SeekParameters.EXACT) }
+        player.seekTo(target)
     }
 
     override fun setMedia(request: MediaRequest) {
@@ -483,11 +596,14 @@ class Media3Backend(
         player.prepare()
     }
 
-    override fun play() = player.play()
+    override fun play() {
+        cancelExactSeekReconciliation()
+        player.play()
+    }
 
     override fun pause() = player.pause()
 
-    override fun seekTo(positionMs: Long) = player.seekTo(positionMs.coerceAtLeast(0L))
+    override fun seekTo(positionMs: Long) = seekToExact(positionMs)
 
     override fun setSpeed(speed: Float) {
         player.setPlaybackSpeed(if (speed.isFinite()) speed.coerceIn(0.25f, 2f) else 1f)

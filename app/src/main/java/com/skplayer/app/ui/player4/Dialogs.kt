@@ -542,6 +542,8 @@ private fun SheetCloseButton(onClose: () -> Unit) {
 private fun AudioTrackDialog(state: Player4State) {
     val savedForClip = state.isAudioTrackSavedForClip()
     val cardStyle = Player4Palette.activeStyle == PlayerStyle.PREMIUM_MODERN
+    val audioExplicitlyDisabled = state.isAudioExplicitlyDisabled()
+    val unsupportedNotice = state.unsupportedAudioNotice()
     DialogShell("Audio", onClose = { state.dismissDialog() }) {
         if (state.audioGroups.isEmpty()) {
             Text(
@@ -551,9 +553,28 @@ private fun AudioTrackDialog(state: Player4State) {
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
             )
         }
+        if (unsupportedNotice != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(BoostAmber.copy(alpha = 0.14f))
+                    .border(1.dp, BoostAmber.copy(alpha = 0.40f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = unsupportedNotice,
+                    color = BoostAmber,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+            }
+        }
         state.audioGroups.forEachIndexed { index, track ->
-            val selected = state.selectedAudio == index
+            val selected = state.selectedAudio == index && track.supported
             val sub = buildList {
+                if (!track.supported) add("Unsupported on this device")
                 if (selected && savedForClip) add("Saved for this video")
                 if (track.channelCount > 0) {
                     add(
@@ -578,8 +599,13 @@ private fun AudioTrackDialog(state: Player4State) {
         }
         SelectableTrackRow(
             label = "Disable audio",
-            subtitle = if (state.selectedAudio == null) "Audio muted" else null,
-            selected = state.selectedAudio == null,
+            subtitle = when {
+                audioExplicitlyDisabled -> "Audio muted"
+                state.audioGroups.isNotEmpty() && state.audioGroups.none { it.supported } ->
+                    "No playable audio decoder on this device"
+                else -> null
+            },
+            selected = audioExplicitlyDisabled || (state.selectedAudio == null && state.audioGroups.all { it.supported }),
             cardStyle = cardStyle,
             onClick = { state.selectAudio(null) },
         )
@@ -1575,8 +1601,13 @@ private fun friendlyMimeLabel(mime: String?): String? {
     val sub = mime?.substringAfter('/')?.lowercase() ?: return null
     return when {
         sub.contains("mp4a") || sub == "aac" -> "AAC"
-        sub == "ac3" -> "Dolby"
-        sub == "eac3" || sub == "eac3-joc" -> "Dolby+"
+        sub == "ac3" -> "AC-3 (Dolby Digital)"
+        sub == "eac3" -> "E-AC-3 (Dolby Digital Plus)"
+        sub == "eac3-joc" -> "E-AC-3 Atmos"
+        sub == "ac4" -> "AC-4"
+        sub == "vnd.dts" -> "DTS"
+        sub == "vnd.dts.hd" -> "DTS-HD"
+        sub == "true-hd" -> "Dolby TrueHD"
         sub == "opus" -> "Opus"
         sub == "mpeg" -> "MP3"
         sub == "flac" -> "FLAC"
