@@ -1,5 +1,27 @@
 # SK PLAYER — WORK PROGRESS
 
+## Session 44 (`design/4.2-ux-sprint`) — Final Security Audit & Play Store 4.2.0 Release Candidate Preparation (CI Pipeline #19 100% PASS)
+
+Declared feature freeze and completed the independent production security audit and Play Store `4.2.0` (`versionCode = 29`, `com.skplayer.app`) release candidate preparation on `design/4.2-ux-sprint` (verified code commit `5526fcbc9e3386c8dd42b4ca04d41e5b21f7812a`, CircleCI Pipeline **#19** 100% PASS; PR #12 not merged, `develop/4.2` and Play Console untouched; nothing published or released):
+- **Confirmed Security Fixes (`SEC-01`..`SEC-05`, `5526fcb`):**
+  - `SEC-01` (HIGH): Restored inline `http://` cleartext and `user:password@` credential warnings in 4.2 `B2NetworkScreen.kt` and `Player4State.openQueue()`, and hardened `UriSafety.hasCredentials()` regex-first evaluation.
+  - `SEC-02` (HIGH): Added `sk_player_p4.xml`, `sk_player_background.xml`, and `sk_stream_boost.xml` to both `backup_rules.xml` and `data_extraction_rules.xml` (`cloud-backup` + `device-transfer`); updated `B2App.clearHistory()` to also clear `SessionStore` and `sk_player_queue` (`S-14`/`S-18` parity).
+  - `SEC-03` (MEDIUM): Enforced defensive OOM caps (`MAX_BUFFERED_CUES=100_000`, `MAX_POSITIONS_PER_CUE=64`, `MAX_VIDEO_TRACKS=32`) in `VideoKeyframeAwareMatroskaExtractor`.
+  - `SEC-04` (MEDIUM): Explicitly configured `DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(false)` in `Media3Backend` and `StreamBoostRuntime`; sanitized `Player4NotificationService.title()` via `UriSafety.safeLabel()` and removed `"SKDEBUG"` tag & raw exception message logging (`SKDEBUG` added to `check_release_security.py`).
+  - `SEC-05` (MEDIUM): Bound `PENDING` cache retention in `EntitlementPolicy.evaluate()` strictly to matching `EntitlementCodec.tokenHash(pending.token) == cache.tokenHash`, preventing cross-account pending inheritance while preserving all `ACL-01..ACL-20` guarantees.
+  - `SEC-06` (CRITICAL CONFIG — OPEN OWNER BLOCKER): `SK_PLAY_PUBLIC_KEY` is not provisioned in this build environment (`PLAY_PUBLIC_KEY=""`, fail-closed verified). Final Play Store upload AAB must be rebuilt with `-PSK_PLAY_PUBLIC_KEY=<Play Console RSA Base64 Public Key>`.
+- **Verified Results (`5526fcb` — CircleCI Pipeline #19 + Local Release Certification):**
+  - `541/541` Preview & `541/541` Release unit tests PASS (47 suites, incl. `FinalSecurityAuditTest.kt`); `:app:lintRelease` `0 errors`; Live OSV API scan (`15` direct Maven deps, HTTP 200, `0` advisories); `0` hardcoded secrets; `check_release_security.py`, `check_no_experimental_native.py`, `check_16kb.py` (APK & AAB, 4/4 ABIs), `check_42_manifest.py` ALL PASS.
+  - CircleCI Pipeline **#19**: `#35 build-and-unit-test` `SUCCESS` + `#36 emulator-qa` (Android 14 KVM) `SUCCESS` (**226/226 PASS**, `0` FATAL across `59,901` logcat lines).
+  - Signed with authorized production upload key (`/home/ubuntu/.sk-keys/sk-upload.jks`, alias `sk-upload`, cert SHA-256 `D1:87:24:BE:A8:05:6F:93:4D:D8:98:59:6C:8B:F5:C2:B4:BD:B8:EC:55:55:EB:C8:C4:C4:42:1B:99:6D:99:30` — 100% identical to shipped `SK-Player-3.5.2-release.apk`):
+    - Release AAB: `artifacts/4.2/release-rc2/SK-Player-4.2.0-release.aab` (`13 MB`, `sha256: b657202b07702216f0d9cc23e3ea869418e388446cca80b293fdbfaa7f7d553d`)
+    - Verification Release APK: `artifacts/4.2/release-rc2/SK-Player-4.2.0-release.apk` (`8.1 MB`, `sha256: b9ea6fd6db6aeeb5d405527951ec153909bac1b2971307a0f0837b5c5f791809`, `zipalign -c -P 16 4` PASS, v2+v3 VERIFIED)
+  - **Live Upload-Key Upgrade Migration (`3.5.2` v27 → `4.2.0` v29 on Android 11):** Installed real `SK-Player-3.5.2-release.apk` → seeded playback → `adb install -r SK-Player-4.2.0-release.apk` (`Success`, no uninstall) → `0 FATAL EXCEPTION`, Continue Watching & all 10 folders preserved, `run-as` rejected, `com.skplayer.app.DEBUG` ignored (`0 SKSTATE`), `Player4Activity`/`FileProvider`/`Player4NotificationService` confirmed `exported=false` in binary release manifest.
+- **Play Store & Audit Deliverables:** `docs/4.2/FINAL_SECURITY_AUDIT_4.2.0.md`, `docs/store/RELEASE_NOTES_4.2.0.md`, `docs/store/PRIVACY_POLICY_4.2.0.md`, `docs/store/DATA_SAFETY_4.2.0.md`.
+- **Release Verdict:** **HELD FOR OWNER APPROVAL & `SK_PLAY_PUBLIC_KEY` REBUILD** — do not upload to Play Console until rebuilt with `-PSK_PLAY_PUBLIC_KEY`, verified by Hulk's Round 3 physical-device + Play Internal Testing checks, and approved by owner.
+
+---
+
 ## Session 43 (`design/4.2-ux-sprint`) — Round 2 Defect Remediation & Playback Engineering (CI Pipeline #18 100% PASS)
 
 Resolved all 4 confirmed physical-device Round 2 QA defects (`R2-01..R2-04`) and Priority 3 gesture precision issues from the Kobiton 80-case Galaxy S22 + Pixel 6 QA report on `design/4.2-ux-sprint` (verified code commit `067d74a1805a9f40873bcb7e4e1febfa1577e9af`, CircleCI Pipeline **#18** 100% PASS; PR #12, `develop/4.2`, and production `com.skplayer.app` untouched; nothing merged or released):
