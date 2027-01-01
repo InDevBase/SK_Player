@@ -629,7 +629,16 @@ fun B2App(
 
     fun clearHistory() {
         scope.launch {
-            withContext(Dispatchers.IO) { PlaybackHistory.clearAll(context) }
+            withContext(Dispatchers.IO) {
+                PlaybackHistory.clearAll(context)
+                // S-18 / SEC-02: Also clear durable session & queue stores holding raw media URIs.
+                com.skplayer.app.data.SessionStore(context).clear()
+                context.applicationContext
+                    .getSharedPreferences("sk_player_queue", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .clear()
+                    .apply()
+            }
             sheet = null
             refreshTick += 1
             showSnack("Playback history cleared")

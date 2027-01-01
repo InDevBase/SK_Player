@@ -17,6 +17,9 @@
     <exclude domain="sharedpref" path="sk_player_ab_repeat.xml" />
     <!-- B2 Network history stores pasted stream URLs, which may carry signed query tokens. -->
     <exclude domain="sharedpref" path="sk_b2_streams.xml" />
+    <exclude domain="sharedpref" path="sk_player_p4.xml" />
+    <exclude domain="sharedpref" path="sk_player_background.xml" />
+    <exclude domain="sharedpref" path="sk_stream_boost.xml" />
     <exclude domain="sharedpref" path="sk_player_entitlement.xml" />
     <exclude domain="sharedpref" path="sk_premium_tools.xml" />
     <exclude domain="sharedpref" path="sk_test_entitlement.xml" />

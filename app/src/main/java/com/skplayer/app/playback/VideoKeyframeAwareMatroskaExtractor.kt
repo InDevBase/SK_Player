@@ -126,14 +126,18 @@ class VideoKeyframeAwareMatroskaExtractor(
     override fun endMasterElement(id: Int) {
         when (id) {
             ID_TRACK_ENTRY -> {
-                if (inTrackEntry && parsingTrackType == TRACK_TYPE_VIDEO && parsingTrackNumber >= 0L) {
+                if (inTrackEntry &&
+                    parsingTrackType == TRACK_TYPE_VIDEO &&
+                    parsingTrackNumber >= 0L &&
+                    videoTrackNumbers.size < MAX_VIDEO_TRACKS
+                ) {
                     videoTrackNumbers.add(parsingTrackNumber)
                 }
                 inTrackEntry = false
                 super.endMasterElement(id)
             }
             ID_CUE_TRACK_POSITIONS -> if (inCues && inCuePoint && inCueTrackPositions) {
-                if (currentClusterPosition >= 0L) {
+                if (currentClusterPosition >= 0L && currentCuePositions.size < MAX_POSITIONS_PER_CUE) {
                     currentCuePositions.add(
                         CueTrackPosition(
                             trackNumber = currentTrackNumber,
@@ -146,7 +150,10 @@ class VideoKeyframeAwareMatroskaExtractor(
                 super.endMasterElement(id)
             }
             ID_CUE_POINT -> if (inCues && inCuePoint) {
-                if (currentCueTime >= 0L && currentCuePositions.isNotEmpty()) {
+                if (currentCueTime >= 0L &&
+                    currentCuePositions.isNotEmpty() &&
+                    bufferedCues.size < MAX_BUFFERED_CUES
+                ) {
                     bufferedCues.add(
                         RawCuePoint(
                             timecode = currentCueTime,
@@ -190,6 +197,11 @@ class VideoKeyframeAwareMatroskaExtractor(
         private const val ID_CUE_TRACK = 0xF7
         private const val ID_CUE_CLUSTER_POSITION = 0xF1
         private const val TRACK_TYPE_VIDEO = 1L
+
+        /** Defensive parser caps against crafted hostile Matroska Cue tables (SEC-03). */
+        const val MAX_VIDEO_TRACKS = 32
+        const val MAX_BUFFERED_CUES = 100_000
+        const val MAX_POSITIONS_PER_CUE = 64
 
         /**
          * Filters Matroska CuePoints to video-track keyframes whenever at least one video track

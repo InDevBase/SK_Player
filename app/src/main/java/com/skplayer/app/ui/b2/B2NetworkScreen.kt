@@ -51,7 +51,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.skplayer.app.StreamLinks
 import com.skplayer.app.data.StreamEntry
+import com.skplayer.app.data.UriSafety
 import com.skplayer.app.playback.StreamBoostDiagnostics
 
 /**
@@ -153,6 +155,32 @@ fun B2NetworkContent(
                             .padding(top = 8.dp)
                             .semantics { liveRegion = LiveRegionMode.Polite },
                     )
+                    // SEC-01 / S-03 / S-11: Surface clear security warnings for inline credentials
+                    // and unencrypted HTTP links before playback starts.
+                    val hasInlineCreds = urlInput.isNotBlank() && UriSafety.hasCredentials(urlInput)
+                    val isCleartextHttp = urlInput.isNotBlank() && StreamLinks.isInsecure(urlInput)
+                    if (hasInlineCreds) {
+                        Text(
+                            "Warning: This link contains inline credentials (user:password@). Avoid sharing or saving it.",
+                            color = c.danger,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    } else if (isCleartextHttp) {
+                        Text(
+                            "Notice: Unencrypted HTTP link — traffic may be visible on your network. Prefer HTTPS when available.",
+                            color = if (c.light) androidx.compose.ui.graphics.Color(0xFFB45309)
+                            else androidx.compose.ui.graphics.Color(0xFFFBBF24),
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
                 }
             }
 

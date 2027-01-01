@@ -659,7 +659,12 @@ private class CacheRoutingDataSource(
     private val gate: AtomicBoolean,
 ) : DataSource {
     private val appContext = context.applicationContext
-    private val upstreamFactory = DefaultDataSource.Factory(appContext)
+    // SEC-04: Explicitly forbid silent HTTPS -> HTTP cleartext downgrade redirects.
+    private val upstreamFactory = DefaultDataSource.Factory(
+        appContext,
+        androidx.media3.datasource.DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(false),
+    )
     private val upstream = upstreamFactory.createDataSource()
     private val listeners = ArrayList<TransferListener>(2)
     private var cacheSource: DataSource? = null

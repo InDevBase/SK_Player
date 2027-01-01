@@ -175,9 +175,13 @@ class Media3Backend(
         // streaming keeps Media3's stock load control and buffer behavior untouched.
         if (streamRuntime.enabledAtStart) setLoadControl(streamRuntime.adaptiveLoadControl)
         val mediaSourceFactory = DefaultMediaSourceFactory(appContext, SkExtractorsFactory())
-        streamRuntime.dataSourceFactory?.let { factory ->
-            mediaSourceFactory.setDataSourceFactory(factory)
-        }
+        val explicitSafeDataSourceFactory = streamRuntime.dataSourceFactory
+            ?: androidx.media3.datasource.DefaultDataSource.Factory(
+                appContext,
+                androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                    .setAllowCrossProtocolRedirects(false),
+            )
+        mediaSourceFactory.setDataSourceFactory(explicitSafeDataSourceFactory)
         setMediaSourceFactory(mediaSourceFactory)
     }.build().apply {
         setAudioAttributes(

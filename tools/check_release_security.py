@@ -11,6 +11,7 @@ FORBIDDEN_DEX_STRINGS = [
     b"com.skplayer.app.DEBUG",
     b"Premium Feature Tester",
     b"PREVIEW BUILD ONLY",
+    b"SKDEBUG",
 ]
 
 

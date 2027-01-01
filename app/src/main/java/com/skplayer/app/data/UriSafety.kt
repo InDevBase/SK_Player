@@ -236,12 +236,10 @@ object UriSafety {
     private const val MAX_LABEL = 120
 
     /** True when a link carries inline credentials and needs a warning. */
-    fun hasCredentials(raw: String): Boolean = runCatching {
-        val parsed = raw.toUri()
-        !parsed.userInfo.isNullOrBlank() ||
-            schemeUserInfo.containsMatchIn(raw) ||
-            bareUserInfo.containsMatchIn(raw)
-    }.getOrDefault(false)
+    fun hasCredentials(raw: String): Boolean =
+        schemeUserInfo.containsMatchIn(raw) ||
+            bareUserInfo.containsMatchIn(raw) ||
+            runCatching { !raw.toUri().userInfo.isNullOrBlank() }.getOrDefault(false)
 
     /** True when the link is http (not https) — used for the warning banner. */
     fun isInsecure(raw: String): Boolean =

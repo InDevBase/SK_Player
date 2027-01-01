@@ -137,7 +137,7 @@ class Player4NotificationService : Service() {
     private fun title(): String {
         val peek = com.skplayer.app.playback.PlaybackEngineHolder.peek() ?: return "SK Player"
         val id = runCatching { peek.backend.exoPlayer.currentMediaItem?.mediaMetadata?.title }.getOrNull()
-        return id?.toString()?.takeIf { it.isNotBlank() } ?: "SK Player"
+        return com.skplayer.app.data.UriSafety.safeLabel(id?.toString(), "SK Player")
     }
 
     /** Re-renders the notification after an action (the next ticker update also does this). */
@@ -249,7 +249,7 @@ class Player4NotificationService : Service() {
                     Intent(context, Player4NotificationService::class.java),
                 )
             }.onFailure {
-                android.util.Log.w("SKDEBUG", "media service start failed: ${it.message}")
+                android.util.Log.w("SkNotifService", "media service start failed: ${it.javaClass.simpleName}")
             }
         }
 

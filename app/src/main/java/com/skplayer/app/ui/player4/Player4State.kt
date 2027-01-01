@@ -957,6 +957,16 @@ class Player4State(
         if (!ephemeralSession && plan.shouldClearResume && selected != null) {
             prefs.clearPosition(selected.key)
         }
+        // SEC-01 / S-10 / S-11: Warn inside the 4.2 player on external or pasted cleartext HTTP
+        // and inline-credential links without blocking playback.
+        if (!isEngineRebuild && selected != null) {
+            when {
+                com.skplayer.app.data.UriSafety.hasCredentials(selected.uri) ->
+                    showToast("Link contains inline credentials — avoid sharing")
+                com.skplayer.app.StreamLinks.isInsecure(selected.uri) ->
+                    showToast("Unencrypted HTTP link — stream is not encrypted")
+            }
+        }
         setQueue(
             newEntries = newEntries,
             index = index,

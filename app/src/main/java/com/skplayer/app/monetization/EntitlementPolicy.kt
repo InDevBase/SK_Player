@@ -125,9 +125,14 @@ object EntitlementPolicy {
 
         val pending = owned.firstOrNull { it.state == PurchaseState.PENDING }
         if (pending != null) {
-            // A pending purchase for an account that already owns the product must not take the
-            // product away; that combination is what a duplicate purchase attempt looks like.
-            if (cache?.entitlement == Entitlement.ACTIVE) return EntitlementOutcome(Entitlement.ACTIVE)
+            // A stale pending record for the SAME already-verified purchase token must not take
+            // the product away; a different account's new pending purchase token must NEVER inherit
+            // another account's cached ACTIVE state (SEC-05).
+            if (cache?.entitlement == Entitlement.ACTIVE &&
+                EntitlementCodec.tokenHash(pending.token) == cache.tokenHash
+            ) {
+                return EntitlementOutcome(Entitlement.ACTIVE)
+            }
             return EntitlementOutcome(Entitlement.PENDING)
         }
 
